@@ -74,7 +74,6 @@ class PaymentReaderTest {
         // then
         reader.allowed() shouldBe false
         reader.isListening() shouldBe false
-        reader.listenAgain()
         phone.startedAgain shouldBe 0
 
         // when
@@ -85,8 +84,22 @@ class PaymentReaderTest {
         reader.available shouldBe false
         reader.allowed() shouldBe false
         reader.isListening() shouldBe false
+        reader.listenAgain()
+        phone.startedAgain shouldBe 0
         reader.appsChanged()
         phone.toldApps shouldBe 0
+    }
+
+    @Test
+    fun `turned on before Android's access is given back, it's asked to start, for Android to do so then`() = runTest {
+        // given: Android keeps in mind that it stopped by itself, also once the access is given again
+        phone.lets = false
+
+        // when
+        reader.listenAgain()
+
+        // then
+        phone.startedAgain shouldBe 1
     }
 
     // ---- What it's told and what it says

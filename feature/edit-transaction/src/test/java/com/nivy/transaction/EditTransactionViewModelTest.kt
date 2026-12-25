@@ -21,11 +21,9 @@ import com.nivy.ui.testing.runTest
 import com.nivy.wallet.ui.edit.core.CardCharge
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
-import io.mockk.just
 import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
@@ -147,17 +145,20 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         val expense = saved().shouldBeInstanceOf<Expense>()
         expense.time shouldBe Instant.parse("2026-11-08T18:20:00Z")
         coVerifyOrder {
+            paymentNotificationActions.addedAs(notification, expense.id, any())
             transactionRepo.save(expense)
-            paymentNotificationActions.addedAs(notification, expense.id)
             nav.back()
         }
-        coVerify(exactly = 1) { paymentNotificationActions.addedAs(any(), any()) }
+        coVerify(exactly = 1) { paymentNotificationActions.addedAs(any(), any(), any()) }
     }
 
     @Test
     fun `a notification's payment that can't be kept as that transaction stays open, to be saved again as it`() {
-        // given
-        coEvery { paymentNotificationActions.addedAs(any(), any()) } throws SQLiteException("disk is full")
+        // given: its transaction, saved in the same database transaction, isn't kept either
+        coEvery { paymentNotificationActions.addedAs(any(), any(), any()) } coAnswers {
+            thirdArg<suspend () -> Unit>()()
+            throw SQLiteException("disk is full")
+        }
         viewModel.start(paymentOf(notification))
         viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(12.5))
 
@@ -169,7 +170,9 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         verify(exactly = 0) { nav.back() }
 
         // when
-        coEvery { paymentNotificationActions.addedAs(any(), any()) } just Runs
+        coEvery { paymentNotificationActions.addedAs(any(), any(), any()) } coAnswers {
+            thirdArg<suspend () -> Unit>()()
+        }
         viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
 
         // then
@@ -191,7 +194,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
 
         // then
         saved().time shouldBe FixedTime.utcNow()
-        coVerify(exactly = 0) { paymentNotificationActions.addedAs(any(), any()) }
+        coVerify(exactly = 0) { paymentNotificationActions.addedAs(any(), any(), any()) }
     }
 
     private val notification = UUID.randomUUID()

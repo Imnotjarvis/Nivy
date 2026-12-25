@@ -12,6 +12,7 @@ import io.mockk.verify
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import java.io.IOException
 
 class UserWritesTest {
 
@@ -43,6 +44,16 @@ class UserWritesTest {
         result shouldBe false
         coVerify { toaster.show(Failed, any()) }
         verify { saveHaptics wasNot Called }
+    }
+
+    @Test
+    fun `a setting that can't be written shows that it failed`() = runTest {
+        // when
+        val result = userWrites.run(Failed) { throw IOException("No space left on device") }
+
+        // then
+        result shouldBe false
+        coVerify { toaster.show(Failed, any()) }
     }
 
     @Test

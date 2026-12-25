@@ -132,6 +132,28 @@ class PaymentNotificationActionsTest {
     }
 
     @Test
+    fun `what the editor saves lands together with what's kept of its notification`() = runTest {
+        // given
+        val intesa = numbers.account("Intesa")
+        payments.chosen(IntesaApp, intesa)
+        payments.capture(IntesaApp, "Hai effettuato un pagamento presso CONAD")
+        val expense = payments.expense(intesa, 12.5, Noon)
+        payments.landed.clear()
+        var begun = false
+        payments.asOneStarts = { begun = true }
+
+        // when
+        actions.addedAs(payments.kept().single().id, TransactionId(expense.id)) {
+            begun shouldBe true
+            numbers.transactionDao.save(expense)
+        }
+
+        // then
+        payments.landed shouldBe listOf(Triple(1, 1, 0))
+        payments.kept().single().transactionId shouldBe expense.id
+    }
+
+    @Test
     fun `money received is added as an income, and money sent as an expense`() = runTest {
         // given
         val revolut = numbers.account("Revolut")
@@ -249,6 +271,28 @@ class PaymentNotificationActionsTest {
     }
 
     @Test
+    fun `without its account, the amount is in the currency of the account the editor starts on`() = runTest {
+        // given
+        val gone = numbers.account("Gone")
+        numbers.account("Intesa")
+        val dollars = numbers.account("Dollars", currency = "USD")
+        payments.preferences.setLastSelectedAccountId(dollars.id.value.toString())
+        payments.chosen(IntesaApp, gone)
+        numbers.accounts.deleteById(gone.id)
+        payments.capture(IntesaApp, "You paid 25.00 EUR at Esselunga")
+        val id = payments.kept().single().id
+
+        // when
+        val without = actions.add(id).shouldBeInstanceOf<AddResult.FillIn>()
+        numbers.rate("USD", perEuro = 1.2)
+        val withRate = actions.add(id).shouldBeInstanceOf<AddResult.FillIn>()
+
+        // then
+        without.account to without.amount shouldBe (dollars.id to null)
+        withRate.account to withRate.amount shouldBe (dollars.id to 30.0)
+    }
+
+    @Test
     fun `nothing is added for a refusal or a hold, or a notification that's gone`() = runTest {
         // given
         payments.chosen(IntesaApp, numbers.account("Intesa"))
@@ -270,7 +314,7 @@ class PaymentNotificationActionsTest {
         val saved = numbers.expense(intesa, 12.5, on = Noon)
 
         // when
-        actions.addedAs(id, TransactionId(saved))
+        actions.addedAs(id, TransactionId(saved)) {}
         payments.capture(Wallet, "12,50 € con Carta Visa ••1501", title = "CONAD")
 
         // then
@@ -295,7 +339,7 @@ class PaymentNotificationActionsTest {
 
         // when
         val saved = numbers.expense(intesa, 12.5, on = Noon)
-        repeat(2) { actions.addedAs(id, TransactionId(saved)) }
+        repeat(2) { actions.addedAs(id, TransactionId(saved)) {} }
 
         // then
         payments.transactions().single().id shouldBe TransactionId(saved)
@@ -311,7 +355,7 @@ class PaymentNotificationActionsTest {
         payments.chosen(Wallet, intesa)
         payments.capture(Wallet, "$50.00 with Visa ••1501", title = "Joe's Diner")
         val filledIn = payments.kept().single().id
-        actions.addedAs(filledIn, TransactionId(numbers.expense(intesa, 47.5, on = Noon)))
+        actions.addedAs(filledIn, TransactionId(numbers.expense(intesa, 47.5, on = Noon))) {}
         numbers.rate("USD", perEuro = 1.06)
         payments.capture(Wallet, "80.00 USD with Visa ••1501", title = "Best Buy")
         actions.add(payments.kept().single { it.id != filledIn }.id) shouldBe AddResult.Added

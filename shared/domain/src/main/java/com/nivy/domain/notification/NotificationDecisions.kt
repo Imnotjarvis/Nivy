@@ -7,6 +7,7 @@ import com.nivy.paymentreader.Handed
 import com.nivy.paymentreader.MoneyWay
 import com.nivy.paymentreader.NotPayment
 import com.nivy.paymentreader.PaymentNotificationReader
+import com.nivy.paymentreader.PaymentNotificationReader.PayWithOtherCards
 import com.nivy.paymentreader.Reading
 import com.nivy.paymentreader.isSameAs
 import java.time.Duration
@@ -43,7 +44,7 @@ enum class Why {
     /** In another currency than the account's. */
     OtherCurrency,
 
-    /** An amount, but nothing says which way it went. */
+    /** An amount, but nothing says which way it went, or that it did. */
     Unread,
 
     /** Like another, and it can be that one again: a person says. */
@@ -110,10 +111,14 @@ sealed interface Decision {
  * - a payment entered by hand, or planned, isn't added again;
  * - what can be another payment or the same is a likely repeat, for a person to add: the same words from
  *   the same app, an update in other words that names no shop, and another app's that's paid from
- *   another account.
+ *   another account, or that's over ten minutes away and names another shop, also of one undone;
+ * - so is the same app's within ten minutes in other words, unless it names another shop or card. No list
+ *   of words tells every request to approve, refusal or offer to split from the payment it's about.
  *
- * Later than that, only a notification the app posts again in the same words is a likely repeat, as some do
- * when the phone restarts; unless it told of another payment too, being the one the app has for all.
+ * Later than that, a notification the app posts again in the same words is a likely repeat, as some do
+ * when the phone restarts; unless it told of another payment too, being the one the app has for all. So is
+ * a bank's payment to PayPal, which takes from an account days later what was paid with it. That one only
+ * looks back: with both still in the shade as reading starts, the bank's is read first, and both are added.
  *
  * What's the same payment is kept too, though it's never listed: the next repeat is known by it.
  */
@@ -184,13 +189,10 @@ object NotificationDecisions {
         /** The notification itself before the app changed it, not added by what it said then. */
         val open: Set<UUID> = setOfNotNull(before?.takeUnless { it.isSettled() }?.id)
 
-        // The payments other apps told of that this can be, each by the one that's listed, the closest
-        // first.
-        private val others = near.filter { it.canBe(posted) }.sortedBy { it.distanceTo(posted) }
-            .mapNotNull(::listed).distinct()
-            .filter { payment -> toldOf(payment).all { canShare(it.app, posted.app) } }
+        // The payments other apps told of that this can be.
+        private val others = toldByOthers(near)
 
-        private val copies = others.filterNot(::isPaidFromAnother)
+        private val copies = others.filterNot(::canBeAnother)
 
         /** The payment as another app told of it, that's in Nivy. */
         val booked = copies.firstOrNull { it.isInNivy() }
@@ -204,10 +206,28 @@ object NotificationDecisions {
         /** The one it can be again, or not. */
         val repeated = near.filter { it.id !in open && it.saysTheSame(posted) }.minByOrNull { it.distanceTo(posted) }
             ?: before?.takeIf { it.isSettled() }
-            ?: others.firstOrNull { it.isInNivy() && isPaidFromAnother(it) }
+            ?: others.firstOrNull { (it.isInNivy() || it.outcome == Outcome.Undone) && canBeAnother(it) }
+            ?: near.filter { it.app == posted.app && it.isAsMuchAs(posted) && it.isMinutesFrom(posted) }
+                .filter { cardsAgree(it.money?.card, posted.money.card) && it.canBeAtShopOf(posted) }
+                .firstOrNull { listed(it)?.isInNivy() == true }
+            ?: toldByOthers(paidWithPayPal()).firstOrNull { it.isInNivy() && it.canBeAtShopOf(posted) }
             ?: earlier.filter { it.isFrom(posted) }
                 .takeIf { its -> its.all { it.saysTheSame(posted) } }
                 ?.minByOrNull { it.distanceTo(posted) }
+
+        // Of the other apps' [these], each by the one that's listed, the closest first.
+        private fun toldByOthers(these: List<Earlier>): List<Earlier> =
+            these.filter { it.canBe(posted) }.sortedBy { it.distanceTo(posted) }
+                .mapNotNull(::listed).distinct()
+                .filter { payment -> toldOf(payment).all { canShare(it.app, posted.app) } }
+
+        // What a bank's payment to PayPal can be for: PayPal takes from an account days later.
+        private fun paidWithPayPal(): List<Earlier> {
+            val toPayPal = posted.money.merchant.orEmpty().startsWith("paypal", ignoreCase = true)
+            if (isWallet(posted.app) || !toPayPal) return emptyList()
+            val before = (posted.time - PayPalTakesWithin)..posted.time
+            return earlier.filter { it.app in PayWithOtherCards && it.time in before }
+        }
 
         private fun listed(notification: Earlier): Earlier? =
             if (notification.outcome == Outcome.SamePayment) {
@@ -222,6 +242,10 @@ object NotificationDecisions {
         // Once another app told of the payment too, its shop can be in that one's words.
         private fun namesAnotherShop(before: Earlier): Boolean =
             toldOf(before).all { it.app == before.app } && !shopsAgree(before.money?.merchant, posted.money.merchant)
+
+        // Whether the [payment], though of the same amount, can be another than this one.
+        private fun canBeAnother(payment: Earlier): Boolean = isPaidFromAnother(payment) ||
+            toldOf(payment).none { it.isMinutesFrom(posted) || it.canBeAtShopOf(posted) }
 
         // A guess can be any account.
         private fun isPaidFromAnother(payment: Earlier): Boolean {
@@ -238,6 +262,8 @@ object NotificationDecisions {
     }
 
     private fun Earlier.distanceTo(posted: Handed): Duration = Duration.between(time, posted.time).abs()
+
+    private fun Earlier.isMinutesFrom(posted: Handed) = distanceTo(posted) <= AFewMinutes
 
     private fun Earlier.isFrom(posted: Handed) = app == posted.app && keyMark == posted.keyMark
 
@@ -267,6 +293,15 @@ object NotificationDecisions {
         return shop.length > known.length && shop.startsWith(known, ignoreCase = true)
     }
 
+    // Whether both can be from one shop: either names none, one name is in the other, as "OVS" is in "OVS
+    // MILANO", or they have 4 letters or digits in a row in common, as "Joe's Diner" and "JOES NYC 04" do.
+    private fun Earlier.canBeAtShopOf(posted: Handed.Payment): Boolean {
+        val (one, other) = listOf(money?.merchant, posted.money.merchant).map { name ->
+            name?.takeUnless(::isPayApp).orEmpty().lowercase().filter(Char::isLetterOrDigit)
+        }
+        return one in other || other in one || one.windowed(LettersInCommon).any(other::contains)
+    }
+
     // Whether another app's notification can tell of the same payment.
     private fun Earlier.canBe(posted: Handed.Payment): Boolean {
         val its = money ?: return false
@@ -287,12 +322,19 @@ object NotificationDecisions {
 
     // Another wallet shows Curve's own card, and Curve the one it pays with.
     private fun cardsCanDiffer(one: String, other: String) =
-        isWallet(one) && isWallet(other) && setOf(one, other).any { it in PaymentNotificationReader.PayWithOtherCards }
+        isWallet(one) && isWallet(other) && setOf(one, other).any { it in PayWithOtherCards }
 
     private fun Earlier.isInNivy() = outcome == Outcome.Added || outcome == Outcome.NotAdded && why in Booked
 
     // An update says nothing new of it. Of one not added for another reason, it may.
     private fun Earlier.isSettled() = outcome != Outcome.NotAdded || why in Booked || why == Why.LikelyRepeat
+
+    // How far apart a request to approve and its payment can be, or a bank's and a wallet's names for it.
+    private val AFewMinutes = Duration.ofMinutes(10)
+
+    private const val LettersInCommon = 4
+
+    private val PayPalTakesWithin = Duration.ofDays(7)
 
     private val MaybeSpent = setOf(MoneyWay.Spent, null)
 
@@ -302,6 +344,14 @@ object NotificationDecisions {
 
 /** Whether [app] is a wallet, which tells of a payment beside the bank that makes it. */
 internal fun isWallet(app: String): Boolean = app in PaymentNotificationReader.Wallets
+
+/**
+ * Whether [shop] is PayPal's own name or Curve's, alone or as a company's: a bank can give it to all that's paid
+ * with them. "PAYPAL *ZALANDO" does name a shop.
+ */
+internal fun isPayApp(shop: String): Boolean = PayAppName.matches(shop)
+
+private val PayAppName = Regex("""(paypal|curve)( \(?(europe|uk|ltd|inc)\b[^*]*)?""", RegexOption.IGNORE_CASE)
 
 /** Why what isn't a payment wasn't added, or null for what isn't kept. */
 internal fun NotPayment.asWhy(): Why? = when (this) {

@@ -99,7 +99,10 @@ abstract class EditTransactionViewModelFixture {
     protected val saveHaptics = mockk<SaveHaptics>(relaxed = true)
     protected val loanTransactionsUseCase = mockk<LoanTransactionsUseCase>(relaxed = true)
     protected val dueTransactionsUseCase = mockk<DueTransactionsUseCase>(relaxed = true)
-    protected val paymentNotificationActions = mockk<PaymentNotificationActions>(relaxUnitFun = true)
+    protected val paymentNotificationActions = mockk<PaymentNotificationActions> {
+        // It runs the save in its own database transaction.
+        coEvery { addedAs(any(), any(), any()) } coAnswers { thirdArg<suspend () -> Unit>()() }
+    }
     protected val deleteWithUndo = mockk<DeleteWithUndoUseCase>(relaxUnitFun = true)
     protected val tagRepository = mockk<TagRepository>(relaxUnitFun = true) {
         coEvery { findAll() } returns emptyList()

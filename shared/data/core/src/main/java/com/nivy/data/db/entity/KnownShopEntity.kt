@@ -17,7 +17,8 @@ import java.util.UUID
 @Serializable
 @Entity(tableName = "known_shops")
 data class KnownShopEntity(
-    // As a notification calls it, trimmed, with single spaces and in small letters.
+    // As a notification calls it, trimmed, with single spaces and in small letters. What came in from there
+    // has its own, with a "+" before it.
     @PrimaryKey
     @SerialName("name")
     val name: String,

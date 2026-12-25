@@ -52,9 +52,12 @@ class PaymentReader @Inject constructor(
         if (available) phone.tellAppsChanged()
     }
 
-    /** Asks Android to start it again, after it stopped by itself. It does nothing without the access. */
+    /**
+     * Asks Android to start it again, after it stopped by itself. Without the access Android only forgets
+     * that it stopped: it's what starts it once the access is given back.
+     */
     fun listenAgain() {
-        if (allowed()) phone.startAgain()
+        if (available) phone.startAgain()
     }
 
     /** Whether it answers. It takes 3 seconds to say no, then as long again after asking it to start. */

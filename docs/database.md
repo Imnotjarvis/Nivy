@@ -2,7 +2,8 @@
 
 Nivy keeps everything in one Room database, `ivywallet.db`, defined by `NivyRoomDatabase`
 (`shared/data/core/src/main/java/com/nivy/data/db/`). It's at version 146. Versions up to 130 come
-from Ivy Wallet; Nivy's own start at 131.
+from Ivy Wallet; Nivy's own start at 131. It's opened with a write-ahead log on every phone, so that
+it can be read while a transaction is open.
 
 The oldest database the migrations upgrade is version 130, the one Nivy's first release had: Nivy
 is installed as an app of its own, so it never opens a database of Ivy Wallet's. `migrateAll` in
@@ -45,8 +46,9 @@ only the payment is kept.
   chosen, and its page asks for another account.
 - `known_shops` has a row for each name that notifications give a shop, or a person, with the
   transaction of the last payment from there: the next one gets the title and category that transaction
-  has by then. `title` and `categoryId` are what that transaction was added with, for once it's deleted.
-  It's kept as long as the data is, and is in backups.
+  has by then. The last income from there has a row of its own, with a `+` before the name. `title` and
+  `categoryId` are what that transaction was added with, for once it's deleted. It's kept as long as the
+  data is, and is in backups.
 
 ## Data migrations
 

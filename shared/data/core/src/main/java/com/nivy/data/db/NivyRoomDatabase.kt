@@ -163,6 +163,9 @@ abstract class NivyRoomDatabase : RoomDatabase() {
                     DB_NAME
                 )
                 .addMigrations(*migrations())
+                // Room would give a phone with little memory one connection. A transaction that holds it could
+                // wait for good: for the accounts' memo, held by a read that waits for the connection.
+                .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                 .build()
         }
     }

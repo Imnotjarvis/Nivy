@@ -180,6 +180,22 @@ class CapturePaymentNotificationUseCaseTest {
     }
 
     @Test
+    fun `a PayPal purchase that the bank account is debited for two days later is added once`() = runTest {
+        // given
+        val intesa = numbers.account("Intesa")
+        listOf(IntesaApp, PayPal).forEach { payments.chosen(it, intesa) }
+
+        // when
+        payments.capture(PayPal, "Hai pagato 60,00 € EUR a Zalando")
+        payments.now += Duration.ofDays(2)
+        payments.capture(IntesaApp, "Addebito diretto di 60,00 € da parte di PAYPAL EUROPE").shouldBeNull()
+
+        // then
+        added().single().title?.value shouldBe "Zalando"
+        payments.list.load().notAdded.single().why shouldBe Why.LikelyRepeat
+    }
+
+    @Test
     fun `an app with one notification for all its payments has each added, or listed`() = runTest {
         // given
         payments.chosen(IntesaApp, numbers.account("Intesa"))
@@ -374,10 +390,10 @@ class CapturePaymentNotificationUseCaseTest {
         // given
         val intesa = numbers.account("Intesa")
         payments.chosen(IntesaApp, intesa)
-        val byHand = numbers.expense(intesa, 1.2, on = Noon.minusSeconds(300))
+        val byHand = numbers.expense(intesa, 1.2, on = Noon.minusSeconds(900))
 
-        // when
-        payments.capture(IntesaApp, "Hai pagato 1,20 € presso BAR ROMA alle 11:54", at = Noon.minusSeconds(290))
+        // when: over ten minutes apart
+        payments.capture(IntesaApp, "Hai pagato 1,20 € presso BAR ROMA alle 11:44", at = Noon.minusSeconds(890))
         payments.capture(IntesaApp, "Hai pagato 1,20 € presso BAR ROMA alle 11:58")
 
         // then

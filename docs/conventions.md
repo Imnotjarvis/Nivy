@@ -95,7 +95,8 @@ One that looks smaller than those around it gives way to another drawing, as
   a tap: so is what can be another payment or the same. One transaction and what's kept of its
   notification change together, one payment at a time (`OneAtATime`). A payment gets the title and
   category that the last one from its shop has by then, however the person changed them
-  (`KnownShops`).
+  (`KnownShops`). What comes in from there is kept apart from what's paid, and PayPal's own name is
+  no shop's.
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.
 - **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many
@@ -724,8 +725,9 @@ One that looks smaller than those around it gives way to another drawing, as
   end, except where nothing was paid.
 - **The notification of a payment added:** silent, one a payment, with Undo: "12.50 EUR at
   Esselunga" over "Added to Intesa Sanpaolo", or "Payment at Esselunga" while amounts are hidden or
-  Nivy has its lock on. It shows on the unlocked phone alone, never on the lock screen, on a watch or
-  in a car (`PaymentsOnPhone`), and goes with its payment, once the app is left if it's undone there.
+  Nivy has its lock on. Once either is turned on, those there with an amount go. It shows on the
+  unlocked phone alone, never on the lock screen, on a watch or in a car (`PaymentsOnPhone`), and goes
+  with its payment, once the app is left if it's undone there.
 - **The page you're on:** on an account's or a category's page, a row leaves out that account's or
   category's chip, which every row there would repeat; a transfer keeps its two accounts, which say
   which way the money went, one over the other where both names don't fit on a line. A compact row
@@ -935,8 +937,9 @@ uses becomes `internal`.
 - A failure of something the user did (a save, an import, a download) is shown, not only
   logged. A view model writes what the person asked for through `UserWrites.save(message) { }`
   where a button adds, saves or pays, as the phone clicks for it, and through
-  `UserWrites.run(message) { }` for the rest: when the database refuses, they show the message, and
-  the screen stays as it was. `UserWrites.refuse(message)` says why a save isn't tried.
+  `UserWrites.run(message) { }` for the rest: when the database, or the settings' file, refuses, they
+  show the message, and the screen stays as it was. `UserWrites.refuse(message)` says why a save
+  isn't tried.
 - Nothing of a payment read from a notification is ever logged, nor the message of a failure on its
   way in, which can hold it: `orLogged` logs only its kind and where it was.
 

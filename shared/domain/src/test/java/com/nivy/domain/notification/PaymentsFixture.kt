@@ -146,6 +146,7 @@ internal class PaymentsFixture {
         paysFromUseCase = paysFrom,
         transactions = notificationTransactions,
         transactionRepository = numbers.transactions,
+        accountRepository = numbers.accounts,
         currencyRepository = CurrencyRepository(preferences, TestDispatchersProvider),
         knownShops = knownShops,
         appPreferences = preferences,

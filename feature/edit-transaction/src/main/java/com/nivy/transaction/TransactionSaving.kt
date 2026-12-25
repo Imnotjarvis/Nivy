@@ -88,7 +88,7 @@ class TransactionSaving @Inject constructor(
     /**
      * Runs [save] in the background; it returns false when it can't save. Then, or when it fails,
      * the screen says so and stays open with what was entered, instead of closing as if saved.
-     * Any failure ends that way, where UserWrites catches the database's alone: nothing typed
+     * Any failure ends that way, where UserWrites catches only a refused write: nothing typed
      * into the editor is to be lost with it.
      */
     @Suppress("TooGenericExceptionCaught")
@@ -111,7 +111,7 @@ class TransactionSaving @Inject constructor(
     /**
      * Saves [draft] on its card's charge date, after its loan, which [loanUpdating] is told about,
      * then runs [linkTags], in one database transaction; false when it isn't a valid transaction. A new
-     * one that's the payment of the notification [paymentNotificationId] is then kept as such.
+     * one that's the payment of the notification [paymentNotificationId] is kept as such in it too.
      */
     internal suspend fun save(
         draft: TransactionDraft,
@@ -120,7 +120,7 @@ class TransactionSaving @Inject constructor(
         loanUpdating: (Boolean) -> Unit,
     ): Boolean {
         val transaction = draft.toDomain(transactionMapper) ?: return false
-        databaseTransaction.run {
+        val save: suspend () -> Unit = {
             if (transaction.metadata.loanId != null) {
                 loanUpdating(true)
                 try {
@@ -132,8 +132,11 @@ class TransactionSaving @Inject constructor(
             transactionRepo.save(creditCardChargeUseCase.dated(transaction))
             linkTags()
         }
-        // Failed, the save has too: made again, it's the same transaction.
-        paymentNotificationId?.let { paymentNotificationActions.addedAs(it, TransactionId(draft.id)) }
+        if (paymentNotificationId == null) {
+            databaseTransaction.run(save)
+        } else {
+            paymentNotificationActions.addedAs(paymentNotificationId, TransactionId(draft.id), save)
+        }
         return true
     }
 

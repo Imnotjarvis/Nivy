@@ -13,8 +13,10 @@ import com.nivy.paymentreader.MoneyWay
 import com.nivy.paymentreader.NotPayment
 import com.nivy.paymentreader.PaymentNotificationReader
 import com.nivy.paymentreader.Reading
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.Test
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
@@ -128,6 +130,57 @@ class NotificationDecisionsTest {
     }
 
     @Test
+    fun `the same amount from the same app within ten minutes, in other words, is a likely repeat`() {
+        // As a request to approve it is before the payment, a refusal before the second try, or an offer to split it.
+        val first = earlier(intesa, time = now.minusSeconds(600))
+        listOf("CONAD", "Conad Superstore", null).forEach { shop ->
+            decide(posted(intesa, payment.copy(merchant = shop)), first) shouldBe
+                notAdded(Why.LikelyRepeat, about = first)
+        }
+        // Whoever told of the payment first, or if it was planned.
+        val walletFirst = earlier(wallet)
+        val copy = earlier(intesa, outcome = Outcome.SamePayment, about = walletFirst.id)
+        val planned = earlier(intesa, outcome = Outcome.NotAdded, why = Why.Planned)
+        decide(posted(intesa), walletFirst, copy) shouldBe notAdded(Why.LikelyRepeat, about = copy)
+        decide(posted(intesa), planned) shouldBe notAdded(Why.LikelyRepeat, about = planned)
+    }
+
+    @Test
+    fun `it's another payment later than that, from another shop or card, or when the first isn't in Nivy`() {
+        val first = earlier(intesa, time = now.minusSeconds(60))
+        val others = listOf(
+            first.copy(time = now.minusSeconds(610)),
+            first.copy(outcome = Outcome.Undone),
+            first.copy(outcome = Outcome.NotAdded, why = Why.Unread),
+            earlier(revolut),
+        )
+        others.forEach { decide(posted(intesa), it) shouldBe Decision.Keep(Outcome.Added) }
+        listOf(payment.copy(merchant = "ATM MILANO"), payment.copy(card = "2222")).forEach { other ->
+            decide(posted(intesa, other), first) shouldBe Decision.Keep(Outcome.Added)
+        }
+    }
+
+    @Test
+    fun `two names can be one shop's when they share 4 letters in a row, or one is in the other`() {
+        fun canBeOne(names: Pair<String, String>) = decide(
+            posted(intesa, payment.copy(merchant = names.second)),
+            earlier(intesa, payment.copy(merchant = names.first)),
+        ) != Decision.Keep(Outcome.Added)
+
+        listOf(
+            "Joe's Diner" to "JOES NYC 04",
+            "Best Buy" to "BESTBUY 077",
+            "Q8" to "q8",
+            "H & M" to "H&M",
+            "OVS" to "OVS MILANO",
+            "ENI 04512 MILANO" to "ENI",
+            "PAYPAL" to "Spotify",
+        ).filterNot(::canBeOne).shouldBeEmpty()
+        listOf("ESSELUNGA" to "Q8 EASY", "IP" to "Q8", "BAR ROMA" to "ATM MILANO", "PAYPAL *IKEA" to "Spotify")
+            .filter(::canBeOne).shouldBeEmpty()
+    }
+
+    @Test
     fun `the same words over an hour apart are two payments`() {
         val first = earlier(intesa, textMark = 7, time = now.minusSeconds(3700))
         decide(posted(intesa, textMark = 7), first) shouldBe Decision.Keep(Outcome.Added)
@@ -170,10 +223,11 @@ class NotificationDecisionsTest {
             val copy = earlier(second.first, second.second, outcome = Outcome.SamePayment, about = listed.id)
             decide(posted(second.first, second.second), listed) shouldBe same(listed)
             decide(posted(third.first, third.second), listed, copy) shouldBe same(listed)
-            // Each has told of it: the next is another payment.
+            // Each has told of it: the next, over ten minutes later, is another payment.
             val last = earlier(third.first, third.second, outcome = Outcome.SamePayment, about = listed.id)
             told.forEach { (app, money) ->
-                decide(posted(app, money), listed, copy, last) shouldBe Decision.Keep(Outcome.Added)
+                decide(posted(app, money, time = now.plusSeconds(600)), listed, copy, last) shouldBe
+                    Decision.Keep(Outcome.Added)
             }
         }
     }
@@ -218,6 +272,48 @@ class NotificationDecisionsTest {
     }
 
     @Test
+    fun `another app's payment at another shop, over ten minutes away, is listed`() {
+        val bank = earlier(
+            intesa,
+            payment.copy(merchant = "ESSELUNGA", card = null),
+            time = now.minusSeconds(1200),
+        )
+        val fuel = payment.copy(merchant = "Q8 EASY")
+        decide(posted(wallet, fuel), bank) shouldBe notAdded(Why.LikelyRepeat, about = bank)
+        // The bank's own notification of it comes then.
+        val listed = earlier(wallet, fuel, outcome = Outcome.NotAdded, why = Why.LikelyRepeat)
+        decide(posted(intesa, fuel), bank, listed) shouldBe
+            Decision.Keep(Outcome.Added, replaces = setOf(listed.id))
+        // Two apps can name one shop differently, but then they tell of it at about the same time.
+        val justNow = bank.copy(time = now.minusSeconds(600))
+        decide(posted(wallet, fuel), justNow) shouldBe same(justNow)
+        listOf("Esselunga Milano", null).forEach { shop ->
+            decide(posted(wallet, payment.copy(merchant = shop)), bank) shouldBe same(bank)
+        }
+        // Taken back, it can still be the same.
+        val undone = bank.copy(outcome = Outcome.Undone)
+        decide(posted(wallet, fuel), undone) shouldBe notAdded(Why.LikelyRepeat, about = undone)
+    }
+
+    @Test
+    fun `what PayPal takes from a bank account days later is listed, until the bank has told of it`() {
+        val twoDaysAgo = now.minus(Duration.ofDays(2))
+        val shoes = earlier(payPal, payment.copy(merchant = "Zalando", card = null), time = twoDaysAgo)
+        val debit = payment.copy(merchant = "PAYPAL EUROPE", card = null)
+        listOf(debit, debit.copy(merchant = "PAYPAL *ZALANDO")).forEach { taken ->
+            decide(posted(intesa, taken), shoes) shouldBe notAdded(Why.LikelyRepeat, about = shoes)
+        }
+        decide(posted(intesa, debit.copy(merchant = "PAYPAL *IKEA")), shoes) shouldBe Decision.Keep(Outcome.Added)
+
+        val copy = earlier(intesa, time = twoDaysAgo, outcome = Outcome.SamePayment, about = shoes.id)
+        decide(posted(intesa, debit), shoes, copy) shouldBe Decision.Keep(Outcome.Added)
+        decide(posted(intesa, debit), shoes.copy(time = now.minus(Duration.ofDays(8)))) shouldBe
+            Decision.Keep(Outcome.Added)
+        decide(posted(intesa, debit.copy(merchant = "Zalando")), shoes) shouldBe Decision.Keep(Outcome.Added)
+        decide(posted(intesa, debit), shoes.copy(app = wallet)) shouldBe Decision.Keep(Outcome.Added)
+    }
+
+    @Test
     fun `a payment abroad is the same in either of its currencies`() {
         val both = payment.copy(cents = 5000, currency = "$", counterpart = Counted(4710, "EUR"))
         val inDollars = payment.copy(cents = 5000, currency = "$")
@@ -247,9 +343,10 @@ class NotificationDecisionsTest {
         val older = earlier(intesa, time = now.minusSeconds(3000))
         val newer = earlier(revolut, time = now.minusSeconds(600))
         decide(posted(wallet), older, newer) shouldBe same(newer)
-        val matched = earlier(wallet, outcome = Outcome.SamePayment, about = newer.id)
+        val matched =
+            earlier(wallet, time = now.minusSeconds(610), outcome = Outcome.SamePayment, about = newer.id)
         decide(posted(wallet), older, newer, matched) shouldBe same(older)
-        val both = earlier(wallet, outcome = Outcome.SamePayment, about = older.id)
+        val both = earlier(wallet, time = now.minusSeconds(610), outcome = Outcome.SamePayment, about = older.id)
         decide(posted(wallet), older, newer, matched, both) shouldBe Decision.Keep(Outcome.Added)
     }
 

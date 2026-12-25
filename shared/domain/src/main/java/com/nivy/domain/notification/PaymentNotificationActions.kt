@@ -7,12 +7,15 @@ import com.nivy.data.DataWriteEvent
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.entity.PaymentNotificationEntity
 import com.nivy.data.db.entity.PaymentSourceEntity
+import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.TransactionId
 import com.nivy.data.model.getFromValue
+import com.nivy.data.model.pickable
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.PaymentNotificationRepository
 import com.nivy.data.repository.TransactionRepository
@@ -20,6 +23,7 @@ import com.nivy.domain.UndoOffers
 import com.nivy.domain.Undoable
 import com.nivy.paymentreader.MoneyWay
 import com.nivy.paymentreader.inCents
+import com.nivy.wallet.domain.pure.account.startingAccount
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
@@ -30,10 +34,11 @@ sealed interface AddResult {
     data object Added : AddResult
 
     /**
-     * It lacks something only the person knows: the transaction editor starts with what there is, and says
-     * once it's saved ([PaymentNotificationActions.addedAs]) for the notification [id], posted at [time].
+     * It lacks something only the person knows: the transaction editor starts with what there is, and
+     * saves it ([PaymentNotificationActions.addedAs]) for the notification [id], posted at [time].
      *
-     * @property account null when the app has none to pay from any more.
+     * @property account the one the editor starts on when the app has none to pay from any more; null
+     * without any.
      * @property amount in the account's currency; null when the notification had none, or in another one.
      */
     data class FillIn(
@@ -61,6 +66,7 @@ class PaymentNotificationActions @Inject constructor(
     private val paysFromUseCase: PaysFromUseCase,
     private val transactions: NotificationTransactions,
     private val transactionRepository: TransactionRepository,
+    private val accountRepository: AccountRepository,
     private val currencyRepository: CurrencyRepository,
     private val knownShops: KnownShops,
     private val appPreferences: AppPreferences,
@@ -109,12 +115,13 @@ class PaymentNotificationActions @Inject constructor(
 
     private suspend fun add(row: PaymentNotificationEntity): AddResult {
         val from = paysFromUseCase.find(repository.findSources(), row.packageName, row.card)
-        // Without an account, as the editor starts on one of the person's own.
-        val asset = from?.account?.asset ?: currencyRepository.getBaseCurrency()
+        val account = from?.account ?: editorStartsOn()
+        val asset = account?.asset ?: currencyRepository.getBaseCurrency()
         val money = row.money()
         val value = money?.let { transactions.valueIn(asset, it) }
         val way = money?.way
-        val shop = row.merchant?.let { knownShops.titleOf(it, row.wrongMatch()) }
+        val income = way == MoneyWay.Received
+        val shop = row.merchant?.let { knownShops.titleOf(it, row.wrongMatch(), income) }
         if (from == null || value == null || way !in AddedAtOnce) {
             return AddResult.FillIn(
                 id = row.id,
@@ -124,25 +131,33 @@ class PaymentNotificationActions @Inject constructor(
                     MoneyWay.Cash -> TransactionType.TRANSFER
                     MoneyWay.Spent, MoneyWay.Sent, null -> TransactionType.EXPENSE
                 },
-                account = from?.account?.id,
-                creditCard = from?.creditCard?.id.takeUnless { way == MoneyWay.Received },
+                account = account?.id,
+                creditCard = from?.creditCard?.id.takeUnless { income },
                 amount = value?.amount?.value,
                 title = shop?.title,
                 category = shop?.category,
             )
         }
-        val income = way == MoneyWay.Received
         val transaction = transactions.add(value, shop, row.postTime, from, income)
         saveAdded(row.copy(guessedAccount = from.account.id.value.takeIf { from.guessed }), transaction.id)
         return AddResult.Added
     }
 
+    // As a new transaction does without an account given: the amount has to be in its currency.
+    private suspend fun editorStartsOn(): Account? {
+        val accounts = accountRepository.findAll()
+        return accounts.pickable().ifEmpty { accounts }
+            .startingAccount(appPreferences.lastSelectedAccountId()?.let(UUID::fromString))
+    }
+
     /**
-     * The editor that [AddResult.FillIn] opened for the notification [id] saved it as [transactionId]. The
-     * other app's notification may have added the payment by itself meanwhile: the person's stays, alone.
+     * Runs [save], with which the editor that [AddResult.FillIn] opened for the notification [id] saves it as
+     * [transactionId]. The other app's notification may have added the payment by itself meanwhile: the
+     * person's stays, alone.
      */
-    suspend fun addedAs(id: UUID, transactionId: TransactionId) {
+    suspend fun addedAs(id: UUID, transactionId: TransactionId, save: suspend () -> Unit) {
         val deleted = alone {
+            save()
             val kept = keptNotifications.findById(id)?.takeIf { it.outcome != Outcome.Added } ?: return@alone null
             val listed = if (kept.outcome == Outcome.SamePayment) listedFor(kept) else kept
             val automatic = listed?.transaction?.takeIf { it.id != transactionId }
