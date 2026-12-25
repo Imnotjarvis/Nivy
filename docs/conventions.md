@@ -351,6 +351,9 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Current tab:** a bar's current tab shows by its color alone, with no mark or pill around it. A
   press on a tab shows a circle around its icon. Both hold in either style of the bottom bar, which
   stays in its place as the page scrolls.
+- **A press on a track:** in a track (`SegmentedTrack`), a press shows where the option's fill would be,
+  8 dp inside the track, about as far from its edge as the bar's circle is from the pill's. All of
+  the option still takes the tap.
 - **Choices in sight:** in a dialog, chips to choose from wrap onto as many lines as they need
   (`ListItemFlowRow`) rather than scroll, so the chosen ones are always in sight. A list of choices
   is made of `ChoiceRow`s; the account sheet's rows, which hold an icon and a balance too, share
