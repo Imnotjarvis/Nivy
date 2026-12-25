@@ -9,7 +9,7 @@ import java.awt.image.BufferedImage
  * its round button 48 dp across, its top 20 dp below the screen's (the status bar's, which isn't
  * drawn here), 24 dp from the right edge, or from the left one when it's at the row's start
  * ([buttonSide]), as Home's menu button and the arrow of a page opened from another are; and, unless
- * [hasTitle] is false, the title 24 dp from the left edge, or 8 dp after the button at the row's
+ * [hasTitle] is false, the title 24 dp from the left edge, or 16 dp after the button at the row's
  * start, its first letter centered on the button.
  *
  * Measured in dp from the screen's top and edges, left to right. The button is the first pixel down
@@ -100,7 +100,7 @@ private fun dp(px: Number) = px.toDouble() / PxPerDp
 private const val HeaderTop = 20.0
 private const val ButtonSize = 48.0
 private const val PageMargin = 24.0
-private const val ButtonGap = 8.0
+private const val ButtonGap = 16.0
 
 // The middle of a 48 dp button 24 dp from its edge, and how far down to look for it.
 private const val ButtonColumn = 48.0

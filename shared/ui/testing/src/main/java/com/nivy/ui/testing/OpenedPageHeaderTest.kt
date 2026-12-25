@@ -31,7 +31,7 @@ abstract class OpenedPageHeaderTest {
     /**
      * Asserts that [page] has the arrow that leaves it 24 dp from its start and 20 dp below the status
      * bar, which isn't drawn here, 48 dp across; and, unless the page has its name elsewhere
-     * ([hasTitle]), as an account's has on its color, its title 8 dp after the arrow and centered on it.
+     * ([hasTitle]), as an account's has on its color, its title 16 dp after the arrow and centered on it.
      */
     protected fun assertHeader(hasTitle: Boolean = true, page: @Composable () -> Unit) {
         paparazzi.snapshot {
@@ -51,9 +51,9 @@ abstract class OpenedPageHeaderTest {
     private fun SemanticsNode.place() = Rect(positionInRoot / PxPerDp.toFloat(), size.toSize() / PxPerDp.toFloat())
 
     private companion object {
-        // In dp: the arrow, and the title's start 8 after it.
+        // In dp: the arrow, and the title's start 16 after it.
         val Arrow = Rect(left = 24f, top = 20f, right = 72f, bottom = 68f)
-        const val TitleStart = 80f
+        const val TitleStart = 88f
 
         // An odd number of pixels can't be centered on an even one.
         const val HalfPixel = 0.15f
