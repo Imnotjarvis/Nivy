@@ -27,9 +27,30 @@ jobs:
           path: apks
           run-id: 51712867652
           github-token: ${{ github.token }}
-      - uses: $/.github/actions/emulator
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - id: image
+        env:
+          API: ${{ matrix.api }}
+        run: |
+          m="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$m" --list 2>/dev/null | grep -oE "system-images;android-$API[^ ]*x86_64" | sort -u > images.txt
+          scripts/tell.sh Images images.txt
+          for t in google_apis google_apis_ps16k; do
+            grep -q "android-$API;$t;x86_64" images.txt && { echo "tag=$t" >> "$GITHUB_OUTPUT"; exit 0; }
+          done
+          exit 1
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api: ${{ matrix.api }}
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: ${{ steps.image.outputs.tag }}
+          profile: pixel_6
+          disk-size: 4096M
+          emulator-options: -no-snapshot -no-window -gpu lavapipe -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
           script: |
-            timeout -k 10s 6m scripts/smokeTestApks.sh apks/app-debug.apk > smoke.txt 2>&1; echo $? > smoke-code; scripts/tell.sh Smoke smoke.txt
-            [ "$(cat smoke-code)" = 0 ] && timeout -k 10s 12m scripts/tryRealPayments.sh > real.txt 2>&1; scripts/tell.sh Real real.txt
+            timeout -k 10s 8m scripts/smokeTestApks.sh apks/app-debug.apk > smoke.txt 2>&1; echo $? > smoke-code; scripts/tell.sh Smoke smoke.txt
+            timeout -k 10s 12m scripts/tryHidden.sh > real.txt 2>&1; scripts/tell.sh Hidden real.txt
