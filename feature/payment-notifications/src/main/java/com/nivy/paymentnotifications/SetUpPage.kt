@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.nivy.data.model.Account
 import com.nivy.data.model.CreditCard
+import com.nivy.domain.notification.PaymentSource
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.PaymentAppsScreen
 import com.nivy.navigation.PaymentsCaughtScreen
@@ -43,8 +44,8 @@ internal fun BoxWithConstraintsScope.SetUp(
     onEvent: (PaymentNotificationsEvent) -> Unit,
 ) {
     val nav = navigation()
-    // The source whose account is being chosen.
-    var choosing by remember { mutableStateOf<SourceId?>(null) }
+    // The key of the source whose account is being chosen.
+    var choosing by remember { mutableStateOf<String?>(null) }
 
     PanelPage(title = stringResource(R.string.payments_title), listState = listState) {
         item { PanelGap() }
@@ -62,7 +63,7 @@ internal fun BoxWithConstraintsScope.SetUp(
         sources(page, nav) { choosing = it }
     }
 
-    AccountOf(page, choosing, onEvent) { choosing = null }
+    AccountOf(page, page.sources.find { it.key == choosing }, onEvent) { choosing = null }
 }
 
 @Composable
@@ -182,10 +183,10 @@ private fun LastDaysRow(page: PaymentsPage.SetUp, onClick: () -> Unit) {
 }
 
 /** What each app, or each card seen in a wallet, pays from, and the way to other apps. */
-private fun LazyListScope.sources(page: PaymentsPage.SetUp, nav: Navigation, onChoose: (SourceId) -> Unit) {
-    // The last, without a source, changes the apps. A key is kept in a Bundle, so a source's is its text.
-    panel(page.sources + null, key = { it?.source?.toString() ?: ChangeApps }) { row, piece ->
-        if (row == null) {
+private fun LazyListScope.sources(page: PaymentsPage.SetUp, nav: Navigation, onChoose: (String) -> Unit) {
+    // The last, without a source, changes the apps.
+    panel(page.sources + null, key = { it?.key ?: ChangeApps }) { source, piece ->
+        if (source == null) {
             PanelRow(
                 name = stringResource(R.string.payments_change_apps),
                 piece = piece,
@@ -193,15 +194,18 @@ private fun LazyListScope.sources(page: PaymentsPage.SetUp, nav: Navigation, onC
             )
         } else {
             PanelRow(
-                name = row.app,
-                note = row.card?.let { stringResource(R.string.payments_card, it) },
-                value = row.paysFrom ?: stringResource(R.string.choose),
+                name = source.name,
+                note = source.card?.let { stringResource(R.string.payments_card, it) },
+                value = source.paidFrom?.name ?: stringResource(R.string.choose),
                 piece = piece,
-                onClick = { onChoose(row.source) },
+                onClick = { onChoose(source.key) },
             )
         }
     }
 }
+
+/** What tells it from the others of the page: a card's last digits, or the app. */
+private val PaymentSource.key: String get() = card ?: packageName
 
 /**
  * The sheet the account [source] pays from is chosen on, and over it the dialog that makes a new one. The
@@ -210,24 +214,23 @@ private fun LazyListScope.sources(page: PaymentsPage.SetUp, nav: Navigation, onC
 @Composable
 private fun BoxWithConstraintsScope.AccountOf(
     page: PaymentsPage.SetUp,
-    source: SourceId?,
+    source: PaymentSource?,
     onEvent: (PaymentNotificationsEvent) -> Unit,
     dismiss: () -> Unit,
 ) {
-    val row = page.sources.find { it.source == source }
     fun choose(account: Account, card: CreditCard?) {
-        if (row != null) onEvent(PaymentNotificationsEvent.ChooseAccount(row.source, account, card))
+        if (source != null) onEvent(PaymentNotificationsEvent.ChooseAccount(source, account, card))
     }
     var newAccount by remember { mutableStateOf<AccountModalData?>(null) }
 
     AccountSheet(
-        visible = row != null,
-        title = row?.card?.let { stringResource(R.string.payments_card, it) } ?: row?.app.orEmpty(),
+        visible = source != null,
+        title = source?.card?.let { stringResource(R.string.payments_card, it) } ?: source?.name.orEmpty(),
         accounts = page.accounts,
-        account = row?.account,
-        creditCard = row?.creditCard,
+        account = source?.paidFrom?.account,
+        creditCard = source?.paidFrom?.creditCard,
         onChoose = ::choose,
-        onKeep = { row?.account?.let { choose(it, row.creditCard) } },
+        onKeep = { source?.paidFrom?.let { choose(it.account, it.creditCard) } },
         onAddAccount = {
             newAccount = AccountModalData(account = null, baseCurrency = page.baseCurrency, balance = 0.0)
         },

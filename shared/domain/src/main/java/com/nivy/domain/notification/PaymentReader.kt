@@ -37,7 +37,8 @@ class PaymentReader @Inject constructor(
         MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val hearing = Mutex()
 
-    // The apps the reader was told of last, and null until it asks.
+    // The apps the reader was told of last, and null until it asks. Compared before it's told again: a write that
+    // fails says all data changed too, and a payment that can't be saved would be handed over for ever.
     @Volatile
     private var told: Map<String, String?>? = null
 

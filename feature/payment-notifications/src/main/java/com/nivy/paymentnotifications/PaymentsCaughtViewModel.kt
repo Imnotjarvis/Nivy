@@ -18,14 +18,11 @@ import com.nivy.domain.Undoable
 import com.nivy.domain.UserWrites
 import com.nivy.domain.notification.AddResult
 import com.nivy.domain.notification.AddedFromNotification
-import com.nivy.domain.notification.NotAddedFromNotification
 import com.nivy.domain.notification.PaymentNotificationActions
 import com.nivy.domain.notification.PaymentNotificationListUseCase
-import com.nivy.domain.notification.Why
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.PaymentsCaughtScreen
-import com.nivy.paymentreader.MoneyWay
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -77,7 +74,7 @@ class PaymentsCaughtViewModel @Inject constructor(
         reading = viewModelScope.launch {
             val payments = paymentNotificationListUseCase.load()
             page = CaughtPage(
-                notAdded = payments.notAdded.map { it.toPayment() }.toImmutableList(),
+                notAdded = payments.notAdded.toImmutableList(),
                 added = payments.added.map { it.toPayment() }.toImmutableList(),
             )
         }
@@ -130,39 +127,6 @@ class PaymentsCaughtViewModel @Inject constructor(
             )
         )
     }
-}
-
-private fun NotAddedFromNotification.toPayment() = NotAddedPayment(
-    id = id,
-    why = why.toShown(),
-    app = app,
-    time = time,
-    amount = amount,
-    currency = currency,
-    shop = shop,
-    party = when (way) {
-        MoneyWay.Received -> Party.Sender
-        MoneyWay.Sent -> Party.Receiver
-        MoneyWay.Spent, MoneyWay.Cash, null -> Party.Shop
-    },
-)
-
-private fun Why?.toShown(): WhyNotAdded = when (this) {
-    // It was, and the person took it back.
-    null -> WhyNotAdded.TakenBack
-    Why.Hold -> WhyNotAdded.Hold
-    Why.Declined -> WhyNotAdded.Declined
-    Why.NoAmount -> WhyNotAdded.NoAmount
-    Why.Hidden -> WhyNotAdded.Hidden
-    Why.MoneyIn -> WhyNotAdded.MoneyIn
-    Why.SentToPerson -> WhyNotAdded.SentToPerson
-    Why.Cash -> WhyNotAdded.Cash
-    Why.OtherCurrency -> WhyNotAdded.OtherCurrency
-    Why.Unread -> WhyNotAdded.Unread
-    Why.LikelyRepeat -> WhyNotAdded.LikelyRepeat
-    Why.AddedByHand -> WhyNotAdded.AddedByHand
-    Why.Planned -> WhyNotAdded.Planned
-    Why.NoAccount -> WhyNotAdded.NoAccount
 }
 
 private fun AddedFromNotification.toPayment(): AddedPayment {

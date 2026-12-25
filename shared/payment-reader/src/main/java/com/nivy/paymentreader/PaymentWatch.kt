@@ -49,7 +49,7 @@ internal interface MainProcess {
 
     fun heard(time: Instant)
 
-    fun hand(handed: Handed, test: Boolean): Boolean
+    fun hand(handed: Handed): Boolean
 }
 
 /**
@@ -99,7 +99,7 @@ internal class PaymentWatch(
         val test = notification.app == ownApp && notification.tag == Handover.TestTag
         if (!chosen && !test || !notification.single) return
         if (chosen) main.heard(notification.time)
-        read(notification)?.let { hand(it, test) }
+        read(notification)?.let { hand(it) }
     }
 
     private fun readShade() {
@@ -131,10 +131,8 @@ internal class PaymentWatch(
         ?: with(notification) { longText?.ifBlank { null } ?: text?.ifBlank { null } ?: lines }
 
     // One that's never answered is dropped: it's still in the shade when Android connects again.
-    private fun hand(handed: Handed, test: Boolean, tries: Int = 0) {
-        if (!main.hand(handed, test) && tries < Waits.size) {
-            later(Waits[tries]) { hand(handed, test, tries + 1) }
-        }
+    private fun hand(handed: Handed, tries: Int = 0) {
+        if (!main.hand(handed) && tries < Waits.size) later(Waits[tries]) { hand(handed, tries + 1) }
     }
 
     private companion object {

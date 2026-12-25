@@ -50,6 +50,7 @@ class NotPaymentTest {
         bank("Bank", "Pagamento di 23,99 € presso ZALANDO: serve la tua conferma") to Reading.Ignored(Code),
         bank("Bank", "Verify your payment of €23.99 at Zalando") to Reading.Ignored(Code),
         bank("Bank", "Richiesta di conferma: pagamento di 23,99 € presso ZALANDO") to Reading.Ignored(Code),
+        bank("Bank", "Pagamento 3D Secure di 23,99 € presso ZALANDO. Apri l'app") to Reading.Ignored(Code),
         // "If you didn't make this payment" doesn't say that it was made.
         bank("Bank", "Pagamento di 23,99 € a ZARA: conferma nell'app. Se non hai effettuato tu il pagamento, chiama")
             to Reading.Ignored(Code),
@@ -141,8 +142,10 @@ class NotPaymentTest {
         bank("Bank", "Your payment of €12.50 at Lidl has not gone through") to Reading.Ignored(Declined),
         bank("Bank", "Your payment of €12.50 to Spotify cannot be completed") to Reading.Ignored(Declined),
         bank("Bank", "We couldn't take your payment of €9.99 for Netflix") to Reading.Ignored(Declined),
+        bank("Bank", "Your payment of €9.99 to Netflix could not be collected") to Reading.Ignored(Declined),
         bank("Bank", "There was a problem with your payment of €9.99 to Netflix") to Reading.Ignored(Declined),
         bank("Bank", "Credito insufficiente per il pagamento di 12,50 € presso CONAD") to Reading.Ignored(LowBalance),
+        bank("Bank", "Saldo basso: ricarica per il pagamento di 9,99 € a Netflix") to Reading.Ignored(LowBalance),
         bank("Bank", "You don’t have enough money for the €12.50 payment to Lidl") to Reading.Ignored(LowBalance),
         bank("Bank", "We stopped a €12.50 payment to Lidl") to Reading.Ignored(Declined),
         bank("Bank", "Errore nel pagamento di 9,99 € a Netflix. Riprova") to Reading.Ignored(Declined),
@@ -283,6 +286,24 @@ class NotPaymentTest {
         bank("Bank", "Hai speso 230,50 €. Ecco il riepilogo mensile") to Reading.Ignored(Summary),
         bank("Bank", "Riepilogo settimanale", "Hai speso 230 €") to Reading.Ignored(Summary),
         bank("Bank", "Pagamento di 12,50 € presso CONAD in attesa di conferma") to Reading.Ignored(NotYet),
+    )
+
+    @Test
+    fun `what a bank adds after a payment about something else leaves it one`() = expect(
+        bank("PayPal", "Hai pagato 12,50 € a Spotify. Verrà addebitato sul tuo conto bancario")
+            to money(Spent, 1250, "Spotify"),
+        revolut("Spotify", "Hai pagato 12,50 €\nVerrà addebitato sul tuo conto bancario")
+            to money(Spent, 1250, "Spotify"),
+        bank("Bank", "Hai pagato 12,50 € presso CONAD. Ricorda di lasciare una recensione")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Pagamento di 9,99 € a Netflix · Prossimo pagamento: 15/01") to money(Spent, 999, "Netflix"),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. Operazione autorizzata con 3D Secure")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. Saldo basso: ricarica") to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. Accesso all'app per i dettagli")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Pagamento di 50,00 USD presso AMAZON. Si applicano commissioni")
+            to money(Spent, 5000, "AMAZON", currency = "USD"),
     )
 
     @Test

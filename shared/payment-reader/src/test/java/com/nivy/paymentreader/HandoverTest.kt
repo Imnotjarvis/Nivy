@@ -31,9 +31,7 @@ class HandoverTest {
         )
         assertSoftly {
             listOf(payment, leastSaid, notAdded).forEach { handed ->
-                written(handed).handed() shouldBe handed
-                written(handed).isTest() shouldBe false
-                written(handed, test = true).isTest() shouldBe true
+                bundle().apply { putHanded(handed) }.handed() shouldBe handed
             }
         }
     }
@@ -74,10 +72,10 @@ class HandoverTest {
     fun `the reader writes only the parts of a payment, never a text`() {
         val values = mutableMapOf<String, Any?>()
 
-        bundle(values).putHanded(payment, test = false)
+        bundle(values).putHanded(payment)
 
         values.keys.toList().shouldContainExactly(
-            "app", "time", "keyMark", "test", "textMark",
+            "app", "time", "keyMark", "textMark",
             "cents", "currency", "way", "shop", "card", "otherCents", "otherCurrency",
         )
     }
@@ -86,25 +84,21 @@ class HandoverTest {
     private fun refused(handed: Handed, vararg changes: Pair<String, Any?>) = assertSoftly {
         changes.forEach { (key, value) ->
             val values = mutableMapOf<String, Any?>()
-            val extras = bundle(values).apply { putHanded(handed, test = false) }
+            val extras = bundle(values).apply { putHanded(handed) }
             if (value == null) values.remove(key) else values[key] = value
             withClue("$key: $value") { extras.handed() shouldBe null }
         }
     }
-
-    private fun written(handed: Handed, test: Boolean = false) = bundle().apply { putHanded(handed, test) }
 
     // Android's own Bundle can't run here. As there, a value of another type reads as its default.
     private fun bundle(values: MutableMap<String, Any?> = mutableMapOf()): Bundle = mockk {
         every { putString(any(), any()) } answers { values[firstArg()] = secondArg<String?>() }
         every { putLong(any(), any()) } answers { values[firstArg()] = secondArg<Long>() }
         every { putInt(any(), any()) } answers { values[firstArg()] = secondArg<Int>() }
-        every { putBoolean(any(), any()) } answers { values[firstArg()] = secondArg<Boolean>() }
         every { getString(any()) } answers { values[firstArg()] as? String }
         every { getLong(any()) } answers { values[firstArg()] as? Long ?: 0 }
         every { getLong(any(), any()) } answers { values[firstArg()] as? Long ?: secondArg() }
         every { getInt(any(), any()) } answers { values[firstArg()] as? Int ?: secondArg() }
-        every { getBoolean(any()) } answers { values[firstArg()] as? Boolean ?: false }
         every { containsKey(any()) } answers { firstArg() in values }
         every { keySet() } answers { values.keys }
     }

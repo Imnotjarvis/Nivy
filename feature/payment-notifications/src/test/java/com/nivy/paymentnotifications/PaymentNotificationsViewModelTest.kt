@@ -49,6 +49,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -87,11 +88,7 @@ class PaymentNotificationsViewModelTest {
     private val toaster = mockk<Toaster>(relaxed = true)
     private val phone = Phone()
     private val rootScreen = mockk<RootScreen>(relaxed = true)
-    private val triedOut = MutableStateFlow<TryIt?>(null)
-    private val tryItOut = mockk<TryItOut> {
-        every { state } returns triedOut
-        coEvery { run() } answers { triedOut.value = TryIt.Read }
-    }
+    private val tryItOut = mockk<TryItOut> { coEvery { run() } returns TryIt.Read }
     private val actions = mockk<PaymentNotificationActions>(relaxUnitFun = true) {
         coEvery { turnOn() } coAnswers {
             on.value = true
@@ -133,7 +130,7 @@ class PaymentNotificationsViewModelTest {
                 currencyRepository = mockk<CurrencyRepository> {
                     coEvery { getBaseCurrency() } returns AssetCode.EUR
                 },
-                phonePages = phone,
+                phonePages = phone.pages,
                 dispatchers = TestDispatchersProvider,
             ),
             shownBalancesUseCase = mockk<ShownBalancesUseCase> {
@@ -142,7 +139,7 @@ class PaymentNotificationsViewModelTest {
             paymentNotificationActions = actions,
             paymentReader = paymentReader,
             tryItOut = tryItOut,
-            phonePages = phone,
+            phonePages = phone.pages,
             appPreferences = appPreferences,
             accountCreator = accountCreator,
             userWrites = UserWrites(toaster, mockk(relaxed = true)),
@@ -172,10 +169,7 @@ class PaymentNotificationsViewModelTest {
         added shouldBe 0
         notAdded shouldBe 1
         tellEachTime shouldBe true
-        sources shouldContainExactly listOf(
-            PaysFromRow(SourceId.App("bank"), "Intesa Sanpaolo Mobile", card = null, checking),
-            PaysFromRow(SourceId.Card("0932"), "Google Wallet", card = "0932", checking, creditCard),
-        )
+        sources shouldBe this@PaymentNotificationsViewModelTest.sources
         accounts shouldContainExactly listOf(
             AccountChoice(checking, balance = 10.0, cards = persistentListOf(creditCard)),
             AccountChoice(payPal, balance = 10.0),
@@ -184,14 +178,12 @@ class PaymentNotificationsViewModelTest {
     }
 
     @Test
-    fun `a card two wallets have is one row, and one whose account is gone has none`() {
-        sources = listOf(
-            PaymentSource("google", "Google Wallet", card = "4417", paidFrom = null),
-            PaymentSource("samsung", "Samsung Wallet", card = "4417", paidFrom = null),
-        )
+    fun `an app whose account is gone is still there, to choose another`() {
+        sources = listOf(PaymentSource("bank", "Bank", card = null, paidFrom = null))
 
         page {
-            sources shouldBe listOf(PaysFromRow(SourceId.Card("4417"), "Google Wallet", card = "4417", account = null))
+            sources shouldBe this@PaymentNotificationsViewModelTest.sources
+            accounts.map { it.account } shouldBe listOf(checking, payPal)
         }
     }
 
@@ -332,9 +324,8 @@ class PaymentNotificationsViewModelTest {
     fun `a try says how it's going, one at a time, then it's asked whether it's listening`() {
         val arrives = CompletableDeferred<Unit>()
         coEvery { tryItOut.run() } coAnswers {
-            triedOut.value = TryIt.Waiting
             arrives.await()
-            triedOut.value = TryIt.Read
+            TryIt.Read
         }
         page(viewModel::onShown, { questions.last().complete(false) }) { tryIt shouldBe null }
 
@@ -348,6 +339,17 @@ class PaymentNotificationsViewModelTest {
             listening shouldBe true
         }
         questions.size shouldBe 2
+    }
+
+    @Test
+    fun `a try cut short by the switch is over, and there can be another`() {
+        coEvery { tryItOut.run() } coAnswers { awaitCancellation() }
+        page(viewModel::onShown, { click(PaymentNotificationsEvent.TryIt) }) { tryIt shouldBe TryIt.Waiting }
+
+        page({ click(SetOn(false)) }, { click(SetOn(true)) }) { tryIt shouldBe null }
+
+        page({ click(PaymentNotificationsEvent.TryIt) }) { tryIt shouldBe TryIt.Waiting }
+        coVerify(exactly = 2) { tryItOut.run() }
     }
 
     @Test
@@ -392,8 +394,8 @@ class PaymentNotificationsViewModelTest {
     @Test
     fun `an app's account and a card's are kept as each one's own`() {
         page(
-            { click(ChooseAccount(SourceId.App("bank"), payPal, creditCard = null)) },
-            { click(ChooseAccount(SourceId.Card("0932"), checking, creditCard)) },
+            { click(ChooseAccount(sources[0], payPal, creditCard = null)) },
+            { click(ChooseAccount(sources[1], checking, creditCard)) },
         ) {}
 
         coVerify(exactly = 1) { actions.setAppAccount("bank", payPal.id, null) }
@@ -463,23 +465,16 @@ class PaymentNotificationsViewModelTest {
         shop = null,
     )
 
-    private class Phone(var canNotify: Boolean = true) : PhonePages {
+    private class Phone {
+        var canNotify = true
         val opened = mutableListOf<String>()
-
-        override val samsung = true
-        override val fromFile = false
-        override fun canNotify() = canNotify
-
-        override fun openAccess(from: RootScreen) {
-            opened += "access"
-        }
-
-        override fun openAppInfo(from: RootScreen) {
-            opened += "app info"
-        }
-
-        override fun openBattery(from: RootScreen) {
-            opened += "battery"
+        val pages = mockk<PhonePages> {
+            every { samsung } returns true
+            every { fromFile } returns false
+            every { canNotify() } answers { canNotify }
+            every { openAccess(any()) } answers { opened += "access" }
+            every { openAppInfo(any()) } answers { opened += "app info" }
+            every { openBattery(any()) } answers { opened += "battery" }
         }
     }
 }

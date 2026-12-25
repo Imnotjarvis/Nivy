@@ -113,6 +113,7 @@ class PaymentNotificationWordingsTest {
         bank("Bank", "Scopri il piano Premium a solo 7,99 € al mese") to Reading.Ignored(Offer),
         bank("Bank", "Guadagna 5 € di cashback sul prossimo acquisto") to Reading.Ignored(Offer),
         bank("Bank", "Invita un amico e ricevi 10 € di bonus") to Reading.Ignored(Offer),
+        bank("Bank", "Sconto del 10% su una spesa di 50 € presso NEGOZIO: scopri di più") to Reading.Ignored(Offer),
         bank("Bank", "Pagamento di 12,50 € presso NEGOZIO. Scopri tutti i vantaggi della tua carta")
             to money(Spent, 1250, "NEGOZIO"),
         bank("Bank", "Pagamento di 12,50 € presso SCOPRI VIAGGI") to money(Spent, 1250, "SCOPRI VIAGGI"),

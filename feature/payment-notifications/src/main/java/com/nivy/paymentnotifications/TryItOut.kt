@@ -10,11 +10,7 @@ import com.nivy.paymentreader.inCents
 import com.nivy.ui.R
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
@@ -32,28 +28,14 @@ class TryItOut @Inject constructor(
     private val appPreferences: AppPreferences,
     private val resourceProvider: ResourceProvider,
 ) {
-    private val tried = MutableStateFlow<TryIt?>(null)
-
     // The made-up payment as it comes back, for the try that waits for it.
     private val read = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-    /** How it's going; null until it's tried. */
-    val state: StateFlow<TryIt?> = tried.asStateFlow()
-
-    /** Posts the made-up payment, and waits for the reader to hand it over. */
-    suspend fun run() {
-        // A second tap changes nothing while the first one's is on its way.
-        if (tried.getAndUpdate { TryIt.Waiting } == TryIt.Waiting) return
-        try {
-            tried.value = outcome()
-        } finally {
-            // Left before it was known.
-            tried.compareAndSet(TryIt.Waiting, null)
-        }
-    }
-
-    private suspend fun outcome(): TryIt {
-        if (!phone.showsNotifications()) return TryIt.NeedsPermission
+    /**
+     * Posts the made-up payment and waits for the reader to hand it over: it's [TryIt.Read], or
+     * [TryIt.NotHeard]. That Nivy can notify, and tries once at a time, is for the caller to see to.
+     */
+    suspend fun run(): TryIt {
         // The reader reads it only as it's posted, never among those already there.
         if (!paymentReader.isListening()) return TryIt.NotHeard
         val title = resourceProvider.getString(R.string.payments_try_title)

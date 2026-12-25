@@ -13,7 +13,7 @@ object Handover {
     /** Asks which apps are chosen. The answer is [putApps]'s, without any while the feature is off. */
     const val Apps = "apps"
 
-    /** Hands over a [Handed]: [handed] reads it, [isTest] whether it's from [TestTag]'s notification. */
+    /** Hands over a [Handed], which [handed] reads. One of Nivy's own is from [TestTag]'s notification. */
     const val Hand = "hand"
 
     /** Says that a chosen app posted a notification, and only when: [time] reads it. */
@@ -49,14 +49,10 @@ internal fun Bundle.putTime(time: Instant) = putLong(TimeKey, time.toEpochMilli(
 /** When the notification was posted. Null when it isn't said: a time is never negative. */
 fun Bundle.time(): Instant? = getLong(TimeKey, -1).takeIf { it >= 0 }?.let(Instant::ofEpochMilli)
 
-/** Whether what's handed over comes from Nivy's own notification, posted to try the reader out. */
-fun Bundle.isTest(): Boolean = getBoolean(TestKey)
-
-internal fun Bundle.putHanded(handed: Handed, test: Boolean) {
+internal fun Bundle.putHanded(handed: Handed) {
     putString(AppKey, handed.app)
     putTime(handed.time)
     putLong(KeyMarkKey, handed.keyMark.toLong())
-    putBoolean(TestKey, test)
     when (handed) {
         is Handed.NotAdded -> putString(WhyKey, handed.why.name)
         is Handed.Payment -> {
@@ -114,7 +110,6 @@ private fun Bundle.money(): Reading.Money? {
 private const val AppKey = "app"
 private const val TimeKey = "time"
 private const val KeyMarkKey = "keyMark"
-private const val TestKey = "test"
 private const val WhyKey = "why"
 private const val TextMarkKey = "textMark"
 private const val WayKey = "way"

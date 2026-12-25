@@ -1,6 +1,5 @@
 package com.nivy.domain.notification
 
-import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.entity.PaymentSourceEntity
 import com.nivy.data.repository.PaymentNotificationRepository
 import javax.inject.Inject
@@ -19,8 +18,8 @@ data class PaymentSource(
 /** Lists what the payments of each chosen app are paid from. */
 class PaymentSourcesUseCase @Inject constructor(
     private val repository: PaymentNotificationRepository,
+    private val keptNotifications: KeptNotifications,
     private val paysFromUseCase: PaysFromUseCase,
-    private val timeProvider: TimeProvider,
 ) {
     /**
      * The chosen apps by name, but a wallet whose cards were seen as those cards, each with what it pays
@@ -49,7 +48,7 @@ class PaymentSourcesUseCase @Inject constructor(
         apps: List<PaymentSourceEntity>,
     ): Map<String, List<String>> {
         val wallets = apps.filter { isWallet(it.id) }
-        val seen = repository.findSince(timeProvider.utcNow() - PaymentsKeptFor)
+        val seen = repository.findSince(keptNotifications.oldest)
             .filter { row -> wallets.any { it.id == row.packageName } }
             .mapNotNull { row -> row.card?.let { it to row.packageName } }
         // No longer seen, it's in the wallet it was in, or in the first when that one isn't chosen now.

@@ -9,7 +9,6 @@ enum class NotPayment(val told: Boolean) {
     NotYet(told = false),
     Summary(told = false),
     Offer(told = false),
-    Access(told = false),
 
     /** The words of a payment, without an amount. */
     NoAmount(told = true),

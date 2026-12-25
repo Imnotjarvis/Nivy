@@ -4,12 +4,10 @@ import com.nivy.paymentreader.MoneyWay.Cash
 import com.nivy.paymentreader.MoneyWay.Received
 import com.nivy.paymentreader.MoneyWay.Sent
 import com.nivy.paymentreader.MoneyWay.Spent
-import com.nivy.paymentreader.NotPayment.Access
 import com.nivy.paymentreader.NotPayment.Code
 import com.nivy.paymentreader.NotPayment.Declined
 import com.nivy.paymentreader.NotPayment.Hidden
 import com.nivy.paymentreader.NotPayment.Hold
-import com.nivy.paymentreader.NotPayment.LowBalance
 import com.nivy.paymentreader.NotPayment.NoAmount
 import com.nivy.paymentreader.NotPayment.NotYet
 import com.nivy.paymentreader.NotPayment.Offer
@@ -42,7 +40,7 @@ class PaymentNotificationReaderTest {
         // One fuel payment's other three pushes: a hold, its update and a low balance, in two languages.
         revolut("Vega Carburanti", "34,53 € temporary hold") to Reading.Ignored(Hold),
         revolut("Vega Carburanti", "Pagamento aggiornato da 34,53 € a 10 €") to Reading.Ignored(Hold),
-        revolut("Revolut", "Saldo inferiore a €30") to Reading.Ignored(LowBalance),
+        revolut("Revolut", "Saldo inferiore a €30") to Reading.Ignored(Other),
         revolut(
             "Audi Revolut F1® Team: Brasile",
             "Vantaggi del valore di 4.100 € gratis. Si applicano i Termini e condizioni",
@@ -164,7 +162,7 @@ class PaymentNotificationReaderTest {
         bank("Bank", "Operazione non autorizzata: 98,25 €") to Reading.Ignored(Declined),
         bank("Bank", "Il 1° dicembre ti verrà addebitato 9,99 € per Spotify") to Reading.Ignored(NotYet),
         bank("Bank", "Promemoria: la rata di 120 € scade domani") to Reading.Ignored(NotYet),
-        bank("Bank", "Nuovo accesso da un dispositivo Android") to Reading.Ignored(Access),
+        bank("Bank", "Nuovo accesso da un dispositivo Android") to Reading.Ignored(Other),
     )
 
     @Test
@@ -191,6 +189,13 @@ class PaymentNotificationReaderTest {
         bank("Bank", "Hai pagato 12,50 € presso TRATTORIA CON CUCINA il 27/11 alle 13:20")
             to money(Spent, 1250, "TRATTORIA CON CUCINA"),
         bank("Bank", "Hai pagato 12,50 € presso DR. MAX FARMACIA") to money(Spent, 1250, "DR. MAX FARMACIA"),
+        bank("Bank", "Hai pagato 12,50 € presso BAR SIG. ROSSI") to money(Spent, 1250, "BAR SIG. ROSSI"),
+        // The end of a sentence, not an abbreviation.
+        bank("Bank", "Hai pagato 12,50 € presso CAFFÈ. A presto") to money(Spent, 1250, "CAFFÈ"),
+        bank("Bank", "Hai pagato 12,50 € presso LIDL 5B. A presto") to money(Spent, 1250, "LIDL 5B"),
+        bank("Bank", "Hai pagato 40,00 € presso TRATTORIA SULL'ACQUA") to money(Spent, 4000, "TRATTORIA SULL'ACQUA"),
+        bank("Bank", "Hai pagato 40,00 € presso Trattoria sull'Acqua") to money(Spent, 4000, "Trattoria sull'Acqua"),
+        bank("Bank", "Hai pagato 40,00 € presso ZALANDO nell'app") to money(Spent, 4000, "ZALANDO"),
         bank("Bank", "Hai pagato 12,50 € presso PROMO SPORT") to money(Spent, 1250, "PROMO SPORT"),
         bank("Bank", "Hai pagato 120 € presso BUDGET RENT") to money(Spent, 12_000, "BUDGET RENT"),
         bank("Bank", "Hai pagato 12,50 € presso TRANSFERMARKT") to money(Spent, 1250, "TRANSFERMARKT"),
@@ -353,7 +358,7 @@ class PaymentNotificationReaderTest {
         bank("Bank", "La tua carta *1234 è stata bloccata per i pagamenti online") to Reading.Ignored(Other),
         bank("Bank", "Hai ricevuto un nuovo documento") to Reading.Ignored(Other),
         bank("Bank", "Hai inviato la richiesta") to Reading.Ignored(Other),
-        bank("Bank", "Hai effettuato l'accesso da un nuovo telefono") to Reading.Ignored(Access),
+        bank("Bank", "Hai effettuato l'accesso da un nuovo telefono") to Reading.Ignored(Other),
         bank("Bank", "Accesso non riuscito") to Reading.Ignored(Other),
         bank("Bank", "Il tuo appuntamento in filiale è stato annullato") to Reading.Ignored(Other),
         bank("Bank", "Hai pagato con la carta? Approfitta della promozione") to Reading.Ignored(Offer),

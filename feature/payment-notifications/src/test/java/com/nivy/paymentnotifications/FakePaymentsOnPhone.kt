@@ -4,7 +4,6 @@ import java.util.UUID
 
 /** A phone that shows Nivy's notifications of payments, and counts how often its widget is drawn again. */
 internal class FakePaymentsOnPhone : PaymentsOnPhone {
-    var showsThem = true
     var widgetDrawn = 0
 
     /** The payments' notifications, each its title over its text. */
@@ -19,7 +18,7 @@ internal class FakePaymentsOnPhone : PaymentsOnPhone {
 
     override val ownApp = "com.ivy.wallet.offline"
 
-    override fun showsNotifications() = showsThem
+    override fun showsNotifications() = true
 
     override fun show(id: UUID, title: String, text: String) {
         payments[id] = "$title\n$text"

@@ -18,7 +18,7 @@ internal val SpacesAndLines = Regex("""[\s\p{Z}]+""")
 
 // A line's end, or a full stop, but not an abbreviation's: "DR. MAX", "n. 1234".
 internal val SentenceEnd = Regex(
-    """\n|[!?;](?=\s|$)|(?<!\b(?:\p{L}|dr|st|mr|mrs|sig|dott|prof|fam|loc|nr|num|art|rif|ca))\.(?=\s|$)""",
+    """\n|[!?;](?=\s|$)|(?<!(?<![\p{L}\d])(?:\p{L}|dr|st|mr|mrs|sig|dott|prof|fam|loc|nr|num|art|rif|ca))\.(?=\s|$)""",
     RegexOption.IGNORE_CASE,
 )
 
@@ -30,17 +30,17 @@ private const val NotWhole = """(?!(?<=[•*]|\d[/:-])\d+(?!\d|[.,]\d))"""
 private const val Number = """(?<![\d.,'’])$NotWhole\d{1,9}(?:[.,'’]\d{3})*(?:[.,]\d{1,2})?(?!\d)"""
 private const val Symbol = """€|US\$|\$|£|¥"""
 private val Codes = listOf(
-    "EUR", "USD", "GBP", "CHF", "JPY", "CNY", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "RON",
+    "USD", "GBP", "CHF", "JPY", "CNY", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "RON",
     "BGN", "TRY", "AUD", "CAD", "NZD", "MXN", "BRL", "ARS", "COP", "CLP", "PEN", "INR", "AED",
     "SAR", "ZAR", "THB", "SGD", "HKD", "KRW", "ILS", "EGP", "MAD", "RUB", "UAH", "ISK",
-    "(?i:euros?)", "(?i:eur)",
+    "(?i:eur(?:os?)?)",
 ).joinToString("|")
 private val Currency = """(?:$Symbol|(?:$Codes)(?![A-Za-z]))"""
 
 // A card's or a shop's number, before a currency that belongs to the amount after it: "MARKET 284
 // EUR 5.99", "carta 1234 € 12,50". In "12 € 24.12.26" that's a date.
 private val NumberOfElse =
-    """\d+ ?$Currency ?(?!\d{1,2}\.\d{1,2}\.\d)\d[\d.,'’]*[.,]\d{2}(?![.:/]?\d| ?$Currency)"""
+    """(?<!\d)\d+ ?$Currency ?(?!\d{1,2}\.\d{1,2}\.\d)\d[\d.,'’]*[.,]\d{2}(?![.:/]?\d| ?$Currency)"""
 
 // AmountPattern's groups: a currency, as a symbol or a code, then the number; or the number,
 // then its currency as a symbol or a code. Codes are in capitals, as apps write them, but euro's.
@@ -138,8 +138,7 @@ internal val StrongCode = signs(
     "autorizza (?:il|la|questo|questa|l['’]\\w+)",
     "autorizza (?:\\S+ ){0,4}(?:l['’])?(?:pagamento|operazione|acquisto|spesa|transazione)",
     "(?<!banca )(?<!ti )(?<!si )(?:conferma|convalida) (?:il|la|questo|questa|l['’](?:acquisto|operazione))",
-    "password monouso", "codice monouso",
-    "3d ?secure", "3ds", "securecode", "safekey", "one-?time",
+    "password monouso", "codice monouso", "one-?time",
 )
 
 // Asks for the same, unless something says that the payment was made: "Hai pagato 10 €. Per
@@ -157,6 +156,7 @@ internal val ToConfirm = signs(
     "(?<!never[^.\n]{0,20} )to (?:approve|authori[sz]e)(?! (?:\\S+ ){0,3}payments)", "tap to confirm",
     "(?:approve|confirm)(?: it)? in (?:the |your )?app", "to be (?:approved|authori[sz]ed)",
     "(?:needs|requires|awaiting|waiting for) (?:your )?approval", "approval (?:needed|required)",
+    "3d ?secure", "3ds", "securecode", "safekey",
 )
 
 // "Codice operazione 12345678" is only a payment's number.
@@ -175,7 +175,7 @@ private const val CardOrMonth =
 private const val CodeDigits = """(?<![\d•*xX.,:/])(?<!\b$CardOrMonth )\d{4,8}(?![\d.,:/])"""
 internal val CodeToken = Regex(CodeDigits)
 internal val CodeAfterWord = Regex(
-    """\b(?:$CodeWords)\b(?:\s+(?:otp|pin|di (?:verifica|sicurezza|accesso)|è|e'|is))*:?\s+$CodeDigits""",
+    """\b(?:$CodeWords)\b(?:\s+(?:otp|pin|di (?:verifica|sicurezza|accesso)|è|e'|is)){0,3}:?\s+$CodeDigits""",
     RegexOption.IGNORE_CASE,
 )
 
@@ -203,9 +203,9 @@ internal val NotMoneySigns = linkedMapOf(
         "(?:is|was) a problem with your payment",
     ),
     NotPayment.LowBalance to signs(
-        "saldo (?:inferiore|basso|insufficiente)", "fondi insufficienti",
+        "saldo insufficiente", "fondi insufficienti",
         "(?:disponibilit[àa]|credito) insufficiente", "non hai abbastanza (?:saldo|fondi|credito)",
-        "low balance", "balance is low", "insufficient funds", "(?:not|\\w+n['’]t have) enough (?:funds|money)",
+        "insufficient funds", "(?:not|\\w+n['’]t have) enough (?:funds|money)",
     ),
     NotPayment.NotYet to signs(
         "(?:verr[àa]|sar[àa]|verranno|saranno) (?:addebitat|prelevat)[oaie]", "addebiter(?:emo|[àa])",
@@ -226,12 +226,9 @@ internal val NotMoneySigns = linkedMapOf(
         "(?:weekly|monthly) (?:summary|report|recap)", "statement (?:is|of)",
     ),
     NotPayment.Offer to signs(
-        "termini e condizioni", "si applicano", "offerta", "promozione", "promo", "gratis", "spesa minima",
+        "termini e condizioni", "offerta", "promozione", "promo", "gratis", "spesa minima",
         "spendi", "acquista", "approfitt\\w*", "risparmia", "vinci", "in palio", "coupon", "codice sconto",
         "terms and conditions", "terms apply", "promotion", "offer", "save up to", "minimum spend",
-    ),
-    NotPayment.Access to signs(
-        "accesso", "nuovo dispositivo", "login", "log-in", "new device", "sign-?in", "signed in",
     ),
 )
 
@@ -254,9 +251,6 @@ internal val CardBlocked = Regex(
     RegexOption.IGNORE_CASE,
 )
 
-/** The reasons whose words a payment made can have: "You paid 5 € with a coupon". */
-internal val InPayments = setOf(NotPayment.Offer, NotPayment.Access)
-
 // These tell a reason only in the amount's own sentence, the shop's name aside, and when nothing says
 // that the payment was made: after one, a bank can add "Scopri i vantaggi".
 internal val OfferOfAmount = signs(
@@ -271,6 +265,7 @@ internal val AmountSigns = linkedMapOf(
         "da (?:effettuare|saldare)", "con scadenza", "pianificat[oa]", "tra \\d+ giorni", "ti chiede",
         "tomorrow", "next(?: \\S+)? (?:payment|charge|bill)", "(?:will|\\w+['’]ll) charge", "coming up",
     ),
+    NotPayment.LowBalance to signs("saldo (?:inferiore|basso)", "low balance", "balance is low"),
     NotPayment.Offer to signs(
         "in regalo", "rateizza(?:re|bile)?", "dilaziona",
         "(?<!con |da )(?:paga|pagare|(?:sud)?divid(?:i|ere)|trasforma)\\b.* (?:in|a) (?:\\d+ )?rate",
@@ -281,7 +276,7 @@ internal val AmountSigns = linkedMapOf(
 
 // Where the sentence of a payment goes on to something else: "a Netflix, prossimo rinnovo il 15/01",
 // "presso UNIEURO - Rateizza". ", previsto il 15/01" is still about it.
-internal val AnotherMatter = Regex("""(?:[,:(]| [-–] )(?! ?(?:previst[oa]|domani|tomorrow)\b)""")
+internal val AnotherMatter = Regex("""(?:[,:(]| [-–·|] )(?! ?(?:previst[oa]|domani|tomorrow)\b)""")
 
 // ---- Which way the money went
 
@@ -385,7 +380,7 @@ internal val MerchantStop = Regex(
             """(?:messaggio|motivo|nota|descrizione|causale|message|note)\b""",
         """\bIBAN\b""",
         Iban,
-        """\s(?:nell|sull)['’]""",
+        """\s(?-i:(?:nell|sull)['’]\p{Ll})""",
         """\s(?:quest[ao]|nell[ao]|this|last)\s""",
         // Right before the amount: "Acquisto presso CONAD di 12,50 €".
         """\s(?:di|per|of|for)\s*$""",

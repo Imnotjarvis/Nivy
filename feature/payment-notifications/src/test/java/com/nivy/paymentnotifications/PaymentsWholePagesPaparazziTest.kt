@@ -3,6 +3,7 @@ package com.nivy.paymentnotifications
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import app.cash.paparazzi.DeviceConfig
+import com.nivy.domain.notification.PaymentSource
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.ui.testing.PhoneWindow
@@ -22,10 +23,8 @@ import org.junit.Test
 class PaymentsWholePagesPaparazziTest : PaparazziScreenshotTest(showSystemUi = false, useDeviceResolution = true) {
     private val accountGone = PaymentsSample.On.copy(
         tryIt = TryIt.Read,
-        sources = (
-            PaymentsSample.On.sources +
-                PaysFromRow(SourceId.App("revolut"), app = "Revolut", card = null, account = null)
-            ).toImmutableList(),
+        sources = (PaymentsSample.On.sources + PaymentSource("revolut", "Revolut", card = null, paidFrom = null))
+            .toImmutableList(),
     )
 
     @Test

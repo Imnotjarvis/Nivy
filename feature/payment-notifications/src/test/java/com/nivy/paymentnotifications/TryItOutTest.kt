@@ -20,15 +20,13 @@ import io.kotest.assertions.withClue
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -71,10 +69,10 @@ class TryItOutTest {
                 phone.onMadeUp = { written += phone.madeUp.orEmpty().replace('\u00A0', ' ') }
 
                 // when
-                tryOnce { tryItOut.handedOver(handedOver(read())) }
+                val went = tryOnce { tryItOut.handedOver(handedOver(read())) }
 
                 // then
-                withClue("$language, $chosen: ${read()}") { tryItOut.state.value shouldBe TryIt.Read }
+                withClue("$language, $chosen: ${read()}") { went shouldBe TryIt.Read }
             }
         }
         written shouldBe setOf(
@@ -86,72 +84,30 @@ class TryItOutTest {
     // ---- How it goes
 
     @Test
-    fun `nothing is posted without Android's permission to`() = runTest {
-        // given
-        phone.showsThem = false
-
-        // when
-        tryItOut.run()
-
-        // then
-        tryItOut.state.value shouldBe TryIt.NeedsPermission
-        phone.madeUpShown shouldBe 0
-        coVerify(exactly = 0) { reader.isListening() }
-    }
-
-    @Test
     fun `nothing is posted before the reader is listening, as it would never read it`() = runTest {
         // given
-        coEvery { reader.isListening() } coAnswers {
-            delay(6_000)
-            false
-        }
-
-        // when
-        val trying = launch { tryItOut.run() }
-        runCurrent()
+        coEvery { reader.isListening() } returns false
 
         // then
-        tryItOut.state.value shouldBe TryIt.Waiting
-
-        // when
-        trying.join()
-
-        // then
-        tryItOut.state.value shouldBe TryIt.NotHeard
+        tryItOut.run() shouldBe TryIt.NotHeard
         phone.madeUpShown shouldBe 0
     }
 
     @Test
     fun `it waits 10 seconds for it to come back, and takes it away either way`() = runTest {
         // when
-        val trying = launch { tryItOut.run() }
-        runCurrent()
+        val went = tryOnce { phone.madeUp shouldBe "Made-up payment\nYou paid 1.00\u00A0EUR at Test Shop" }
 
         // then
-        tryItOut.state.value shouldBe TryIt.Waiting
-        phone.madeUp shouldBe "Made-up payment\nYou paid 1.00\u00A0EUR at Test Shop"
-
-        // when
-        advanceTimeBy(9_999)
-        runCurrent()
-
-        // then
-        tryItOut.state.value shouldBe TryIt.Waiting
-
-        // when
-        trying.join()
-
-        // then
+        went shouldBe TryIt.NotHeard
         currentTime shouldBe 10_000
-        tryItOut.state.value shouldBe TryIt.NotHeard
         phone.madeUp.shouldBeNull()
 
         // when: tried again, and it comes back
-        tryOnce { tryItOut.handedOver(handedOver(madeUp)) }
+        val again = tryOnce { tryItOut.handedOver(handedOver(madeUp)) }
 
         // then
-        tryItOut.state.value shouldBe TryIt.Read
+        again shouldBe TryIt.Read
         phone.madeUp.shouldBeNull()
     }
 
@@ -168,11 +124,8 @@ class TryItOutTest {
             madeUp.copy(counterpart = Counted(110, "USD")),
         ).map(::handedOver) + Handed.NotAdded(phone.ownApp, Instant.EPOCH, 0, NotPayment.Hidden)
 
-        // when
-        tryOnce { others.forEach(tryItOut::handedOver) }
-
         // then
-        tryItOut.state.value shouldBe TryIt.NotHeard
+        tryOnce { others.forEach(tryItOut::handedOver) } shouldBe TryIt.NotHeard
     }
 
     @Test
@@ -180,28 +133,12 @@ class TryItOutTest {
         // given
         tryItOut.handedOver(handedOver(madeUp))
 
-        // when
-        tryItOut.run()
-
         // then
-        tryItOut.state.value shouldBe TryIt.NotHeard
+        tryItOut.run() shouldBe TryIt.NotHeard
     }
 
     @Test
-    fun `a second tap posts nothing more while it waits`() = runTest {
-        // when
-        val trying = launch { tryItOut.run() }
-        runCurrent()
-        tryItOut.run()
-
-        // then
-        tryItOut.state.value shouldBe TryIt.Waiting
-        phone.madeUpShown shouldBe 1
-        trying.join()
-    }
-
-    @Test
-    fun `the page left while it waits, it's taken away and can be tried again`() = runTest {
+    fun `the page left while it waits, it's taken away`() = runTest {
         // given
         val trying = launch { tryItOut.run() }
         runCurrent()
@@ -212,17 +149,16 @@ class TryItOutTest {
 
         // then
         phone.madeUp.shouldBeNull()
-        tryItOut.state.value.shouldBeNull()
     }
 
     // ----
 
-    /** Tries it, with [back] once it's posted. */
-    private suspend fun TestScope.tryOnce(back: () -> Unit) {
-        val trying = launch { tryItOut.run() }
+    /** How a try goes, with [posted] once it's posted. */
+    private suspend fun TestScope.tryOnce(posted: () -> Unit): TryIt {
+        val trying = async { tryItOut.run() }
         runCurrent()
-        back()
-        trying.join()
+        posted()
+        return trying.await()
     }
 
     // What the reader makes of the notification that's there, its own app's being without a name.

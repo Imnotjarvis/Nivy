@@ -1,6 +1,5 @@
 package com.nivy.domain.notification
 
-import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Transaction
 import com.nivy.paymentreader.MoneyWay
 import com.nivy.paymentreader.fromCents
@@ -46,10 +45,9 @@ data class PaymentsFromNotifications(
 /** Lists the payments read from notifications, added or not, each payment once whichever apps told of it. */
 class PaymentNotificationListUseCase @Inject constructor(
     private val keptNotifications: KeptNotifications,
-    private val timeProvider: TimeProvider,
 ) {
     suspend fun load(): PaymentsFromNotifications {
-        val kept = keptNotifications.findSince(timeProvider.utcNow() - PaymentsKeptFor)
+        val kept = keptNotifications.findAll()
         val listed = kept.filter { it.outcome != Outcome.SamePayment }
         return PaymentsFromNotifications(
             added = listed.mapNotNull { it.asAdded(kept) },

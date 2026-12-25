@@ -17,8 +17,8 @@ import org.junit.runner.RunWith
 
 /**
  * The payments added from notifications, in light and dark, in both color modes: the page before any app
- * is chosen, the apps to choose and the sheet with all the phone's, how it's going in each way it can,
- * and the last 30 days. In a phone's window, at 2 pixels a dp.
+ * is chosen, the apps to choose and the sheet with all the phone's, how it's going on, stopped, without
+ * Android's access and off, and the last 30 days. In a phone's window, at 2 pixels a dp.
  */
 @RunWith(TestParameterInjector::class)
 class PaymentsPaparazziTest(
@@ -51,10 +51,6 @@ class PaymentsPaparazziTest(
 
     @Test
     fun `snapshot it listening`() = setUp(PaymentsSample.On)
-
-    @Test
-    fun `snapshot it just turned on`() =
-        setUp(PaymentsSample.On.copy(listening = null, heardAt = null, added = 0, notAdded = 0))
 
     @Test
     fun `snapshot it stopped`() = setUp(PaymentsSample.Stopped)

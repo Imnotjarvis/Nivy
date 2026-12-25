@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,7 +14,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.motion.appearTween
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.PageAction
@@ -23,6 +21,7 @@ import com.nivy.wallet.ui.component.PanelGap
 import com.nivy.wallet.ui.component.PanelPage
 import com.nivy.wallet.ui.component.PanelRow
 import com.nivy.wallet.ui.component.PanelSectionTitle
+import com.nivy.wallet.ui.component.panel
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.theme.components.ChoiceRow
 import com.nivy.wallet.ui.theme.components.IconSize
@@ -86,31 +85,17 @@ private fun LazyListScope.banks(page: AppsPage, onEvent: (PaymentAppsEvent) -> U
         return
     }
     item(key = "banks") { PanelSectionTitle(stringResource(R.string.payments_banks)) }
-    items(page.listed, key = { it.packageName }) { app ->
-        AppRow(
-            app = app,
-            chosen = app.packageName in page.chosen,
-            onChoose = onEvent,
-            modifier = Modifier.animateItem(
-                fadeInSpec = appearTween(),
-                placementSpec = appearTween(),
-                fadeOutSpec = appearTween(),
-            ),
-        )
+    // Each row is apart from the next, but comes and goes as a panel's does.
+    panel(page.listed, key = { it.packageName }) { app, _ ->
+        AppRow(app, chosen = app.packageName in page.chosen, onChoose = onEvent)
     }
     item(key = "gap") { Spacer(Modifier.height(20.dp)) }
 }
 
 /** An app to tick, or to untick. */
 @Composable
-internal fun AppRow(
-    app: PhoneApp,
-    chosen: Boolean,
-    onChoose: (PaymentAppsEvent.Choose) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+internal fun AppRow(app: PhoneApp, chosen: Boolean, onChoose: (PaymentAppsEvent.Choose) -> Unit) {
     ChoiceRow(
-        modifier = modifier,
         text = app.name,
         chosen = chosen,
         role = Role.Checkbox,

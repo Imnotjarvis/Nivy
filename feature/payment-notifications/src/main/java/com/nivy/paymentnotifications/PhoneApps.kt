@@ -7,18 +7,14 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-/** The apps on the phone: apart, so that choosing them is tested without one. */
-interface PhoneApps {
-    /** Every app with an icon on the home screen but Nivy, by name. */
-    suspend fun all(): List<PhoneApp>
-}
-
-class AndroidPhoneApps @Inject constructor(
+/** The apps on the phone. */
+class PhoneApps @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val dispatchers: DispatchersProvider,
-) : PhoneApps {
-    // Each name is read from its app, which takes a while where there are many.
-    override suspend fun all(): List<PhoneApp> = withContext(dispatchers.io) {
+) {
+    /** Every app with an icon on the home screen but Nivy, by name. */
+    suspend fun all(): List<PhoneApp> = withContext(dispatchers.io) {
+        // Each name is read from its app, which takes a while where there are many.
         val packages = context.packageManager
         packages.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .map { it.activityInfo.applicationInfo }

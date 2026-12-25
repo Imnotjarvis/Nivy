@@ -96,36 +96,6 @@ class PaymentsCaughtViewModelTest {
     }
 
     @Test
-    fun `each reason a payment wasn't added for has words of its own, and one without any was taken back`() {
-        payments = payments.copy(notAdded = Why.entries.map { notAdded(why = it) } + notAdded(why = null))
-
-        page {
-            notAdded.map { it.why.name } shouldBe Why.entries.map { it.name } + WhyNotAdded.TakenBack.name
-            notAdded.map { it.why }.distinct().size shouldBe WhyNotAdded.entries.size
-        }
-    }
-
-    @Test
-    fun `one that wasn't added says what the notification did`() {
-        payments = payments.copy(
-            notAdded = listOf(
-                notAdded(Why.MoneyIn, 25.0, "EUR", "Mario Rossi", MoneyWay.Received),
-                notAdded(Why.SentToPerson, 25.0, "EUR", "Mario Rossi", MoneyWay.Sent),
-                // A sign that several currencies share.
-                notAdded(Why.OtherCurrency, 50.0, "$", "Apple", MoneyWay.Spent),
-                notAdded(Why.NoAmount),
-            )
-        )
-
-        page {
-            notAdded.map { it.party } shouldBe listOf(Party.Sender, Party.Receiver, Party.Shop, Party.Shop)
-            notAdded.map { it.amount } shouldBe listOf(25.0, 25.0, 50.0, null)
-            notAdded.map { it.currency } shouldBe listOf("EUR", "EUR", "$", null)
-            notAdded.map { it.shop } shouldBe listOf("Mario Rossi", "Mario Rossi", "Apple", null)
-        }
-    }
-
-    @Test
     fun `one that was added shows as its transaction is now, below zero but for an income`() {
         val expense = expense()
         payments = payments.copy(
@@ -326,7 +296,7 @@ class PaymentsCaughtViewModelTest {
         runComposeTest({ viewModel.uiState() }, actions = { steps.forEach { it() } }) { page.shouldNotBeNull().says() }
 
     private fun notAdded(
-        why: Why?,
+        why: Why,
         amount: Double? = null,
         currency: String? = null,
         shop: String? = null,

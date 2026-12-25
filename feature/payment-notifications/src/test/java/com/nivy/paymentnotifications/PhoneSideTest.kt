@@ -37,7 +37,7 @@ class PhoneSideTest {
         )
 
         // when
-        val apps = AndroidPhoneApps(context, TestDispatchersProvider).all()
+        val apps = PhoneApps(context, TestDispatchersProvider).all()
 
         // then
         apps shouldBe listOf(
@@ -91,7 +91,7 @@ class PhoneSideTest {
     ): List<Intent> {
         val tried = mutableListOf<Intent>()
         val rootScreen = mockk<RootScreen> { every { openPage(capture(tried)) } returns hasFirst }
-        spyk(AndroidPhonePages(context, FakePaymentsOnPhone())) { every { samsung } returns onSamsung }.open(rootScreen)
+        spyk(PhonePages(context, FakePaymentsOnPhone())) { every { samsung } returns onSamsung }.open(rootScreen)
         return tried
     }
 

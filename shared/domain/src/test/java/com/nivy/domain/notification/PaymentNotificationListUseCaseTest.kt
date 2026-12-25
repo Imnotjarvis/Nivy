@@ -7,7 +7,9 @@ import com.nivy.domain.notification.PaymentsFixture.Companion.Wallet
 import com.nivy.data.db.entity.PaymentSourceEntity
 import com.nivy.data.model.getFromValue
 import com.nivy.paymentreader.MoneyWay
+import com.nivy.paymentreader.PaymentNotificationReader.SamsungWallet
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -136,5 +138,22 @@ class PaymentNotificationListUseCaseTest {
             Triple(Wallet, "9900", "Revolut"),
             Triple(RevolutApp, null, "Revolut"),
         )
+    }
+
+    @Test
+    fun `a card that two wallets have is a source once`() = runTest {
+        // given
+        val intesa = numbers.account("Intesa")
+        payments.chosen(Wallet, intesa)
+        payments.chosen(SamsungWallet, intesa)
+
+        // when
+        payments.capture(Wallet, "4,20 € con Mastercard ••7733", title = "Bar Roma")
+        payments.capture(SamsungWallet, "CONAD EUR 9.00", title = "Mastercard ••7733")
+
+        // then
+        payments.kept().map { it.packageName to it.card } shouldContainExactlyInAnyOrder
+            listOf(Wallet to "7733", SamsungWallet to "7733")
+        payments.paymentSources.load().mapNotNull { it.card } shouldBe listOf("7733")
     }
 }

@@ -50,8 +50,7 @@ class PaymentsPageUseCase @Inject constructor(
             tryIt = null,
             added = payments.added.size,
             notAdded = payments.notAdded.size,
-            // Two rows of one source would be one key in the list.
-            sources = sources.map { it.toRow() }.distinctBy { it.source }.toImmutableList(),
+            sources = sources.toImmutableList(),
             samsung = phonePages.samsung,
             fromFile = phonePages.fromFile,
             accounts = accountChoices(
@@ -67,12 +66,4 @@ class PaymentsPageUseCase @Inject constructor(
     // An archived account isn't there to choose, unless something is paid from it, or every one is archived.
     private fun List<Account>.toChoose(chosen: List<AccountId?>): List<Account> =
         if (pickable().isEmpty()) this else pickable(chosen)
-
-    private fun PaymentSource.toRow() = PaysFromRow(
-        source = card?.let(SourceId::Card) ?: SourceId.App(packageName),
-        app = name,
-        card = card,
-        account = paidFrom?.account,
-        creditCard = paidFrom?.creditCard,
-    )
 }

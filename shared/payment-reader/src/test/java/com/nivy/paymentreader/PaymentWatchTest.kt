@@ -32,7 +32,7 @@ class PaymentWatchTest {
 
         main.listened shouldBe 1
         phone.asked shouldContainExactly listOf(phone.shown[0].key, phone.shown[2].key)
-        main.handed.map { it.first.app } shouldContainExactly listOf(Bank, "test.wallet")
+        main.handed.map { it.app } shouldContainExactly listOf(Bank, "test.wallet")
     }
 
     @Test
@@ -142,8 +142,7 @@ class PaymentWatchTest {
         watch.posted(notification(title = "Una spesa", text = "Hai pagato 12,50 € presso CONAD. Saldo 90,10 €"))
 
         main.heard shouldContainExactly listOf(now)
-        val (handed, test) = main.handed.single()
-        test shouldBe false
+        val handed = main.handed.single()
         handed.shouldBeInstanceOf<Handed.Payment>()
         handed.money shouldBe Reading.Money(MoneyWay.Spent, 1250, "EUR", "CONAD", card = null)
         listOf("Una spesa", "Hai pagato", "Saldo", "90").forEach { handed.toString() shouldNotContain it }
@@ -166,7 +165,7 @@ class PaymentWatchTest {
 
         watch.posted(notification(text = "Hai ricevuto 20 € da Mario Rossi"))
         watch.posted(notification(text = "Pagamento rifiutato: 12,50 € presso CONAD"))
-        val (received, refused) = main.handed.map { it.first }
+        val (received, refused) = main.handed
         received.shouldBeInstanceOf<Handed.Payment>().money.way shouldBe MoneyWay.Received
         refused.shouldBeInstanceOf<Handed.NotAdded>().why shouldBe NotPayment.Declined
     }
@@ -193,7 +192,7 @@ class PaymentWatchTest {
 
         watch.posted(notification(text = hiddenText, longText = "Hai pagato 12,50 €. Codice 482913"))
 
-        main.handed.single().first shouldBe
+        main.handed.single() shouldBe
             Handed.NotAdded(Bank, now, keyMark = "0|test.bank|1|null|10001".hashCode(), why = NotPayment.Hidden)
     }
 
@@ -225,15 +224,15 @@ class PaymentWatchTest {
     }
 
     @Test
-    fun `Nivy's own notification is read only when it's the one to try it out, and says so`() {
+    fun `Nivy's own notification is read only when it's the one to try it out`() {
         watch.askApps()
 
         watch.posted(notification(app = OwnApp, tag = "reminder"))
         main.handed.shouldBeEmpty()
 
         watch.posted(notification(app = OwnApp, tag = Handover.TestTag, text = "You paid 1.00 EUR at Test Shop"))
-        val (handed, test) = main.handed.single()
-        test shouldBe true
+        val handed = main.handed.single()
+        handed.app shouldBe OwnApp
         handed.shouldBeInstanceOf<Handed.Payment>().money shouldBe
             Reading.Money(MoneyWay.Spent, 100, "EUR", "Test Shop", card = null)
         // Only the chosen apps' count as heard.
@@ -316,9 +315,9 @@ class PaymentWatchTest {
         var asked = 0
         var listened = 0
         val heard = mutableListOf<Instant>()
-        val handed = mutableListOf<Pair<Handed, Boolean>>()
+        val handed = mutableListOf<Handed>()
 
-        fun payments() = handed.map { it.first }.filterIsInstance<Handed.Payment>()
+        fun payments() = handed.filterIsInstance<Handed.Payment>()
 
         override fun apps() = apps.also { asked++ }
         override fun listening() {
@@ -327,8 +326,8 @@ class PaymentWatchTest {
         override fun heard(time: Instant) {
             heard += time
         }
-        override fun hand(handed: Handed, test: Boolean): Boolean {
-            this.handed += handed to test
+        override fun hand(handed: Handed): Boolean {
+            this.handed += handed
             return answers
         }
     }

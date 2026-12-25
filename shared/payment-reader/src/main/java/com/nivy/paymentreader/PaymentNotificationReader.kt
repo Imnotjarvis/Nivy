@@ -70,10 +70,10 @@ private fun String.canBe(currency: String) = this == currency || currency in Sym
 /**
  * One reader for every app's payment notifications, in Italian and English: the amount next to
  * its currency, which way the money went, the shop or the person, and the card's last digits; or
- * why the notification isn't a payment. Codes, holds, declines, reminders, offers and access
- * alerts carry amounts too, so they're told apart by their words. A sentence is read by itself
- * where it can be: what a bank adds after it (the balance, "see the receipt", "not you?") says
- * nothing about the payment. Only the wallets need rules of their own: their payments have no verb.
+ * why the notification isn't a payment. Codes, holds, declines, reminders and offers carry amounts
+ * too, so they're told apart by their words. A sentence is read by itself where it can be: what a
+ * bank adds after it (the balance, "see the receipt", "not you?") says nothing about the payment.
+ * Only the wallets need rules of their own: their payments have no verb.
  */
 object PaymentNotificationReader {
     /** Google Wallet: its payments name the shop in the title and have no verb. */
@@ -166,10 +166,12 @@ object PaymentNotificationReader {
             val where = when (why) {
                 NotPayment.Declined -> stated
                 NotPayment.Summary -> withoutTotals(all, amount, shop).without(shop)
-                NotPayment.Offer, NotPayment.Access -> besidesShop
+                // After a payment made: "Verrà addebitato sul tuo conto", "Ricorda di lasciare una recensione".
+                NotPayment.NotYet -> if (done) all.take(sentenceAround(all, amount).last + 1) else all
+                NotPayment.Offer -> besidesShop
                 else -> all
             }
-            !(done && why in InPayments) && words.containsMatchIn(where)
+            !(done && why == NotPayment.Offer) && words.containsMatchIn(where)
         }?.key
         return when {
             isCode(besidesShop, done) -> NotPayment.Code

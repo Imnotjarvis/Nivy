@@ -1,7 +1,6 @@
 package com.nivy.domain.notification
 
 import com.nivy.base.model.TransactionType
-import com.nivy.base.time.TimeProvider
 import com.nivy.data.DataObserver
 import com.nivy.data.DataWriteEvent
 import com.nivy.data.db.DatabaseTransaction
@@ -75,7 +74,6 @@ class PaymentNotificationActions @Inject constructor(
     private val databaseTransaction: DatabaseTransaction,
     private val oneAtATime: OneAtATime,
     private val dataObserver: DataObserver,
-    private val timeProvider: TimeProvider,
 ) {
     /**
      * Deletes the transaction the notification [id] added. It's kept as undone, for its repeats and the
@@ -105,7 +103,7 @@ class PaymentNotificationActions @Inject constructor(
                 kept == null || kept.outcome == Outcome.SamePayment -> AddResult.Nothing
                 // A second tap.
                 kept.outcome == Outcome.Added -> AddResult.Added
-                kept.outcome == Outcome.NotAdded && kept.why in NotPaid -> AddResult.Nothing
+                kept.outcome == Outcome.NotAdded && kept.why?.canBeAdded == false -> AddResult.Nothing
                 else -> add(kept.row)
             }
         }
@@ -219,7 +217,7 @@ class PaymentNotificationActions @Inject constructor(
     suspend fun setCardAccount(card: String, account: AccountId, creditCard: CreditCardId?) {
         val moved = alone {
             val before = repository.findSources().find { it.kind == PaymentSourceEntity.Card && it.id == card }
-            val seen = repository.findSince(timeProvider.utcNow() - PaymentsKeptFor)
+            val seen = repository.findSince(keptNotifications.oldest)
                 .firstOrNull { it.card == card && isWallet(it.packageName) }
             payFrom(
                 PaymentSourceEntity(
@@ -240,7 +238,7 @@ class PaymentNotificationActions @Inject constructor(
         repository.saveSource(source)
         val sources = repository.findSources()
         val from = paysFromUseCase.find(source, guessed = false) ?: return false
-        val kept = keptNotifications.findSince(timeProvider.utcNow() - PaymentsKeptFor)
+        val kept = keptNotifications.findAll()
         return kept.filter { it.transaction != null && source == sources.sourceOf(it, kept) }
             .filter { transactions.move(it, from) }
             .onEach { repository.save(it.row.copy(guessedAccount = source.accountId)) }
@@ -325,8 +323,6 @@ class PaymentNotificationActions @Inject constructor(
     }
 
     private companion object {
-        val NotPaid = setOf(Why.Hold, Why.Declined)
-
         // Cash goes to another account, which only the person knows.
         val AddedAtOnce = setOf(MoneyWay.Spent, MoneyWay.Received, MoneyWay.Sent)
     }

@@ -132,29 +132,13 @@ class HandoverAnswersTest {
 
     @Test
     fun `Nivy's own made-up payment is never added`() = runTest {
-        // given
-        val madeUp = payment().apply {
-            putString("app", phone.ownApp)
-            putBoolean("test", true)
-        }
-
         // when
-        answers.answer(Handover.Hand, madeUp).shouldNotBeNull()
+        answers.answer(Handover.Hand, payment().apply { putString("app", phone.ownApp) }).shouldNotBeNull()
 
         // then
         verify(exactly = 1) { tryItOut.handedOver(Payment.copy(app = phone.ownApp)) }
         coVerify(exactly = 0) { capture.capture(any()) }
         phone.widgetDrawn shouldBe 0
-    }
-
-    @Test
-    fun `another app's can't be the made-up one, nor is it added`() = runTest {
-        // when
-        answers.answer(Handover.Hand, payment().apply { putBoolean("test", true) }).shouldNotBeNull()
-
-        // then
-        verify(exactly = 0) { tryItOut.handedOver(any()) }
-        coVerify(exactly = 0) { capture.capture(any()) }
     }
 
     // ---- What else the reader asks and says
@@ -253,7 +237,6 @@ class HandoverAnswersTest {
             putString("app", Bank)
             putLong("time", Time.toEpochMilli())
             putLong("keyMark", 7)
-            putBoolean("test", false)
         }
     }
 }

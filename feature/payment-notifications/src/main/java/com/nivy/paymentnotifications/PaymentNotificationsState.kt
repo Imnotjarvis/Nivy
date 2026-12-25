@@ -3,6 +3,7 @@ package com.nivy.paymentnotifications
 import androidx.compose.runtime.Immutable
 import com.nivy.data.model.Account
 import com.nivy.data.model.CreditCard
+import com.nivy.domain.notification.PaymentSource
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.ui.edit.core.AccountChoice
 import kotlinx.collections.immutable.ImmutableList
@@ -39,7 +40,7 @@ sealed interface PaymentsPage {
         val tryIt: TryIt?,
         val added: Int,
         val notAdded: Int,
-        val sources: ImmutableList<PaysFromRow>,
+        val sources: ImmutableList<PaymentSource>,
         val samsung: Boolean,
         val fromFile: Boolean,
         val accounts: ImmutableList<AccountChoice>,
@@ -49,31 +50,6 @@ sealed interface PaymentsPage {
 
 /** How the made-up payment is going: [NotHeard] once it's waited long enough. */
 enum class TryIt { Waiting, Read, NotHeard, NeedsPermission }
-
-/** What a payment is made with: an app, or a card in a wallet, by its last four digits. */
-sealed interface SourceId {
-    data class App(val packageName: String) : SourceId
-    data class Card(val lastDigits: String) : SourceId
-}
-
-/**
- * What [source] pays from.
- *
- * @property app the app's name, and [card] the last four digits of the card, where it's one's.
- * @property account the account it pays from; null once that's deleted.
- * @property creditCard the credit card of [account] it's paid with, if it is.
- */
-@Immutable
-data class PaysFromRow(
-    val source: SourceId,
-    val app: String,
-    val card: String?,
-    val account: Account?,
-    val creditCard: CreditCard? = null,
-) {
-    /** What it pays from, by name; null once that's deleted. */
-    val paysFrom: String? get() = creditCard?.name?.value ?: account?.name?.value
-}
 
 sealed interface PaymentNotificationsEvent {
     data class SetOn(val on: Boolean) : PaymentNotificationsEvent
@@ -92,7 +68,7 @@ sealed interface PaymentNotificationsEvent {
     data object KeepAwake : PaymentNotificationsEvent
 
     data class ChooseAccount(
-        val source: SourceId,
+        val source: PaymentSource,
         val account: Account,
         val creditCard: CreditCard?,
     ) : PaymentNotificationsEvent

@@ -1,8 +1,11 @@
 package com.nivy.paymentnotifications
 
 import com.nivy.base.model.TransactionType
+import com.nivy.domain.notification.NotAddedFromNotification
+import com.nivy.domain.notification.Why
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.paymentnotifications.PaymentsCaughtEvent.Add
+import com.nivy.paymentreader.MoneyWay
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainInOrder
 import io.kotest.matchers.collections.shouldNotContain
@@ -23,7 +26,7 @@ class PaymentsCaughtTapTest : PaymentsTapTest() {
         sent shouldBe listOf(Add(PaymentsSample.NoAmount.id))
 
         // when
-        onPage(state = page(PaymentsSample.Refused, PaymentsSample.Refused.copy(why = WhyNotAdded.Hold, id = Other)))
+        onPage(state = page(PaymentsSample.Refused, PaymentsSample.Refused.copy(why = Why.Hold, id = Other)))
 
         // then
         words shouldContain "Card refused"
@@ -40,7 +43,7 @@ class PaymentsCaughtTapTest : PaymentsTapTest() {
         onPage(state = page(PaymentsSample.NoAmount.copy(amount = 25.0, currency = "EUR")))
         words shouldContain "25.00\u00A0EUR\nPostepay\nDec\u00A022 at 6:20\u00A0PM"
 
-        onPage(state = page(PaymentsSample.NoAmount.copy(why = WhyNotAdded.Hidden)))
+        onPage(state = page(PaymentsSample.NoAmount.copy(why = Why.Hidden)))
         words shouldContain "Your phone took it for a security code\nPostepay\nDec\u00A022 at 6:20\u00A0PM"
     }
 
@@ -50,10 +53,10 @@ class PaymentsCaughtTapTest : PaymentsTapTest() {
         val withPerson = PaymentsSample.NoAmount.copy(amount = 25.0, currency = "EUR", shop = "Mario Rossi")
 
         // then
-        onPage(state = page(withPerson.copy(why = WhyNotAdded.MoneyIn, party = Party.Sender)))
+        onPage(state = page(withPerson.copy(why = Why.MoneyIn, way = MoneyWay.Received)))
         words shouldContain "25.00\u00A0EUR from Mario Rossi\nPostepay\nDec\u00A022 at 6:20\u00A0PM"
 
-        onPage(state = page(withPerson.copy(why = WhyNotAdded.SentToPerson, party = Party.Receiver)))
+        onPage(state = page(withPerson.copy(why = Why.SentToPerson, way = MoneyWay.Sent)))
         words shouldContain "25.00\u00A0EUR to Mario Rossi\nPostepay\nDec\u00A022 at 6:20\u00A0PM"
     }
 
@@ -116,7 +119,7 @@ class PaymentsCaughtTapTest : PaymentsTapTest() {
         words shouldNotContain "0 not added"
     }
 
-    private fun page(vararg notAdded: NotAddedPayment) =
+    private fun page(vararg notAdded: NotAddedFromNotification) =
         CaughtPage(notAdded = persistentListOf(*notAdded), added = persistentListOf())
 
     private fun onPage(vararg steps: () -> Unit, state: CaughtPage = PaymentsSample.LastDays) =

@@ -60,9 +60,7 @@ class PaymentAppsViewModelTest {
     fun setup() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         viewModel = PaymentAppsViewModel(
-            phoneApps = object : PhoneApps {
-                override suspend fun all() = phoneApps
-            },
+            phoneApps = mockk<PhoneApps> { coEvery { all() } returns phoneApps },
             paymentSourcesUseCase = mockk<PaymentSourcesUseCase> { coEvery { load() } answers { sources } },
             paymentNotificationActions = actions,
             userWrites = UserWrites(toaster, haptics),

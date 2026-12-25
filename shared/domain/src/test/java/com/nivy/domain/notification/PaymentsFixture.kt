@@ -1,8 +1,5 @@
 package com.nivy.domain.notification
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.TransactionType
@@ -26,6 +23,7 @@ import com.nivy.data.model.AccountId
 import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Transaction
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.preferences.InMemoryPreferencesDataStore
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.CurrencyRepository
@@ -43,8 +41,6 @@ import com.nivy.paymentreader.Reading
 import com.nivy.wallet.domain.logic.SmartTitleSuggestionsLogic
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import java.time.Instant
@@ -58,7 +54,7 @@ internal class PaymentsFixture {
     var now: Instant = Noon
     val numbers = HomeNumbers()
     val dataObserver = DataObserver()
-    val preferences = AppPreferences(InMemoryDataStore()).also { runBlocking { it.setBaseCurrency("EUR") } }
+    val preferences = AppPreferences(InMemoryPreferencesDataStore()).also { runBlocking { it.setBaseCurrency("EUR") } }
     val rows = FakePaymentNotificationDao()
     val sources = FakePaymentSourceDao()
     val shops = FakeKnownShopDao()
@@ -138,7 +134,6 @@ internal class PaymentsFixture {
         databaseTransaction = databaseTransaction,
         oneAtATime = oneAtATime,
         dataObserver = dataObserver,
-        timeProvider = timeProvider,
     )
     val actions = PaymentNotificationActions(
         repository = repository,
@@ -155,10 +150,9 @@ internal class PaymentsFixture {
         databaseTransaction = databaseTransaction,
         oneAtATime = oneAtATime,
         dataObserver = dataObserver,
-        timeProvider = timeProvider,
     )
-    val list = PaymentNotificationListUseCase(keptNotifications, timeProvider)
-    val paymentSources = PaymentSourcesUseCase(repository, paysFrom, timeProvider)
+    val list = PaymentNotificationListUseCase(keptNotifications)
+    val paymentSources = PaymentSourcesUseCase(repository, keptNotifications, paysFrom)
 
     suspend fun transactions(): List<Transaction> = numbers.transactions.findAll()
 
@@ -277,13 +271,4 @@ internal class FakeReaderOnPhone : ReaderOnPhone {
         startedAgain++
         onStartAgain()
     }
-}
-
-private class InMemoryDataStore : DataStore<Preferences> {
-    private val state = MutableStateFlow(emptyPreferences())
-
-    override val data: Flow<Preferences> = state
-
-    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
-        transform(state.value).also { state.value = it }
 }

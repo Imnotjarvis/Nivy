@@ -29,10 +29,14 @@ enum class Outcome {
     Undone,
 }
 
-/** Why a notification's payment wasn't added. The database keeps it by name. */
-enum class Why {
-    Hold,
-    Declined,
+/**
+ * Why a notification's payment wasn't added. The database keeps it by name.
+ *
+ * @property canBeAdded whether a person can add it after all: one on hold, or refused, isn't paid.
+ */
+enum class Why(val canBeAdded: Boolean = true) {
+    Hold(canBeAdded = false),
+    Declined(canBeAdded = false),
     NoAmount,
 
     /** Android hid its text, as it took it for a security code. */
@@ -360,6 +364,6 @@ internal fun NotPayment.asWhy(): Why? = when (this) {
     NotPayment.NoAmount -> Why.NoAmount
     NotPayment.Hidden -> Why.Hidden
     NotPayment.Code, NotPayment.LowBalance, NotPayment.NotYet, NotPayment.Summary, NotPayment.Offer,
-    NotPayment.Access, NotPayment.Other,
+    NotPayment.Other,
     -> null
 }

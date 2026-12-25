@@ -47,6 +47,16 @@ class PaymentNotificationsTapTest : PaymentsTapTest() {
     }
 
     @Test
+    fun `just turned on, it's checking whether it's listening, and there's no payment yet`() {
+        // when
+        onPage(state = PaymentsSample.On.copy(listening = null, heardAt = null, added = 0, notAdded = 0))
+
+        // then
+        words shouldContain "Checking if it's listening\nNothing heard from your apps yet"
+        words shouldContain "None yet"
+    }
+
+    @Test
     fun `without Android's access, it says so and opens where to give it`() {
         // when
         onPage(tap("Allow it"), tap("If the switch is grey"), state = PaymentsSample.NoAccess)
@@ -107,7 +117,7 @@ class PaymentNotificationsTapTest : PaymentsTapTest() {
         onPage(tap("Intesa Sanpaolo Mobile"), tap("PayPal"))
 
         // then
-        sent shouldBe listOf(ChooseAccount(SourceId.App("bank"), PaymentsSample.PayPal, creditCard = null))
+        sent shouldBe listOf(ChooseAccount(PaymentsSample.Bank, PaymentsSample.PayPal, creditCard = null))
         words shouldNotContain AddAccount
     }
 
@@ -117,7 +127,8 @@ class PaymentNotificationsTapTest : PaymentsTapTest() {
         onPage(tap("Card ending 0932"), tap("Charged on day\u00A05"))
 
         // then
-        sent shouldBe listOf(ChooseAccount(SourceId.Card("0932"), PaymentsSample.Checking, PaymentsSample.Card))
+        sent shouldBe
+            listOf(ChooseAccount(PaymentsSample.OtherWalletCard, PaymentsSample.Checking, PaymentsSample.Card))
         words shouldNotContain AddAccount
     }
 
@@ -128,19 +139,19 @@ class PaymentNotificationsTapTest : PaymentsTapTest() {
 
         // then
         lastOf(AddAccount) shouldContain "Card ending 4417"
-        sent shouldBe listOf(ChooseAccount(SourceId.Card("4417"), PaymentsSample.Checking, PaymentsSample.Card))
+        sent shouldBe listOf(ChooseAccount(PaymentsSample.WalletCard, PaymentsSample.Checking, PaymentsSample.Card))
     }
 
     @Test
     fun `a source whose account is gone asks for another`() {
         // given
-        val gone = PaymentsSample.On.copy(sources = persistentListOf(PaymentsSample.WalletCard.copy(account = null)))
+        val gone = PaymentsSample.WalletCard.copy(paidFrom = null)
 
         // when
-        onPage(tap("Choose"), tap("Checking"), state = gone)
+        onPage(tap("Choose"), tap("Checking"), state = PaymentsSample.On.copy(sources = persistentListOf(gone)))
 
         // then
-        sent shouldBe listOf(ChooseAccount(SourceId.Card("4417"), PaymentsSample.Checking, creditCard = null))
+        sent shouldBe listOf(ChooseAccount(gone, PaymentsSample.Checking, creditCard = null))
     }
 
     @Test

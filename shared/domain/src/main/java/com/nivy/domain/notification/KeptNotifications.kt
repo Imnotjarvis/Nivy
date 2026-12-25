@@ -18,9 +18,6 @@ import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
 
-/** How long what was read is kept, and listed. */
-val PaymentsKeptFor: Duration = Duration.ofDays(30)
-
 /** One kept, with what became of it by now, and the [transaction] it added while that's still there. */
 data class KeptNotification(
     val row: PaymentNotificationEntity,
@@ -35,8 +32,11 @@ class KeptNotifications @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val timeProvider: TimeProvider,
 ) {
-    /** Those posted from [since] on, the newest first. */
-    suspend fun findSince(since: Instant): List<KeptNotification> = repository.findSince(since).asTheyAreNow()
+    /** The time from which what was read is kept, and listed: 30 days ago. */
+    val oldest: Instant get() = timeProvider.utcNow() - KeptFor
+
+    /** All of them from the [oldest] on, the newest first. */
+    suspend fun findAll(): List<KeptNotification> = repository.findSince(oldest).asTheyAreNow()
 
     suspend fun findById(id: UUID): KeptNotification? =
         listOfNotNull(repository.findById(id)).asTheyAreNow().firstOrNull()
@@ -47,7 +47,7 @@ class KeptNotifications @Inject constructor(
      */
     suspend fun deleteOld() {
         try {
-            repository.deleteOlderThan(timeProvider.utcNow() - PaymentsKeptFor)
+            repository.deleteOlderThan(oldest)
         } catch (e: SQLiteException) {
             Timber.e("Old payments read from notifications not deleted: ${e.javaClass.name}")
         }
@@ -68,6 +68,10 @@ class KeptNotifications @Inject constructor(
                 transaction = transaction,
             )
         }
+    }
+
+    private companion object {
+        val KeptFor: Duration = Duration.ofDays(30)
     }
 }
 

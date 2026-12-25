@@ -2,6 +2,11 @@ package com.nivy.paymentnotifications
 
 import androidx.compose.ui.graphics.Color
 import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.domain.notification.NotAddedFromNotification
+import com.nivy.domain.notification.PaymentSource
+import com.nivy.domain.notification.PaysFrom
+import com.nivy.domain.notification.Why
+import com.nivy.paymentreader.MoneyWay
 import com.nivy.wallet.ui.edit.core.AccountChoice
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCreditCard
@@ -20,7 +25,10 @@ internal object PaymentsSample {
     val PayPal = previewAccount("PayPal", Color(0xFF457BE6), icon = "account", currency = "EUR", id = id("paypal"))
     val Card = previewCreditCard("Credit card", Checking)
 
-    val WalletCard = PaysFromRow(SourceId.Card("4417"), app = "Google Wallet", card = "4417", account = Checking)
+    private val FromChecking = PaysFrom(Checking, creditCard = null, guessed = false)
+    val WalletCard = PaymentSource("wallet", "Google Wallet", card = "4417", paidFrom = FromChecking)
+    val OtherWalletCard = WalletCard.copy(card = "0932", paidFrom = FromChecking.copy(creditCard = Card))
+    val Bank = PaymentSource("bank", "Intesa Sanpaolo Mobile", card = null, paidFrom = FromChecking)
 
     /** On and listening, two weeks after it was turned on. */
     val On = PaymentsPage.SetUp(
@@ -34,9 +42,9 @@ internal object PaymentsSample {
         notAdded = 2,
         sources = persistentListOf(
             WalletCard,
-            PaysFromRow(SourceId.Card("0932"), app = "Google Wallet", card = "0932", Checking, creditCard = Card),
-            PaysFromRow(SourceId.App("bank"), app = "Intesa Sanpaolo Mobile", card = null, account = Checking),
-            PaysFromRow(SourceId.App("paypal"), app = "PayPal", card = null, account = PayPal),
+            OtherWalletCard,
+            Bank,
+            PaymentSource("paypal", "PayPal", card = null, paidFrom = FromChecking.copy(account = PayPal)),
         ),
         samsung = true,
         fromFile = true,
@@ -66,8 +74,8 @@ internal object PaymentsSample {
         changing = false,
     )
 
-    val Refused = notAdded(WhyNotAdded.Declined, "Google Wallet", "2026-12-24T13:12:00Z")
-    val NoAmount = notAdded(WhyNotAdded.NoAmount, "Postepay", "2026-12-22T18:20:00Z")
+    val Refused = notAdded(Why.Declined, "Google Wallet", "2026-12-24T13:12:00Z")
+    val NoAmount = notAdded(Why.NoAmount, "Postepay", "2026-12-22T18:20:00Z")
 
     val Esselunga = AddedPayment(
         id = id("esselunga"),
@@ -90,17 +98,17 @@ internal object PaymentsSample {
         ),
     )
 
-    /** A payment that wasn't added for each reason there is, with what a notification can say of it. */
+    /** A payment not added for each reason there is, and one taken back, with what a notification can say of it. */
     val EveryReason = CaughtPage(
-        notAdded = WhyNotAdded.entries.map { why ->
+        notAdded = (Why.entries + null).map { why ->
             val payment = notAdded(why, "Intesa Sanpaolo Mobile", "2026-12-23T18:20:00Z")
             val withPerson = payment.copy(amount = 25.0, currency = "EUR", shop = "Mario Rossi")
             when (why) {
-                WhyNotAdded.NoAmount, WhyNotAdded.Hidden -> payment
-                WhyNotAdded.Cash -> payment.copy(amount = 100.0, currency = "EUR")
-                WhyNotAdded.OtherCurrency -> payment.copy(amount = 42.0, currency = "CHF", shop = "Coop Lugano")
-                WhyNotAdded.MoneyIn -> withPerson.copy(party = Party.Sender)
-                WhyNotAdded.SentToPerson -> withPerson.copy(party = Party.Receiver)
+                Why.NoAmount, Why.Hidden -> payment
+                Why.Cash -> payment.copy(amount = 100.0, currency = "EUR")
+                Why.OtherCurrency -> payment.copy(amount = 42.0, currency = "CHF", shop = "Coop Lugano")
+                Why.MoneyIn -> withPerson.copy(way = MoneyWay.Received)
+                Why.SentToPerson -> withPerson.copy(way = MoneyWay.Sent)
                 else -> withPerson
             }
         }.toImmutableList(),
@@ -109,8 +117,15 @@ internal object PaymentsSample {
 
     private fun app(name: String) = PhoneApp(packageName = name, name = name)
 
-    private fun notAdded(why: WhyNotAdded, app: String, time: String) =
-        NotAddedPayment(id = id(why.name), why = why, app = app, time = Instant.parse(time))
+    private fun notAdded(why: Why?, app: String, time: String) = NotAddedFromNotification(
+        id = id("$why"),
+        why = why,
+        app = app,
+        time = Instant.parse(time),
+        amount = null,
+        currency = null,
+        shop = null,
+    )
 
     private fun added(shop: String?, app: String, otherApp: String?, time: String, amount: Double) = AddedPayment(
         id = id(time),

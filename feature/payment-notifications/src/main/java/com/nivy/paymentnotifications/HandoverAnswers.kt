@@ -6,7 +6,6 @@ import com.nivy.domain.notification.PaymentReader
 import com.nivy.paymentreader.Handed
 import com.nivy.paymentreader.Handover
 import com.nivy.paymentreader.handed
-import com.nivy.paymentreader.isTest
 import com.nivy.paymentreader.putApps
 import com.nivy.paymentreader.time
 import kotlinx.coroutines.CancellationException
@@ -34,17 +33,15 @@ class HandoverAnswers @Inject constructor(
                 Handover.Apps -> putApps(paymentReader.chosenApps())
                 Handover.Listening -> paymentReader.saysListening()
                 Handover.Heard -> extras?.time()?.let { paymentReader.heard(it) }
-                Handover.Hand -> extras?.handed()?.let { take(it, test = extras.isTest()) }
+                Handover.Hand -> extras?.handed()?.let { take(it) }
             }
         }
     }
 
-    private suspend fun take(handed: Handed, test: Boolean) {
-        if (test) {
-            // Only a notification of Nivy's own is one.
-            if (handed.app == phone.ownApp) tryItOut.handedOver(handed)
-            return
-        }
+    private suspend fun take(handed: Handed) {
+        // The reader hands over no other of Nivy's own than the made-up payment.
+        if (handed.app == phone.ownApp) return tryItOut.handedOver(handed)
+
         val payment = capture.capture(handed)
         // Also when there's nothing to tell, as a payment can be added without a word.
         if (handed is Handed.Payment) phone.redrawBalanceWidget()

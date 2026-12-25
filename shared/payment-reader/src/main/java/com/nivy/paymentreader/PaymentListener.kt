@@ -159,8 +159,8 @@ private class ProviderMainProcess(
         call(Handover.Heard, Bundle().apply { putTime(time) })
     }
 
-    override fun hand(handed: Handed, test: Boolean): Boolean =
-        call(Handover.Hand, Bundle().apply { putHanded(handed, test) }) != null
+    override fun hand(handed: Handed): Boolean =
+        call(Handover.Hand, Bundle().apply { putHanded(handed) }) != null
 
     // Unstable, or Android would end this process with the main one when that ends while it answers.
     // Whatever goes wrong there, a crash or a full disk, is no answer here.

@@ -3,7 +3,6 @@ package com.nivy.paymentnotifications
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -56,13 +55,11 @@ class PaymentNotificationsViewModel @Inject constructor(
     private var listening by mutableStateOf<Boolean?>(null)
     private var heardAt by mutableStateOf<Instant?>(null)
 
-    // What came of a try is told until the page is left, even for a moment: by then it may not hold.
-    private var tried by mutableStateOf(false)
+    // What came of a try is told until the page is left, even for a moment: by then it may not hold. One that
+    // needs the permission to notify goes on once that's given, unless something else is tapped.
+    private var tryIt by mutableStateOf<TryIt?>(null)
 
-    // A try waits for the permission to notify: it goes on once that's given, unless something else is tapped.
-    private var needsPermission by mutableStateOf(false)
-
-    // Whether the page is at the front, and whether to ask if it's listening although it could before.
+    // Whether the page is at the front, and whether to ask if it's listening although it said so before.
     private var shown = false
     private var askAgain = false
 
@@ -85,19 +82,13 @@ class PaymentNotificationsViewModel @Inject constructor(
         LaunchedEffect(Unit) {
             if (reading == null) read()
         }
-        val tryIt by tryItOut.state.collectAsState()
-        val shownTry = when {
-            needsPermission -> TryIt.NeedsPermission
-            tried -> tryIt
-            else -> null
-        }
         return PaymentNotificationsState(
             when (val page = page) {
                 null, PaymentsPage.FirstTime -> page
                 is PaymentsPage.SetUp -> page.copy(
                     listening = listening,
                     heardAt = heardAt,
-                    tryIt = shownTry,
+                    tryIt = tryIt,
                     accounts = page.accounts.map { it.copy(balance = balances[it.account.id]) }.toImmutableList(),
                 )
             }
@@ -106,11 +97,11 @@ class PaymentNotificationsViewModel @Inject constructor(
 
     override fun onEvent(event: PaymentsPageEvent) {
         val root = event.rootScreen
-        needsPermission = false
+        if (tryIt == TryIt.NeedsPermission) tryIt = null
         when (val asked = event.event) {
             is PaymentNotificationsEvent.SetOn -> setOn(asked.on)
             is PaymentNotificationsEvent.SetTellEachTime -> setTellEachTime(asked.on, root)
-            PaymentNotificationsEvent.TryIt -> tryIt(root)
+            PaymentNotificationsEvent.TryIt -> tryOrAsk(root)
             PaymentNotificationsEvent.OpenAccess -> phonePages.openAccess(root)
             PaymentNotificationsEvent.OpenAppInfo -> phonePages.openAppInfo(root)
             PaymentNotificationsEvent.KeepAwake -> phonePages.openBattery(root)
@@ -123,11 +114,11 @@ class PaymentNotificationsViewModel @Inject constructor(
     fun onShown() {
         shown = true
         askAgain = true
-        if (trying?.isActive != true) tried = false
         read()
-        if (needsPermission && phonePages.canNotify()) {
-            needsPermission = false
-            tryNow()
+        when (tryIt) {
+            TryIt.NeedsPermission -> if (phonePages.canNotify()) tryNow()
+            TryIt.Read, TryIt.NotHeard -> tryIt = null
+            TryIt.Waiting, null -> Unit
         }
     }
 
@@ -142,7 +133,6 @@ class PaymentNotificationsViewModel @Inject constructor(
         reading?.cancel()
         reading = viewModelScope.launch {
             val read = paymentsPageUseCase.load()
-            val could = page.canListen()
             page = read
             if (read !is PaymentsPage.SetUp) return@launch
             heardAt = read.heardAt
@@ -152,16 +142,15 @@ class PaymentNotificationsViewModel @Inject constructor(
                     listening = null
                 }
 
-                // Said not to be, it may have come back since: what changed can be a payment it told of.
-                shown && (askAgain || !could || saysNo()) -> askIfListening()
+                // Not asked yet, or said not to be: it may have come back since, as what changed can be a payment
+                // it told of.
+                shown && (askAgain || listening != true && asking?.isActive != true) -> askIfListening()
             }
             balances = shownBalancesUseCase.shownBalances(read.accounts.map { it.account })
         }
     }
 
     private fun PaymentsPage?.canListen() = this is PaymentsPage.SetUp && on && access
-
-    private fun saysNo() = listening == false && asking?.isActive != true
 
     // It can take 6 seconds to say no: what it said last stays shown meanwhile, if it could listen then.
     private fun askIfListening() {
@@ -175,7 +164,7 @@ class PaymentNotificationsViewModel @Inject constructor(
 
     private fun setOn(on: Boolean) {
         trying?.cancel()
-        tried = false
+        tryIt = null
         change { if (on) paymentNotificationActions.turnOn() else paymentNotificationActions.turnOff() }
     }
 
@@ -188,21 +177,22 @@ class PaymentNotificationsViewModel @Inject constructor(
         }
     }
 
-    private fun tryIt(rootScreen: RootScreen) {
+    private fun tryOrAsk(rootScreen: RootScreen) {
         when {
-            trying?.isActive == true -> Unit
+            // A second tap changes nothing while the first one's is on its way.
+            tryIt == TryIt.Waiting -> Unit
             phonePages.canNotify() -> tryNow()
             else -> {
-                needsPermission = true
+                tryIt = TryIt.NeedsPermission
                 rootScreen.askToNotify()
             }
         }
     }
 
     private fun tryNow() {
+        tryIt = TryIt.Waiting
         trying = viewModelScope.launch {
-            tried = true
-            tryItOut.run()
+            tryIt = tryItOut.run()
             // Read or not, it says something of whether it's listening.
             if (shown && page.canListen()) askIfListening()
         }
@@ -211,9 +201,11 @@ class PaymentNotificationsViewModel @Inject constructor(
     private fun payFrom(chosen: PaymentNotificationsEvent.ChooseAccount) = change {
         val account = chosen.account.id
         val creditCard = chosen.creditCard?.id
-        when (val source = chosen.source) {
-            is SourceId.App -> paymentNotificationActions.setAppAccount(source.packageName, account, creditCard)
-            is SourceId.Card -> paymentNotificationActions.setCardAccount(source.lastDigits, account, creditCard)
+        val card = chosen.source.card
+        if (card == null) {
+            paymentNotificationActions.setAppAccount(chosen.source.packageName, account, creditCard)
+        } else {
+            paymentNotificationActions.setCardAccount(card, account, creditCard)
         }
     }
 

@@ -1,5 +1,6 @@
 package com.nivy.paymentnotifications
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
@@ -7,11 +8,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.nivy.base.model.TransactionType
 import com.nivy.design.system.colors.incomeGreen
+import com.nivy.domain.notification.NotAddedFromNotification
+import com.nivy.domain.notification.Why
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.PaymentsCaughtScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
+import com.nivy.paymentreader.MoneyWay
 import com.nivy.ui.R
 import com.nivy.ui.rememberPageListState
 import com.nivy.wallet.ui.component.PanelPage
@@ -62,7 +66,10 @@ internal fun PaymentsCaughtUI(state: PaymentsCaughtState, onEvent: (PaymentsCaug
     }
 }
 
-private fun LazyListScope.notAdded(payments: List<NotAddedPayment>, onEvent: (PaymentsCaughtEvent) -> Unit) {
+private fun LazyListScope.notAdded(
+    payments: List<NotAddedFromNotification>,
+    onEvent: (PaymentsCaughtEvent) -> Unit,
+) {
     if (payments.isEmpty()) return
     item {
         PanelSectionTitle(
@@ -88,17 +95,17 @@ private fun LazyListScope.added(payments: List<AddedPayment>, nav: Navigation) {
 private val AddedPayment.type get() = if (amount < 0) TransactionType.EXPENSE else TransactionType.INCOME
 
 @Composable
-private fun NotAddedRow(payment: NotAddedPayment, piece: PanelPiece, onAdd: () -> Unit) {
+private fun NotAddedRow(payment: NotAddedFromNotification, piece: PanelPiece, onAdd: () -> Unit) {
     PanelRow(
         name = stringResource(payment.why.text),
         note = listOfNotNull(
             payment.what(),
-            if (payment.why == WhyNotAdded.Hidden) stringResource(R.string.payments_why_hidden_note) else null,
+            if (payment.why == Why.Hidden) stringResource(R.string.payments_why_hidden_note) else null,
             payment.app,
             momentText(payment.time),
         ).joinToString("\n"),
         piece = piece,
-        button = if (payment.why.canBeAdded) {
+        button = if (payment.why?.canBeAdded != false) {
             { PanelChip(stringResource(R.string.payments_add_it), onAdd) }
         } else {
             null
@@ -108,11 +115,35 @@ private fun NotAddedRow(payment: NotAddedPayment, piece: PanelPiece, onAdd: () -
 
 /** "25.00 EUR at Esselunga", "25.00 EUR from Mario Rossi", or what's known of it. */
 @Composable
-private fun NotAddedPayment.what(): String? {
-    if (amount == null || currency == null) return shop
-    val kept = keptAmount(amount, currency)
-    return if (shop == null) kept else stringResource(party.amount, kept, shop)
+private fun NotAddedFromNotification.what(): String? {
+    val kept = keptAmount(amount ?: return shop, currency ?: return shop)
+    val withWhom = when (way) {
+        MoneyWay.Received -> R.string.payments_amount_from
+        MoneyWay.Sent -> R.string.payments_amount_to
+        MoneyWay.Spent, MoneyWay.Cash, null -> R.string.payments_amount_at
+    }
+    return shop?.let { stringResource(withWhom, kept, it) } ?: kept
 }
+
+/** Why it wasn't added; without a reason it was, and the person took it back. */
+@get:StringRes
+private val Why?.text: Int
+    get() = when (this) {
+        null -> R.string.payments_why_taken_back
+        Why.Hold -> R.string.payments_why_hold
+        Why.Declined -> R.string.payments_why_declined
+        Why.NoAmount -> R.string.payments_why_no_amount
+        Why.Hidden -> R.string.payments_why_hidden
+        Why.MoneyIn -> R.string.payments_why_money_in
+        Why.SentToPerson -> R.string.payments_why_sent
+        Why.Cash -> R.string.payments_why_cash
+        Why.OtherCurrency -> R.string.payments_why_currency
+        Why.Unread -> R.string.payments_why_unread
+        Why.LikelyRepeat -> R.string.payments_why_repeat
+        Why.AddedByHand -> R.string.payments_why_by_hand
+        Why.Planned -> R.string.payments_why_planned
+        Why.NoAccount -> R.string.payments_why_no_account
+    }
 
 @Composable
 private fun AddedRow(payment: AddedPayment, piece: PanelPiece, onClick: () -> Unit) {

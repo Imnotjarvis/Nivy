@@ -1,6 +1,5 @@
 package com.nivy.domain.notification
 
-import com.nivy.base.time.TimeProvider
 import com.nivy.data.DataObserver
 import com.nivy.data.DataWriteEvent
 import com.nivy.data.db.DatabaseTransaction
@@ -51,7 +50,6 @@ class CapturePaymentNotificationUseCase @Inject constructor(
     private val databaseTransaction: DatabaseTransaction,
     private val oneAtATime: OneAtATime,
     private val dataObserver: DataObserver,
-    private val timeProvider: TimeProvider,
 ) {
     /**
      * Takes in what the reader [handed] over, and says what to tell the person: null when no payment was
@@ -76,10 +74,9 @@ class CapturePaymentNotificationUseCase @Inject constructor(
     private data class Kept(val payment: PaymentAdded? = null, val changed: Boolean = payment != null)
 
     private suspend fun read(handed: Handed, sources: List<PaymentSourceEntity>): Kept? {
-        val oldest = timeProvider.utcNow() - PaymentsKeptFor
         // It can stay in the shade for longer than what became of it is kept: it would be added again.
-        if (handed.time < oldest) return null
-        val earlier = keptNotifications.findSince(oldest)
+        if (handed.time < keptNotifications.oldest) return null
+        val earlier = keptNotifications.findAll()
         val new = newRow(handed, appName = sources.nameOf(handed.app))
         return when (handed) {
             is Handed.NotAdded -> readNotAdded(handed, new, earlier.map { it.asEarlier(sources) })
