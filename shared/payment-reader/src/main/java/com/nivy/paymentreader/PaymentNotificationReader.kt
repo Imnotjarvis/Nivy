@@ -28,7 +28,7 @@ data class Counted(val cents: Long, val currency: String)
 sealed interface Reading {
     /**
      * Money that moved: [cents] of [currency], an ISO code or the symbol shown when it's ambiguous,
-     * like "$"; [way] is null when nothing says which way it went. [merchant] is the shop or the
+     * like "$"; [way] is null when nothing says which way it went, or that it did. [merchant] is the shop or the
      * person, null then too, [card] the card's last four digits. A payment abroad can come with
      * what the bank makes of it, [counterpart]: "50 $ (47,10 €)".
      */
@@ -97,8 +97,7 @@ object PaymentNotificationReader {
             .joinToString("\n")
         val amount = amountIn(all) ?: return Reading.Ignored(withoutAmount(all))
         val money = money(notification, title, all, amount)
-        val sentence = all.substring(sentenceAround(all, amount))
-        return notMoney(all, sentence, shop = money.merchant)?.let(Reading::Ignored) ?: money
+        return notMoney(all, amount, shop = money.merchant)?.let(Reading::Ignored) ?: money
     }
 
     /**
@@ -131,12 +130,15 @@ object PaymentNotificationReader {
         // With nothing that says which way the money went, a name could be any words of the text.
         val merchant = way?.let {
             val named = shop ?: merchantIn(all, sentence, amount, way)
+                ?.let { if (way == MoneyWay.Received || way == MoneyWay.Sent) it.split(NoteStart).first() else it }
             val titled = titleMerchant(title, notification.appName)
             // A name cut short, "da NEGOZIO DI...", can be whole in the title.
             titled?.takeIf { named != null && it.startsWith(named, ignoreCase = true) } ?: named ?: titled
         }
+        val unclear = way == MoneyWay.Spent && merchant == null && card == null &&
+            !PaidWith.matchesAt(all, amount.end) && !Made.containsMatchIn(all)
         return Reading.Money(
-            way = way,
+            way = way.takeUnless { unclear },
             cents = amount.cents,
             currency = amount.currency,
             merchant = merchant,
@@ -148,30 +150,69 @@ object PaymentNotificationReader {
     // Without an amount, only what's about a payment is told: "Login failed" and "You've received a
     // message" have some of the same words, and a bank's news must never be listed.
     private fun withoutAmount(all: String): NotPayment {
-        val why = notMoney(all, sentence = null, shop = null)
+        val why = notMoney(CardBlocked.replace(all, " "), amount = null, shop = null)
             ?: if (Done.containsMatchIn(all)) NotPayment.NoAmount else NotPayment.Other
         return if (why.told && wayIn(all) != MoneyWay.Spent) NotPayment.Other else why
     }
 
     // The words that make it something else than a payment. A shop's name can have some of them, and
     // so can a payment made: "Promo Sport" isn't an offer, nor is "You paid 5 € with a coupon". The
-    // [sentence] is the amount's, null without one: then there's no payment for an offer to be part of.
-    private fun notMoney(all: String, sentence: String?, shop: String?): NotPayment? {
-        val besidesShop = if (shop == null) all else all.replace(shop, " ")
-        val done = sentence != null && Done.containsMatchIn(besidesShop)
+    // [amount] is null without one: then there's no payment for an offer to be part of.
+    private fun notMoney(all: String, amount: Amount?, shop: String?): NotPayment? {
+        val besidesShop = all.without(shop)
+        val stated = withoutSupposed(all, amount)
+        val done = amount != null && Done.containsMatchIn(stated.without(shop))
         val said = NotMoneySigns.entries.firstOrNull { (why, words) ->
-            !(done && why in InPayments) && words.containsMatchIn(if (why in InShopNames) besidesShop else all)
+            val where = when (why) {
+                NotPayment.Declined -> stated
+                NotPayment.Summary -> withoutTotals(all, amount, shop).without(shop)
+                NotPayment.Offer, NotPayment.Access -> besidesShop
+                else -> all
+            }
+            !(done && why in InPayments) && words.containsMatchIn(where)
         }?.key
         return when {
             isCode(besidesShop, done) -> NotPayment.Code
             said != null -> said
-            !done && offersAmount(sentence.orEmpty(), shop) -> NotPayment.Offer
-            else -> null
+            amount == null || done -> null
+            else -> notMade(all, amount, shop)
         }
     }
 
-    private fun offersAmount(sentence: String, shop: String?): Boolean =
-        OfferOfAmount.containsMatchIn(if (shop == null) sentence else sentence.replace(shop, " "))
+    private fun String.without(shop: String?) = if (shop == null) this else replace(shop, " ")
+
+    // Only past the amount's sentence: in it, the same words are what became of the payment.
+    private fun withoutSupposed(all: String, amount: Amount?): String {
+        val after = amount?.let { sentenceAround(all, it).last + 1 } ?: 0
+        return all.substring(0, after) + Supposed.replace(all.substring(after), " ")
+    }
+
+    // After a payment at a shop, a bank can add what was spent so far: "Questo mese hai speso 230 €".
+    // With the shop only in the title, that's told from a week's summary by saying "hai speso" twice.
+    private fun withoutTotals(all: String, amount: Amount?, shop: String?): String {
+        val sentence = amount?.let { sentenceAround(all, it) } ?: return all
+        val own = all.substring(sentence)
+        val twice = listOf(own, all.substring(sentence.last + 1)).all(Done::containsMatchIn)
+        return if (shop != null && (shop in own || twice)) all.take(sentence.last + 1) else all
+    }
+
+    // The words that count only while nothing says that the payment was made.
+    private fun notMade(all: String, amount: Amount, shop: String?): NotPayment? {
+        val sentence = sentenceAround(all, amount)
+        val before = all.substring(sentence.first, amount.start).without(shop)
+        val after = all.substring(amount.end, sentence.last + 1)
+        val shopAfter = shop != null && shop in after
+        return when {
+            // A name that runs on can have the code in it: "AMAZON inserisci il codice 482913".
+            ToConfirm.containsMatchIn(all) || CodeAfterWord.containsMatchIn(all) -> NotPayment.Code
+            !shopAfter && ToLimit.containsMatchIn(before) -> NotPayment.Other
+            OfferOfAmount.containsMatchIn(before + after.without(shop)) -> NotPayment.Offer
+            else -> AmountSigns.firstIn(before + AnotherMatter.split(after.without(shop)).first())
+        }
+    }
+
+    private fun <T> Map<T, Regex>.firstIn(text: String): T? =
+        entries.firstOrNull { it.value.containsMatchIn(text) }?.key
 
     // A code to type, or a payment to confirm. A payment made can have both words and digits like
     // a code's, as in "at CARREFOUR 5566. Not you? Verify it in the app": there, only a code right
@@ -250,10 +291,15 @@ object PaymentNotificationReader {
     // By the words before the amount in its sentence, then after it, then in the title, then
     // anywhere, or else by the amount's own sign.
     private fun wayOf(all: String, title: String?, sentence: IntRange, amount: Amount): MoneyWay? {
+        val before = all.substring(sentence.first, amount.start)
+        val after = all.substring(amount.end, sentence.last + 1)
+        if (wayIn(before) == MoneyWay.Spent && !Done.containsMatchIn(before) && CameIn.containsMatchIn(after)) {
+            return MoneyWay.Received
+        }
         val besidesTitle = if (title == null) all.substringAfter('\n') else all
         return sequenceOf(
-            all.substring(sentence.first, amount.start),
-            all.substring(amount.end, sentence.last + 1),
+            before,
+            after,
             title.orEmpty(),
             besidesTitle,
         ).firstNotNullOfOrNull(::wayIn) ?: when (all.getOrNull(amount.start - 1)) {
@@ -263,14 +309,16 @@ object PaymentNotificationReader {
         }
     }
 
-    private fun wayIn(text: String): MoneyWay? = WaySigns.entries.firstOrNull { it.value.containsMatchIn(text) }?.key
+    private fun wayIn(text: String): MoneyWay? = WaySigns.firstIn(text)
 
     // ---- The shop or the person
 
-    // After a word that names them, past the amount in its sentence or right after it; else in a
-    // later sentence about the same money, else before the amount.
+    // Who gave it is before the verb, if they're named here: what's after the amount can be their
+    // message. Others are after a word that names them, past the amount in its sentence or right after
+    // it; else in a later sentence about the same money, else before the amount.
     private fun merchantIn(all: String, sentence: IntRange, amount: Amount, way: MoneyWay): String? {
         val before = all.substring(sentence.first, amount.start)
+        Giver.find(before)?.takeIf { way == MoneyWay.Received }?.let { return clean(it.groupValues[1]) }
         val after = all.substring(amount.end, sentence.last + 1)
         val weak = LeadIns.getValue(way)
         // PayPal's title can end with the amount, and the text go on with the name: "da Mario Rossi".
@@ -279,16 +327,17 @@ object PaymentNotificationReader {
         return named(after, ShopLeadIn)
             ?: AfterAmount.matchAt(after, 0)?.let { merchantFrom(after.substring(it.range.last + 1)) }
             ?: named(after, weak)
+            // A refund's: "Your payment of 12.50 € to Zalando was refunded".
+            ?: named(after, LeadIns.getValue(MoneyWay.Sent)).takeIf { way == MoneyWay.Received }
             ?: CapitalsAfterAmount.matchAt(after, 0)?.let { merchantFrom(after.trimStart()) }
             ?: BeforeAmount.matchEntire(before)?.let { nameIn(it.groupValues[1]) }?.takeUnless(::offers)
-            ?: Giver.find(before)?.takeIf { way == MoneyWay.Received }?.let { clean(it.groupValues[1]) }
             ?: later.firstNotNullOfOrNull { named(it, ShopLeadIn) ?: named(it, weak) }
             ?: named(all.substring(0, amount.start), ShopLeadIn)
             ?: named(before, PaidTo)
     }
 
-    private fun offers(name: String) =
-        OfferOfAmount.containsMatchIn(name) || NotMoneySigns.getValue(NotPayment.Offer).containsMatchIn(name)
+    private fun offers(name: String) = OfferOfAmount.containsMatchIn(name) ||
+        listOf(NotMoneySigns, AmountSigns).any { it.getValue(NotPayment.Offer).containsMatchIn(name) }
 
     private fun named(text: String, leadIn: Regex): String? = leadIn.findAll(text)
         .firstNotNullOfOrNull { merchantFrom(text.substring(it.range.last + 1)) }

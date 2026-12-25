@@ -15,8 +15,6 @@ import com.nivy.paymentreader.NotPayment.NotYet
 import com.nivy.paymentreader.NotPayment.Offer
 import com.nivy.paymentreader.NotPayment.Other
 import com.nivy.paymentreader.NotPayment.Summary
-import io.kotest.assertions.assertSoftly
-import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 
@@ -114,6 +112,27 @@ class PaymentNotificationReaderTest {
         bank("Bank", "Hai pagato 12,3456 € presso Bar") to Reading.Ignored(NoAmount),
         // Only a balance isn't an amount either.
         bank("Bank", "Saldo disponibile: 1.234,56 €") to Reading.Ignored(Other),
+    )
+
+    @Test
+    fun `a card's or a shop's number, a date and a time aren't the amount beside them`() = expect(
+        bank("Bank", "Utilizzo carta *1234 EUR 12,50 c/o ESSELUNGA MILANO")
+            to money(Spent, 1250, "ESSELUNGA MILANO", card = "1234"),
+        bank("Bank", "Acquisto con carta 1234 € 12,50 presso CONAD") to money(Spent, 1250, "CONAD", card = "1234"),
+        bank("Bank", "Addebito del 24/12/2026 € 12,50 presso CONAD") to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Operazione del 24-12-2026 EUR 12,50 presso CONAD") to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Acquisto 24/12 EUR 12,50 presso Lidl") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "Acquisto ore 14:25 EUR 12,50 presso Lidl") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "Pagamento effettuato 12,50 EUR 14.25") to money(Spent, 1250, merchant = null),
+        // Whole amounts before a date, or before another amount, are still the amount.
+        bank("Bank", "Hai pagato 12 EUR 12.03.2026 presso Lidl") to money(Spent, 1200, "Lidl"),
+        bank("Bank", "Hai speso 12 € 24.12.26 presso BAR ROMA") to money(Spent, 1200, "BAR ROMA"),
+        bank("Bank", "Hai pagato 20 EUR 2,50 EUR di commissioni presso Lidl") to money(Spent, 2000, "Lidl"),
+        bank("Bank", "Acquisto con carta 1250 €") to money(Spent, 125_000, merchant = null, card = "1250"),
+        // Right after a card's star or a date's dash, by its decimals.
+        bank("Bank", "CARTA *1234*12,50 EUR*CONAD MILANO*24/12/2026 pagamento")
+            to money(Spent, 1250, merchant = null, card = "1234"),
+        bank("Bank", "Pagamento 24/12/2026-12,50 EUR presso CONAD") to money(Spent, 1250, "CONAD"),
     )
 
     @Test
@@ -264,6 +283,65 @@ class PaymentNotificationReaderTest {
     )
 
     @Test
+    fun `a payment that came back, or came in, isn't spent`() = expect(
+        bank("Bank", "Il tuo pagamento di 23,99 € a ZALANDO è stato rimborsato") to money(Received, 2399, "ZALANDO"),
+        bank("Bank", "Your payment of €12.50 to Zalando was refunded") to money(Received, 1250, "Zalando"),
+        bank("Bank", "Your purchase of €12.50 at Zalando has been refunded") to money(Received, 1250, "Zalando"),
+        bank("Bank", "Payment of €20.00 from Mario received") to money(Received, 2000, "Mario"),
+        bank("Bank", "Pagamento di 20 € da Mario ricevuto") to money(Received, 2000, "Mario"),
+        bank("Bank", "Pagamento di 20 € ricevuto") to money(Received, 2000, merchant = null),
+        // The shop received it.
+        bank("Bank", "Pagamento di 12,50 € ricevuto da CONAD") to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Your payment of €12.50 to Lidl was received") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "Pagamento di 12,50 € ricevuto correttamente da CONAD") to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Il pagamento di 12,50 € a Zalando è stato riaccreditato") to money(Received, 1250, "Zalando"),
+        bank("Bank", "Your payment of €12.50 to Zalando was returned") to money(Received, 1250, "Zalando"),
+        // It could still.
+        bank("Bank", "Pagamento di 89,00 € presso DECATHLON, può essere rimborsato entro 365 giorni")
+            to money(Spent, 8900, "DECATHLON"),
+        // Something else came back.
+        bank("Bank", "Hai pagato 12,50 € presso CONAD, commissione rimborsata") to money(Spent, 1250, "CONAD"),
+    )
+
+    @Test
+    fun `New Balance is a shop, and a balance can be what's paid with`() = expect(
+        bank("Bank", "Acquisto presso NEW BALANCE di 120,00 €") to money(Spent, 12_000, "NEW BALANCE"),
+        bank("Bank", "Pagamento a New Balance: 120,00 €") to money(Spent, 12_000, "New Balance"),
+        bank("Bank", "Hai pagato 120,00 € presso NEW BALANCE") to money(Spent, 12_000, "NEW BALANCE"),
+        revolut("New Balance", "Hai speso 120 €") to money(Spent, 12_000, "New Balance"),
+        bank("PayPal", "Hai pagato con il saldo PayPal 12,50 € a Spotify") to money(Spent, 1250, "Spotify"),
+        bank("Bank", "New balance €120.00 after a payment of €12.50 at Lidl") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "New Balance: €450.00. Card payment of €12.50 at Lidl") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "Acquisto presso NEW BALANCE di 120,00 €. Questo mese hai speso 500,00 €")
+            to money(Spent, 12_000, "NEW BALANCE"),
+    )
+
+    @Test
+    fun `what a person writes with the money, and an account's number, aren't in the name`() = expect(
+        bank("Bank", "Hai ricevuto 500,00 € da Mario Rossi per Visita psichiatra")
+            to money(Received, 50_000, "Mario Rossi"),
+        bank("Bank", "Hai ricevuto un bonifico di 500,00 € da Mario Rossi: visita psichiatra")
+            to money(Received, 50_000, "Mario Rossi"),
+        bank("Bank", "Hai ricevuto 20,00 € da Mario Rossi \"buon compleanno\"") to money(Received, 2000, "Mario Rossi"),
+        bank("Bank", "You received €20.00 from Mario Rossi with the message Happy birthday my love")
+            to money(Received, 2000, "Mario Rossi"),
+        bank("Bank", "Mario ti ha inviato 20,00 € - regalo per la nonna malata") to money(Received, 2000, "Mario"),
+        revolut("Mario Rossi", "Ti ha inviato 20 € · visita psichiatra") to money(Received, 2000, "Mario Rossi"),
+        bank("Bank", "Hai inviato 500,00 € a IT60X0542811101000000123456") to money(Sent, 50_000, merchant = null),
+        bank("Bank", "Your payment of 50.00 EUR to Jane Doe IBAN IT60X0542811101000000123456 was made")
+            to money(Spent, 5000, "Jane Doe"),
+        bank("Bank", "Your payment of 50.00 EUR to Jane Doe GB29 NWBK 6016 1331 9268 19 was made")
+            to money(Spent, 5000, "Jane Doe"),
+        // A shop's name can have the same words.
+        bank("Bank", "Hai pagato 20,00 € presso BLUE NOTE MILANO") to money(Spent, 2000, "BLUE NOTE MILANO"),
+        bank("Bank", "Hai pagato 20,00 € presso RISTORANTE \"DA MARIO\"")
+            to money(Spent, 2000, "RISTORANTE \"DA MARIO\""),
+        bank("Bank", "Hai pagato 20,00 € presso Bar per Tutti") to money(Spent, 2000, "Bar per Tutti"),
+        revolut("Bar per Tutti", "Rimborso di 17 €") to money(Received, 1700, "Bar per Tutti"),
+        bank("Bank", "Hai pagato 20,00 € presso AB12 CAFE ROMA") to money(Spent, 2000, "AB12 CAFE ROMA"),
+    )
+
+    @Test
     fun `without an amount, only a payment's own words are worth telling`() = expect(
         bank("Bank", "Hai pagato con la carta *1234 presso CONAD") to Reading.Ignored(NoAmount),
         bank("Bank", "Pagamento autorizzato presso CONAD") to Reading.Ignored(NoAmount),
@@ -271,6 +349,8 @@ class PaymentNotificationReaderTest {
         bank("Bank", "Pagamento rifiutato presso CONAD") to Reading.Ignored(Declined),
         // A bank's news, and what's about something else than a payment.
         bank("Bank", "Scopri le novità sui pagamenti con smartphone") to Reading.Ignored(Other),
+        bank("Bank", "Proteggi i tuoi pagamenti: la carta può restare bloccata") to Reading.Ignored(Other),
+        bank("Bank", "La tua carta *1234 è stata bloccata per i pagamenti online") to Reading.Ignored(Other),
         bank("Bank", "Hai ricevuto un nuovo documento") to Reading.Ignored(Other),
         bank("Bank", "Hai inviato la richiesta") to Reading.Ignored(Other),
         bank("Bank", "Hai effettuato l'accesso da un nuovo telefono") to Reading.Ignored(Access),
@@ -309,6 +389,19 @@ class PaymentNotificationReaderTest {
     }
 
     @Test
+    fun `what the bank makes of a payment abroad is read however it's written`() {
+        listOf(
+            "Hai pagato 50,00 USD (pari a 47,10 €) presso AMAZON",
+            "Hai pagato 50,00 USD, pari a 47,10 €, presso AMAZON",
+            "Hai pagato 50,00 USD (controvalore EUR 47,10) presso AMAZON",
+            "Hai pagato 50,00 USD / 47,10 EUR presso AMAZON",
+        ).map { bank("Bank", it) to money(Spent, 5000, "AMAZON", "USD").copy(counterpart = Counted(4710, "EUR")) }
+            .let { expect(*it.toTypedArray()) }
+        // Two amounts, maybe of two things.
+        expect(bank("Bank", "Hai pagato 50,00 USD, 47,10 EUR presso AMAZON") to money(Spent, 5000, "AMAZON", "USD"))
+    }
+
+    @Test
     fun `an amount with a sign that several currencies share is the same in any of them`() {
         Counted(5000, "$").isSameAs(Counted(5000, "USD")) shouldBe true
         Counted(5000, "CAD").isSameAs(Counted(5000, "$")) shouldBe true
@@ -316,46 +409,4 @@ class PaymentNotificationReaderTest {
         Counted(5000, "$").isSameAs(Counted(5000, "EUR")) shouldBe false
         Counted(5000, "$").isSameAs(Counted(4710, "USD")) shouldBe false
     }
-
-    private fun expect(vararg cases: Pair<NotificationText, Reading>) {
-        assertSoftly {
-            cases.forEach { (notification, reading) ->
-                withClue("${notification.title} / ${notification.text}") {
-                    PaymentNotificationReader.read(notification) shouldBe reading
-                }
-            }
-        }
-    }
-
-    private fun revolut(title: String?, text: String) = NotificationText(
-        packageName = "com.revolut.revolut",
-        appName = "Revolut",
-        title = title,
-        text = text,
-    )
-
-    private fun wallet(title: String?, text: String) = NotificationText(
-        packageName = PaymentNotificationReader.GoogleWallet,
-        appName = "Wallet",
-        title = title,
-        text = text,
-    )
-
-    // A bank's app, its name as its title, unless the notification has one of its own.
-    private fun bank(app: String, text: String) = bank(app, app, text)
-
-    private fun bank(app: String, title: String?, text: String) = NotificationText(
-        packageName = "test.bank.${app.lowercase().filter(Char::isLetter)}",
-        appName = app,
-        title = title,
-        text = text,
-    )
-
-    private fun money(
-        way: MoneyWay?,
-        cents: Long,
-        merchant: String?,
-        currency: String = "EUR",
-        card: String? = null,
-    ) = Reading.Money(way = way, cents = cents, currency = currency, merchant = merchant, card = card)
 }

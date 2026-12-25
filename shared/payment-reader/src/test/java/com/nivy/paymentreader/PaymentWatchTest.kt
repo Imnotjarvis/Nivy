@@ -172,6 +172,22 @@ class PaymentWatchTest {
     }
 
     @Test
+    fun `a payment to confirm isn't handed over, nor is its code as the shop's name`() {
+        watch.askApps()
+
+        listOf(
+            "Codice di sicurezza 482913" to "Pagamento online di 50,00 EUR con la carta *1234",
+            "OTP 482913" to "Pagamento online di 50,00 EUR con la carta *1234",
+            null to "Per autorizzare il pagamento di 50,00 EUR presso AMAZON inserisci il codice 482913",
+            null to "To authorise your payment of £50.00 at AMAZON use passcode 482913",
+            null to "Acquisto online di 23,90 EUR presso AMAZON codice OTP 123456",
+            null to "Autorizza l'operazione di 50,00 EUR presso AMAZON",
+        ).forEach { (title, text) -> watch.posted(notification(title = title, text = text)) }
+
+        main.handed.shouldBeEmpty()
+    }
+
+    @Test
     fun `what Android hid is told as hidden, even when the long text is still there`() {
         watch.askApps()
 

@@ -7,9 +7,6 @@ import com.nivy.paymentreader.NotPayment.Declined
 import com.nivy.paymentreader.NotPayment.NotYet
 import com.nivy.paymentreader.NotPayment.Offer
 import com.nivy.paymentreader.NotPayment.Other
-import io.kotest.assertions.assertSoftly
-import io.kotest.assertions.withClue
-import io.kotest.matchers.shouldBe
 import org.junit.Test
 
 /**
@@ -38,6 +35,9 @@ class PaymentNotificationWordingsTest {
             to money(Spent, 3130, "NEGOZIO LOUNGE", currency = "CAD"),
         samsung("Prova Visa Card", "SQ *BAR TRANSFER'S PLA EUR 3.75") to money(Spent, 375, "SQ *BAR TRANSFER'S PLA"),
         samsung("Prova Visa Card", "NEGOZIO # 284 EUR 5.99") to money(Spent, 599, "NEGOZIO # 284"),
+        samsung("Prova Visa Card", "NEGOZIO 284 €5.99") to money(Spent, 599, "NEGOZIO 284"),
+        samsung("Prova Visa Card", "NEGOZIO 284 EUR 1,234.56") to money(Spent, 123_456, "NEGOZIO 284"),
+        samsung("Prova Visa Card", "NEW BALANCE EUR 120.00") to money(Spent, 12_000, "NEW BALANCE"),
         samsung("Samsung Wallet", "You earned 8 points.") to Reading.Ignored(Other),
     )
 
@@ -118,23 +118,6 @@ class PaymentNotificationWordingsTest {
         bank("Bank", "Pagamento di 12,50 € presso SCOPRI VIAGGI") to money(Spent, 1250, "SCOPRI VIAGGI"),
     )
 
-    private fun expect(vararg cases: Pair<NotificationText, Reading>) {
-        assertSoftly {
-            cases.forEach { (notification, reading) ->
-                withClue("${notification.title} / ${notification.text}") {
-                    PaymentNotificationReader.read(notification) shouldBe reading
-                }
-            }
-        }
-    }
-
-    private fun wallet(title: String?, text: String) = NotificationText(
-        packageName = PaymentNotificationReader.GoogleWallet,
-        appName = "Wallet",
-        title = title,
-        text = text,
-    )
-
     private fun samsung(title: String?, text: String) = NotificationText(
         packageName = PaymentNotificationReader.SamsungWallet,
         appName = "Samsung Wallet",
@@ -148,12 +131,4 @@ class PaymentNotificationWordingsTest {
         title = title,
         text = text,
     )
-
-    private fun money(
-        way: MoneyWay?,
-        cents: Long,
-        merchant: String?,
-        currency: String = "EUR",
-        card: String? = null,
-    ) = Reading.Money(way = way, cents = cents, currency = currency, merchant = merchant, card = card)
 }
