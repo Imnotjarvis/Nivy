@@ -246,6 +246,7 @@ class RootActivity : ComponentActivity(), RootScreen {
                 WalletBalanceWidgetReceiver.updateBroadcast(this@RootActivity)
             }
         }
+        lifecycleScope.launch { paymentAddedNotification.takeAwayOnceHidden() }
     }
 
     // By default blocks are as round as the screen's corners. Android reports their radius from

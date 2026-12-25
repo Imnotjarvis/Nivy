@@ -236,17 +236,19 @@ class SettingsViewModelTest {
     @Test
     fun `payments from notifications are off until they're turned on, and stopped without Android's access`() {
         every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
-        val shown = { viewModel.onShown() }
-        payments(shown) shouldBe PaymentsFromNotifications.Off
+        payments() shouldBe PaymentsFromNotifications.Off
 
-        // Turned on, on their own page.
-        payments(shown, { addsPayments.value = true }) shouldBe PaymentsFromNotifications.On
+        // Turned on, on their own page: held back, that one shows Settings before it's at the front.
+        addsPayments.value = true
+        payments() shouldBe PaymentsFromNotifications.On
 
-        // Taken back on Android's page, and given again.
-        every { paymentReader.allowed() } returns false
-        payments(shown) shouldBe PaymentsFromNotifications.Stopped
-        every { paymentReader.allowed() } returns true
-        payments(shown) shouldBe PaymentsFromNotifications.On
+        // Taken back on Android's page, over Settings, and given again.
+        val shownWith = { access: Boolean ->
+            every { paymentReader.allowed() } returns access
+            viewModel.onShown()
+        }
+        payments({ shownWith(false) }) shouldBe PaymentsFromNotifications.Stopped
+        payments({ shownWith(false) }, { shownWith(true) }) shouldBe PaymentsFromNotifications.On
     }
 
     @Test
@@ -255,7 +257,7 @@ class SettingsViewModelTest {
         every { paymentReader.available } returns false
         addsPayments.value = true
 
-        payments({ viewModel.onShown() }) shouldBe null
+        payments() shouldBe null
     }
 
     // What the row says after [steps].

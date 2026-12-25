@@ -153,6 +153,22 @@ class PaymentsCaughtViewModelTest {
     }
 
     @Test
+    fun `one that was added goes by the shop its notification named, whatever its title is now`() {
+        val titled = expense()
+        payments = payments.copy(
+            added = listOf(
+                added(titled, shop = "The Lion Pub"),
+                added(titled.copy(title = null), shop = "The Lion Pub"),
+                added(titled, shop = null),
+            )
+        )
+
+        page {
+            added.map { it.shop } shouldBe listOf("The Lion Pub", "The Lion Pub", "Esselunga")
+        }
+    }
+
+    @Test
     fun `a payment that comes in while the page is open shows`() = page({
         payments = payments.copy(added = listOf(added(expense())))
         post(DataWriteEvent.PaymentNotificationsChanged)
@@ -317,8 +333,12 @@ class PaymentsCaughtViewModelTest {
         way: MoneyWay? = null,
     ) = NotAddedFromNotification(UUID.randomUUID(), why, app = "Postepay", time, amount, currency, shop, way)
 
-    private fun added(transaction: Transaction, id: UUID = transaction.id.value, otherApp: String? = null) =
-        AddedFromNotification(id, app = "Google Wallet", otherApp = otherApp, time = time, transaction = transaction)
+    private fun added(
+        transaction: Transaction,
+        id: UUID = transaction.id.value,
+        otherApp: String? = null,
+        shop: String? = null,
+    ) = AddedFromNotification(id, app = "Google Wallet", otherApp, time, shop, transaction)
 
     private val value = PositiveValue(PositiveDouble.unsafe(23.4), AssetCode.EUR)
     private val metadata = TransactionMetadata(

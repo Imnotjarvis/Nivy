@@ -10,13 +10,14 @@ import javax.inject.Inject
 
 /**
  * A payment that was added: the [app] that told of it at [time] and the [otherApp] that did too, as a
- * wallet and its bank do, by name, and its [transaction] as it is now.
+ * wallet and its bank do, by name, the [shop] as they called it, and its [transaction] as it is now.
  */
 data class AddedFromNotification(
     val id: UUID,
     val app: String,
     val otherApp: String?,
     val time: Instant,
+    val shop: String?,
     val transaction: Transaction,
 )
 
@@ -60,7 +61,9 @@ class PaymentNotificationListUseCase @Inject constructor(
         val other = kept.find {
             it.outcome == Outcome.SamePayment && it.row.about == row.id && it.row.packageName != row.packageName
         }
-        return transaction?.let { AddedFromNotification(row.id, row.app, other?.row?.app, row.postTime, it) }
+        return transaction?.let {
+            AddedFromNotification(row.id, row.app, other?.row?.app, row.postTime, row.merchant, it)
+        }
     }
 
     private fun KeptNotification.asNotAdded() = NotAddedFromNotification(

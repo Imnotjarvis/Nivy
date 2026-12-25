@@ -1751,7 +1751,7 @@
     <string name="payments_leaves_nothing">Nothing from a notification</string>
     <string name="payments_leaves_nothing_note">Android keeps the part of Nivy that reads them offline</string>
     <string name="payments_leaves_insights">Insights still gets your totals</string>
-    <string name="payments_leaves_insights_note">These payments count in them, without their shop or text</string>
+    <string name="payments_leaves_insights_note">These payments count in them, without their shop or text\nThe biggest purchase goes with its amount, day and category</string>
     <string name="payments_warning">Your phone will warn that Nivy can read every notification: Android has no smaller permission</string>
     <!-- The apps to read -->
     <string name="payments_choose_apps">Choose apps</string>
@@ -1840,7 +1840,7 @@
     <string name="payments_why_sent">Sent to a person</string>
     <string name="payments_why_cash">Cash withdrawal</string>
     <string name="payments_why_currency">In another currency</string>
-    <string name="payments_why_unread">Not clear if paid or received</string>
+    <string name="payments_why_unread">Not clear if it was paid</string>
     <string name="payments_why_repeat">Same as the one before</string>
     <string name="payments_why_by_hand">You\'d added it already</string>
     <string name="payments_why_planned">Planned already</string>

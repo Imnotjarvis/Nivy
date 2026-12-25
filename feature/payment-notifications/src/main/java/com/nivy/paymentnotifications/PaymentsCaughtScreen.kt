@@ -2,9 +2,11 @@ package com.nivy.paymentnotifications
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.nivy.base.model.TransactionType
+import com.nivy.design.system.colors.incomeGreen
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.PaymentsCaughtScreen
@@ -17,9 +19,11 @@ import com.nivy.wallet.ui.component.PanelRow
 import com.nivy.wallet.ui.component.PanelSectionTitle
 import com.nivy.wallet.ui.component.panel
 import com.nivy.wallet.ui.component.transaction.PanelPiece
+import com.nivy.wallet.ui.component.transaction.amountPrefix
 import com.nivy.wallet.ui.edit.core.PanelChip
 import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.wallet.utils.keptAmount
+import kotlin.math.absoluteValue
 
 @Composable
 fun BoxWithConstraintsScope.PaymentsCaughtScreen() {
@@ -120,7 +124,10 @@ private fun AddedRow(payment: AddedPayment, piece: PanelPiece, onClick: () -> Un
     PanelRow(
         name = payment.shop ?: stringResource(R.string.payments_payment),
         note = apps + "\n" + momentText(payment.time),
-        value = keptAmount(payment.amount, payment.currency),
+        value = amountPrefix(payment.type) + keptAmount(payment.amount.absoluteValue, payment.currency),
+        valueColor = with(MaterialTheme.colorScheme) {
+            if (payment.type == TransactionType.INCOME) incomeGreen(surfaceVariant) else onSurface
+        },
         piece = piece,
         onClick = onClick,
     )

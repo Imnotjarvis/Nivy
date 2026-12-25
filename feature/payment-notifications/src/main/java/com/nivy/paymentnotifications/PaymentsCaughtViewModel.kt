@@ -171,7 +171,7 @@ private fun AddedFromNotification.toPayment(): AddedPayment {
     return AddedPayment(
         id = id,
         transactionId = transaction.id.value,
-        shop = transaction.title?.value,
+        shop = shop ?: transaction.title?.value,
         app = app,
         otherApp = otherApp,
         time = time,

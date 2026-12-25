@@ -90,6 +90,16 @@ class PaymentsCaughtTapTest : PaymentsTapTest() {
     }
 
     @Test
+    fun `money received that was added has a plus sign`() {
+        // when
+        onPage()
+
+        // then
+        words shouldContainInOrder
+            listOf("Mario Rossi", "Intesa Sanpaolo\nYesterday at 10:02\u00A0AM", "+25.00\u00A0EUR")
+    }
+
+    @Test
     fun `a section without payments is left out, and with neither the page says there are none`() {
         // when
         onPage(state = PaymentsSample.LastDays.copy(added = persistentListOf()))

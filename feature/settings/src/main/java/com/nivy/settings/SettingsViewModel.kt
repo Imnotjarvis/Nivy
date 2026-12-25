@@ -135,7 +135,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** Settings is at the front, as it opens or again: Android's page may have changed what Nivy can read. */
+    /** Settings opens, or is at the front again: Android's page may have changed what Nivy can read. */
     fun onShown() {
         notificationsAllowed.value = paymentReader.allowed()
     }
@@ -159,6 +159,8 @@ class SettingsViewModel @Inject constructor(
     private fun SettingFeature.across(value: Boolean) = if (this == SettingFeature.TotalAboveAccounts) !value else value
 
     private suspend fun onStart() {
+        // Under a page that's held back, Settings shows before it's at the front.
+        onShown()
         initializeCurrency()
         initializeCurrentTheme()
         initializeLockApp()

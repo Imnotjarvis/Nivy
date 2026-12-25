@@ -45,7 +45,7 @@ class PaymentsWholePagesPaparazziTest : PaparazziScreenshotTest(showSystemUi = f
     }
 
     @Test
-    fun `snapshot what it does in large text on a phone 360 dp wide`() = page(narrowLarge(height = 3_100)) {
+    fun `snapshot what it does in large text on a phone 360 dp wide`() = page(narrowLarge(height = 3_300)) {
         PaymentNotificationsUI(PaymentNotificationsState(PaymentsPage.FirstTime)) {}
     }
 

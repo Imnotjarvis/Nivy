@@ -22,27 +22,32 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import java.util.UUID
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class PaymentAddedNotificationTest {
     // For the app's words.
     @get:Rule
     val paparazzi = measuringPaparazzi {}
 
-    private var hidden = false
-    private var locked = false
+    private val hidden = MutableStateFlow(false)
+    private val locked = MutableStateFlow(false)
     private var format = NumberDisplayFormat.POINT
     private val phone = FakePaymentsOnPhone()
     private val actions = mockk<PaymentNotificationActions>(relaxed = true)
     private val kept = mockk<KeptNotifications>()
     private val preferences = mockk<AppPreferences> {
-        every { hideAmounts } answers { flowOf(hidden) }
+        every { hideAmounts } returns hidden
+        every { appLockEnabled } returns locked
         every { numberFormat } answers { flowOf(format) }
-        coEvery { isAppLockEnabled() } answers { locked }
     }
     private val notification by lazy {
         PaymentAddedNotification(
@@ -71,7 +76,7 @@ class PaymentAddedNotificationTest {
     @Test
     fun `while amounts are hidden, it has none`() = runTest {
         // given
-        hidden = true
+        hidden.value = true
 
         // when
         notification.tell(Payment)
@@ -85,7 +90,7 @@ class PaymentAddedNotificationTest {
     @Test
     fun `with the app's lock on, it has none either`() = runTest {
         // given
-        locked = true
+        locked.value = true
 
         // when
         notification.tell(Payment)
@@ -126,6 +131,53 @@ class PaymentAddedNotificationTest {
 
         // then
         phone.payments.shouldBeEmpty()
+    }
+
+    @Test
+    fun `once amounts are hidden or the lock is on, those there go, and their payments stay`() = runTest {
+        // given
+        backgroundScope.launch { notification.takeAwayOnceHidden() }
+        runCurrent()
+        notification.tell(Payment)
+        notification.tell(Payment.copy(id = Second))
+
+        // when
+        hidden.value = true
+        runCurrent()
+
+        // then
+        phone.payments.shouldBeEmpty()
+
+        // when
+        hidden.value = false
+        runCurrent()
+        notification.tell(Payment)
+        locked.value = true
+        runCurrent()
+
+        // then
+        phone.payments.shouldBeEmpty()
+        coVerify(exactly = 0) { actions.undo(any()) }
+    }
+
+    @Test
+    fun `one without an amount stays as Nivy opens, with both settings on, and with both off`() = runTest {
+        // given
+        locked.value = true
+        notification.tell(Payment)
+
+        // when
+        backgroundScope.launch { notification.takeAwayOnceHidden() }
+        runCurrent()
+        hidden.value = true
+        runCurrent()
+        locked.value = false
+        runCurrent()
+        hidden.value = false
+        runCurrent()
+
+        // then
+        phone.shown() shouldContainExactly setOf(First)
     }
 
     @Test

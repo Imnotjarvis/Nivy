@@ -67,14 +67,17 @@ class PaymentNotificationListUseCaseTest {
     }
 
     @Test
-    fun `a payment is listed as a person changed it, and as taken back once they delete it`() = runTest {
+    fun `a payment is listed as a person changed it, by its shop, and as taken back once they delete it`() = runTest {
         // given
         payments.chosen(IntesaApp, numbers.account("Intesa"))
         payments.capture(IntesaApp, "Hai pagato 12,50 € presso CONAD")
-        numbers.transactionDao.save(numbers.transactionDao.findAll().single().copy(amount = 13.0))
+        numbers.transactionDao.save(numbers.transactionDao.findAll().single().copy(amount = 13.0, title = "Groceries"))
 
         // then
-        payments.list.load().added.single().transaction.getFromValue().amount.value shouldBe 13.0
+        val added = payments.list.load().added.single()
+        added.transaction.getFromValue().amount.value shouldBe 13.0
+        added.transaction.title?.value shouldBe "Groceries"
+        added.shop shouldBe "CONAD"
 
         // when
         numbers.transactions.deleteById(payments.transactions().single().id)

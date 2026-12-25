@@ -12,6 +12,7 @@ import com.nivy.domain.RootScreen
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.spyk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -71,11 +72,26 @@ class PhoneSideTest {
         }
     }
 
+    @Test
+    fun `a Samsung's list of the apps that never sleep opens, or Android's page about Nivy without it`() {
+        val list = opened(hasFirst = true, onSamsung = true) { openBattery(it) }.single()
+        list.action shouldBe "com.samsung.android.sm.ACTION_OPEN_CHECKABLE_LISTACTIVITY"
+        list.`package` shouldBe "com.samsung.android.lool"
+        list.getIntExtra("activity_type", 0) shouldBe 2
+
+        opened(hasFirst = false, onSamsung = true) { openBattery(it) }.map { it.action } shouldBe
+            listOf(list.action, Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+    }
+
     // The pages [open] tries, on a phone that has the first of them or not.
-    private fun opened(hasFirst: Boolean, open: PhonePages.(RootScreen) -> Unit): List<Intent> {
+    private fun opened(
+        hasFirst: Boolean,
+        onSamsung: Boolean = false,
+        open: PhonePages.(RootScreen) -> Unit,
+    ): List<Intent> {
         val tried = mutableListOf<Intent>()
         val rootScreen = mockk<RootScreen> { every { openPage(capture(tried)) } returns hasFirst }
-        AndroidPhonePages(context, FakePaymentsOnPhone()).open(rootScreen)
+        spyk(AndroidPhonePages(context, FakePaymentsOnPhone())) { every { samsung } returns onSamsung }.open(rootScreen)
         return tried
     }
 

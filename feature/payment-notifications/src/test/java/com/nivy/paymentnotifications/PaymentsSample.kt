@@ -85,7 +85,7 @@ internal object PaymentsSample {
         added = persistentListOf(
             Esselunga,
             added("Trenitalia", "PayPal", otherApp = null, "2026-12-24T08:15:00Z", -19.9),
-            added("Bar Centrale", "Google Wallet", otherApp = "Intesa Sanpaolo", "2026-12-23T10:02:00Z", -3.6),
+            added("Mario Rossi", "Intesa Sanpaolo", otherApp = null, "2026-12-23T10:02:00Z", 25.0),
             added(shop = null, "Google Wallet", otherApp = null, "2026-12-23T09:30:00Z", -11.2),
         ),
     )

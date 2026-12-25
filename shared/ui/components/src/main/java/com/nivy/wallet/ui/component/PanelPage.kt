@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.component
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,7 +67,8 @@ fun PanelPage(
 ) {
     // Measured, so that the list's end stays clear of it in any text size.
     var footHeight by remember { mutableIntStateOf(0) }
-    Box(modifier.fillMaxSize()) {
+    // A Material3 screen gets no Surface from the app, so the page paints the theme's background itself.
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column {
             PageHeader(
                 modifier = Modifier.statusBarsPadding(),
