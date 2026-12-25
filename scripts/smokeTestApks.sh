@@ -6,8 +6,8 @@
 # swipes it down, which goes back to Accounts. Then it opens the app the way app shortcuts do
 # (straight on the add-transaction screen, waiting for its keypad) and presses back twice, which
 # goes through the OnBackPressedDispatcher: Android 16 no longer calls Activity.onBackPressed()
-# for apps targeting it. It fails if the app process dies, the crash log names the app, or a screen
-# it waits for doesn't show.
+# for apps targeting it. Last it sets up the payments from notifications and tries them out. It
+# fails if the app process dies, the crash log names the app, or a screen it waits for doesn't show.
 # Screenshots of each step go to build/smoke/ for a visual check.
 # Usage: scripts/smokeTestApks.sh path/to/app-debug.apk [more.apk ...]
 set -u
@@ -56,6 +56,11 @@ bounds() {
     sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' <<< "$1"
 }
 
+# The screen as UI Automator sees it; nothing when it can't be read.
+dump_screen() {
+    adb shell "rm -f /sdcard/smoke-ui.xml; uiautomator dump /sdcard/smoke-ui.xml >/dev/null 2>&1; cat /sdcard/smoke-ui.xml 2>/dev/null"
+}
+
 # The bounds of the first element on screen showing this text, as UI Automator sees the screen.
 # Waits up to 30 seconds for it. Another app's "isn't responding" dialog (a freshly booted
 # emulator's launcher can stall) is told to wait; the app's own would be a failure, and stays.
@@ -63,7 +68,7 @@ bounds() {
 find_text() {
     local text=$1 start=$SECONDS screen node x1 y1 x2 y2
     while (( SECONDS - start < 30 )); do
-        screen=$(adb shell "rm -f /sdcard/smoke-ui.xml; uiautomator dump /sdcard/smoke-ui.xml >/dev/null 2>&1; cat /sdcard/smoke-ui.xml 2>/dev/null")
+        screen=$(dump_screen)
         if [[ "$screen" == *"<hierarchy"* ]]; then
             printf '%s\n' "$screen" > "$OUT/screen.xml"
             node=$(node_with_text "$screen" "$text")
@@ -85,18 +90,33 @@ find_text() {
     return 1
 }
 
-# Swipes down the middle of the screen, from 30% of its height to 75%: a finger going back. A move
-# at a time, each its own event: a drag counts the moves, not the jump to where the finger lifts,
-# and "input swipe" on a busy emulator can send few moves and leave most of the way to the lift.
-swipe_down() {
-    local width height x percent
+# Drags a finger along the middle of the screen, from $1% of its height through the others, where it
+# lifts. A move at a time, each its own event: a drag counts the moves, not the jump to where the
+# finger lifts, and "input swipe" on a busy emulator can send few moves and leave most of the way to
+# the lift.
+drag() {
+    local width height x percent action=DOWN
     read -r width height < <(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+' | tr x ' ')
     x=$((width / 2))
-    adb shell input motionevent DOWN "$x" $((height * 30 / 100))
-    for percent in 40 50 60 70 75; do
-        adb shell input motionevent MOVE "$x" $((height * percent / 100))
+    for percent in "$@"; do
+        adb shell input motionevent "$action" "$x" $((height * percent / 100))
+        action=MOVE
     done
-    adb shell input motionevent UP "$x" $((height * 75 / 100))
+    adb shell input motionevent UP "$x" $((height * percent / 100))
+}
+
+# A finger going back.
+swipe_down() {
+    drag 30 40 50 60 70 75
+}
+
+# Scrolls down the page, ten times at most, until it shows this text.
+scroll_to() {
+    local _
+    for _ in {1..10}; do
+        [ -n "$(node_with_text "$(dump_screen)" "$1")" ] && return 0
+        drag 75 65 55 45 35 30
+    done
 }
 
 # Waits for the screen showing $3, screenshots it as $OUT/<apk>-$2.png and checks the app, then
@@ -119,6 +139,39 @@ step() {
         return 1
     fi
     adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
+}
+
+# Whether Android lets the process $1 go online: 3003 is the group of those it does.
+online() {
+    adb shell "cat /proc/\$(pidof $1)/status" | grep -qE '^Groups:.*\b3003\b'
+}
+
+# Sets up the payments from notifications with any app, and taps Try it: Nivy posts a made-up payment,
+# which Android has to pass to the process that reads notifications, and that one to the app. No unit
+# test can go through that, nor see that Android keeps the process offline.
+try_payments() {
+    local name=$1
+    adb shell cmd notification allow_listener "$PACKAGE/com.nivy.paymentreader.PaymentListener"
+    step "$name" 9a-home "Home" "Home" \
+        && step "$name" 9b-menu "Quick access" "Quick access" \
+        && step "$name" 9c-settings "Settings" "Settings" \
+        && step "$name" 9d-settings-page "Money and dates" \
+        && scroll_to "Payments from notifications" \
+        && step "$name" 9e-payments "Payments from notifications" "Payments from notifications" \
+        && step "$name" 9f-what-it-does "Choose apps" "Choose apps" \
+        && step "$name" 9g-apps "Another app" "Another app" \
+        && step "$name" 9h-all-apps "Calendar" "Calendar" \
+        && step "$name" 9i-chosen "Continue with 1 app" "Continue with 1 app" \
+        && step "$name" 9j-listening "Listening&#10;Nothing heard from your apps yet" \
+        && scroll_to "Try it" \
+        && step "$name" 9k-try-it "Try it" "Try it" \
+        && step "$name" 9l-it-works "It works: [^\"]*" \
+        || return 1
+    if ! online "$PACKAGE" || online "$PACKAGE:reader"; then
+        echo "FAIL [$name] only the process that reads notifications has to be offline"
+        return 1
+    fi
+    echo "ok   [$name] the process that reads notifications is offline"
 }
 
 # A freshly booted emulator's launcher can stall, and its "isn't responding" dialog then takes the
@@ -174,7 +227,10 @@ for apk in "$@"; do
     sleep 2
     adb shell input keyevent KEYCODE_BACK
     sleep 3
-    check "$name" back || fail=1
+    check "$name" back || { fail=1; continue; }
+
+    adb shell am start -W -n "$PACKAGE/$ACTIVITY"
+    try_payments "$name" || fail=1
 done
 
 exit $fail
