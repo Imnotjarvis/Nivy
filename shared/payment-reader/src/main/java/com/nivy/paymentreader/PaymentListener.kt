@@ -48,7 +48,7 @@ class PaymentListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(notification: StatusBarNotification, ranking: RankingMap?) {
-        handler.post { watch.posted(PhonePosted(notification, ranking)) }
+        handler.post { watch.posted(PhonePosted(notification)) }
     }
 
     // Android calls it as it destroys the service.
@@ -85,11 +85,8 @@ class PaymentListener : NotificationListenerService() {
         // Android has no ranking to give before it's connected, or when it couldn't pass it on.
         override fun keys(): List<String> = currentRanking?.orderedKeys.orEmpty().toList()
 
-        override fun posted(keys: List<String>): List<Posted> {
-            val ranking = currentRanking
-            return ifConnected { getActiveNotifications(keys.toTypedArray()) }.orEmpty()
-                .map { PhonePosted(it, ranking) }
-        }
+        override fun posted(keys: List<String>): List<Posted> =
+            ifConnected { getActiveNotifications(keys.toTypedArray()) }.orEmpty().map(::PhonePosted)
 
         // In the phone's language, as the app's own resources are in English only. Android has had it
         // since 15, without a public name.
@@ -109,10 +106,7 @@ class PaymentListener : NotificationListenerService() {
     }
 }
 
-private class PhonePosted(
-    private val notification: StatusBarNotification,
-    private val ranking: NotificationListenerService.RankingMap?,
-) : Posted {
+private class PhonePosted(private val notification: StatusBarNotification) : Posted {
     private val extras get() = notification.notification.extras
 
     override val app: String get() = notification.packageName
@@ -131,15 +125,10 @@ private class PhonePosted(
 
     private fun text(name: String): String? = extras.getCharSequence(name)?.toString()
 
-    // The manifest asks for none, which Android 11 doesn't know of. Nor does it tell a listener: there
-    // it's one by its style.
-    private fun isConversation(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            return extras.getString(Notification.EXTRA_TEMPLATE) == Notification.MessagingStyle::class.java.name
-        }
-        val its = NotificationListenerService.Ranking()
-        return ranking?.getRanking(key, its) == true && its.isConversation
-    }
+    // The manifest asks for none, which Android 11 doesn't know of. Later ones still pass on a chat whose
+    // app doesn't say who it's with: its style tells it everywhere.
+    private fun isConversation(): Boolean =
+        extras.getString(Notification.EXTRA_TEMPLATE) == Notification.MessagingStyle::class.java.name
 }
 
 /** The main process, asked through its content provider. */
