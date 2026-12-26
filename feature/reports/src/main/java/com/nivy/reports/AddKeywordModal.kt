@@ -33,14 +33,16 @@ fun BoxWithConstraintsScope.AddKeywordModal(
 ) {
     // Each time it opens, nothing's typed.
     var modalKeyword by remember(dialogOpening(visible)) { mutableStateOf(selectEndTextFieldValue("")) }
+    // Without the space a keyboard leaves after a word: a title that ends with the word doesn't have it.
+    val keyword = modalKeyword.text.trim()
 
     NivyModal(
         modifier = modifier,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
-            ModalAdd {
-                onKeywordChanged(modalKeyword.text)
+            ModalAdd(enabled = keyword.isNotEmpty()) {
+                onKeywordChanged(keyword)
                 dismiss()
             }
         }

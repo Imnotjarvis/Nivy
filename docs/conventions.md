@@ -145,6 +145,15 @@ One that looks smaller than those around it gives way to another drawing, as
 - **What a simulation comes to:** how much more or less there is without it, by a month, is what its
   items pay and bring until then (`withoutRow`), never the distance to the likely end, which moves
   with each day's draws.
+- **The month before a page's:** `monthBefore` (`shared:ui:components`) has it for Expenses, Income
+  and a category's page alike: that month's own days, from the day months start on, a day past a
+  month's end being its last. All of them count once the page's month is finished, and while it runs
+  those up to the day as far into them as today. A range of days, as a budget's page gives a
+  category's its month, has the one before it (`periodBefore`): as many months, each its own days,
+  where it's whole months, else as many days, up to the day as far into them, finished or not.
+- **Transfers in a total:** a report's totals count them by its own switch, an account's by the
+  setting for accounts. The page a total opens counts them when that total does, as what opens it
+  says (`PieChartStatisticScreen.treatTransfersAsIncomeExpense`), and never asks the setting itself.
 - **Many amounts in the base currency:** `BaseCurrencyRates`, which reads each currency's rate
   once and leaves out what has no rate, as above.
 - **Spending stats:** which purchases a habit tile counts, what's fixed, and which days are
