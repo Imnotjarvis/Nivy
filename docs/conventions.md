@@ -98,7 +98,17 @@ One that looks smaller than those around it gives way to another drawing, as
   One gone from before then was paid, skipped, deleted or moved to another day, which leaves no trace
   of it, so it isn't planned again (`PlannedPaymentsGenerator`). Paid, skipped, deleted from its page,
   or gone with an account it was moved to, one is the same to its plan (`DueTransactionsUseCase`): the
-  next is planned after it, and a plan with nothing left to pay, as one paid once, goes.
+  next is planned after it, and a plan with nothing left to pay, as one paid once, goes. One changed
+  to one time has a payment on its day, unless that day's is paid.
+- **A planned payment changed by hand:** what was changed on its page stays when its plan is saved,
+  and the rest follows the plan: each field is compared with what the plan gave it, the account and
+  its card as one (`PlannedPaymentsGenerator`). So a plan and its payments change in one database
+  transaction. A plan saved as it was changes none of them.
+- **What a planned transfer into another currency brings:** the planned amount is an estimate, at
+  the rate of the day it was planned. Paid, from a list or by itself, it brings what the day's rate
+  makes of it (`DueTransactionsUseCase`), so its page opens at that rate too (`RateCard`) and saves
+  what it shows: paid there, a rate typed since it opened wins. With no rate to be had, the estimate
+  stands.
 - **A payment read from a notification:** it's added once, whatever tells of it: the same
   notification again, a wallet's and the bank's, one entered by hand or a planned one. The rules are
   `NotificationDecisions` (`shared:domain`), and what they keep out is listed with why, to be added by
@@ -663,12 +673,14 @@ One that looks smaller than those around it gives way to another drawing, as
   tags ("#Holiday #Family"); and, while it's due, Skip and Pay or Get. No glyph for the type: the
   sign and the color say it. A transfer into another currency has what it arrives as in grey
   under its amount.
-- **Day panels:** a day's rows are pieces of one panel (`PanelPiece`), 16 dp from the screen's
-  sides and rounded only at its ends, with neither a gap nor a line between rows. Upcoming and
-  Overdue are a panel each, their header, which folds them, the first piece and Overdue's Skip all
-  the next. The header's totals are on one line, a dot between them, or, where they don't fit, the
-  income under the expenses. A date is 24 dp under the panel before it, and its panel 12 dp under
-  it. Compact rows make panels the same way.
+- **Day panels:** a day's rows are pieces of one panel (`PanelPiece`), 16 dp from the screen's sides
+  and rounded only at its ends, with neither a gap nor a line between rows. Upcoming and Overdue are
+  a panel each, their header, which folds them, the first piece and Overdue's Skip all the next.
+  Overdue has everything still to pay from before today, however long ago, up to the end of the
+  period shown, on Home and on an account's and a category's page alike. The header's totals are on
+  one line, a dot between them, or, where they don't fit, the income under the expenses. A date is
+  24 dp under the panel before it, and its panel 12 dp under it. Compact rows make panels the same
+  way.
 - **Planned payments:** the plans' list is made as Upcoming is: One-time payments, then Recurring
   payments, a panel each, its folding header the first piece, the plan due soonest first; those due
   on the same day go by amount, the largest first. Under a section's title is what its plans come

@@ -1,5 +1,6 @@
 package com.nivy.transaction
 
+import arrow.core.None
 import arrow.core.Some
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.TransactionType
@@ -16,19 +17,17 @@ import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import java.time.Instant
 import java.util.UUID
 
 class RateCardTest {
-    private val card = RateCard(
-        TransferExchangeRate(
-            exchangeUseCase = mockk<ExchangeUseCase> {
-                // 1 EUR = 2 USD
-                coEvery { convert(any<PositiveValue>(), Usd) } answers {
-                    Some(PositiveValue(PositiveDouble.unsafe(firstArg<PositiveValue>().amount.value * 2.0), Usd))
-                }
-            },
-        )
-    )
+    private val exchangeUseCase = mockk<ExchangeUseCase> {
+        // 1 EUR = 2 USD
+        coEvery { convert(any<PositiveValue>(), Usd) } answers {
+            Some(PositiveValue(PositiveDouble.unsafe(firstArg<PositiveValue>().amount.value * 2.0), Usd))
+        }
+    }
+    private val card = RateCard(TransferExchangeRate(exchangeUseCase))
 
     @Test
     fun `a new transfer opened on its destination shows the market rate`() = runTest {
@@ -44,6 +43,33 @@ class RateCardTest {
 
         card.state.exchangeRate shouldBe 2.3
         card.state.convertedAmount shouldBe 230.0
+    }
+
+    @Test
+    fun `a transfer to come shows the day's rate, and what arrives by it`() = runTest {
+        // given: planned at 1.10
+        val due = transfer(amount = 100.0, toAmount = 110.0).copy(dueDate = Instant.EPOCH)
+
+        // when
+        card.show(due, account = Bank, toAccount = Dollars, currency = "EUR")
+
+        // then
+        card.state.exchangeRate shouldBe 2.0
+        card.state.convertedAmount shouldBe 200.0
+    }
+
+    @Test
+    fun `without the day's rate, a transfer to come shows the one it was planned at`() = runTest {
+        // given
+        coEvery { exchangeUseCase.convert(any(), any()) } returns None
+        val due = transfer(amount = 100.0, toAmount = 125.0).copy(dueDate = Instant.EPOCH)
+
+        // when
+        card.show(due, account = Bank, toAccount = Dollars, currency = "EUR")
+
+        // then
+        card.state.exchangeRate shouldBe 1.25
+        card.state.convertedAmount shouldBe 125.0
     }
 
     @Test

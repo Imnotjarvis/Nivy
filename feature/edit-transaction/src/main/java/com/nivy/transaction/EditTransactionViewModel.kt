@@ -421,7 +421,7 @@ class EditTransactionViewModel @Inject constructor(
         closingSave = viewModelScope.launch {
             val saved = transactionSaving.trySaving {
                 val id = UUID.randomUUID()
-                transactionSaving.saveCopy(loadedTransaction(), id) { tags.linkTo(id) }
+                transactionSaving.saveCopy(loadedTransaction().copy(toAmount = received()), id) { tags.linkTo(id) }
             }
 
             saveHaptics.ended(saved)
@@ -513,13 +513,17 @@ class EditTransactionViewModel @Inject constructor(
     // Held while what a transfer receives is worked out, for a save to wait for it.
     private val rateMutex = Mutex()
 
+    // What a transfer brings to the other account, as the page shows it.
+    private suspend fun received(): Double = rateMutex.withLock { rateCard.state.convertedAmount } ?: amount
+
     private suspend fun saveInternal(closeScreen: Boolean, byButton: Boolean) {
         val saved = transactionSaving.trySaving {
-            val received = rateMutex.withLock { rateCard.state.convertedAmount }
+            // First: what's changed while it waits for the rate is saved too.
+            val arrives = received()
             loadedTransaction = loadedTransaction().copy(
                 accountId = accounts.account?.id?.value ?: error("no accountId"),
                 toAccountId = accounts.toAccount?.id?.value,
-                toAmount = received ?: amount,
+                toAmount = arrives,
                 title = title?.trim(),
                 description = description?.trim(),
                 amount = amount,

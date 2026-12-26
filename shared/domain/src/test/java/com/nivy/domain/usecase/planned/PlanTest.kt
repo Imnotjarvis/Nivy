@@ -6,6 +6,7 @@ import com.nivy.base.model.TransactionType.EXPENSE
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.fake.FakePlannedPaymentDao
+import com.nivy.data.model.Account
 import com.nivy.data.model.PlannedPaymentInterval
 import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.data.model.PlannedPaymentRuleId
@@ -96,6 +97,12 @@ abstract class PlanTest {
     )
     private val dates = PlannedPaymentDatesUseCase(home.transactions, phone, TestDispatchersProvider)
 
+    protected suspend fun account(name: String, currency: String = HomeNumbers.Euros): Account =
+        home.account(name, currency)
+
+    /** What one euro buys of [currency] from now on. */
+    protected suspend fun rate(currency: String, perEuro: Double) = home.rate(currency, perEuro)
+
     /** A new plan with its payments, as its editor saves it: every [n] of [every], or once without it. */
     protected suspend fun plan(
         from: String,
@@ -144,8 +151,11 @@ abstract class PlanTest {
     protected suspend fun PlannedPaymentRule.dates(): PlanDates = dates.dates(listOf(checkNotNull(kept()))).getValue(id)
 
     /** When its payments still to pay are due. */
-    protected suspend fun PlannedPaymentRule.unpaid(): List<Instant> =
-        home.transactions.findAllByRecurringRuleId(id.value).filterNot { it.settled }.map { it.time }.sorted()
+    protected suspend fun PlannedPaymentRule.unpaid(): List<Instant> = payments().map { it.time }
+
+    /** Its payments still to pay, the soonest first. */
+    protected suspend fun PlannedPaymentRule.payments(): List<Transaction> =
+        home.transactions.findAllByRecurringRuleId(id.value).filterNot { it.settled }.sortedBy { it.time }
 
     protected suspend fun PlannedPaymentRule.pay(date: String, hour: Int = 12) = pay(payment(date, hour))
 

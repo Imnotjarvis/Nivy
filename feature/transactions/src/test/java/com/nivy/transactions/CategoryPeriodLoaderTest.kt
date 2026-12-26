@@ -128,6 +128,29 @@ class CategoryPeriodLoaderTest {
     }
 
     @Test
+    fun `a category's page lists and totals what's overdue since before its month, as Home does`() = runTest {
+        // given: October's rent was never paid
+        val rent = expense(bank, 800.0, "2026-10-28T10:00:00Z")
+        coEvery { transactionRepository.findAllDueToBetweenByCategory(any(), any(), any()) } answers {
+            listOf(rent, bankOverdue, bankUpcoming).filter { it.time in firstArg<Instant>()..secondArg<Instant>() }
+        }
+
+        // when
+        val content = loader.forCategory(page, food, accountFilterList = emptyList())
+
+        // then
+        content.overdue.transactions shouldBe listOf(rent, bankOverdue)
+        content.overdue.expenses shouldBe 860.0
+        content.upcoming.transactions shouldBe listOf(bankUpcoming)
+
+        // when: in October
+        val october = page.copy(period = TimePeriod(month = Month.fromMonthValue(10), year = 2026))
+
+        // then: what was due by its end
+        loader.forCategory(october, food, accountFilterList = emptyList()).overdue.transactions shouldBe listOf(rent)
+    }
+
+    @Test
     fun `a page for one account lists a transfer due into it, not only out of it`() = runTest {
         // given: transfers have no category
         fun transfer(from: Account, to: Account) = previewTransaction(

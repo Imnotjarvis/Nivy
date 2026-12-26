@@ -84,6 +84,73 @@ class ChangedPlanTest : PlanTest() {
     }
 
     @Test
+    fun `a repeating plan with a payment made plans one on its new day, changed to one time`() = runTest {
+        // given: December's is paid ahead
+        val course = plan(from = "2026-10-01", to = null)
+        course.pay("2026-10-01")
+        course.pay("2026-12-01")
+
+        // when
+        val last = course.edited { copy(interval = null, startDate = at("2026-11-28")) }
+
+        // then
+        course.unpaid() shouldBe listOf(at("2026-11-28"))
+
+        // when: moved on its page, then the plan's changed again
+        course.move("2026-11-28", to = "2026-10-01")
+        last.edited { copy(title = NotBlankTrimmedString.unsafe("Last lesson")) }
+
+        // then
+        course.unpaid() shouldBe listOf(at("2026-10-01"))
+    }
+
+    @Test
+    fun `changed to one time on the day of a payment made, a plan has nothing left to pay, and goes`() = runTest {
+        // given: a day picked in the editor is at noon
+        val course = plan(from = "2026-10-01", to = null, hour = 9)
+        course.pay("2026-10-01", hour = 9)
+
+        // when
+        val once = course.edited { copy(interval = null, startDate = at("2026-10-01")) }
+
+        // then
+        course.unpaid() shouldBe emptyList()
+        course.kept() shouldBe null
+
+        // when: its editor is still open, and another day picked there
+        once.edited { copy(startDate = at("2026-12-28")) }
+
+        // then
+        course.unpaid() shouldBe listOf(at("2026-12-28"))
+    }
+
+    @Test
+    fun `changed to one time on the day it started, a plan has its first payment, if it's still to pay`() = runTest {
+        // given: one with its first payment made on another day, and one with only the second made
+        val course = plan(from = "2026-10-01", to = null)
+        course.move("2026-10-01", to = "2026-10-05")
+        course.pay("2026-10-05")
+        val gym = plan(from = "2026-10-01", to = null)
+        gym.pay("2026-11-01")
+
+        // when: each saved again in its editor, still open
+        val once = course.edited { copy(interval = null) }
+        once.edited()
+        gym.edited { copy(interval = null) }.edited()
+
+        // then
+        course.unpaid() shouldBe emptyList()
+        course.kept() shouldBe null
+        gym.unpaid() shouldBe listOf(at("2026-10-01"))
+
+        // when: another day is picked there
+        once.edited { copy(startDate = at("2026-12-28")) }
+
+        // then
+        course.unpaid() shouldBe listOf(at("2026-12-28"))
+    }
+
+    @Test
     fun `a payment made ahead isn't planned again as the end comes forward and goes back`() = runTest {
         // given: December's paid, November's not
         val course = plan(from = "2026-10-01", to = "2027-02-15")
