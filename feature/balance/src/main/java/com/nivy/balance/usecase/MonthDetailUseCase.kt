@@ -145,8 +145,7 @@ class MonthDetailUseCase @Inject constructor(
             val (before, balances) = balances(range.from(), points, baseCurrency, now, signedDue)
 
             val dueInPeriod = due.filter { range.includes(it.time) }
-            val ahead = due.filter { today == null || !it.time.isBefore(startOfToday) }
-                .sortedBy { it.time }
+            val ahead = dueInPeriod.filter { !it.time.isBefore(startOfToday) }.sortedBy { it.time }
             val previous = month.previous()
             val holdings = holdings(inBalance, rates)
             // The budgets count the month's expenses as Budgets does, of every account. Their limits are

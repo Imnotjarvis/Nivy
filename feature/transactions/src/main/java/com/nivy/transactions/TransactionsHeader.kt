@@ -174,15 +174,18 @@ internal fun Header(
                 onUpdateValue = onUpdateValue,
             )
         } else {
-            val showPieChart = { type: TransactionType ->
-                if (account != null) {
-                    nav.navigateTo(
-                        PieChartStatisticScreen(
-                            type = type,
-                            accountList = persistentListOf(account.id.value),
-                            treatTransfersAsIncomeExpense = treatTransfersAsIncomeExpense
+            // An account's tiles open its pie charts. A category's have none to open, so they take no tap.
+            val pieChart: (TransactionType) -> (() -> Unit)? = { type ->
+                account?.let {
+                    {
+                        nav.navigateTo(
+                            PieChartStatisticScreen(
+                                type = type,
+                                accountList = persistentListOf(it.id.value),
+                                treatTransfersAsIncomeExpense = treatTransfersAsIncomeExpense
+                            )
                         )
-                    )
+                    }
                 }
             }
             InPlace(month) {
@@ -196,8 +199,8 @@ internal fun Header(
 
                     // The page's surface, which the header's tint is made to stand off.
                     tileColor = MaterialTheme.colorScheme.surface,
-                    incomeHeaderCardClicked = { showPieChart(TransactionType.INCOME) },
-                    expenseHeaderCardClicked = { showPieChart(TransactionType.EXPENSE) },
+                    incomeHeaderCardClicked = pieChart(TransactionType.INCOME),
+                    expenseHeaderCardClicked = pieChart(TransactionType.EXPENSE),
                 ) { trnType ->
                     nav.navigateTo(
                         EditTransactionScreen(
