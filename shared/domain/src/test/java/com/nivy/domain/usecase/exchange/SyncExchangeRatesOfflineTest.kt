@@ -13,7 +13,12 @@ import org.junit.Test
 
 class SyncExchangeRatesOfflineTest {
     private val repository = mockk<ExchangeRatesRepository>(relaxed = true)
-    private val useCase = SyncExchangeRatesUseCase(repository, mockk(relaxed = true), mockk(relaxed = true))
+    private val useCase = SyncExchangeRatesUseCase(
+        repository = repository,
+        appPreferences = mockk(relaxed = true),
+        timeProvider = mockk(relaxed = true),
+        dataObserver = mockk(),
+    )
 
     @Test
     fun `sync - network failure leaves stored rates untouched`() = runTest {

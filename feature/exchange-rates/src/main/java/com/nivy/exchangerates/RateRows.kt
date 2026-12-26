@@ -27,6 +27,7 @@ import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.wallet.ui.theme.components.SectionTitle
+import com.nivy.wallet.utils.rateText
 
 /**
  * The rates the search finds: those set by hand, then the downloaded ones, in a panel each, which is

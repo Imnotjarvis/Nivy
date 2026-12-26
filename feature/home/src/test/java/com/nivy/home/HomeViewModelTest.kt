@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withCompositionLocals
+import arrow.core.right
 import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
@@ -77,6 +78,9 @@ class HomeViewModelTest : ComposeViewModelTest() {
 
     // The balance reads every transaction there is: it comes when this completes.
     private val balance = CompletableDeferred<BigDecimal>()
+    private val walletBalance = mockk<WalletBalanceUseCase> {
+        coEvery { balance(any(), any()) } coAnswers { balance.await() }
+    }
     private val syncExchangeRates = mockk<SyncExchangeRatesUseCase>(relaxed = true)
     private val dueTransactions = mockk<DueTransactionsUseCase>(relaxed = true)
     private val toaster = mockk<Toaster>(relaxed = true)
@@ -124,9 +128,7 @@ class HomeViewModelTest : ComposeViewModelTest() {
         walletIncomeExpenseUseCase = mockk<WalletIncomeExpenseUseCase> {
             coEvery { incomeExpense(any(), any(), any()) } returns monthsTotals
         },
-        walletBalanceUseCase = mockk<WalletBalanceUseCase> {
-            coEvery { balance(any(), any()) } coAnswers { balance.await() }
-        },
+        walletBalanceUseCase = walletBalance,
         leftADayUseCase = leftADayUseCase,
         appPreferences = preferences,
         currencyRepository = mockk { coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR") },
@@ -290,6 +292,33 @@ class HomeViewModelTest : ComposeViewModelTest() {
         }
 
         coVerify(exactly = 1) { syncExchangeRates.syncIfDue(AssetCode.unsafe("EUR")) }
+    }
+
+    @Test
+    fun `exchange rates downloaded once Home has loaded load it again, on the month it shows`() {
+        // given: 1,000 dollars count as nothing until the download Home starts has saved their rate
+        periodState.select(December)
+        balance.complete(BigDecimal("100"))
+        val download = CompletableDeferred<Unit>()
+        var changes by mutableIntStateOf(0)
+        coEvery { syncExchangeRates.syncIfDue(any()) } coAnswers {
+            download.await()
+            coEvery { walletBalance.balance(any(), any()) } returns BigDecimal("600")
+            // From then on none is due.
+            coEvery { syncExchangeRates.syncIfDue(any()) } returns Unit.right()
+            changes++
+            Unit.right()
+        }
+
+        // when
+        runComposeTest(
+            present = { withCompositionLocals(LocalOutsideChanges provides changes) { viewModel.uiState() } },
+            actions = { download.complete(Unit) },
+        ) {
+            // then
+            balance shouldBe BigDecimal("600")
+            period shouldBe December
+        }
     }
 
     @Test

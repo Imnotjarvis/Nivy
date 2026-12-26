@@ -76,7 +76,9 @@ One that looks smaller than those around it gives way to another drawing, as
 ## One rule per number
 
 - **No exchange rate:** a total leaves out an amount it can't convert, counting it as 0. Never
-  add amounts in different currencies (`ExchangeUseCase`'s documentation).
+  add amounts in different currencies (`ExchangeUseCase`'s documentation). Once rates have been
+  downloaded, whatever started it, a page with totals on screen loads again
+  (`DataWriteEvent.ExchangeRatesChanged`), and keeps what's typed or picked on it, and its place.
 - **An amount with no currency of its own** is in the base currency: a budget's, the salary, what's
   set aside, and a loan's or its record's without an account. `BaseCurrencyAmountsUseCase` converts
   them when that currency changes, and a loan's when its account is deleted; a new one goes there.
@@ -752,8 +754,9 @@ One that looks smaller than those around it gives way to another drawing, as
   the note, and the amount in the text's color, with "Counts as" under one in another currency. The
   dialogs start with the amount; the account is "Paid into" or "Paid from", as the money goes, with
   "Also add it to X's transactions" under it; a payment back can be ticked "This is interest"; the
-  color is a row that opens the picker. A delete names what it deletes, and a wait has no close
-  button.
+  color is a row that opens the picker. A loan with no date, as older backups have, reads "No date"
+  there and keeps none, nor does its transaction's date move, until a day is picked. A delete names
+  what it deletes, and a wait has no close button.
 - **Search:** it finds a transaction by its title, its note, its amount, and the name of its
   category, its account, either account of a transfer or one of its tags, with or without the #. An
   amount is found by the digits typed, however its thousands and decimals are set apart: "24" finds
@@ -768,8 +771,8 @@ One that looks smaller than those around it gives way to another drawing, as
   (`rateText`). A tap opens it on the amount keypad, where one set by hand can go "Back to the
   market rate", an outlined chip that says what comes instead, not a bin. Add rate asks for the
   currency first, of all those Nivy knows but the base, then opens the same keypad. A transfer's
-  rate opens on it too, from its editor's page, and can always go back to the market's
-  (`RateHeader`).
+  rate, in its editor, reads as a downloaded one does, however small, opens on that keypad too, and
+  can always go back to the market's (`RateHeader`).
 - **Pages of panels:** an import's pages and those of the payments from notifications are
   `PanelPage`s: a header that stays, a grey note under it where there's something to say of the whole
   page, panels of `PanelRow`s, or of `SettingRow`s where they're settings, and the main action, if

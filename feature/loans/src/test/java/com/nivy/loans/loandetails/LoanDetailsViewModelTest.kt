@@ -439,6 +439,7 @@ class LoanDetailsViewModelTest {
             // then
             loanModalData?.loan?.dateTime shouldBe LocalDateTime.of(2026, 11, 20, 12, 0)
         }
+        verify { dateTimePicker.pickDate(LocalDate.of(2026, 11, 15), any(), any(), any()) }
 
         // when
         viewModel.runTest(events = listOf(LoanModalEvent.OnChangeTime)) {

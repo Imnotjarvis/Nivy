@@ -4,15 +4,15 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
-import com.nivy.exchangerates.MaxRateDecimals
 import com.nivy.exchangerates.RatesEvent
 import com.nivy.exchangerates.data.RateUi
 import com.nivy.exchangerates.data.SavedRate
-import com.nivy.exchangerates.rateText
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.ui.theme.modal.edit.RateHeader
+import com.nivy.wallet.utils.MaxRateDecimals
 import com.nivy.wallet.utils.amountToDoubleOrNull
+import com.nivy.wallet.utils.rateText
 import java.util.UUID
 
 /**

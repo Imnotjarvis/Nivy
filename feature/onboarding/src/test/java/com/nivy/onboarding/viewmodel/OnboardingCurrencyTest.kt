@@ -9,6 +9,7 @@ import com.nivy.base.model.AccountType
 import com.nivy.base.model.LoanType
 import com.nivy.base.model.Theme
 import com.nivy.base.time.TimeProvider
+import com.nivy.data.DataObserver
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.fake.FakeAccountDao
 import com.nivy.data.db.dao.fake.FakeBudgetDao
@@ -101,6 +102,7 @@ class OnboardingCurrencyTest {
         repository = rates,
         appPreferences = preferences,
         timeProvider = mockk<TimeProvider> { every { utcNow() } returns Instant.parse("2026-11-11T10:00:00Z") },
+        dataObserver = DataObserver(),
     )
     private val toaster = mockk<Toaster>(relaxed = true)
 

@@ -409,6 +409,7 @@
     <string name="loan_paid_from">Paid from</string>
     <string name="loan_also_add_to_account">Also add it to %1$s\'s transactions</string>
     <string name="loan_also_add_to_the_account">Also add it to the account\'s transactions</string>
+    <string name="loan_no_date">No date</string>
     <string name="loan_color">Color</string>
     <string name="loan_new_payment">New payment</string>
     <string name="loan_edit_payment">Edit payment</string>

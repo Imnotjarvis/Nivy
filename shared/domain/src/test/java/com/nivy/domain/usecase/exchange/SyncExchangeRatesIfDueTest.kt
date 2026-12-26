@@ -3,28 +3,37 @@ package com.nivy.domain.usecase.exchange
 import arrow.core.left
 import arrow.core.right
 import com.nivy.base.time.TimeProvider
+import com.nivy.data.DataObserver
+import com.nivy.data.DataWriteEvent
 import com.nivy.data.model.ExchangeRate
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.ExchangeRatesRepository
 import io.kotest.assertions.arrow.core.shouldBeRight
+import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SyncExchangeRatesIfDueTest {
     private val repository = mockk<ExchangeRatesRepository>(relaxed = true) {
         coEvery { fetchEurExchangeRates() } returns "offline".left()
     }
     private val appPreferences = mockk<AppPreferences>(relaxed = true)
     private val timeProvider = mockk<TimeProvider> { every { utcNow() } returns Now }
-    private val useCase = SyncExchangeRatesUseCase(repository, appPreferences, timeProvider)
+    private val dataObserver = DataObserver()
+    private val useCase = SyncExchangeRatesUseCase(repository, appPreferences, timeProvider, dataObserver)
 
     @Test
     fun `downloads the rates when they never were`() = runTest {
@@ -64,10 +73,7 @@ class SyncExchangeRatesIfDueTest {
 
     @Test
     fun `a download is remembered once the rates are saved`() = runTest {
-        coEvery { repository.fetchEurExchangeRates() } returns listOf(
-            ExchangeRate(AssetCode.EUR, AssetCode.USD, PositiveDouble.unsafe(1.08), manualOverride = false),
-            ExchangeRate(AssetCode.EUR, AssetCode.GBP, PositiveDouble.unsafe(0.86), manualOverride = false),
-        ).right()
+        coEvery { repository.fetchEurExchangeRates() } returns Downloaded.right()
 
         useCase.sync(AssetCode.USD).shouldBeRight()
 
@@ -82,11 +88,56 @@ class SyncExchangeRatesIfDueTest {
         coVerify(exactly = 0) { appPreferences.setExchangeRatesSynced(any(), any()) }
     }
 
+    @Test
+    fun `the page on screen hears of rates once they're saved, and what it then syncs is no longer due`() = runTest {
+        // given: as Home does, the page syncs what's due each time it has loaded
+        syncedAt(null)
+        coEvery { appPreferences.setExchangeRatesSynced("USD", Now) } answers { syncedAt(Now) }
+        coEvery { repository.fetchEurExchangeRates() } returns Downloaded.right()
+        val heard = mutableListOf<DataWriteEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            dataObserver.writeEvents.collect {
+                heard += it
+                coVerify(exactly = 1) { repository.saveManyRates(any()) }
+                useCase.syncIfDue(AssetCode.USD)
+            }
+        }
+
+        // when
+        useCase.syncIfDue(AssetCode.USD)
+
+        // then
+        heard shouldBe listOf(DataWriteEvent.ExchangeRatesChanged)
+        coVerify(exactly = 1) { repository.fetchEurExchangeRates() }
+    }
+
+    @Test
+    fun `the page on screen hears nothing of a download that fails, or that saves no rate`() = runTest {
+        // given
+        val heard = mutableListOf<DataWriteEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { dataObserver.writeEvents.toList(heard) }
+
+        // when: offline, then with every rate set by hand
+        useCase.sync(AssetCode.USD)
+        coEvery { repository.fetchEurExchangeRates() } returns Downloaded.right()
+        coEvery { repository.findAllManuallyOverridden() } returns
+            Downloaded.map { it.copy(baseCurrency = AssetCode.USD, manualOverride = true) }
+        useCase.sync(AssetCode.USD).shouldBeRight()
+
+        // then
+        heard shouldBe emptyList()
+    }
+
     private fun syncedAt(time: Instant?) {
         coEvery { appPreferences.exchangeRatesSyncedAt("USD") } returns time
     }
 
     private companion object {
         val Now: Instant = Instant.parse("2026-11-06T09:30:00Z")
+
+        val Downloaded = listOf(
+            ExchangeRate(AssetCode.EUR, AssetCode.USD, PositiveDouble.unsafe(1.08), manualOverride = false),
+            ExchangeRate(AssetCode.EUR, AssetCode.GBP, PositiveDouble.unsafe(0.86), manualOverride = false),
+        )
     }
 }

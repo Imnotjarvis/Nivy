@@ -33,6 +33,12 @@ sealed interface DataWriteEvent {
     data object TransactionsChanged : DataWriteEvent
 
     /**
+     * Exchange rates were downloaded and saved, whatever started the download. An amount without a rate
+     * counts as 0, and the others come to more or less now: the page on screen loads again.
+     */
+    data object ExchangeRatesChanged : DataWriteEvent
+
+    /**
      * What Nivy keeps of the payments read from notifications changed, or the apps and cards they're
      * read for: one can come in while their pages are open. [TransactionsChanged] comes too when a
      * transaction changed with it.

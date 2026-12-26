@@ -43,6 +43,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
@@ -138,6 +139,22 @@ class LoanTransactionsUseCaseTest {
         val saved = slot<Transaction>()
         coVerify { transactionRepository.save(capture(saved)) }
         saved.captured.time shouldBe Instant.parse("2024-01-15T10:00:00Z")
+    }
+
+    @Test
+    fun `editing a loan without a date keeps its transaction's date`() = runTest {
+        // given
+        val made = Instant.parse("2022-05-04T09:00:00Z")
+        coEvery { transactionRepository.findLoanTransaction(BorrowedLoan.id.value) } returns
+            mockk<Transaction>(relaxed = true) { every { time } returns made }
+
+        // when: it's renamed
+        useCase.syncLoanTransaction(BorrowedLoan.copy(name = NotBlankTrimmedString.unsafe("Car, half")), create = true)
+
+        // then
+        val saved = slot<Transaction>()
+        coVerify { transactionRepository.save(capture(saved)) }
+        saved.captured.time shouldBe made
     }
 
     @Test

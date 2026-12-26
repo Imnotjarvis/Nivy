@@ -69,7 +69,7 @@ class UndoViewModel @Inject constructor(
         viewModelScope.launch {
             dataObserver.writeEvents.collect { event ->
                 when (event) {
-                    DataWriteEvent.TransactionsChanged -> outsideChanges++
+                    DataWriteEvent.TransactionsChanged, DataWriteEvent.ExchangeRatesChanged -> outsideChanges++
                     // What it would put back belongs to the data that was replaced.
                     DataWriteEvent.AllDataChange -> undoOffers.current.value?.let(undoOffers::withdraw)
                     DataWriteEvent.AccountsChanged, DataWriteEvent.PaymentNotificationsChanged -> Unit

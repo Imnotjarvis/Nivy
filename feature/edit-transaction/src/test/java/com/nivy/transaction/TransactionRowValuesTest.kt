@@ -18,6 +18,13 @@ class TransactionRowValuesTest {
     }
 
     @Test
+    fun `a rate has the digits that tell it, however small, and no more towards a crypto`() {
+        rateRow("JPY", "EUR", 0.0061) shouldBe "1 JPY = 0.0061 EUR"
+        rateRow("VND", "EUR", 0.0000331267) shouldBe "1 VND = 0.000033127 EUR"
+        rateRow("BTC", "USDT", 95_000.0) shouldBe "1 BTC = 95,000.00 USDT"
+    }
+
+    @Test
     fun `a rate not known yet shows as a question mark`() {
         WithoutRate.rateLabel() shouldBe "1\u00A0EUR =\u00A0?\u00A0USD"
     }
@@ -58,6 +65,16 @@ class TransactionRowValuesTest {
         SampleExpense.canBecomePlanned shouldBe false
         SampleExpense.copy(dateTime = null, dueDate = SampleDue).canBecomePlanned shouldBe false
     }
+
+    // What the row of a transfer from one currency to another reads at a rate.
+    private fun rateRow(from: String, to: String, rate: Double) = HolidayMoney.copy(
+        currency = from,
+        customExchangeRateState = HolidayMoney.customExchangeRateState.copy(
+            fromCurrencyCode = from,
+            toCurrencyCode = to,
+            exchangeRate = rate,
+        ),
+    ).rateLabel()?.replace('\u00A0', ' ')
 
     private companion object {
         // As the rate is still read, and with no rate between the two.

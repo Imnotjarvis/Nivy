@@ -158,6 +158,23 @@ class UndoViewModelTest {
     }
 
     @Test
+    fun `exchange rates downloaded load the page on screen again, and what was done can still be taken back`() =
+        runTest(dispatcher) {
+            // given
+            viewModel.outsideChanges shouldBe 0
+            offers.offer(Skipped) { takenBack++ }
+            runCurrent()
+
+            // when
+            dataObserver.post(DataWriteEvent.ExchangeRatesChanged)
+            runCurrent()
+
+            // then
+            viewModel.outsideChanges shouldBe 1
+            viewModel.offer?.done shouldBe Skipped
+        }
+
+    @Test
     fun `an Undo the database refuses says so`() = runTest(dispatcher) {
         // given
         viewModel.offer shouldBe null
