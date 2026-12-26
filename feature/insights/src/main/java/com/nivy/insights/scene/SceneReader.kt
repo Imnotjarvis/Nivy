@@ -124,9 +124,9 @@ internal class SceneReader(
 
     private fun reader(index: Int) = PartReader(scenes[index], parts[index], written[index])
 
-    // What writes the scene at [index]: a slider's amount is that scene's own, or another's of the turn, or where
-    // the slider was as the turn was asked. One set that doesn't count is none, never where the slider was: while
-    // the answer is written, the slider that sets it may be still to come.
+    // What writes the scene at [index]: a slider's amount is that scene's own, or another's of the turn, or, where
+    // the turn set none, where the slider was as it was asked. One it set that doesn't count is none, never where the
+    // slider was: that would tell the old amount as the new one.
     private fun writer(index: Int): SceneWords.Written = words.with { name ->
         val others = scenes.asSequence().filterIndexed { other, _ -> other != index }
         val own = (sequenceOf(scenes[index]) + others).firstNotNullOfOrNull { it.data[SetPath + name] }

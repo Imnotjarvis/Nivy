@@ -9,7 +9,6 @@ import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.insights.LentPanels
 import com.nivy.insights.answer.PanelSlots
 import com.nivy.insights.answer.SentTotals
-import com.nivy.insights.answer.TypedNumbers
 import com.nivy.insights.answer.readPanel
 import com.nivy.wallet.ui.insights.ReadyPanel
 import kotlinx.serialization.json.JsonObject
@@ -84,29 +83,36 @@ internal class SceneReading(
         val own = reply.own(surfaces.keys)
         val start = reply.dataOf(own, own)
         val answer = SavedScene(asked.askedAt, reply.partsOf(own, own).values.toList(), start = start)
+        val anew = mutableMapOf<String, Double>()
         val changed = surfaces.filterKeys { it != own }.mapNotNull { (surface, turn) ->
-            before.sceneNow(turn.askedAt)?.changedBy(reply.partsOf(surface, own), reply.dataOf(surface, own))
+            before.sceneNow(turn.askedAt)?.let { scene ->
+                val data = scene.anewIn(reply.dataOf(surface, own)).also(anew::putAll)
+                scene.changedBy(reply.partsOf(surface, own), data)
+            }
         }
         val parts = SceneParts(answer.parts)
-        val turn = turnOf(answer, if (over) changed else emptyList(), over)
+        val turn = if (over) turnOf(answer, changed, anew) else turnOf(answer, emptyList(), emptyMap())
         return Read(turn, wrote = parts.sentences.isNotEmpty(), whole = parts.whole && changed.all { it.changeCame() })
     }
 
-    // The turn with its own scene, the [answer], and the earlier ones it [changed]; null until a sentence passes. Which
-    // of the amounts it set don't count is known once the reply is [over], with every slider there.
-    private suspend fun turnOf(answer: SavedScene, changed: List<SavedScene>, over: Boolean): SavedTurn? {
+    // The turn with its own scene, the [answer], and the earlier ones it [changed], whose data it set [anew]; null
+    // until a sentence passes, and when none is left without the ones that have nothing on the page.
+    private suspend fun turnOf(answer: SavedScene, changed: List<SavedScene>, anew: Map<String, Double>): SavedTurn? {
         val used = NotedTotals(totals)
         val words = SceneWords(used, typed, advice = asked.question != null)
         fun reading(scenes: List<SavedScene>) = SceneReader(scenes, words, asked.set)
-        val all = (listOf(answer) + changed).let { if (over) it.countingOnly(typed) else it }
+        val all = listOf(answer) + changed
         if (reading(all).read().scene.sentences.isEmpty()) return null
 
         val stops = SliderStops(::reading)
         val complete = stops.every(withPanels(all))
         // An earlier answer's with nothing on the page of what was changed isn't one it changed.
         val drawn = reading(complete).read().scene.panels.mapTo(mutableSetOf(0)) { it.scene }
-        val scenes = stops.narrowed(complete.filterIndexed { index, _ -> index in drawn }.sharingSliders())
-        return asked.copy(totals = kept.copy(figures = used.figures.toMap()), scenes = scenes)
+        val shown = complete.filterIndexed { index, _ -> index in drawn }.withAmountsOf(anew)
+        val scenes = stops.narrowed(shown.sharingSliders())
+        val left = reading(scenes).read().scene.sentences
+        val figures = used.figures.toMap()
+        return if (left.isEmpty()) null else asked.copy(totals = kept.copy(figures = figures), scenes = scenes)
     }
 
     // The [scenes] with what their links open, and Nivy's own panels in them: those the reply writes read and
@@ -150,11 +156,14 @@ private fun SavedPanel.shows(scene: Int): Any = when {
     else -> this
 }
 
-// This scene, an earlier answer's as it is now, with what a reply writes of it anew: its [parts], and the [data]
-// that's new to it, or set to another value than it started at. Whatever else the person set stays as they have
-// it. Null when that's nothing.
-private fun SavedScene.changedBy(parts: Map<String, JsonObject>, data: Map<String, Double>): SavedScene? {
-    val anew = data.filter { (path, value) -> start[path] != value }
+// Of the [data] a reply writes for this scene, an earlier answer's as it is now, what's new to it, or set to another
+// value than it started at. Whatever else the person set stays as they have it.
+private fun SavedScene.anewIn(data: Map<String, Double>): Map<String, Double> =
+    data.filter { (path, value) -> start[path] != value }
+
+// This scene, an earlier answer's as it is now, with the [parts] a reply writes for it, and its data set [anew]. Null
+// when that changes nothing.
+private fun SavedScene.changedBy(parts: Map<String, JsonObject>, anew: Map<String, Double>): SavedScene? {
     val all = this.parts.associateBy { it.id } + parts
     val changed = all.values.map { it.id to (it.component in SetByThePerson && it.path in anew) }
         .filter { (id, setAnew) -> setAnew || id in parts }.map { (id, _) -> id }
@@ -162,13 +171,12 @@ private fun SavedScene.changedBy(parts: Map<String, JsonObject>, data: Map<Strin
     return copy(parts = all.values.toList(), changed = changed, start = start + anew, data = this.data + anew)
 }
 
-// These scenes of a turn with no amount set but those that count, by what the person [typed].
-private fun List<SavedScene>.countingOnly(typed: TypedNumbers): List<SavedScene> {
-    val amounts = SetAmounts(this, typed)
-    fun counting(data: Map<String, Double>) = data.filter { (path, amount) ->
-        !path.startsWith(SetPath) || amounts.counts(path.removePrefix(SetPath), amount)
-    }
-    return map { it.copy(start = counting(it.start), data = counting(it.data)) }
+// These scenes of a turn, the answer's own first, which also gets each amount the turn set [anew] in an earlier answer
+// that isn't among them: its name then stands for that, or for nothing where it doesn't count, and never for where the
+// slider was before.
+private fun List<SavedScene>.withAmountsOf(anew: Map<String, Double>): List<SavedScene> {
+    val left = anew.filterKeys { path -> path.startsWith(SetPath) && none { path in it.data } }
+    return listOf(first().run { copy(data = data + left) }) + drop(1)
 }
 
 // Whether every part the ones changed hold has come.

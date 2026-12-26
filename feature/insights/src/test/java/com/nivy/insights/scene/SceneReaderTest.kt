@@ -142,11 +142,15 @@ class SceneReaderTest {
 
         // then: with no slider there's nothing to say
         shown("812.34", arrayOf("x1"), figure).shouldBeNull()
-        // but where the slider was as it was asked
+        // nor where the slider was as it was asked, which the answer would tell as the new amount
         val went = listOf(SavedSet("rest", "The rest", 120.0))
-        shown("812.34", arrayOf("x1"), figure, went = went).shouldNotBeNull().run {
-            sentences shouldBe listOf("The rest was 120.00\u00A0EUR")
-            first<ScenePart.Figures>().items.single().value.written shouldBe "120.00\u00A0EUR"
+        shown("812.34", arrayOf("x1"), figure, went = went).shouldBeNull()
+        // but where it's set to that, or the answer doesn't set it
+        listOf("120", """120,"other":5""").forEach { set ->
+            shown(set, arrayOf("x1"), figure, went = went).shouldNotBeNull().run {
+                sentences shouldBe listOf("The rest was 120.00\u00A0EUR")
+                first<ScenePart.Figures>().items.single().value.written shouldBe "120.00\u00A0EUR"
+            }
         }
         shown("812.34", arrayOf("x1", "v1"), figure, slider)?.sentences shouldBe listOf("The rest was 812.34\u00A0EUR")
         shown("300", arrayOf("x1"), figure)?.sentences shouldBe listOf("The rest was 300.00\u00A0EUR")
@@ -156,7 +160,7 @@ class SceneReaderTest {
     }
 
     @Test
-    fun `an amount of nobody's isn't kept, and one that a slider of an earlier answer sets counts`() = runTest {
+    fun `an amount of nobody's is kept as none, and one that a slider of an earlier answer sets counts`() = runTest {
         // given
         val nobodys = answered(emptyList(), set = """"rest":812.34,"typed":300""")
         val said = "With shopping at {set.shopping}, rent is {c.1.avg}"
@@ -169,11 +173,49 @@ class SceneReaderTest {
         val after = chat.andAsked("What if I halve it?", again)
 
         // then
-        turn.scenes.single().run { listOf(start, data) } shouldBe List(2) { mapOf("set/typed" to 300.0) }
+        turn.scenes.single().run { listOf(start, data) } shouldBe
+            List(2) { mapOf("set/rest" to 812.34, "set/typed" to 300.0) }
         after.scene.sentences shouldBe listOf("With shopping at 135.00\u00A0EUR, rent is 750.00\u00A0EUR")
         after.scene.first<ScenePart.Slider>().value.value shouldBe 135.0
         // and until that slider is known to change, there's nothing to say
         readingOf(asked("What if I halve it?", chat), chat).read(again, over = false).turn.shouldBeNull()
+    }
+
+    @Test
+    fun `an amount of nobody's is none once the change that has its slider can't be drawn`() = runTest {
+        // given: shopping at 200, and a trip in a month past those the earlier chart draws
+        val chat = sampleChat(3)
+        val question = "What if I halve it, with a 1,200 trip in March 2028?"
+        val said = "With shopping at {set.shopping} a month, rent is {c.1.avg}"
+        val trip = """"once":{"label":"Trip","month":"2028-03","amount":"{calc:1200}"}"""
+        val eachMonth = """"label":"With it","eachMonth":"{calc:saved.avg+c.3.avg-set.shopping}""""
+        val course = part("k1", "Course", """"adds":"Saved","months":12,"tried":{$eachMonth},$trip""")
+        fun reply(vararg sets: String, sentence: String = said, change: String = course) = listOf(
+            made("a4"),
+            *sets,
+            written("a4", root("s1"), said("s1", sentence, role = "answer")),
+            written("a3", change),
+        ).joinToString("\n")
+        val (own, its) = listOf("a4", "a3").map { setTo(it, """"shopping":100""") }
+
+        suspend fun read(reply: String) = readingOf(asked(question, chat), chat).read(reply, over = true)
+
+        // then: it's no answer, which is asked for again, set in its own, in the earlier one or in both
+        listOf(reply(own), reply(its), reply(own, its)).forEach { reply ->
+            read(reply).run {
+                turn.shouldBeNull()
+                wrote.shouldBeTrue()
+            }
+        }
+        // set in an answer with no such slider too, where nothing of it changes
+        read(reply(setTo("a1", """"shopping":100"""))).turn.shouldBeNull()
+        // but what doesn't tell it stays, and it's told where that change is drawn, or where the slider stays
+        read(reply(own, its, sentence = RentSaid)).turn.shouldNotBeNull().scenes.size shouldBe 1
+        listOf(reply(own, its, change = course.replace("2028", "2027")) to "100.00", reply() to "200.00")
+            .forEach { (reply, amount) ->
+                chat.andAsked(question, reply).scene.sentences shouldBe
+                    listOf("With shopping at $amount\u00A0EUR a month, rent is 750.00\u00A0EUR")
+            }
     }
 
     @Test
