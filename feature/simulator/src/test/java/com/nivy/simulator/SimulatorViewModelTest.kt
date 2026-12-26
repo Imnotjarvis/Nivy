@@ -392,6 +392,27 @@ class SimulatorViewModelTest {
         }
 
     @Test
+    fun `read again once another month began, the months ahead have the same one picked`() {
+        // given: May, the sixth month ahead of November
+        val fromJanuary = SimulatorSample.Ahead.run { copy(first = first.plusMonths(1), months = months?.drop(1)) }
+
+        runComposeTest(
+            present = { viewModel.uiState() },
+            // when
+            actions = {
+                viewModel.start(SimulatorScreen())
+                viewModel.onEvent(SimulatorEvent.SelectMonth(5))
+                coEvery { simulatorUseCase.monthsAhead(any(), any()) } returns fromJanuary
+                viewModel.reload()
+            },
+        ) {
+            // then
+            selectedMonth shouldBe 4
+            projection?.months?.get(4)?.month shouldBe YearMonth.of(2027, 5)
+        }
+    }
+
+    @Test
     fun `adding as planned payments starts from the first account, with the items switched on`() =
         test(SimulatorEvent.OpenPlan) {
             val plan = plan.shouldNotBeNull()

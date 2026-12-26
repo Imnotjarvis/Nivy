@@ -8,11 +8,13 @@ import com.nivy.base.resource.TestResourceProvider
 import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
+import com.nivy.data.model.BalanceChange
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CurrencyRepository
+import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
 import com.nivy.ui.R
@@ -28,8 +30,10 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.math.BigDecimal
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.UUID
 
 class WalletBalanceWidgetNumbersTest {
     private val timeConverter = TestTimeConverter()
@@ -140,7 +144,7 @@ class WalletBalanceWidgetNumbersTest {
         val numbers = numbers(today = November20, startDay = 15)
 
         // then: the next month starts on December 15th, at midnight
-        numbers.untilNextMonth() shouldBe Duration.ofDays(24).plusHours(12)
+        numbers.untilNextRedraw() shouldBe Duration.ofDays(24).plusHours(12)
     }
 
     @Test
@@ -149,7 +153,7 @@ class WalletBalanceWidgetNumbersTest {
         val numbers = numbers(today = December14, startDay = 1)
 
         // then: the next month starts on January 1st, at midnight
-        numbers.untilNextMonth() shouldBe Duration.ofDays(17).plusHours(12)
+        numbers.untilNextRedraw() shouldBe Duration.ofDays(17).plusHours(12)
     }
 
     @Test
@@ -158,12 +162,53 @@ class WalletBalanceWidgetNumbersTest {
         val numbers = numbers(today = February10, startDay = 31)
 
         // then: the next month starts on February 28th, at midnight
-        numbers.untilNextMonth() shouldBe Duration.ofDays(17).plusHours(12)
+        numbers.untilNextRedraw() shouldBe Duration.ofDays(17).plusHours(12)
+    }
+
+    @Test
+    fun `paid ahead of its date, a transaction has the widget drawn again as it comes into the balance`() = runTest {
+        // given: today is December 14th, at noon
+        val numbers = numbers(
+            today = December14,
+            startDay = 1,
+            comesIn = listOf("2026-12-20T18:30:00Z", "2026-12-28T09:00:00Z"),
+        )
+
+        // then: the first of them
+        numbers.untilNextRedraw() shouldBe Duration.ofDays(6).plusHours(6).plusMinutes(30)
+    }
+
+    @Test
+    fun `drawn as a transaction comes in, the widget waits for the next one, not for it again`() = runTest {
+        // given
+        val numbers = numbers(
+            today = December14,
+            startDay = 1,
+            comesIn = listOf("2026-12-14T12:00:00Z", "2026-12-15T12:00:00Z"),
+        )
+
+        // then
+        numbers.untilNextRedraw() shouldBe Duration.ofDays(1)
+    }
+
+    @Test
+    fun `the last one in, the widget waits for the next month, and one paid ahead for after it waits too`() = runTest {
+        // given
+        val numbers = numbers(
+            today = December14,
+            startDay = 1,
+            comesIn = listOf("2026-12-14T12:00:00Z", "2027-01-05T12:00:00Z"),
+        )
+
+        // then: January 1st, at midnight
+        numbers.untilNextRedraw() shouldBe Duration.ofDays(17).plusHours(12)
     }
 
     private fun numbers(
         today: TimeProvider,
         startDay: Int,
+        // when what's paid comes into the balance, oldest first
+        comesIn: List<String> = emptyList(),
         format: DateDisplayFormat = DateDisplayFormat.Default,
         // null for no settings saved yet
         theme: Theme? = Theme.AUTO,
@@ -192,6 +237,12 @@ class WalletBalanceWidgetNumbersTest {
             coEvery { balance(baseCurrency = "EUR") } returns BigDecimal("2419.50")
         },
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns emptyList() },
+        transactionRepository = mockk<TransactionRepository> {
+            coEvery { balanceChanges(any(), any()) } answers {
+                comesIn.map { BalanceChange(accountId = UUID(0, 1), time = Instant.parse(it), amount = -12.5) }
+                    .filter { it.time in firstArg<Instant>()..secondArg<Instant>() }
+            }
+        },
         walletIncomeExpenseUseCase = mockk<WalletIncomeExpenseUseCase> {
             coEvery {
                 incomeExpense(baseCurrency = "EUR", accounts = emptyList(), range = capture(month))

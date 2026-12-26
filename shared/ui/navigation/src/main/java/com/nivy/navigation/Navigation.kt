@@ -72,6 +72,13 @@ class Navigation @Inject constructor() {
     return false
   }
 
+  /** Goes back or, with nothing to go back to, as in an editor a widget opened, to the main page. */
+  fun backOrMain() {
+    if (back()) return
+    resetBackStack()
+    navigateTo(MainScreen)
+  }
+
   /**
    * Goes back from [screen], which has nothing to show any more. Behind another, while Back is held on
    * that one, it isn't the one to leave yet: it goes once it's shown, and not if Back is carried back.

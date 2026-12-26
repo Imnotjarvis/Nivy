@@ -11,6 +11,7 @@ import io.mockk.coVerify
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
 
 /** The Budget tab from one period to another, picked on it or on a budget's page. */
 class BudgetPeriodChangeTest : BudgetTabTest() {
@@ -156,6 +157,55 @@ class BudgetPeriodChangeTest : BudgetTabTest() {
         // Whatever it shows on the way, no month's name is over another's content.
         states.forEach { if (it.contentPeriod == null) it.shouldBeOnItsWay() else it.contentPeriod shouldBe it.period }
         states.count { it.period == October && it.contentPeriod == null } shouldBeGreaterThan 0
+    }
+
+    @Test
+    fun `where no month was picked, the tab moves on to the month that began, all of it at once`() {
+        // given: November opened as this month
+        budgets = listOf(budget("All"))
+        transactions = listOf(
+            expense(bank, 30.0, "2026-11-03T10:00:00Z"),
+            expense(bank, 40.0, "2026-12-01T10:00:00Z"),
+        )
+        openBudgets { period shouldBe November }
+        val states = mutableListOf<BudgetScreenState>()
+
+        // when
+        today = LocalDate.of(2026, 12, 1)
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = { viewModel.onEvent(BudgetScreenEvent.OnOpen) },
+            context = paparazzi.context,
+        ) {
+            // then
+            period shouldBe December
+            spentOf("All") shouldBe 40.0
+        }
+        states.forEach { it.contentPeriod shouldBe it.period }
+    }
+
+    @Test
+    fun `a month picked stays as another begins`() {
+        // given
+        openBudgets(BudgetScreenEvent.OnPreviousMonth) { period shouldBe October }
+
+        // when
+        today = LocalDate.of(2026, 12, 1)
+
+        // then
+        openBudgets { period shouldBe October }
+    }
+
+    @Test
+    fun `this month picked again after another moves on as the next begins`() {
+        // given
+        openBudgets(BudgetScreenEvent.OnPreviousMonth, BudgetScreenEvent.OnThisMonth) { period shouldBe November }
+
+        // when
+        today = LocalDate.of(2026, 12, 1)
+
+        // then
+        openBudgets { period shouldBe December }
     }
 
     @Test

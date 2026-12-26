@@ -75,8 +75,8 @@ import com.nivy.wallet.ui.theme.components.ReorderModal
 import androidx.compose.material3.MaterialTheme
 
 /**
- * The main screen's Budget tab. Each time it shows, it loads again, on the month it showed: the +
- * in its header adds a budget.
+ * The main screen's Budget tab. Each time it shows, it loads again, on the period picked or, until one
+ * is, this month. The + in its header adds a budget.
  */
 @Composable
 fun BoxWithConstraintsScope.BudgetTab(modifier: Modifier = Modifier) {

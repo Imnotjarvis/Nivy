@@ -67,6 +67,29 @@ class NavigationTest {
     }
 
     @Test
+    fun `back or to the main page, it goes back to a page there is`() {
+        navigation.navigateTo(Account)
+        navigation.navigateTo(Transaction)
+
+        navigation.backOrMain()
+
+        navigation.currentScreen shouldBe Account
+        navigation.back()
+        navigation.currentScreen shouldBe MainScreen
+    }
+
+    @Test
+    fun `back or to the main page, with nothing to go back to, it's the main page alone`() {
+        // given: an editor a widget opened
+        val navigation = Navigation().apply { navigateTo(Transaction) }
+
+        navigation.backOrMain()
+
+        navigation.currentScreen shouldBe MainScreen
+        navigation.back() shouldBe false
+    }
+
+    @Test
     fun `a screen is open until it's left, covered or not`() {
         navigation.isOpen(Account) shouldBe false
 

@@ -3,6 +3,7 @@ package com.nivy.wallet
 import android.database.sqlite.SQLiteFullException
 import androidx.lifecycle.ViewModelStore
 import com.nivy.base.Toaster
+import com.nivy.base.time.TimeProvider
 import com.nivy.data.DataObserver
 import com.nivy.data.DataWriteEvent
 import com.nivy.data.model.Category
@@ -11,9 +12,12 @@ import com.nivy.domain.UndoOffers
 import com.nivy.domain.Undoable
 import com.nivy.domain.UserWrites
 import com.nivy.ui.R
+import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.data.model.TimePeriod
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +31,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class UndoViewModelTest {
@@ -37,6 +42,9 @@ class UndoViewModelTest {
     private val food = mockk<Category>()
     private val categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns listOf(food) }
     private var takenBack = 0
+    private var today = LocalDate.of(2026, 11, 30)
+    private val timeProvider = mockk<TimeProvider> { every { localDateNow() } answers { today } }
+    private val periodState = PeriodState(timeProvider)
 
     private val viewModel by lazy {
         UndoViewModel(
@@ -44,6 +52,8 @@ class UndoViewModelTest {
             dataObserver = dataObserver,
             categoryRepository = categoryRepository,
             userWrites = UserWrites(toaster, mockk()),
+            periodState = periodState,
+            timeProvider = timeProvider,
         )
     }
 
@@ -179,7 +189,56 @@ class UndoViewModelTest {
         offers.current.value shouldBe null
     }
 
+    @Test
+    fun `back on another day, the pages load again, on the month that began where none was picked`() =
+        runTest(dispatcher) {
+            // given: opened on November 30th, on this month
+            viewModel.outsideChanges shouldBe 0
+            periodState.selected shouldBe November
+
+            // when
+            today = LocalDate.of(2026, 12, 1)
+            viewModel.onAppShown()
+
+            // then
+            viewModel.outsideChanges shouldBe 1
+            periodState.selected shouldBe December
+
+            // when: left again, and back the same day
+            viewModel.onAppShown()
+
+            // then
+            viewModel.outsideChanges shouldBe 1
+        }
+
+    @Test
+    fun `back the same day, the pages stay as they were`() = runTest(dispatcher) {
+        // when
+        viewModel.onAppShown()
+
+        // then
+        viewModel.outsideChanges shouldBe 0
+    }
+
+    @Test
+    fun `back on another day, a month that was picked stays`() = runTest(dispatcher) {
+        // given
+        viewModel.outsideChanges shouldBe 0
+        periodState.select(October)
+
+        // when
+        today = LocalDate.of(2026, 12, 1)
+        viewModel.onAppShown()
+
+        // then
+        viewModel.outsideChanges shouldBe 1
+        periodState.selected shouldBe October
+    }
+
     private companion object {
         val Skipped = Undoable.Skipped(emptyList())
+        val October = TimePeriod(month = Month.fromMonthValue(10), year = 2026)
+        val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)
+        val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
     }
 }

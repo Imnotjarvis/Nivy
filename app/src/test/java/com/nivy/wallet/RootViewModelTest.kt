@@ -12,6 +12,7 @@ import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
+import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.design.system.colors.ColorMode
@@ -20,8 +21,10 @@ import com.nivy.domain.features.Features
 import com.nivy.domain.notification.KeptNotifications
 import com.nivy.domain.notification.PaymentReader
 import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
+import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
+import com.nivy.navigation.OnboardingScreen
 import com.nivy.navigation.SettingsScreen
 import com.nivy.ui.R
 import com.nivy.wallet.utils.AmountPrivacy
@@ -100,6 +103,11 @@ class RootViewModelTest {
 
     // A launch from the launcher: its extras hold no transaction type to add.
     private val intent = mockk<Intent>(relaxed = true)
+
+    // A launch to add an expense: a widget's, a shortcut's or another app's.
+    private val addExpense = mockk<Intent>(relaxed = true) {
+        every { getStringExtra(RootViewModel.EXTRA_ADD_TRANSACTION_TYPE) } returns "EXPENSE"
+    }
 
     @Before
     fun setUp() {
@@ -629,6 +637,69 @@ class RootViewModelTest {
     }
 
     @Test
+    fun `opened again by its icon or a notification, the open app stays as it was left`() = runTest(dispatcher) {
+        // given
+        val viewModel = startedViewModel()
+        nav.navigateTo(SettingsScreen)
+
+        // when
+        viewModel.openAgain(intent)
+        runCurrent()
+
+        // then
+        nav.currentScreen shouldBe SettingsScreen
+    }
+
+    @Test
+    fun `the open app asked for an expense to add opens it over the page there`() = runTest(dispatcher) {
+        // given
+        val viewModel = startedViewModel()
+        nav.navigateTo(SettingsScreen)
+
+        // when
+        viewModel.openAgain(addExpense)
+        runCurrent()
+
+        // then
+        nav.currentScreen shouldBe NewExpense
+
+        // when
+        nav.back()
+
+        // then
+        nav.currentScreen shouldBe SettingsScreen
+    }
+
+    @Test
+    fun `an expense asked for before Nivy is set up doesn't open`() = runTest(dispatcher) {
+        // given
+        coEvery { appPreferences.isOnboardingCompleted() } returns false
+        val viewModel = startedViewModel()
+
+        // when
+        viewModel.openAgain(addExpense)
+        runCurrent()
+
+        // then
+        nav.currentScreen shouldBe OnboardingScreen
+    }
+
+    @Test
+    fun `an app closed by Android opens an expense asked for once, as it starts`() = runTest(dispatcher) {
+        // given
+        val viewModel = viewModel()
+
+        // when: the activity has the intent before its first page is chosen
+        viewModel.openAgain(addExpense)
+        viewModel.start(systemDarkMode = false, intent = addExpense)
+        runCurrent()
+
+        // then
+        nav.currentScreen shouldBe NewExpense
+        nav.back() shouldBe false
+    }
+
+    @Test
     fun `a recreated activity leaves the app unlocked and on its screen`() = runTest(dispatcher) {
         // given
         val viewModel = startedViewModel()
@@ -642,5 +713,9 @@ class RootViewModelTest {
         // then
         viewModel.isAppLocked() shouldBe false
         nav.currentScreen shouldBe SettingsScreen
+    }
+
+    private companion object {
+        val NewExpense = EditTransactionScreen(initialTransactionId = null, type = TransactionType.EXPENSE)
     }
 }

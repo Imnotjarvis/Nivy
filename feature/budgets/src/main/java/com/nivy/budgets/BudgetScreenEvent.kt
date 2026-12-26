@@ -10,7 +10,7 @@ import com.nivy.wallet.data.model.TimePeriod
 import java.time.YearMonth
 
 sealed interface BudgetScreenEvent {
-    /** The Budget tab shows: it loads again, on the month it showed. */
+    /** The Budget tab shows: it loads again, on the period picked, or this month. */
     data object OnOpen : BudgetScreenEvent
 
     /** The + in the Budget tab's header: the dialog of a new budget. */

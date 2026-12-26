@@ -154,7 +154,9 @@ class SimulatorViewModel @Inject constructor(
     private var range by mutableStateOf(SimulatorRange.OneYear)
     private var ahead by mutableStateOf<MonthsAhead?>(null)
     private var projection by mutableStateOf<Projection?>(null)
-    private var selectedMonth by mutableStateOf<Int?>(null)
+
+    // The month picked: by its date, as the months ahead read again may start from a later one by then.
+    private var picked by mutableStateOf<YearMonth?>(null)
     private var sheet by mutableStateOf<ItemSheet?>(null)
     private var naming by mutableStateOf<Naming?>(null)
     private var choosing by mutableStateOf(false)
@@ -188,7 +190,7 @@ class SimulatorViewModel @Inject constructor(
         range = range,
         ahead = ahead,
         projection = projection,
-        selectedMonth = selectedMonth,
+        selectedMonth = projection?.months?.indexOfFirst { it.month == picked }?.takeIf { it >= 0 },
         sheet = sheet,
         naming = naming,
         choosing = choosing,
@@ -202,7 +204,7 @@ class SimulatorViewModel @Inject constructor(
         viewModelScope.launch {
             val base = currencyRepository.getBaseCurrency()
             currency = base.code
-            selectedMonth = null
+            picked = null
             show(screen.simulationId?.let(::SimulationId))
             startDayOfMonth = appPreferences.startDayOfMonth()
             readAhead()
@@ -223,10 +225,10 @@ class SimulatorViewModel @Inject constructor(
         when (event) {
             is SimulatorEvent.SelectRange -> if (event.range != range) {
                 range = event.range
-                selectedMonth = null
+                picked = null
                 project()
             }
-            is SimulatorEvent.SelectMonth -> selectedMonth = event.index
+            is SimulatorEvent.SelectMonth -> picked = projection?.months?.getOrNull(event.index)?.month
             is SimulatorEvent.SwitchItem -> switchItem(event.item, event.on)
             SimulatorEvent.Choose -> choosing = true
             is SimulatorEvent.Show -> {
@@ -275,7 +277,7 @@ class SimulatorViewModel @Inject constructor(
         simulations = all.toImmutableList()
         val shown = all.find { it.id == id } ?: all.firstOrNull()
         // The month picked stays while the same one shows, as when Undo brings back an item.
-        if (shown?.id != simulation?.id) selectedMonth = null
+        if (shown?.id != simulation?.id) picked = null
         simulation = shown
         factor = shown?.let { BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(currency)).factor(it.currency) }
         loadItems()
@@ -370,7 +372,6 @@ class SimulatorViewModel @Inject constructor(
             drawn = Drawn(ahead, plan, seed, projections)
             projection = projected
             room = explored
-            selectedMonth = selectedMonth?.takeIf { projected != null && it in projected.months.indices }
             loaded = true
         }
     }

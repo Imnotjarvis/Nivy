@@ -112,6 +112,7 @@ class RootActivity : ComponentActivity(), RootScreen {
     private var notificationPermissionAsked = false
 
     private val viewModel: RootViewModel by viewModels()
+    private val undoViewModel: UndoViewModel by viewModels()
 
     // Registered with the activity, not as the app asks to unlock: the prompt stays open while
     // Android recreates the activity under it (a theme change), and answers the new one.
@@ -191,7 +192,6 @@ class RootActivity : ComponentActivity(), RootScreen {
                 }
 
                 false -> {
-                    val undoViewModel: UndoViewModel = viewModel()
                     // Around the pages too, for what parts one going back from the one behind it.
                     NivyMaterial3Theme(dark = dark) {
                         NavigationRoot(navigation = navigation) { screen ->
@@ -233,6 +233,14 @@ class RootActivity : ComponentActivity(), RootScreen {
                 dateTimePicker.Content()
             }
         }
+    }
+
+    // The app is asked for while it's open, or was until Android closed it: then it starts anew, with
+    // this intent rather than the one it was first opened with.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        viewModel.openAgain(intent)
     }
 
     private fun setupApp() {
@@ -378,6 +386,7 @@ class RootActivity : ComponentActivity(), RootScreen {
     override fun onStart() {
         super.onStart()
         viewModel.onAppShown()
+        undoViewModel.onAppShown()
     }
 
     override fun onStop() {

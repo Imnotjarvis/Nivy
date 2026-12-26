@@ -3,6 +3,7 @@ package com.nivy.budgets.page
 import android.database.sqlite.SQLiteFullException
 import com.nivy.base.SaveHaptics
 import com.nivy.base.Toaster
+import com.nivy.base.time.TimeProvider
 import com.nivy.budgets.BudgetsPeriod
 import com.nivy.data.model.Budget
 import com.nivy.data.model.BudgetId
@@ -33,11 +34,13 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Before
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 /** A budget's page: what it loads and when, what its dialog saves, and the period it shares with the tab. */
@@ -64,7 +67,12 @@ class OneBudgetViewModelTest : ComposeViewModelTest() {
     private val currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } returns Eur }
     private val toaster = mockk<Toaster>(relaxed = true)
     private val nav = Navigation()
-    private val budgetsPeriod = BudgetsPeriod(November12)
+
+    // The day the current month is counted from.
+    private var today = November12.localDateNow()
+    private val calendar = mockk<TimeProvider> { every { localDateNow() } answers { today } }
+    private val periodState = PeriodState(calendar)
+    private val budgetsPeriod = BudgetsPeriod(periodState, calendar)
     private val viewModel = BudgetPageViewModel(
         budgetsPeriod = budgetsPeriod,
         budgetPageUseCase = budgetPageUseCase(transactionRepository),
@@ -76,8 +84,7 @@ class OneBudgetViewModelTest : ComposeViewModelTest() {
         },
         currencyRepository = currencyRepository,
         appPreferences = appPreferences,
-        periodState = PeriodState(November12),
-        timeProvider = November12,
+        periodState = periodState,
         userWrites = UserWrites(toaster, SaveHaptics()),
         features = mockk(relaxed = true),
         nav = nav,
@@ -154,6 +161,34 @@ class OneBudgetViewModelTest : ComposeViewModelTest() {
             content?.spent shouldBe 355.6
         }
         budgetsPeriod.selected shouldBe month(10)
+    }
+
+    @Test
+    fun `where no month was picked, it moves on to the month that began, and the tab with it`() {
+        // given
+        open { period shouldBe month(11) }
+
+        // when
+        today = LocalDate.of(2026, 12, 1)
+
+        // then
+        open {
+            period shouldBe month(12)
+            content?.period shouldBe month(12)
+        }
+        budgetsPeriod.selected shouldBe month(12)
+    }
+
+    @Test
+    fun `a month picked stays as another begins`() {
+        // given
+        open(BudgetPageEvent.OnPreviousMonth) { period shouldBe month(10) }
+
+        // when
+        today = LocalDate.of(2026, 12, 1)
+
+        // then
+        open { period shouldBe month(10) }
     }
 
     @Test

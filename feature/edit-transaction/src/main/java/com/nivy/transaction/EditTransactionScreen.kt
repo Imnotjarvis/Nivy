@@ -171,8 +171,8 @@ private fun toolbarMenu(
 }
 
 // Closes the editor for [screen], the transaction's own in another editor.
-private fun leave(nav: Navigation, screen: Screen) {
-    nav.back()
+internal fun leave(nav: Navigation, screen: Screen) {
+    nav.backOrMain()
     nav.navigateTo(screen)
 }
 

@@ -2,17 +2,18 @@ package com.nivy.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
  * How many times what the pages show has changed from outside them since the app opened, as Undo
- * does. A page that loads as it opens, in a LaunchedEffect, takes it as its key: it loads again
- * after each. Home and the accounts tab hear of the changes themselves.
+ * does, or another day by the time the app is back on screen. A page that loads as it opens, in a
+ * LaunchedEffect, takes it as its key: it loads again after each. It's static so that all of a page
+ * is drawn again too, for what it says of today: the day before's "Today" loads the same.
  */
-val LocalOutsideChanges = compositionLocalOf { 0 }
+val LocalOutsideChanges = staticCompositionLocalOf { 0 }
 
 /**
  * Loads a page as it opens, and again after each of the [LocalOutsideChanges]. [load] is told
