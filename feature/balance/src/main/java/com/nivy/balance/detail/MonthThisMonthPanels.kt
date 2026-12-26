@@ -269,7 +269,7 @@ private fun HeldReading(reading: DayReading, step: ChartStep, spansYears: Boolea
     )
 }
 
-/** What's due from today; past the five listed, how many more, this month or by [lastDay] of another period. */
+/** What's due in the period, from today; past the five listed, how many more, this month or by another's [lastDay]. */
 @Composable
 internal fun ComingUpPanel(detail: MonthDetail, currency: String, lastDay: LocalDate? = null) {
     val panel = MaterialTheme.colorScheme.surfaceVariant

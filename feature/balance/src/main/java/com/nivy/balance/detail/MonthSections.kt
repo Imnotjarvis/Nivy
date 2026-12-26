@@ -95,7 +95,8 @@ internal fun ColumnScope.MonthSections(
         DayByDayPanel(detail, currency)
         if (detail.comingUp.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            ComingUpPanel(detail, currency, lastDay = detail.days.last().takeIf { month == null })
+            val thisMonth = month != null && detail.today != null
+            ComingUpPanel(detail, currency, lastDay = detail.days.last().takeUnless { thisMonth })
         }
         if (detail.actualPoints > 0) {
             Spacer(Modifier.height(16.dp))

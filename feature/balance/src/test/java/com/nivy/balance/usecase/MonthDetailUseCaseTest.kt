@@ -470,6 +470,32 @@ class MonthDetailUseCaseTest {
     }
 
     @Test
+    fun `a month ahead has coming up what's due in it, not what's due before it`() = runTest {
+        // given November's payments, and seven of December's
+        transactions += (4..10).map { day ->
+            expense(day = day, month = 12, amount = 35.0, title = "December $day", paid = false)
+        }
+
+        // when
+        val detail = useCase.detail(December, startDayOfMonth = 1, baseCurrency = "EUR")
+
+        // then
+        detail.comingUp.map { it.title } shouldBe (4..8).map { "December $it" }
+        detail.moreComingUp shouldBe 2
+        // The balance steps from what November's leave, all the same.
+        detail.balances.first() shouldBe (10_449.70 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `a range of days ahead has coming up what's due in it`() = runTest {
+        // when, seen on November 9th
+        val detail = useCase.detail(range(start(11, 15), end(11, 22)), startDayOfMonth = 1, baseCurrency = "EUR")
+
+        // then neither the gym on the 10th nor the card's bill on the 25th
+        detail.comingUp.map { it.title } shouldBe listOf("Refund")
+    }
+
+    @Test
     fun `the outlook spends ahead as the everyday days before did, on top of what's planned`() = runTest {
         // given a salary, 10 euros of everyday spending each day from October 2nd to yesterday, and a bill
         salary = 2_000.0
