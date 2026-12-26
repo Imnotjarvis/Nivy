@@ -95,8 +95,9 @@ class OnboardingViewModel @Inject constructor(
     // were made in the base currency, and follow it each time it's chosen, until they're edited.
     private var followingBase = emptySet<AccountId>()
 
-    // The change of base currency, which can have the rates to download first.
+    // The change of base currency, which can have the rates to download first, and the one it's to.
     private var currencyChange: Job? = null
+    private var changingTo: NivyCurrency? = null
 
     @Composable
     override fun uiState() = OnboardingDetailState(
@@ -200,9 +201,12 @@ class OnboardingViewModel @Inject constructor(
      * backup or Cashew's file, which give every account its own.
      */
     fun importFinished(success: Boolean, currencyStated: Map<AccountId, Boolean>? = null) {
-        followingBase = currencyStated?.let { stated ->
-            followingBase + stated.filterValues { !it }.keys - stated.filterValues { it }.keys
-        }.orEmpty()
+        if (currencyStated != null) {
+            followingBase += currencyStated.filterValues { !it }.keys
+            followingBase -= currencyStated.filterValues { it }.keys
+        } else if (success) {
+            followingBase = emptySet()
+        }
         if (!success) return
         restoredFromImport = true
         viewModelScope.launch {
@@ -213,8 +217,10 @@ class OnboardingViewModel @Inject constructor(
     }
 
     private suspend fun setBaseCurrency(chosen: NivyCurrency) {
-        // Tapped again while the rates download, it's the change already under way.
-        if (currencyChange?.isActive == true) return
+        // Tapped again while the rates download, it's the change already under way; another one takes its place.
+        if (currencyChange?.isActive == true && chosen == changingTo) return
+        currencyChange?.cancel()
+        changingTo = chosen
         // What a restored wallet holds in its own currency, as its budgets, is converted.
         val change = viewModelScope.async {
             baseCurrencyAmountsUseCase.changeBaseCurrency(

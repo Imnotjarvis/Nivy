@@ -9,8 +9,10 @@ import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.LoanRepository
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -53,6 +55,13 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
     ): Boolean = oneChange.withLock {
         // Before the switch: the stored rates are relative to the old base currency.
         val rate = if (hasAmounts()) exchangeRate(from = currencyRepository.getBaseCurrency(), to = to) else 1.0
+        save(to, rate, following)
+        rate != null
+    }
+
+    // Stopped while it's saved, it's saved whole: the settings' file, which has the currency, isn't the
+    // database's, and may be written by then.
+    private suspend fun save(to: AssetCode, rate: Double?, following: Set<AccountId>) = withContext(NonCancellable) {
         databaseTransaction.run {
             if (rate != null && rate != 1.0) {
                 budgetRepository.saveMany(budgetRepository.findAll().map { it.copy(amount = it.amount.at(rate)) })
@@ -65,7 +74,6 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
             }
             appPreferences.setBaseCurrency(to.code, rate ?: 1.0)
         }
-        rate != null
     }
 
     /** Whether there's anything to convert: a new wallet has nothing, and needs no rate. */
