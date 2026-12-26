@@ -1,6 +1,7 @@
 package com.nivy.wallet.domain.pure.simulator
 
 import com.nivy.wallet.domain.pure.simulator.SimulatorSample.Car
+import io.kotest.assertions.withClue
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
@@ -108,8 +109,33 @@ class FinancingTest {
             .shouldNotBeNull() shouldBe (0.0645 plusOrMinus 0.0001)
         nominalRate(borrowed = 11_000.0, payments = 35, payment = 177.23, finalPayment = 6_500.0)
             .shouldNotBeNull() shouldBe (0.0645 plusOrMinus 0.0001)
-        nominalRate(borrowed = 1_200.0, payments = 10, payment = 120.0)
-            .shouldNotBeNull() shouldBe (0.0 plusOrMinus Rate)
+    }
+
+    @Test
+    fun `a loan at no interest has a TAN of exactly 0, whatever its payment rounds to`() {
+        // given 1,200 in 12, a payment rounded down, one rounded up, and 86.825, between two cents
+        listOf(1_200.0 to 12, 100.0 to 3, 200.0 to 3, 3_473.0 to 40).forEach { (price, payments) ->
+            val phone = Financing(price = price, downPayment = 0.0, payments = payments, rate = 0.0)
+
+            // when
+            val rate = nominalRate(borrowed = price, payments = payments, payment = phone.payment)
+
+            // then
+            withClue("$price in $payments") { rate shouldBe 0.0 }
+        }
+        nominalRate(borrowed = 1_200.0, payments = 10, payment = 70.0, finalPayment = 500.0) shouldBe 0.0
+    }
+
+    @Test
+    fun `a rate too small to change a cent leaves the loan as it is at 0 percent`() {
+        // given the rate that a loan at 0% entered by its payment was saved with before
+        val phone = Financing(price = 1_200.0, downPayment = 0.0, payments = 12, rate = 0.0)
+        val saved = phone.copy(rate = 4.7e-30)
+
+        // then
+        saved.payment shouldBe 100.0
+        saved.largestPriceFor(150.0) shouldBe phone.largestPriceFor(150.0)
+        saved.copy(finalPayment = 600.0).payment shouldBe 50.0
     }
 
     @Test
