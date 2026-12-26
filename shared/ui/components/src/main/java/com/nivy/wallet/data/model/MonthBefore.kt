@@ -21,10 +21,10 @@ data class MonthBefore(
 )
 
 /**
- * The month before [period]'s, as months starting on [startDayOfMonth] go, for Expenses, Income and a
- * category's page alike. A running month counts up to today, and the one before up to the day as far
- * into it, or to its last where it's shorter. None for a month to come, nor for a period that isn't a
- * month.
+ * The month before [period]'s, as months starting on [startDayOfMonth] go, for Expenses, Income, a
+ * category's page and Balance alike. A running month counts up to today, and the one before up to the
+ * day as far into it, or to its last where it's shorter. None for a month to come, nor for a period
+ * that isn't a month.
  */
 fun monthBefore(
     period: TimePeriod,

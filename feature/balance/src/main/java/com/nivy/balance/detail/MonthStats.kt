@@ -26,12 +26,12 @@ private const val Thousand = 1000
 
 /**
  * How the money went, from the month's [spends] over its [elapsed] days, or null without any.
- * The habit tiles count the purchases made by choice, as Trends does, and the days without
- * spending from [trackedSince], the first paid transaction's day; what was spent, the fixed part
- * and the categories count every purchase. [outgoing] is all that went out, purchases or not, and
- * [income] all that came in; [plannedFixed], the bills and subscriptions still due, count as fixed
- * as those already paid do. [previous] is what each category took over as many days of the month
- * before.
+ * The habit tiles count the purchases made by choice, as Trends does; what was spent, the fixed part
+ * and the categories count every purchase. The averages over the days, and the days without spending,
+ * count those from [trackedSince], the first paid transaction's day. [outgoing] is all that went out,
+ * purchases or not, and [income] all that came in; [plannedFixed], the bills and subscriptions still
+ * due, and those paid that a card is still to charge, count as fixed as those already paid do.
+ * [previous] is what each category took in what's compared of the month before.
  */
 internal fun habits(
     spends: List<Flow>,
@@ -57,7 +57,6 @@ internal fun habits(
     return Habits(
         spent = spent,
         chosenSpent = chosenSpent,
-        days = elapsed.size,
         trackedDays = tracked.size,
         savedShare = if (income > 0) (income - outgoing) / income else null,
         purchases = chosen.size,
@@ -65,7 +64,7 @@ internal fun habits(
         average = if (chosen.isEmpty()) null else chosenSpent / chosen.size,
         byWeekday = byWeekday.toImmutableList(),
         busiest = if (chosenSpent > 0) DayOfWeek.entries[byWeekday.indexOf(byWeekday.max())] else null,
-        weekendRatio = weekendRatio(chosen, elapsed),
+        weekendRatio = weekendRatio(chosen, tracked),
         noSpendDays = noSpendDays(tracked, chosen),
         small = Small(count = small.size, under = edges[SmallPurchaseEdgeIndex]),
         topPlace = places(chosen).firstOrNull(),
@@ -80,10 +79,10 @@ internal fun habits(
     )
 }
 
-// A weekend day's spending over a weekday's, each on average over the days of its kind so far.
-private fun weekendRatio(spends: List<Flow>, elapsed: List<LocalDate>): Double? {
-    val weekendDays = elapsed.count { it.dayOfWeek in Weekend }
-    val weekdays = elapsed.size - weekendDays
+// A weekend day's spending over a weekday's, each on average over the [days] of its kind.
+private fun weekendRatio(spends: List<Flow>, days: List<LocalDate>): Double? {
+    val weekendDays = days.count { it.dayOfWeek in Weekend }
+    val weekdays = days.size - weekendDays
     if (weekendDays == 0 || weekdays == 0) return null
     val weekend = spends.filter { it.made.dayOfWeek in Weekend }.sumOf { it.amount } / weekendDays
     val weekday = spends.filter { it.made.dayOfWeek !in Weekend }.sumOf { it.amount } / weekdays

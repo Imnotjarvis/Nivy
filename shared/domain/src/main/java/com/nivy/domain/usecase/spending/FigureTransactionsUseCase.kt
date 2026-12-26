@@ -25,8 +25,9 @@ import javax.inject.Inject
 
 /**
  * The transactions behind a stats page's [Figure], found by the rules the page counted it by: the paid
- * ones of the accounts in the balance, up to now, none left out of the statistics. They come to the
- * figure that was tapped, or to what it is by now, read again after one of them changed.
+ * ones of the accounts in the balance, up to now, none left out of the statistics; for the fixed costs,
+ * those still due too, and those paid that a card charges later in the range. They come to the figure
+ * that was tapped, or to what it is by now, read again after one of them changed.
  */
 class FigureTransactionsUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
@@ -51,11 +52,12 @@ class FigureTransactionsUseCase @Inject constructor(
                     ?.let { transaction to it }
             }
 
-            val now = timeProvider.utcNow()
+            // The fixed costs count what's ahead in the range: before a bill is paid, and once it is.
+            val ahead = figure.kind == FigureKind.Fixed
+            val to = if (ahead) figure.range.to else minOf(figure.range.to, timeProvider.utcNow())
             val inBalance = accounts.filter { it.includeInBalance }.map { it.id }.toSet()
-            val paid = transactionRepository.paidBetween(figure.range.from, minOf(figure.range.to, now), inBalance)
-                .counted()
-            val due = if (figure.kind == FigureKind.Fixed) dueIn(figure.range, inBalance, rates) else emptyList()
+            val paid = transactionRepository.paidBetween(figure.range.from, to, inBalance).counted()
+            val due = if (ahead) dueIn(figure.range, inBalance, rates) else emptyList()
             val planned = due.counted()
             FigureTransactions(
                 paid = paid.map { it.first },

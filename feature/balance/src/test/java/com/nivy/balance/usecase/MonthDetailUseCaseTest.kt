@@ -424,6 +424,9 @@ class MonthDetailUseCaseTest {
 
     @Test
     fun `what's owned and owed, and how long it lasts at the last months' spending`() = runTest {
+        // given October tracked from its first day, by what's kept apart
+        transactions += expense(day = 1, month = 10, amount = 99.0, title = "Kept apart", account = Hidden)
+
         // when
         val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
 

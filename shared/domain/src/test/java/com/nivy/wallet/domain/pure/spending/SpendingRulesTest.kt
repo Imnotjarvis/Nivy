@@ -27,6 +27,14 @@ class SpendingRulesTest {
         days.trackedSince(null) shouldBe days
     }
 
+    @Test
+    fun `a month is tracked whole from the first paid transaction's day on, but not when it began before`() {
+        trackedWhole(november(1), since = november(1)) shouldBe true
+        trackedWhole(november(1), since = LocalDate.of(2026, 10, 25)) shouldBe true
+        trackedWhole(november(1), since = november(2)) shouldBe false
+        trackedWhole(november(1), since = null) shouldBe true
+    }
+
     private companion object {
         fun november(day: Int): LocalDate = LocalDate.of(2026, 11, day)
 

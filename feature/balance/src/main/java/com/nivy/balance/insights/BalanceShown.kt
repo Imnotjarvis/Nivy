@@ -117,26 +117,17 @@ internal fun dailyBarsShown(detail: MonthDetail, currency: String): DailyBarsSho
     }
 
 /**
- * The spending of the month [detail] is of against the month before's: by the same day while it runs,
- * as the page has it, and by its last day once it's finished, however many days each has. A month on
- * its last day, with no such day in a shorter month before it and no forecast left, is set against the
- * whole of it too. Null without spending in both, as in the first month tracked.
+ * The spending of the month [detail] is of against the month before's, by the day the page sets it
+ * against. Null without spending in both, as in the first month tracked.
  */
 internal fun paceShown(detail: MonthDetail, currency: String): PaceShown? {
     val pace = detail.pace?.takeIf { it.current.last() > 0 && (it.previous.lastOrNull() ?: 0.0) > 0 } ?: return null
-    val firstDay = detail.days.first()
-    val lastBefore = firstDay.minusDays(1)
-    val forecast = detail.outlook?.spending
     return PaceShown(
         currency = currency,
-        firstDay = firstDay,
+        firstDay = detail.days.first(),
         current = pace.current,
         previous = pace.previous,
-        comparedTo = if (detail.today == null) {
-            lastBefore
-        } else {
-            pace.comparedTo ?: lastBefore.takeIf { forecast == null }
-        },
-        forecast = forecast,
+        comparedTo = pace.comparedTo,
+        forecast = detail.outlook?.spending,
     )
 }

@@ -61,7 +61,7 @@ class MonthDetailLeftOutTest {
         income(day = 3, amount = 1_650.0, title = "Salary"),
         expense(day = 5, amount = 130.0, title = "Home goods"),
         expense(day = 6, amount = 40.0, title = "Groceries"),
-        expense(day = 2, month = 10, amount = 200.0, title = "Sofa"),
+        expense(day = 1, month = 10, amount = 200.0, title = "Sofa"),
         expense(day = 5, month = 10, amount = 50.0, title = "Groceries"),
         expense(day = 25, amount = 550.0, title = "Card bill", paid = false),
     )

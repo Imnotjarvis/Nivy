@@ -20,6 +20,7 @@ import com.nivy.balance.detail.PaceNotes
 import com.nivy.balance.detail.SpendingLeftOutNote
 import com.nivy.balance.detail.SpentAxis
 import com.nivy.balance.detail.SpentLegend
+import com.nivy.balance.detail.comparedAt
 import com.nivy.balance.detail.likelyLowestText
 import com.nivy.balance.detail.paceDays
 import com.nivy.balance.detail.staysAboveText
@@ -136,8 +137,7 @@ internal fun LentPace(shown: PaceShown) {
     val month = YearMonth.from(shown.firstDay)
     val before = monthName(month.minusMonths(1))
     val day = shown.current.lastIndex
-    // The month before ends on the day before this one starts.
-    val comparedAt = shown.comparedTo?.let { shown.previous.size - it.daysTo(shown.firstDay) }
+    val comparedAt = comparedAt(shown.comparedTo, shown.previous, shown.firstDay)
     val forecast = shown.forecast
     ChartPanel(
         title = stringResource(R.string.insights_spending_against, before),

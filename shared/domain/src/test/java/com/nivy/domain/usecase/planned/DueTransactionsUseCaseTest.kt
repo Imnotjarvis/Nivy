@@ -453,11 +453,12 @@ class DueTransactionsUseCaseTest {
         val due = expense(rule = MonthlyRule.id, settled = false)
         coEvery { currencyRepository.getBaseCurrency() } returns Usd
         coEvery { accountRepository.findAll() } returns listOf(account(Account), account(Savings, inBalance = false))
-        coEvery { countedDueUseCase.balanceMoves(DueTime, Now, setOf(Account), any()) } returns
+        val startOfToday = Instant.parse("2026-10-02T00:00:00Z")
+        coEvery { countedDueUseCase.balanceMovesBy(Now, DueTime, startOfToday, setOf(Account), any()) } returns
             listOf(DueMove(due, DueTime, -50.0), DueMove(due, Now, 8.0))
 
         // when
-        val balance = useCase.dueBalance(from = DueTime, to = Now)
+        val balance = useCase.dueBalance(monthStart = DueTime, to = Now)
 
         // then
         balance shouldBe -42.0

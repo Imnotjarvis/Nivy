@@ -29,9 +29,10 @@ data class MonthOutlook(
     // For today and each day after it: its closing balance as planned, less the likely spending.
     val balances: ImmutableList<Band>,
     val lowest: LikelyLowest?,
-    // For today and each day after it: the month's purchases so far, planned and likely by then.
+    // For today and each day after it: the month's purchases so far, and those planned, paid but charged
+    // later, and likely by then.
     val spending: ImmutableList<Band>,
-    // What a day ahead likely spends, on average.
+    // What a day ahead likely spends, on average, beyond what's planned or a card is still to charge.
     val perDay: Double,
     // Of what's free to spend, what's likely left at the month's end; null when nothing is free.
     val left: Band?,
@@ -47,10 +48,18 @@ data class LikelyLowest(
 )
 
 /**
+ * What cards charge of the everyday spending: the [history] of what they charged on each past day
+ * counted, and what's [known] by each day ahead: bought already and charged by then, or charged in the
+ * month up to it, as a card charges once a month.
+ */
+internal data class CardCharges(val history: Map<LocalDate, Double>, val known: List<Double>)
+
+/**
  * The month's outlook from today, the last of its [actualDays]: [balances] as planned, the
- * purchases [spentSoFar], the [planned] purchases that count by today and each day after it, and
- * [history], the everyday spending of each past day counted. Null when the month is over, or with
- * less than [MinHistoryDays] days of history.
+ * purchases [spentSoFar], the [planned] purchases that count by today and each day after it, those
+ * paid but charged later among them, and [history], the everyday spending of each past day counted,
+ * but for what [cards] charged. Null when the month is over, or with less than [MinHistoryDays] days
+ * of history.
  */
 internal fun monthOutlook(
     days: List<LocalDate>,
@@ -61,11 +70,12 @@ internal fun monthOutlook(
     history: Map<LocalDate, Double>,
     free: FreeToSpend?,
     random: Random,
+    cards: CardCharges? = null,
 ): MonthOutlook? {
     if (actualDays == 0 || actualDays >= days.size || history.size < MinHistoryDays) return null
     val today = actualDays - 1
     val ahead = days.subList(actualDays, days.size)
-    val runs = simulateDays(history, ahead, random)
+    val runs = simulateDays(history, ahead, random).withCharges(cards, ahead, random)
     // Today first, spending nothing more, so that the band opens at today's balance.
     val spent = listOf(Band(0.0, 0.0, 0.0)) + bandsByStep(runs)
     val likely = spent.mapIndexed { step, band -> band.takenFrom(balances[today + step]) }
@@ -81,6 +91,19 @@ internal fun monthOutlook(
         perDay = total.likely / ahead.size,
         left = free?.takeIf { it.left > 0 }?.let { total.takenFrom(it.left) },
     )
+}
+
+// These runs with what cards likely charge too, as they did before: in each, only what's beyond the charges
+// known by a day, which are planned, or spent, already. So a usual bill counts once, and a bigger one in full.
+private fun List<DoubleArray>.withCharges(
+    cards: CardCharges?,
+    ahead: List<LocalDate>,
+    random: Random,
+): List<DoubleArray> {
+    if (cards == null || cards.history.values.none { it > 0 }) return this
+    return zip(simulateDays(cards.history, ahead, random)) { spent, charged ->
+        DoubleArray(spent.size) { spent[it] + (charged[it] - cards.known[it]).coerceAtLeast(0.0) }
+    }
 }
 
 /** What stands out in the month so far against the months before: categories, then purchases. */

@@ -48,6 +48,7 @@ import com.nivy.wallet.domain.pure.spending.median
 import com.nivy.wallet.domain.pure.spending.noSpendDays
 import com.nivy.wallet.domain.pure.spending.runway
 import com.nivy.wallet.domain.pure.spending.trackedSince
+import com.nivy.wallet.domain.pure.spending.trackedWhole
 import com.nivy.wallet.utils.withDayOfMonthSafe
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -155,7 +156,7 @@ class InsightsPayloadUseCase @Inject constructor(
             planned = context.planned(),
             ahead = context.ahead(now = balance),
             loans = context.loans(),
-            balance = Balance(now = cents(balance), runway = runway(balance, context.monthlySpending())),
+            balance = Balance(now = cents(balance), runway = runway(balance, context.monthlySpending(trackedFrom))),
         )
         // What had no rate, once every amount is counted.
         payload.copy(missingRates = context.missingRates(paid, buckets, grouping))
@@ -466,11 +467,13 @@ class InsightsPayloadUseCase @Inject constructor(
         purchases(paidBetween(first, last)).sumOf { it.amount }
 
     /**
-     * What went out of the accounts in the balance in each of the [RunwayMonths] full months before
-     * this one, the latest first, as Balance's runway counts it: every expense, in the base currency.
+     * What went out of the accounts in the balance in each of the [RunwayMonths] months before this
+     * one, the latest first, as Balance's runway counts it: every expense, in the base currency, a month
+     * that began before tracking did, on [trackedFrom], left out.
      */
-    private suspend fun Context.monthlySpending(): List<Double> {
-        val months = monthsBefore(RunwayMonths)
+    private suspend fun Context.monthlySpending(trackedFrom: LocalDate?): List<Double> {
+        val months = monthsBefore(RunwayMonths).filter { trackedWhole(it.monthFirst, trackedFrom) }
+        if (months.isEmpty()) return emptyList()
         val expenses = paidBetween(months.first().monthFirst, months.last().monthLast).filterIsInstance<Expense>()
         return months.reversed().map { month ->
             expenses.filter { it.time.localDate() in month.monthFirst..month.monthLast }

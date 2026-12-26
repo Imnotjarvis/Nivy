@@ -89,6 +89,12 @@ fun List<Flow>.fixed(): List<Flow> = filter { it.fixed }
 fun List<LocalDate>.trackedSince(since: LocalDate?): List<LocalDate> =
     if (since == null) this else filter { !it.isBefore(since) }
 
+/**
+ * Whether a month from [firstDay] on was tracked whole: one begun before [since], the day of the first
+ * paid transaction, wasn't, and what it holds isn't what a month spends.
+ */
+fun trackedWhole(firstDay: LocalDate, since: LocalDate?): Boolean = since == null || !firstDay.isBefore(since)
+
 /** The [days] without a purchase made by choice: a day with only a bill or a subscription is one. */
 fun noSpendDays(days: List<LocalDate>, flows: List<Flow>): Int {
     val spendDays = flows.chosen().map { it.day }.toSet()

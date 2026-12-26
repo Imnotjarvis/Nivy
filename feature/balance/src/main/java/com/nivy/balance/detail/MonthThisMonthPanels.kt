@@ -395,33 +395,34 @@ private fun pointName(point: LocalDate, step: ChartStep): String = when (step) {
 }
 
 /**
- * The month's spending by each day, added up, over the whole month before's: with the [outlook] and
- * the month's [days], likely to its end too. What was spent against the month before by the same day
- * is the finding, or, past its last day, where the spending is heading.
+ * The month's spending by each of its [days], added up, over the whole month before's: with the
+ * [outlook], likely to its end too. What was spent against the month before, by the day the [pace] is
+ * compared to, is the finding, or, without one, where the spending is heading.
  */
 @Composable
 internal fun PacePanel(
     pace: Pace,
     currency: String,
     month: Month?,
-    outlook: MonthOutlook? = null,
-    days: List<LocalDate> = emptyList(),
+    outlook: MonthOutlook?,
+    days: List<LocalDate>,
 ) {
     val previousName = pace.previousMonth?.displayName().orEmpty()
     ChartPanel(
         title = stringResource(R.string.month_compared_with, previousName),
         legend = { PaceLegend(month?.displayName().orEmpty(), previousName) },
     ) {
-        val ahead = outlook?.spending?.takeIf { days.isNotEmpty() }
+        val ahead = outlook?.spending
         val day = pace.current.lastIndex
-        PaceChart(pace.current, pace.previous, comparedAt = day, ahead)
+        val comparedAt = comparedAt(pace.comparedTo, pace.previous, days.first())
+        PaceChart(pace.current, pace.previous, comparedAt, ahead)
         PaceAxis(day, paceDays(pace.current, pace.previous, ahead))
         PaceNotes(
             spent = pace.current.last(),
-            before = pace.previous.getOrNull(day),
+            before = comparedAt?.let(pace.previous::getOrNull),
             by = pace.comparedTo,
             end = ahead?.lastOrNull(),
-            lastDay = days.lastOrNull(),
+            lastDay = days.last(),
             currency = currency,
         )
     }
