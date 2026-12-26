@@ -188,6 +188,29 @@ class MonthDetailLinksTest {
     }
 
     @Test
+    fun `a bill paid but charged by its card later in the month is in the fixed costs, and on their page`() = runTest {
+        // given the cloud's bill, charged on the 15th, paid already
+        val before = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR").habits!!.fixed
+        transactions.removeAll { it.title?.value == "Cloud" }
+        transactions += expense(
+            day = 15,
+            amount = 18.0,
+            title = "Cloud",
+            bought = at(day = 25, month = 10),
+            bill = true,
+            card = Visa,
+        )
+
+        // when
+        val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+
+        // then
+        val fixed = detail.habits!!.fixed
+        fixed shouldBe before
+        opened(detail) { figure(FigureKind.Fixed, "Fixed") } shouldBe (fixed.count to fixed.amount)
+    }
+
+    @Test
     fun `up to now, what's overdue is in the fixed costs, on the page they open a moment later too`() = runTest {
         // when
         val lastTen = TimePeriod(lastNRange = LastNTimeRange(periodN = 10, periodType = IntervalType.DAY))

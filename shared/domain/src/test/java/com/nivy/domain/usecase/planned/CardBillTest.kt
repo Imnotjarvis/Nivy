@@ -162,6 +162,19 @@ class CardBillTest {
             afterPlannedPayments() shouldBe 1_000.0
         }
 
+    @Test
+    fun `nothing is planned by the end of a month that's over, though its card charges it since`() = runTest {
+        // given: 40 to cash due in October, charged on November 5th
+        val bank = home.account("Bank")
+        home.plannedTransfer(bank, home.account("Cash"), 40.0, due = October15, card = home.card(bank, chargeDay = 5))
+
+        // when
+        val planned = due.dueBalance(Nov1, to = October31)
+
+        // then
+        planned shouldBe 0.0
+    }
+
     private suspend fun bankWithBills(): Account {
         val bank = home.account("Bank")
         val card = home.card(bank, chargeDay = 5)
@@ -190,6 +203,7 @@ class CardBillTest {
 
     private companion object {
         val October15: Instant = Instant.parse("2026-10-15T09:00:00Z")
+        val October31: Instant = Instant.parse("2026-10-31T23:59:59Z")
         val November15: Instant = Instant.parse("2026-11-15T09:00:00Z")
         val November = ClosedTimeRange(Nov1, Nov30)
         val December = ClosedTimeRange(

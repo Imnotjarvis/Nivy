@@ -183,6 +183,24 @@ class FigureTransactionsUseCaseTest {
     }
 
     @Test
+    fun `a paid bill its card charges later in the month is among the fixed costs, not among the purchases`() =
+        runTest {
+            // given: October's, bought by card and charged on November 25th
+            val bank = home.account("Bank")
+            val rent = bill(bank, 550.0, on = Nov3)
+            val phone = bill(bank, 40.0, on = Nov25, card = home.card(bank, chargeDay = 25))
+
+            // when
+            val found = useCase.transactions(Figure(FigureKind.Fixed, November), Eur)
+
+            // then
+            found.paid.map { it.id.value } shouldBe listOf(phone, rent)
+            found.planned shouldBe emptyList()
+            found.total shouldBe 590.0
+            useCase.transactions(Figure(FigureKind.Purchases, November), Eur).total shouldBe 550.0
+        }
+
+    @Test
     fun `without any, there's no biggest and it comes to nothing`() = runTest {
         useCase.transactions(Figure(FigureKind.Income, November), Eur) shouldBe FigureTransactions(
             paid = emptyList(),

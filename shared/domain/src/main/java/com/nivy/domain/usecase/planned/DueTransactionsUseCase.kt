@@ -21,6 +21,7 @@ import com.nivy.domain.Undoable
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.wallet.domain.pure.transaction.startOfToday
 import com.nivy.wallet.utils.atEndOfDay
 import java.time.Instant
 import javax.inject.Inject
@@ -45,11 +46,15 @@ class DueTransactionsUseCase @Inject constructor(
     private val databaseTransaction: DatabaseTransaction,
     private val undoOffers: UndoOffers,
 ) {
-    /** What the planned payments that count from [from] to [to] bring to the balance, in the base currency. */
-    suspend fun dueBalance(from: Instant, to: Instant): Double {
+    /**
+     * What the planned payments that count from the running month's start, [monthStart], to [to] bring to the
+     * balance, in the base currency: nothing by a day that's over.
+     */
+    suspend fun dueBalance(monthStart: Instant, to: Instant): Double {
         val inBalance = accountRepository.findAll().filter { it.includeInBalance }.map { it.id }.toSet()
         val rates = BaseCurrencyRates(exchangeUseCase, currencyRepository.getBaseCurrency())
-        return countedDueUseCase.balanceMoves(from, to, inBalance, rates).sumOf { it.amount }
+        return countedDueUseCase.balanceMovesBy(to, monthStart, startOfToday(timeProvider), inBalance, rates)
+            .sumOf { it.amount }
     }
 
     /**

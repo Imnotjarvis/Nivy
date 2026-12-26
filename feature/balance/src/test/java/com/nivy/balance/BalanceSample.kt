@@ -273,8 +273,8 @@ internal object BalanceSample {
                 current = October.runningReduce(Double::plus).toImmutableList(),
                 previous = september.runningReduce(Double::plus).toImmutableList(),
                 previousMonth = Month.fromMonthValue(9),
-                // September has no 31st.
-                comparedTo = null,
+                // Over, against all of September.
+                comparedTo = LocalDate.of(2026, 9, 30),
             ),
             habits = habits(
                 spends = spends,

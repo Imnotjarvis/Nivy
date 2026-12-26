@@ -346,6 +346,25 @@ class InsightsPayloadTodayTest : InsightsPayloadFixture() {
     }
 
     @Test
+    fun `the month tracking began in, but not on its first day, says nothing of how long the balance lasts`() =
+        runTest {
+            // given: tracked since September 20th, so October is the first month tracked whole
+            val bank = numbers.account("Bank")
+            numbers.income(bank, 5_000.0, on = at("2026-09-20"))
+            numbers.expense(bank, 100.0, on = at("2026-09-25"))
+            payload(from = at("2026-09-20"), to = at("2026-11-30")).balance shouldBe
+                Balance(now = 4_900.0, runway = null)
+            numbers.expense(bank, 1_000.0, on = at("2026-10-10"))
+
+            // when
+            val payload = payload(from = at("2026-09-20"), to = at("2026-11-30"))
+
+            // then
+            payload.balance shouldBe
+                Balance(now = 3_900.0, runway = Runway(months = 3.9, monthly = 1_000.0, over = 1))
+        }
+
+    @Test
     fun `this month so far counts every purchase from its first day, against last month by the same day`() = runTest {
         // given: tracked since October 1st
         val bank = numbers.account("Bank")

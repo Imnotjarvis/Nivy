@@ -158,6 +158,22 @@ class MonthStatsTest {
     }
 
     @Test
+    fun `the average a day leaves out the days before the first paid transaction`() {
+        // given 20 a day from the 4th, the first ever, to the 9th
+        val lunches = (4..9).map { day -> spend(day, 13, "Lunch", EatingOut, 20.0) }
+
+        habits(lunches, trackedSince = LocalDate.of(2026, 11, 4))!!.perDay shouldBe (20.0 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `weekends against weekdays leave out the days before the first paid transaction`() {
+        // given 20 a day from Monday the 2nd, the first ever, to the 9th: Sunday the 1st wasn't tracked
+        val lunches = (2..9).map { day -> spend(day, 13, "Lunch", EatingOut, 20.0) }
+
+        habits(lunches, trackedSince = LocalDate.of(2026, 11, 2))!!.weekendRatio!! shouldBe (1.0 plusOrMinus Cent)
+    }
+
+    @Test
     fun `a month of bills and subscriptions only has no typical purchase`() {
         val habits = habits(listOf(spend(2, 7, "Spotify", Subscriptions, 10.99, recurring = true)))!!
 

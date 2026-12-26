@@ -31,6 +31,7 @@ import com.nivy.wallet.ui.component.lines
 import com.nivy.wallet.utils.format
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 // What Day by day, Spent each day and Compared with last month show around their charts, the same on
 // the page and in an answer Balance lends them to: their legends, the labels under them, and what
@@ -172,6 +173,13 @@ internal fun PaceAxis(day: Int, count: Int) {
         }
     )
 }
+
+/**
+ * Where the day a month's spending is [comparedTo] is among the month before's, which [previous] has a
+ * value for each of, the last being the day before this month's [firstDay].
+ */
+internal fun comparedAt(comparedTo: LocalDate?, previous: List<Double>, firstDay: LocalDate): Int? =
+    comparedTo?.let { previous.size - ChronoUnit.DAYS.between(it, firstDay).toInt() }
 
 /**
  * One finding: what was [spent] against the month before, which had spent [before] by the day [by].

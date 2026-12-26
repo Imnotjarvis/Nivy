@@ -2,8 +2,10 @@ package com.nivy.balance.usecase
 
 import arrow.core.None
 import com.nivy.balance.detail.MonthDetail
+import com.nivy.balance.detail.Portion
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
+import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
@@ -36,6 +38,7 @@ import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
+import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -50,14 +53,15 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 /**
- * November on the Balance page, on the 15th, with bills on a card that charges on the 20th of the next
- * month: they count from the day the card charges them, before they're paid too.
+ * November on the Balance page, on the 15th, with bills and purchases on a card that charges on the 20th of
+ * the next month: they count from the day the card charges them, the bills before they're paid too.
  */
 class MonthDetailCardBillTest {
     // October's is charged in November, and November's in December.
     private val phone = bill("Phone", 40.0, due = LocalDate.of(2026, 10, 25))
     private val cloud = bill("Cloud", 30.0, due = LocalDate.of(2026, 11, 18))
     private var transactions = listOf<Transaction>(phone, cloud)
+    private var card = Visa
 
     private val transactionRepository = mockk<TransactionRepository> {
         coEvery { findAllBetween(any(), any()) } answers {
@@ -68,14 +72,14 @@ class MonthDetailCardBillTest {
             val (from, to) = firstArg<Instant>() to secondArg<Instant>()
             transactions.filter { !it.settled && it.time in from..to }
         }
-        coEvery { findFirstPaidTime() } returns null
+        coEvery { findFirstPaidTime() } answers { transactions.filter { it.settled }.minOfOrNull { it.time } }
         coEvery { findAllTransfersMadeBetween(any(), any()) } returns emptyList()
         coEvery { findAllIncomesPaidForBetween(any(), any()) } returns emptyList()
     }
     private val charges = CreditCardChargeUseCase(
         creditCardRepository = mockk<CreditCardRepository> {
-            coEvery { findAll() } returns listOf(Visa)
-            coEvery { findById(Visa.id) } returns Visa
+            coEvery { findAll() } answers { listOf(card) }
+            coEvery { findById(Visa.id) } answers { card }
         },
         timeConverter = TestTimeConverter(),
     )
@@ -84,7 +88,7 @@ class MonthDetailCardBillTest {
         coEvery { convert(any<PositiveValue>(), any()) } returns None
     }
 
-    private val useCase = MonthDetailUseCase(
+    private fun useCase(time: TimeProvider) = MonthDetailUseCase(
         transactionRepository = transactionRepository,
         countedDueUseCase = countedDueUseCase,
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(Bank) },
@@ -112,7 +116,7 @@ class MonthDetailCardBillTest {
                 coEvery { salaryFromIncome() } returns false
                 coEvery { settings() } returns null
             },
-            timeProvider = Today,
+            timeProvider = time,
             timeConverter = TestTimeConverter(),
             dispatchers = TestDispatchersProvider,
         ),
@@ -120,7 +124,7 @@ class MonthDetailCardBillTest {
             coEvery { carriedInto(any(), any(), any(), any(), any()) } returns null
         },
         exchangeUseCase = exchangeUseCase,
-        timeProvider = Today,
+        timeProvider = time,
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,
     )
@@ -152,10 +156,100 @@ class MonthDetailCardBillTest {
         detail.plannedDays shouldBe setOf(LocalDate.of(2026, 11, 20))
     }
 
-    private suspend fun november(): MonthDetail =
-        useCase.detail(TimePeriod(month = Month.fromMonthValue(11), year = 2026), startDayOfMonth = 1, "EUR")
+    @Test
+    fun `fixed costs have the bills the card charges by the month's end, the same once they're paid`() = runTest {
+        // given
+        val unpaid = everyday() + listOf(phone, cloud)
+        val paid = everyday() + listOf(phone, cloud).map { charges.dated(it.copy(settled = true)) }
+
+        listOf(Today, FixedTimeProvider(LocalDateTime.of(2026, 11, 25, 12, 0))).forEach { time ->
+            // when
+            transactions = unpaid
+            val before = november(time)
+            transactions = paid
+            val after = november(time)
+
+            // then October's 40 counts, before the 20th and after it, and November's 30 is December's
+            before.habits.shouldNotBeNull().fixed shouldBe Portion(amount = 40.0, count = 1)
+            after.habits.shouldNotBeNull().fixed shouldBe before.habits.fixed
+            after.habits.flexible shouldBe before.habits.flexible
+            after.outlook.shouldNotBeNull().spending shouldBe before.outlook.shouldNotBeNull().spending
+        }
+    }
+
+    @Test
+    fun `where the spending is heading has what's paid but dated later, from its day on`() = runTest {
+        // given a sofa bought by card in October, and a flight dated the 28th
+        transactions = everyday()
+        val without = november().outlook.shouldNotBeNull()
+        transactions += purchase("Sofa", 400.0, on = LocalDate.of(2026, 10, 28), card = Visa)
+        transactions += purchase("Flight", 60.0, on = LocalDate.of(2026, 11, 28))
+
+        // when
+        val outlook = november().outlook.shouldNotBeNull()
+
+        // then, from today, the 15th
+        val later = List(5) { 0.0 } + List(8) { 400.0 } + List(3) { 460.0 }
+        outlook.spending.map { it.likely } shouldBe without.spending.zip(later) { band, ahead -> band.likely + ahead }
+        outlook.balances.map { it.likely } shouldBe without.balances.zip(later) { band, ahead -> band.likely - ahead }
+        outlook.spending.last().likely shouldBe 150.0 + 460.0 + 150.0
+    }
+
+    @Test
+    fun `a usual card bill counts once where the spending is heading, before the card charges it and after`() =
+        runTest {
+            // given 10 a day, and 400 on a card that charges on the 2nd, bought the month before
+            card = Visa.copy(chargeDay = 2)
+            val bills = (7..10).map { month -> purchase("Shoes", 400.0, on = LocalDate.of(2026, month, 28), card) }
+
+            // when seen on each of the first days of November
+            val heading = (1..5).map { day ->
+                val today = LocalDate.of(2026, 11, day)
+                transactions = everyday(from = LocalDate.of(2026, 8, 1), to = today) + bills
+                val detail = november(FixedTimeProvider(today.atTime(12, 0)))
+                val outlook = detail.outlook.shouldNotBeNull()
+                outlook.balances.last().likely shouldBe (detail.balances.last() - 10.0 * (30 - day) plusOrMinus Cent)
+                outlook.spending.last().likely
+            }
+
+            // then
+            heading shouldBe List(5) { 400.0 + 30 * 10.0 }
+        }
+
+    @Test
+    fun `of what the card usually charges, only what's beyond the purchases it has already is expected`() = runTest {
+        // given 10 a day, and on a card that charges on the 20th what it closed on the 10th, 400 each month
+        card = Visa.copy(statementClosingDay = 10)
+        val today = LocalDate.of(2026, 11, 3)
+        val before = everyday(from = LocalDate.of(2026, 8, 1), to = today) +
+            (7..9).map { month -> purchase("Shoes", 400.0, on = LocalDate.of(2026, month, 28), card) }
+
+        listOf(100.0 to 400.0, 1_000.0 to 1_000.0).forEach { (bought, charged) ->
+            // when
+            transactions = before + purchase("Sofa", bought, on = LocalDate.of(2026, 10, 28), card)
+            val outlook = november(FixedTimeProvider(today.atTime(12, 0))).outlook.shouldNotBeNull()
+
+            // then the usual 400, or what's bought where it's more
+            outlook.spending.last().likely shouldBe (charged + 30 * 10.0 plusOrMinus Cent)
+        }
+    }
+
+    private suspend fun november(time: TimeProvider = Today): MonthDetail =
+        useCase(time).detail(TimePeriod(month = Month.fromMonthValue(11), year = 2026), startDayOfMonth = 1, "EUR")
+
+    private suspend fun purchase(title: String, amount: Double, on: LocalDate, card: CreditCard? = null) =
+        charges.dated(expense(title, amount, on, card))
+
+    // 10 spent every day.
+    private fun everyday(
+        from: LocalDate = LocalDate.of(2026, 9, 1),
+        to: LocalDate = LocalDate.of(2026, 11, 15),
+    ): List<Transaction> =
+        generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }
+            .map { expense("Bakery", 10.0, it, card = null) }.toList()
 
     private companion object {
+        const val Cent = 0.01
         val Today = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
         val Bank = Account(
             id = AccountId(UUID(1L, 1L)),
@@ -196,5 +290,11 @@ class MonthDetailCardBillTest {
             value = PositiveValue(PositiveDouble.unsafe(amount), AssetCode.EUR),
             account = Bank.id,
         )
+
+        fun expense(title: String, amount: Double, on: LocalDate, card: CreditCard?): Expense {
+            val bill = bill(title, amount, due = on)
+            val metadata = bill.metadata.copy(recurringRuleId = null, creditCard = card?.id)
+            return bill.copy(settled = true, metadata = metadata)
+        }
     }
 }

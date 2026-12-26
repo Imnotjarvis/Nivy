@@ -442,7 +442,7 @@ data class OpenLoans(val owe: Double, val oweCount: Int, val owed: Double, val o
 /**
  * The balance of the accounts in it today, [now], and how long it lasts, as Balance's runway counts
  * it: at the average spending of the last full months before this one that had any. No [runway]
- * with nothing in the balance, or no spending in those months.
+ * with nothing in the balance, or no spending in those months, as before one is tracked whole.
  */
 data class Balance(val now: Double, val runway: Runway?)
 

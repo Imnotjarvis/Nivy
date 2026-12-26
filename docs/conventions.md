@@ -133,9 +133,10 @@ One that looks smaller than those around it gives way to another drawing, as
   the transfers that leave them for another account, at what's sent, or reach them from one, at what
   arrives. A transfer on a card leaves on the day the card charges it and arrives on its due day;
   one due before the month and charged in it arrives as the month starts, so that between two
-  accounts in the balance it comes to nothing. Balance's after planned payments, its month's days
-  ahead, outlook and Fixed, the page Fixed opens, Insights' balance ahead and the simulator all ask
-  there; Coming up lists every account's.
+  accounts in the balance it comes to nothing. By the end of a period that's over, nothing is
+  planned. Balance's after planned payments, its month's days ahead, outlook and Fixed, the page
+  Fixed opens, Insights' balance ahead and the simulator all ask there; Coming up lists every
+  account's.
 - **What a card has charged:** a card's new charge or closing day leaves it on its day, and dates
   again only what the card is still to charge, as those days have it, a day gone by too, in the
   card's own database transaction (`AccountCardsUseCase`). A purchase edited after that is dated by
@@ -157,12 +158,15 @@ One that looks smaller than those around it gives way to another drawing, as
 - **What a simulation comes to:** how much more or less there is without it, by a month, is what its
   items pay and bring until then (`withoutRow`), never the distance to the likely end, which moves
   with each day's draws.
-- **The month before a page's:** `monthBefore` (`shared:ui:components`) has it for Expenses, Income
-  and a category's page alike: that month's own days, from the day months start on, a day past a
-  month's end being its last. All of them count once the page's month is finished, and while it runs
-  those up to the day as far into them as today. A range of days, as a budget's page gives a
-  category's its month, has the one before it (`periodBefore`): as many months, each its own days,
-  where it's whole months, else as many days, up to the day as far into them, finished or not.
+- **The month before a page's:** `monthBefore` (`shared:ui:components`) has it for Expenses, Income,
+  a category's page and Balance's Compared with and categories alike: that month's own days, from
+  the day months start on, a day past a month's end being its last. All of them count once the
+  page's month is finished, however many days each has, and while it runs those up to the day as far
+  into them as today, or all of them where it has no such day: Balance then says where the spending
+  is heading instead, while it can. What Balance lends an answer is compared as its page says
+  (`Pace.comparedTo`). A range of days, as a budget's page gives a category's its month, has the one
+  before it (`periodBefore`): as many months, each its own days, where it's whole months, else as
+  many days, up to the day as far into them, finished or not.
 - **Transfers in a total:** a report's totals count them by its own switch, an account's by the
   setting for accounts. The page a total opens counts them when that total does, as what opens it
   says (`PieChartStatisticScreen.treatTransfersAsIncomeExpense`), and never asks the setting itself.
@@ -171,6 +175,21 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Spending stats:** which purchases a habit tile counts, what's fixed, and which days are
   tracked or without spending are in `Spending.kt` (`shared:domain`). The Balance page's month
   and Trends both count by them; `MonthAndTrendsAgreeTest`, in `app`, puts one month through both.
+  Balance's averages a day, of what's spent and of purchases, and its weekends against weekdays
+  count the tracked days alone: those before the first paid transaction say nothing.
+- **How long the balance lasts:** `runway` (`shared:domain`), for Balance's Your money lasts and
+  Insights alike, at the average spending of the last 3 months. A month that began before the first
+  paid transaction isn't one of them (`trackedWhole`), so there's no figure until a month is tracked
+  whole. Under a month it says "Less than a month".
+- **What's paid but dated later in the month,** as a card's purchases are until it charges them,
+  isn't spent yet: on Balance, what was spent, the categories and Flexible leave it out until its
+  day. Where the spending is heading and the balances ahead have it on that day, and expect of what
+  cards usually charge only what's beyond it. A card charges once a month, so what one charged in
+  the month up to a day isn't expected again by then: a usual bill counts once, before it's charged
+  and after. Fixed, and the page it opens, has its bills with those still due, so paying one changes
+  neither.
+- **A range with only a first day** ends today, or on that day when it's still to come, in Balance's
+  header as in its panels (`lastMoment`).
 - **The transactions behind a figure:** a tap on an amount of Trends or Balance lists what it counts,
   and they come to it: the amount says it as a `Figure` (its kind, its dates, its categories), which
   counts by `Spending.kt`'s rules, and `FigureTransactionsUseCase` finds them. A new amount to tap is

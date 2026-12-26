@@ -154,8 +154,9 @@ class BalanceShownTest {
 
     @Test
     fun `a finished month's spending is set against all of the month before's, however many days each has`() {
-        // given 12 euros a day in October's 31 days, and 10 in September's 30
-        val pace = pace(aDay = 12.0, days = 31, before = 10.0, daysBefore = 30, comparedTo = null)
+        // given 12 euros a day in October's 31 days, and 10 in September's 30, which the page compares to its end
+        val september30 = LocalDate.of(2026, 9, 30)
+        val pace = pace(aDay = 12.0, days = 31, before = 10.0, daysBefore = 30, comparedTo = september30)
 
         // when
         val shown = paceShown(October.copy(pace = pace), "EUR").shouldNotBeNull()
@@ -163,14 +164,14 @@ class BalanceShownTest {
         // then: 372 euros, 72 more than by September 30th
         shown.current.last() shouldBe 372.0
         shown.previous.last() shouldBe 300.0
-        shown.comparedTo shouldBe LocalDate.of(2026, 9, 30)
+        shown.comparedTo shouldBe september30
         shown.forecast.shouldBeNull()
 
-        // given November over, after October's 31 days: the page sets its 30th day against October's
+        // given November over, after October's 31 days
         val shorter = November.copy(
             today = null,
             outlook = null,
-            pace = pace(aDay = 10.0, days = 30, before = 12.0, daysBefore = 31, comparedTo = october(30)),
+            pace = pace(aDay = 10.0, days = 30, before = 12.0, daysBefore = 31, comparedTo = october(31)),
         )
 
         // then
@@ -179,21 +180,23 @@ class BalanceShownTest {
 
     @Test
     fun `with no such day in the month before, a forecast is the finding, or without one all of that month`() {
-        // given the 30th of a month of 31 days, after one of 29, with a forecast to its last day
+        // given the 30th of a month of 31 days, after one of 29, with a forecast to its last day: the page
+        // compares it to none
         val pace = pace(aDay = 12.0, days = 30, before = 10.0, daysBefore = 29, comparedTo = null)
         val withForecast = October.copy(today = october(30), pace = pace, outlook = November.outlook)
 
         // then
         paceShown(withForecast, "EUR").shouldNotBeNull().comparedTo.shouldBeNull()
 
-        // given the 31st, its last day, with nothing left to forecast
+        // given the 31st, its last day, with nothing left to forecast: to the end of the month before
+        val september30 = LocalDate.of(2026, 9, 30)
         val lastDay = October.copy(
             today = october(31),
-            pace = pace(aDay = 12.0, days = 31, before = 10.0, daysBefore = 30, comparedTo = null),
+            pace = pace(aDay = 12.0, days = 31, before = 10.0, daysBefore = 30, comparedTo = september30),
         )
 
         // then
-        paceShown(lastDay, "EUR").shouldNotBeNull().comparedTo shouldBe LocalDate.of(2026, 9, 30)
+        paceShown(lastDay, "EUR").shouldNotBeNull().comparedTo shouldBe september30
     }
 
     @Test

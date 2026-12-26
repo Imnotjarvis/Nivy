@@ -316,9 +316,10 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
         val runway = balance.runway ?: return
         val months = "the $RunwayMonths full months before this one"
         val monthly = "Spending a month, as the Balance screen counts it for how long the balance lasts: every " +
-            "expense out of the accounts in the balance in $months, on average over those with any"
+            "expense out of the accounts in the balance in $months, on average over those with any, one begun " +
+            "before the first transaction left out"
         amount("balance.monthlySpending", monthly, runway.monthly)
-        val averaged = "Months with spending of $months, which balance.monthlySpending is the average of"
+        val averaged = "Months of $months that balance.monthlySpending is the average of"
         count("balance.monthsAveraged", averaged, runway.over)
         val covered = "Months balance.now lasts at balance.monthlySpending, as the Balance screen counts it"
         put("balance.monthsCovered", Figure(covered, FigureValue.Tenths(runway.months)))

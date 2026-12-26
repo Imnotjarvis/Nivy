@@ -631,6 +631,7 @@
         <item quantity="one">%d month</item>
         <item quantity="other">%d months</item>
     </plurals>
+    <string name="month_less_than_a_month">Less than a month</string>
     <string name="month_years">%1$s years</string>
     <string name="month_lasts_at">At %1$s %2$s a month</string>
     <plurals name="month_lasts_average">
