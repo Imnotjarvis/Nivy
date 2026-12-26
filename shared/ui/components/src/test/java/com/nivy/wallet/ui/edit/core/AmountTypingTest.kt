@@ -1,6 +1,8 @@
 package com.nivy.wallet.ui.edit.core
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.retain.ManagedRetainedValuesStore
+import androidx.compose.runtime.retain.withLocalRetainedValuesStore
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.wallet.ui.component.amount.amountKeys
@@ -135,7 +137,7 @@ class AmountTypingTest {
     fun `the amount and its currency follow the page's until a key changes them`() {
         // given: a new transaction, whose account is still being read
         val edited = mutableStateOf(EditedAmount(0.0, currency = "", emptyAmount = null))
-        val typing = AmountTyping(edited, mutableStateOf(::given), startsOpen = true)
+        val typing = AmountTyping(edited, mutableStateOf(::given), EditorKeys(startsUp = true))
         typing.shown.isEmpty shouldBe true
 
         // when
@@ -197,7 +199,7 @@ class AmountTypingTest {
         val typing = AmountTyping(
             edited = edited,
             onAmountChange = mutableStateOf({ edited.value = edited.value.copy(amount = it) }),
-            startsOpen = false,
+            keys = EditorKeys(startsUp = false),
         )
         typing.isHidden shouldBe true
 
@@ -253,10 +255,94 @@ class AmountTypingTest {
         }
     }
 
+    @Test
+    fun `drawn anew, the page has its keys as they were, with what's typed on them`() {
+        // given: a new transaction's, whose keys are up from the first frame
+        val kept = ManagedRetainedValuesStore()
+        drawn(kept) { press("12.50+30") }
+
+        // then: up, with a sum half typed
+        drawn(kept) {
+            isOpen shouldBe true
+            shown.text shouldBe "12.50+30"
+            enter()
+        }
+        // Closed, they stay so.
+        drawn(kept) { isOpen shouldBe false }
+        done shouldBe listOf(42.5)
+    }
+
+    @Test
+    fun `an amount typed here shows once the page is drawn anew too, while amounts are hidden`() {
+        // given
+        AmountPrivacy.hidden = true
+        val kept = ManagedRetainedValuesStore()
+        drawn(kept, amount = 7.0) { press("7") }
+        drawn(kept, amount = 7.0) { enter() }
+
+        // then
+        drawn(kept, amount = 7.0) {
+            isOpen shouldBe false
+            isHidden shouldBe false
+        }
+        drawn(ManagedRetainedValuesStore(), amount = 7.0) {
+            enter()
+            isHidden shouldBe true
+        }
+    }
+
+    @Test
+    fun `drawn anew in another language, the page has its keys as they were`() {
+        // given
+        val kept = ManagedRetainedValuesStore()
+        drawn(kept) { press("1234.5") }
+
+        // when: one that writes numbers the same
+        Locale.setDefault(Locale.UK)
+
+        // then
+        drawn(kept) {
+            isOpen shouldBe true
+            typedAmount shouldBe 1234.5
+        }
+
+        // when: one with a decimal comma
+        Locale.setDefault(Locale.GERMANY)
+
+        // then: up, but not with 1.2345
+        drawn(kept) {
+            isOpen shouldBe true
+            typedAmount shouldBe null
+            press("12.5")
+            enter()
+        }
+        done shouldBe listOf(12.5)
+
+        // when
+        Locale.setDefault(Locale.US)
+
+        // then: closed, they stay so
+        drawn(kept) { isOpen shouldBe false }
+    }
+
+    /** What [check] finds of the typing of a page that opens, or comes back with what's [kept]. */
+    private fun drawn(
+        kept: ManagedRetainedValuesStore,
+        amount: Double = 0.0,
+        check: AmountTyping.() -> Unit,
+    ) = runComposeTest(
+        present = {
+            withLocalRetainedValuesStore(kept) {
+                rememberAmountTyping(amount, currency = "EUR", startsOpen = true, onAmountChange = ::given)
+            }
+        },
+        verify = check,
+    )
+
     private fun typing(amount: Double, startsOpen: Boolean = false, emptyAmount: String? = null) = AmountTyping(
         edited = mutableStateOf(EditedAmount(amount, "EUR", emptyAmount)),
         onAmountChange = mutableStateOf(::given),
-        startsOpen = startsOpen,
+        keys = EditorKeys(startsUp = startsOpen),
     )
 
     private fun given(amount: Double) {

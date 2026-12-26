@@ -182,6 +182,35 @@ class EditQuickAddAsksTest : QuickAddTapTest() {
     }
 
     @Test
+    fun `once the app is unlocked, the page is as it was left, and asks for nothing by itself`() {
+        // when: locked over the amount half typed, then over the list of categories
+        open(
+            NewQuickAdd,
+            closeSheet(),
+            *keys("3."),
+            lock(true),
+            look,
+            lock(false),
+            check,
+            *keys("5"),
+            tap("Enter"),
+            check,
+            lock(true),
+            lock(false),
+            check,
+            tap("Category"),
+            tap("Bar"),
+            check,
+            screen = BlankQuickAdd,
+        )
+
+        // then: the list is closed, and what's still to come is asked for in turn
+        seen.shouldBeEmpty()
+        asked shouldBe listOf("amount", "category", null, "title")
+        events shouldBe listOf(OnAmountChanged(3.5), OnCategoryChanged(SampleBar))
+    }
+
+    @Test
     fun `Back closes the keys, keeping what's typed, before it leaves the page`() {
         // when
         var stillOpen = false

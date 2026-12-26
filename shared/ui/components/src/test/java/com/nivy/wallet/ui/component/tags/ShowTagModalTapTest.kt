@@ -27,6 +27,7 @@ class ShowTagModalTapTest : PageTapTest() {
     private val named = mutableListOf<String>()
     private var open by mutableStateOf(true)
     private var search by mutableStateOf("")
+    private var pageIsThere by mutableStateOf(true)
 
     @Test
     fun `a tag that isn't on it is added, and one that is comes off`() {
@@ -92,6 +93,16 @@ class ShowTagModalTapTest : PageTapTest() {
         words shouldNotContain "fam"
     }
 
+    @Test
+    fun `gone with its page, as once the app locks, it opens again on every tag too`() {
+        // when
+        onTheSheet(type("fam", field = 0), { pageIsThere = false }, { pageIsThere = true })
+
+        // then
+        words shouldContainAll listOf("#Family", "#Holiday")
+        words shouldNotContain "fam"
+    }
+
     /** What the dialog with a tag's name read on the last frame it was there, as it faded out. */
     private fun lastOfItsDialog(): List<String> {
         words.filter { "Tag Name" in it } shouldBe emptyList()
@@ -100,6 +111,7 @@ class ShowTagModalTapTest : PageTapTest() {
 
     private fun onTheSheet(vararg steps: () -> Unit) = tapThrough(*steps) {
         NivyPreview {
+            if (!pageIsThere) return@NivyPreview
             ShowTagModal(
                 onDismiss = { open = false },
                 allTagList = listOf(Holiday, Family).filter { it.name.value.startsWith(search, ignoreCase = true) }

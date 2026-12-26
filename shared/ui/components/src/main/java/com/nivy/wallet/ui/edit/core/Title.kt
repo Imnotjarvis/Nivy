@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -36,6 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
 import com.nivy.data.model.Category
 import com.nivy.wallet.ui.theme.components.typedHighlight
+
+/** An editor's title as it's typed, from the [initial] one: the page's to `retain`, as it can be drawn anew. */
+fun typedTitle(initial: String?): MutableState<TextFieldValue> = mutableStateOf(TextFieldValue(initial.orEmpty()))
 
 @Suppress("ParameterNaming")
 @Composable

@@ -724,6 +724,17 @@ One that looks smaller than those around it gives way to another drawing, as
   main action is alone at the foot, over the phone's keyboard while the title is typed, and the last
   row scrolls clear of it. The page can be tapped from its first frame: what's tapped before its
   item is read waits for it (`EditorReading`).
+- **An editor drawn anew:** what's being filled in stays while the app is locked, and as Android
+  recreates the page for dark mode, another text size or language, or as the phone is turned. The
+  item is the one its view model holds for as long as it's the same screen (`EditorReading`), and
+  what the page has of its own, like the number keys and what's typed on them, it keeps with
+  `retain`, not `remember`: `RootActivity` holds that while the app is locked and has no page. Only
+  a number half typed goes, once the new language writes numbers otherwise. A sheet that was open is
+  closed, and nothing is asked for again by itself. A saved transaction that isn't stored any more
+  as the editor last read or saved it, as once another notification of its payment changed it, is
+  read again, but for a title typed and not saved yet; one that's gone, as with that notification's
+  Undo, closes the editor. Nothing changes a planned payment or a quick add behind its editor. Once
+  the app's process ends, nothing of it is left: Nivy opens on Home.
 - **An editor's rows:** each names what it holds (`EditorRow`), always in the same order. A
   transaction's are "Pay with" ("Add money to" for an income, "From" for a transfer), a transfer's
   "To" and "Rate", "Loan", "Category", "Planned for", "Date", "Tags" and "Leave out of statistics";
@@ -745,8 +756,10 @@ One that looks smaller than those around it gives way to another drawing, as
   typed is kept if it's an amount, and dropped if it isn't. Only the toolbar's × leaves without
   taking it. The keys are never up with the phone's keyboard, or under a sheet.
 - **What an editor asks for:** once a transaction's amount is in, its title, then its category; a
-  transfer's title isn't asked for. A new planned payment or quick add is asked for what it lacks,
-  one thing after the other: its type, the amount, the category, a plan's schedule, the title
+  transfer's title isn't asked for. A new one whose category is chosen first goes on to its title,
+  once, or to its amount (`EditorSteps`). A title passed over with Enter isn't asked for again, nor
+  is a saved one's as its category changes. A new planned payment or quick add is asked for what it
+  lacks, one thing after the other: its type, the amount, the category, a plan's schedule, the title
   (`NewItemSteps`). What it's opened with isn't asked for, as when it's made from a transaction, nor
   again what's left empty on purpose, with Enter or Done. A saved one is asked for nothing.
 - **Accounts to pick:** an editor's row of an account opens the account sheet (`AccountSheet`),

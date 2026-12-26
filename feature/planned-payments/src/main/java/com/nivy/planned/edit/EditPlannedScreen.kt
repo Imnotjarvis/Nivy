@@ -6,11 +6,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.text.input.TextFieldValue
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.wallet.ui.edit.core.DescriptionLine
@@ -20,6 +19,7 @@ import com.nivy.wallet.ui.edit.core.NewItemSteps
 import com.nivy.wallet.ui.edit.core.Title
 import com.nivy.wallet.ui.edit.core.Toolbar
 import com.nivy.wallet.ui.edit.core.rememberAmountTyping
+import com.nivy.wallet.ui.edit.core.typedTitle
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import kotlinx.collections.immutable.persistentListOf
 
@@ -48,13 +48,11 @@ internal fun BoxWithConstraintsScope.UI(
 ) {
     val isNew = screen.plannedPaymentRuleId == null
     val plan = if (state.loaded) state else screen.unread()
-    var titleTextFieldValue by remember(plan.initialTitle) {
-        mutableStateOf(TextFieldValue(plan.initialTitle.orEmpty()))
-    }
+    var titleTextFieldValue by retain(plan.initialTitle) { typedTitle(plan.initialTitle) }
     val titleFocus = remember { FocusRequester() }
     val open = remember { OpenModals() }
 
-    val steps = remember { NewItemSteps() }
+    val steps = retain { NewItemSteps() }
     val lacks = { step: NewItemStep -> plan.lacks(step, opened = screen, title = titleTextFieldValue.text) }
     val typing = rememberAmountTyping(
         amount = plan.amount,
@@ -74,7 +72,7 @@ internal fun BoxWithConstraintsScope.UI(
         }
     }
     LaunchedEffect(state.loaded) {
-        if (state.loaded) ask(steps.next(lacks))
+        if (state.loaded) ask(steps.first(lacks))
     }
 
     EditorPage(

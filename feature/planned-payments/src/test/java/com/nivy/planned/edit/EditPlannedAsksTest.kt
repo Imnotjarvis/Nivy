@@ -209,6 +209,35 @@ class EditPlannedAsksTest : PlanTapTest() {
     }
 
     @Test
+    fun `once the app is unlocked, the page is as it was left, and asks for nothing by itself`() {
+        // when: locked over the amount half typed, then over the list of categories
+        open(
+            NewPlan,
+            closeSheet(),
+            *keys("95"),
+            lock(true),
+            look,
+            lock(false),
+            check,
+            *keys("0"),
+            tap("Enter"),
+            check,
+            lock(true),
+            lock(false),
+            check,
+            tap("Category"),
+            tap("Housing"),
+            check,
+            screen = BlankPlan,
+        )
+
+        // then: the list is closed, and what's still to come is asked for in turn
+        seen.shouldBeEmpty()
+        asked shouldBe listOf("amount", "category", null, "schedule")
+        events shouldBe listOf(OnAmountChanged(950.0), OnCategoryChanged(SampleHousing))
+    }
+
+    @Test
     fun `Enter with nothing typed keeps the keys up`() {
         // when
         open(NewPlan, tap("Enter"), screen = BlankPlan.copy(accountId = SampleBank.id.value))

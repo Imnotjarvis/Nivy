@@ -123,7 +123,7 @@ class EditQuickAddViewModel @Inject constructor(
         }
     }
 
-    fun start(screen: EditQuickAddScreen) = reading.read {
+    fun start(screen: EditQuickAddScreen) = reading.read(screen, showAgain = { initialTitle = title }) {
         val all = accountRepository.findAll()
         if (all.isEmpty()) {
             nav.back()

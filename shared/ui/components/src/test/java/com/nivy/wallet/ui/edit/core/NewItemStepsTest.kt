@@ -56,5 +56,17 @@ class NewItemStepsTest {
         steps.after(Type, lacking(Category, Title)) shouldBe null
     }
 
+    @Test
+    fun `what it opens with is asked for once, as its page can be drawn anew while it's open`() {
+        // given
+        steps.next(lacking(Amount, Title)) shouldBe Amount
+
+        // then
+        steps.first(lacking(Amount, Title)) shouldBe Amount
+        steps.first(lacking(Amount, Title)) shouldBe null
+        // The rest still is, in turn.
+        steps.after(Amount, lacking(Amount, Title)) shouldBe Title
+    }
+
     private fun lacking(vararg steps: NewItemStep): (NewItemStep) -> Boolean = { it in steps }
 }

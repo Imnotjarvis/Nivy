@@ -1,12 +1,11 @@
 package com.nivy.transaction
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
-import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.runtime.retain.LocalRetainedValuesStoreProvider
+import androidx.compose.runtime.retain.retainManagedRetainedValuesStore
 import androidx.compose.runtime.setValue
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.ui.testing.HiddenAmountsTest
@@ -23,8 +22,8 @@ import org.junit.Test
  * type another, and what's typed does; what a transfer arrives as goes with it, and its rate always reads.
  */
 class EditTransactionHiddenAmountsTest : HiddenAmountsTest() {
-    // What holds the page's state that a rotation keeps; none between the page it takes down and the next.
-    private var kept: SaveableStateRegistry? by mutableStateOf(SaveableStateRegistry(restoredValues = null) { true })
+    // Whether the page is there: not between the one a rotation takes down and the next.
+    private var isThere by mutableStateOf(true)
 
     @Test
     fun `a saved expense's amount is hidden`() {
@@ -121,25 +120,18 @@ class EditTransactionHiddenAmountsTest : HiddenAmountsTest() {
     private fun typed(vararg keys: String): Array<() -> Unit> =
         arrayOf(tap("Hidden"), *keys.map(::tap).toTypedArray(), tap("Enter"))
 
-    // Takes the page down and draws it anew with what it saved for that alone, as a rotation does.
-    private fun rotation(): Array<() -> Unit> {
-        var saved = emptyMap<String, List<Any?>>()
-        return arrayOf(
-            {
-                saved = checkNotNull(kept).performSave()
-                kept = null
-            },
-            { kept = SaveableStateRegistry(restoredValues = saved) { true } },
-        )
-    }
+    // Takes the page down and draws it anew, as a rotation does.
+    private fun rotation(): Array<() -> Unit> = arrayOf({ isThere = false }, { isThere = true })
 
     // The editor of [opened], which takes the amounts typed in it as the app does.
     @Composable
     private fun Page(opened: EditTransactionViewState, screen: EditTransactionScreen? = null) {
         var state by remember { mutableStateOf(opened) }
         OnPhone {
-            kept?.let {
-                CompositionLocalProvider(LocalSaveableStateRegistry provides it) {
+            // What the page retains, which a rotation keeps.
+            val kept = retainManagedRetainedValuesStore()
+            if (isThere) {
+                LocalRetainedValuesStoreProvider(kept) {
                     val onEvent = { event: EditTransactionViewEvent ->
                         if (event is EditTransactionViewEvent.OnAmountChanged) state = state.withAmount(event.newAmount)
                     }

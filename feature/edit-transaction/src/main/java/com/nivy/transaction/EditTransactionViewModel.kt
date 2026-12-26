@@ -16,6 +16,7 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.CreditCard
+import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
 import com.nivy.data.model.pickable
 import com.nivy.data.preferences.AppPreferences
@@ -104,6 +105,9 @@ class EditTransactionViewModel @Inject constructor(
     private var backgroundProcessingStarted by mutableStateOf(false)
 
     private var loadedTransaction: TransactionDraft? = null
+
+    // A saved transaction as it was last read or saved: null for a new one.
+    private var stored: Transaction? = null
     private var deleted = false
     private var editMode = false
 
@@ -131,14 +135,21 @@ class EditTransactionViewModel @Inject constructor(
     private val titleSuggestions = TitleSuggestions(smartTitleSuggestionsLogic, features, viewModelScope, dispatchers)
     private val rateCard = RateCard(transferExchangeRate)
 
-    fun start(screen: EditTransactionScreen) = reading.read {
+    fun start(screen: EditTransactionScreen) = reading.read(
+        screen,
+        showAgain = { initialTitle = title },
+        refresh = ::refresh,
+    ) {
+        // After the saves still under way: they're of what's held until now.
+        saveMutex.withLock { }
         editMode = screen.initialTransactionId != null
         paymentNotificationId = screen.paymentNotificationId
 
         val tagList = async { transactionTags.getAllTags() }
 
         val getAccounts = accountRepository.findAll()
-        if (getAccounts.isEmpty()) {
+        stored = screen.initialTransactionId?.let { transactionRepo.findById(TransactionId(it)) }
+        if (getAccounts.isEmpty() || editMode && stored == null) {
             nav.backOrMain()
             return@read false
         }
@@ -148,16 +159,35 @@ class EditTransactionViewModel @Inject constructor(
 
         reset()
 
-        val transaction = screen.initialTransactionId?.let {
-            transactionRepo.findById(TransactionId(it))?.toDraft()
-        } ?: newDraft(screen, getAccounts.pickable().ifEmpty { getAccounts }, creditCards, appPreferences)
-        loadedTransaction = transaction
+        val transaction = stored?.toDraft()
+            ?: newDraft(screen, getAccounts.pickable().ifEmpty { getAccounts }, creditCards, appPreferences)
 
-        accounts.show(transaction, all = getAccounts)
         tags.show(all = tagList.await(), transaction = transaction.id)
-        display(transaction)
-        accounts.readBalances(transaction)
+        show(transaction, all = getAccounts)
         true
+    }
+
+    /**
+     * Shows a saved transaction as it's stored now, if that isn't as it was last read or saved, as once another
+     * notification of its payment changed it; false when it's gone, as with that notification's Undo. A title
+     * typed and not saved yet stays, and is saved.
+     */
+    private suspend fun refresh(): Boolean = saveMutex.withLock {
+        val before = stored
+        // Deleted here, the editor closes by itself.
+        if (before == null || deleted) return@withLock true
+        val now = transactionRepo.findById(before.id)
+        if (now == null) {
+            deleted = true
+            nav.backOrMain()
+        } else if (now != before) {
+            stored = now
+            val typed = title?.trim().orEmpty() != before.title?.value.orEmpty()
+            val shownTitle = if (typed || now.title == before.title) title else now.title?.value
+            show(now.toDraft().copy(title = shownTitle), all = accountRepository.findAll())
+            if (typed) saveIfEditMode()
+        }
+        now != null
     }
 
     @Composable
@@ -229,6 +259,13 @@ class EditTransactionViewModel @Inject constructor(
         }
     }
 
+    private suspend fun show(transaction: TransactionDraft, all: List<Account>) {
+        loadedTransaction = transaction
+        accounts.show(transaction, all)
+        display(transaction)
+        accounts.readBalances(transaction)
+    }
+
     private suspend fun display(transaction: TransactionDraft) {
         this.title = transaction.title
 
@@ -268,12 +305,13 @@ class EditTransactionViewModel @Inject constructor(
     }
 
     private fun onTitleChanged(newTitle: String?) {
-        loadedTransaction = loadedTransaction().copy(
-            title = newTitle
-        )
-        this.title = newTitle
+        // Its field says its text again as it's tapped, and as it leaves the screen: that's no change to save.
+        if (newTitle.orEmpty() != title.orEmpty()) {
+            loadedTransaction = loadedTransaction().copy(title = newTitle)
+            this.title = newTitle
 
-        saveIfEditMode()
+            saveIfEditMode()
+        }
 
         updateTitleSuggestions(newTitle)
     }
@@ -484,7 +522,7 @@ class EditTransactionViewModel @Inject constructor(
      * phone clicks for a save [byButton] only, not for those the editor makes as things change.
      */
     private fun save(closeScreen: Boolean, byButton: Boolean): Boolean {
-        // Deleted, it stays so: the title still says its text once more as its field leaves.
+        // Deleted, it stays so, whatever was still under way.
         if (deleted) return false
         val valid = transactionSaving.validTransaction(
             scope = viewModelScope,
@@ -517,6 +555,7 @@ class EditTransactionViewModel @Inject constructor(
     private suspend fun received(): Double = rateMutex.withLock { rateCard.state.convertedAmount } ?: amount
 
     private suspend fun saveInternal(closeScreen: Boolean, byButton: Boolean) {
+        var asSaved = stored
         val saved = transactionSaving.trySaving {
             // First: what's changed while it waits for the rate is saved too.
             val arrives = received()
@@ -542,11 +581,17 @@ class EditTransactionViewModel @Inject constructor(
             )
 
             val draft = loadedTransaction()
-            transactionSaving.save(draft, paymentNotificationId, linkTags = { tags.onSaved(draft.id) }) {
+            val afterSave = suspend {
+                tags.onSaved(draft.id)
+                // In the same database transaction: what changes it after that is another's.
+                if (editMode) asSaved = transactionRepo.findById(TransactionId(draft.id))
+            }
+            transactionSaving.save(draft, paymentNotificationId, afterSave) {
                 backgroundProcessingStarted = it
             }
         }
 
+        if (saved) stored = asSaved
         if (byButton) saveHaptics.ended(saved)
         when {
             !saved -> Unit

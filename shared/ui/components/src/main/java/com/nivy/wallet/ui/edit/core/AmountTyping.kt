@@ -9,13 +9,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import com.nivy.wallet.ui.component.amount.AmountKey
 import com.nivy.wallet.ui.component.amount.AmountRules
 import com.nivy.wallet.ui.component.amount.TypedAmount
 import com.nivy.wallet.ui.theme.modal.hiddenInForm
 import com.nivy.wallet.utils.AppNumberFormat
+import com.nivy.wallet.utils.formatGrouped
 
 /**
  * An editor's amount, typed right in its page ([EditorPage]): whether the number keys are up, and what
@@ -29,16 +30,14 @@ import com.nivy.wallet.utils.AppNumberFormat
 class AmountTyping internal constructor(
     private val edited: State<EditedAmount>,
     private val onAmountChange: State<(Double) -> Unit>,
-    startsOpen: Boolean,
-    // The last amount the keys gave: null until they do.
-    private val given: MutableState<Double?> = mutableStateOf(null),
+    private val keys: EditorKeys,
+    typed: MutableState<TypedAmount?> = nothingTyped(),
 ) {
     /** Whether the keys are up. */
-    var isOpen by mutableStateOf(startsOpen)
-        private set
+    val isOpen: Boolean get() = keys.isUp
 
     // Null until a key changes the amount: opening the keys alone gives nothing.
-    private var typed by mutableStateOf<TypedAmount?>(null)
+    private var typed by typed
 
     private val rules: AmountRules get() = AmountRules(currency)
 
@@ -57,7 +56,7 @@ class AmountTyping internal constructor(
     val isHidden: Boolean
         get() {
             val (amount, currency) = edited.value
-            return !isOpen && hiddenInForm(amount, saved = amount.takeUnless { it == given.value }, currency)
+            return !isOpen && hiddenInForm(amount, saved = amount.takeUnless { it == keys.given }, currency)
         }
 
     /** What's typed so far, 0 while that's nothing; null until a key changes the amount there is. */
@@ -68,7 +67,7 @@ class AmountTyping internal constructor(
 
     /** Brings the keys up. */
     fun open() {
-        isOpen = true
+        keys.isUp = true
     }
 
     internal fun press(key: AmountKey) {
@@ -88,10 +87,10 @@ class AmountTyping internal constructor(
     fun close() {
         if (!isOpen) return
         val amount = typed?.let { entered }
-        isOpen = false
+        keys.isUp = false
         typed = null
         if (amount != null) {
-            given.value = amount
+            keys.given = amount
             onAmountChange.value(amount)
         }
     }
@@ -103,6 +102,17 @@ class AmountTyping internal constructor(
     }
 }
 
+/** An editor's number keys: whether they're up, from the first frame when they [startsUp], and what they gave. */
+@Stable
+internal class EditorKeys(startsUp: Boolean) {
+    var isUp by mutableStateOf(startsUp)
+
+    /** The last amount they gave: null until they do. */
+    var given by mutableStateOf<Double?>(null)
+}
+
+private fun nothingTyped(): MutableState<TypedAmount?> = mutableStateOf(null)
+
 /** The amount a page edits, in [currency]; [emptyAmount] stands for none, where it can be left empty. */
 @Immutable
 internal data class EditedAmount(val amount: Double, val currency: String, val emptyAmount: String?)
@@ -110,8 +120,9 @@ internal data class EditedAmount(val amount: Double, val currency: String, val e
 /**
  * The typing of an editor's [amount]; the keys are up from the first frame when it [startsOpen], as for
  * a new transaction. What's typed goes to [onAmountChange]. [emptyAmount] is for an amount that can be
- * left empty, as a quick add's: shown in its place, and given as 0. That an amount was typed here is
- * kept through a rotation ([AmountTyping.isHidden]).
+ * left empty, as a quick add's: shown in its place, and given as 0. The keys and what's typed on them stay as
+ * they are while the page is drawn anew, as once the app is unlocked, and so does that an amount was typed
+ * here ([AmountTyping.isHidden]).
  */
 @Composable
 fun rememberAmountTyping(
@@ -123,8 +134,10 @@ fun rememberAmountTyping(
 ): AmountTyping {
     val edited = rememberUpdatedState(EditedAmount(amount, currency, emptyAmount))
     val changed = rememberUpdatedState(onAmountChange)
-    val given = rememberSaveable { mutableStateOf<Double?>(null) }
-    // Another number format starts it again, as a rotation does: what's typed is text, and 1234.5 read with
-    // a decimal comma would be given as 1.2345.
-    return remember(AppNumberFormat.chosen) { AmountTyping(edited, changed, startsOpen, given) }
+    val keys = retain { EditorKeys(startsUp = startsOpen) }
+    // What's typed is text, and goes once numbers are written otherwise, as another language of the phone's
+    // can write them: 1234.5 read with a decimal comma would be given as 1.2345.
+    val written = remember(AppNumberFormat.chosen) { (-1234.5).formatGrouped(decimals = 1) }
+    val typed = retain(written) { nothingTyped() }
+    return remember(keys, typed) { AmountTyping(edited, changed, keys, typed) }
 }
