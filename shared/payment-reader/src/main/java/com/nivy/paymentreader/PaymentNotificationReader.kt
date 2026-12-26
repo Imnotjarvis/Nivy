@@ -284,7 +284,17 @@ object PaymentNotificationReader {
         } ?: moved.firstOrNull()
     }
 
-    private fun amountsIn(all: String): List<Amount> = AmountPattern.findAll(all).mapNotNull { match ->
+    // Each is looked for past the one before it and its code: "$64.10 CAD $46.80 USD" is two.
+    private fun amountsIn(all: String): List<Amount> = buildList {
+        var match = AmountPattern.find(all)
+        while (match != null) {
+            val amount = amountOf(match, all)
+            amount?.let(::add)
+            match = AmountPattern.find(all, amount?.end ?: (match.range.last + 1))
+        }
+    }
+
+    private fun amountOf(match: MatchResult, all: String): Amount? {
         val groups = match.groupValues
         val sign = listOf(SymbolBefore, CodeBefore, SymbolAfter, CodeAfter)
             .map { groups[it] }
@@ -293,10 +303,10 @@ object PaymentNotificationReader {
         val end = match.range.last + 1
         val currency = currencyCode(sign)
         val code = CodeAfterSign.matchAt(all, end)?.takeIf { currency.canBe(it.groupValues[1]) }
-        cents(number)?.let {
+        return cents(number)?.let {
             Amount(it, code?.groupValues?.get(1) ?: currency, match.range.first, code?.range?.last?.plus(1) ?: end)
         }
-    }.toList()
+    }
 
     // The words right before an amount: of its sentence, and past the amount [before] it, with what
     // that one is: "5 € di sconto e pagato 20 €".

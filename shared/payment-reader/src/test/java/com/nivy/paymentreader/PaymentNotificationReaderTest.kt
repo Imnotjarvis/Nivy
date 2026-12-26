@@ -411,7 +411,10 @@ class PaymentNotificationReaderTest {
         listOf(
             "HK$500.00" to "HKD", "CA$500.00" to "CAD", "C$500.00" to "CAD", "A$500.00" to "AUD", "AU$500.00" to "AUD",
             "NZ$500.00" to "NZD", "S$500.00" to "SGD", "MX$500.00" to "MXN", "R$ 500,00" to "BRL", "NT$500" to "TWD",
-            "CN¥500" to "CNY", "JP¥500" to "JPY", "US$500.00" to "USD", "500,00 HK$" to "HKD", "500,00CA$" to "CAD",
+            "AR$500.00" to "ARS", "COL$500.00" to "COP", "RD$500.00" to "DOP", "EC$500.00" to "XCD",
+            "J$500.00" to "JMD", "500.00 TT$" to "TTD", "BB$500.00" to "BBD", "BZ$500.00" to "BZD",
+            "GY$500.00" to "GYD", "FJ$500.00" to "FJD", "N$500.00" to "NAD", "CN¥500" to "CNY", "JP¥500" to "JPY",
+            "US$500.00" to "USD", "500,00 HK$" to "HKD", "500,00CA$" to "CAD",
             // A code beside it says so too.
             "$500.00 CAD" to "CAD", "500,00 $ USD" to "USD", "CAD$500.00" to "CAD", "AUD $500.00" to "AUD",
             "¥500 JPY" to "JPY", "$500.00 TWD" to "TWD", "TWD 500.00" to "TWD",
@@ -430,6 +433,16 @@ class PaymentNotificationReaderTest {
             bank("Bank", "You paid $64.10 HKD 500.00 at Apple") to money(Spent, 6410, "Apple", "$"),
         )
     }
+
+    @Test
+    fun `an amount and its code are apart from another right after them`() = expect(
+        bank("Bank", "You paid $64.10 CAD $46.80 USD at Lidl") to money(Spent, 6410, "Lidl", "CAD"),
+        bank("Bank", "You spent $20.00 AUD $5.00 cashback at Lidl") to money(Spent, 2000, "Lidl", "AUD"),
+        bank("Bank", "Payment of $20.00 CAD $0.50 fee at Lidl") to money(Spent, 2000, "Lidl", "CAD"),
+        bank("Bank", "Card 1234: $54.20 CAD $1,200.00 available") to money(null, 5420, null, "CAD", card = "1234"),
+        bank("Bank", "Purchase of $54.20 USD: 12/24 at STARBUCKS") to money(Spent, 5420, "STARBUCKS", "USD"),
+        bank("Bank", "You paid ¥500 JPY ¥30 CNY at Lidl") to money(Spent, 50_000, "Lidl", "JPY"),
+    )
 
     @Test
     fun `another country's dollars aren't the account's, but for what the bank makes of them`() {
