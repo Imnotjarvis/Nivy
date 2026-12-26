@@ -58,7 +58,11 @@ class SimulatorChargedLaterPaparazziTest : PaparazziScreenshotTest() {
                         onSelect = {},
                     )
                     Spacer(Modifier.height(24.dp))
-                    Footnote(incomeRepeats = ahead.incomeRepeats, datedAhead = ahead.datedAhead)
+                    Footnote(
+                        incomeRepeats = ahead.incomeRepeats,
+                        usualPay = ahead.usualPay,
+                        datedAhead = ahead.datedAhead,
+                    )
                 }
             }
         }

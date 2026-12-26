@@ -180,20 +180,24 @@ internal fun busierRow(low: Double, spending: Double, currency: String): Savings
     )
 }
 
-/** Where the savings end without the simulation, by the last month, and how much more or less that is. */
+/**
+ * Where the savings end without the simulation, by the last month, and how much more or less that is:
+ * what the simulation takes from the months or adds to them, not how far it is from the likely end, which
+ * moves with each day's draws.
+ */
 @Composable
 @ReadOnlyComposable
 internal fun withoutRow(projection: Projection, currency: String): SavingsRowText = withoutRow(
-    with = projection.savings.with.last().likely,
     without = projection.savings.without.last(),
+    more = projection.months.sumOf { it.spent - it.received },
     last = projection.months.last().month,
     currency = currency,
 )
 
-/** The same row for savings that end the [last] month at [without], and at [with] with the simulation. */
+/** The same row for savings that end the [last] month at [without]: [more] than with the simulation, or less. */
 @Composable
 @ReadOnlyComposable
-internal fun withoutRow(with: Double, without: Double, last: YearMonth, currency: String): SavingsRowText =
+internal fun withoutRow(without: Double, more: Double, last: YearMonth, currency: String): SavingsRowText =
     SavingsRowText(
         // The month short, "Nov 2027", for the name to keep to a line beside the figure; on a
         // narrow phone it wraps before "by", not inside the date.
@@ -203,8 +207,8 @@ internal fun withoutRow(with: Double, without: Double, last: YearMonth, currency
         ),
         figure = "${approxAmount(without)} $currency",
         note = stringResource(
-            if (without >= with) R.string.simulator_more_without_it else R.string.simulator_less_without_it,
-            approxAmount(abs(without - with)),
+            if (more >= 0) R.string.simulator_more_without_it else R.string.simulator_less_without_it,
+            approxAmount(abs(more)),
             currency,
         ),
     )

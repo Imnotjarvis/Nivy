@@ -129,14 +129,25 @@ internal fun monthTrend(
 }
 
 /**
- * How much [values] changed from the first to the last, along the line that best fits them, of
- * where that line starts; null for fewer than two values, or a line that starts at nothing.
+ * How much [values], none below nothing, changed from the first to the last, along the line that best
+ * fits them, of where that line starts: all of it at most when they fell. Null for fewer than two
+ * values, or a line that starts at nothing.
  */
 internal fun trendChange(values: List<Double>): Double? {
     if (values.size < 2) return null
     val (slope, start) = line(values)
     if (start <= 0) return null
-    return slope * (values.size - 1) / start
+    return (slope * (values.size - 1) / start).coerceAtLeast(-1.0)
+}
+
+/**
+ * The month a change over [months] is counted from, and said since, when the app wasn't used all of the
+ * first of them: the first full one or, with none yet, the first finished one it was used in. Null when
+ * it's the first, whose change is the whole range's, or when no finished month has anything.
+ */
+internal fun changeSince(months: List<MonthTrend>): TimePeriod? {
+    val since = months.firstOrNull { it.full } ?: months.firstOrNull { it.complete && it.habits.days > 0 }
+    return since?.period?.takeIf { it != months.first().period }
 }
 
 /** Each account's balance at each month's end, debts as nothing: the largest now, then the rest. */

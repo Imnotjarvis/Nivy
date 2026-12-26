@@ -278,8 +278,8 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
 }
 
 /**
- * Where a [usual] month's money in comes from: planned payments, and the median month when no
- * income repeats. Money already entered for the month has a row of its own.
+ * Where a [usual] month's money in comes from: planned payments, and the median month until those take
+ * its place. Money already entered for the month has a row of its own.
  */
 @Composable
 @ReadOnlyComposable

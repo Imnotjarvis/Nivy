@@ -332,6 +332,145 @@ class SimulatorUseCaseTest {
     }
 
     @Test
+    fun `a side job planned comes in beside the pay entered by hand`() = runTest {
+        // given 200 more planned each month from December
+        val sideJob = planned(200.0, from = "2026-12-01T09:00:00Z")
+
+        // when
+        val ahead = monthsAhead()
+
+        // then: with January's bonus too
+        val months = ahead.months.shouldNotBeNull()
+        months.map { it.moneyIn } shouldBe listOf(2_200.0, 3_200.0) + List(58) { 2_200.0 }
+        listOf(ahead.incomeRepeats, ahead.usualPay) shouldBe listOf(true, true)
+        // and planned as big as the pay, it's the pay
+        rules = listOf(rent, sideJob.copy(amount = PositiveDouble.unsafe(1_900.0)))
+        dueSalaries = emptyList()
+        monthsAhead().usualPay shouldBe false
+    }
+
+    @Test
+    fun `a rent received every month, planned all along, comes in once and leaves this month's pay to come`() =
+        runTest {
+            // given pay entered by hand on the 27th; 600 of rent on the 3rd, the same planned payment's each
+            // month, this one's too
+            val rentIn = planned(600.0, from = "2026-08-03T09:00:00Z", due = "2026-12-03T09:00:00Z")
+            val months = listOf("08", "09", "10")
+            paid = listOf(income(bank, 5_000.0, "2026-07-03T10:00:00Z")) +
+                months.map { income(bank, 2_000.0, "2026-$it-27T09:00:00Z") } +
+                (months + "11").map { income(bank, 600.0, "2026-$it-03T09:00:00Z", rule = rentIn.id.value) }
+            due = emptyList()
+            rules = listOf(rentIn)
+            wallet = null
+
+            // when
+            val ahead = monthsAhead()
+
+            // then: of November, the 2,000 still to come on the 13,400 there are
+            ahead.start shouldBe 15_400.0
+            ahead.months.shouldNotBeNull().map { it.moneyIn }.distinct() shouldBe listOf(2_600.0)
+        }
+
+    @Test
+    fun `pay planned every two weeks or four is the pay, whichever months have one more`() = runTest {
+        // given Fridays from December 4th; January has the bonus of 1,000 too
+        planned(1_000.0, from = "2026-12-04T09:00:00Z", every = 2, type = IntervalType.WEEK)
+        val fortnightly = monthsAhead().months.shouldNotBeNull().map { it.moneyIn }
+        planned(2_000.0, from = "2026-12-04T09:00:00Z", every = 4, type = IntervalType.WEEK)
+        val fourWeekly = monthsAhead().months.shouldNotBeNull().map { it.moneyIn }
+
+        // then: December 4th and 18th, January 1st, 15th and 29th; December 4th, January 1st and 29th
+        fortnightly.take(3) shouldBe listOf(2_000.0, 3_000.0 + 1_000.0, 2_000.0)
+        fourWeekly.take(3) shouldBe listOf(2_000.0, 4_000.0 + 1_000.0, 2_000.0)
+    }
+
+    @Test
+    fun `a yearly income is never the pay, however big`() = runTest {
+        // given 24,000 every June
+        planned(24_000.0, from = "2027-06-01T09:00:00Z", type = IntervalType.YEAR)
+
+        // when
+        val months = monthsAhead().months.shouldNotBeNull()
+
+        // then
+        months.map { it.income }.distinct() shouldBe listOf(2_000.0)
+        months.single { it.month == YearMonth.of(2027, 6) }.moneyIn shouldBe 26_000.0
+    }
+
+    @Test
+    fun `a pay planned to start in March leaves the one entered by hand until then`() = runTest {
+        // given
+        planned(2_500.0, from = "2027-03-01T09:00:00Z")
+
+        // when
+        val ahead = monthsAhead()
+
+        // then: with January's bonus, and this month's rest as without it
+        ahead.months.shouldNotBeNull().take(5).map { it.moneyIn } shouldBe
+            listOf(2_000.0, 3_000.0, 2_000.0, 2_500.0, 2_500.0)
+        ahead.start shouldBe 4_600.0
+    }
+
+    @Test
+    fun `with two salaries planned, this month brings the one still to come, not the usual pay again`() = runTest {
+        // given 1,200 on the 28th and 800 on the 1st, by hand until now; the first planned from this month on,
+        // the other from December
+        val first = planned(1_200.0, from = "2026-11-28T09:00:00Z")
+        val second = salary.copy(
+            id = PlannedPaymentRuleId(UUID(3L, 5L)),
+            amount = PositiveDouble.unsafe(800.0),
+            plannedUntil = Instant.parse("2026-12-01T09:00:00Z"),
+        )
+        rules = listOf(rent, first, second)
+        dueSalaries = dueSalaries + income(bank, 800.0, "2026-12-01T09:00:00Z", settled = false, rule = second.id.value)
+        paid = paid.filterNot { it is Income && it.time.isAfter(Instant.parse("2026-11-01T00:00:00Z")) } +
+            income(bank, 800.0, "2026-11-01T09:00:00Z")
+
+        // when
+        val ahead = monthsAhead()
+
+        // then: 1,200 more by November's end, and 2,000 a month from December, January's bonus too
+        ahead.start shouldBe 4_600.0 + 1_200.0
+        ahead.months.shouldNotBeNull().map { it.moneyIn } shouldBe listOf(2_000.0, 3_000.0) + List(58) { 2_000.0 }
+    }
+
+    @Test
+    fun `a pay whose plan has ended doesn't come in beside the one planned after it`() = runTest {
+        // given a pay of 2,000 planned all along, its plan gone since November's, and 1,200 from December
+        val ended = UUID(3L, 6L)
+        paid = paid.map { if (it is Income) it.copy(metadata = it.metadata.copy(recurringRuleId = ended)) else it }
+        planned(1_200.0, from = "2026-12-01T09:00:00Z")
+
+        // when
+        val ahead = monthsAhead()
+
+        // then: with January's bonus
+        ahead.months.shouldNotBeNull().map { it.moneyIn } shouldBe listOf(1_200.0, 2_200.0) + List(58) { 1_200.0 }
+        ahead.start shouldBe 4_600.0
+        // and with nothing planned after it, the past's median month goes on
+        rules = listOf(rent)
+        dueSalaries = emptyList()
+        val alone = monthsAhead()
+        alone.months.shouldNotBeNull().first().moneyIn shouldBe 2_000.0
+        alone.start shouldBe 4_600.0
+    }
+
+    @Test
+    fun `a payment of a planned income turned into an expense brought nothing in`() = runTest {
+        // given a side job of 200 a month, planned all along; September's changed to an expense since
+        val sideJob = planned(200.0, from = "2026-08-03T09:00:00Z", due = "2026-12-03T09:00:00Z")
+        val rule = sideJob.id.value
+        paid = paid + listOf("08", "10").map { income(bank, 200.0, "2026-$it-03T09:00:00Z", rule = rule) } +
+            expense(bank, 200.0, "2026-09-03T09:00:00Z", rule = rule)
+
+        // when
+        val past = monthsAhead().past
+
+        // then
+        past.map { it.income - it.repeating } shouldBe listOf(2_000.0, 2_000.0, 2_000.0)
+    }
+
+    @Test
     fun `the savings start from the balance, with what the rest of the month likely brings`() = runTest {
         // when
         val ahead = useCase.monthsAhead(startDayOfMonth = 1, baseCurrency = AssetCode.EUR)
@@ -552,6 +691,24 @@ class SimulatorUseCaseTest {
         listOf(without.datedAhead, charged.datedAhead) shouldBe listOf(false, true)
         charged.months.shouldNotBeNull().first().known shouldBe
             KnownMonth(cash = -1_200.0, income = 0.0, everyday = 1_200.0, card = 1_200.0)
+    }
+
+    // An income of [amount] planned [every] so many of [type] [from] a day on, beside the rent, its first
+    // payment not paid yet [due] on a day.
+    private fun planned(
+        amount: Double,
+        from: String,
+        due: String = from,
+        every: Int = 1,
+        type: IntervalType = IntervalType.MONTH,
+    ): PlannedPaymentRule = salary.copy(
+        amount = PositiveDouble.unsafe(amount),
+        startDate = Instant.parse(from),
+        interval = PlannedPaymentInterval(PositiveInt.unsafe(every), type),
+        plannedUntil = Instant.parse(due),
+    ).also {
+        rules = listOf(rent, it)
+        dueSalaries = listOf(income(bank, amount, due, settled = false, rule = it.id.value))
     }
 
     private suspend fun monthsAhead(): MonthsAhead =

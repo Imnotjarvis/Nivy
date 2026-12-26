@@ -2,6 +2,7 @@ package com.nivy.wallet.domain.pure.simulator
 
 import com.nivy.wallet.domain.pure.simulator.SimulatorSample.FirstCar
 import com.nivy.wallet.domain.pure.simulator.SimulatorSample.Past
+import com.nivy.wallet.domain.pure.simulator.SimulatorSample.PayRepeats
 import com.nivy.wallet.domain.pure.simulator.SimulatorSample.Planned
 import com.nivy.wallet.domain.pure.simulator.SimulatorSample.PlannedPay
 import com.nivy.wallet.domain.pure.simulator.SimulatorSample.YearMonths
@@ -55,21 +56,24 @@ class MonthsTest {
 
     @Test
     fun `what's known of a month is what it moves the balance by, and what that is`() {
-        // given December's: a card's charges, a jacket and a bill; groceries; and money back
+        // given December's: a card's charges, a jacket and a bill; groceries; and money in, some of it a rent's
         val december = YearMonth.of(2026, 12)
         val days = (1..31).map { LocalDate.of(2026, 12, it) }
         val charged = listOf(
             flow(day = 20, amount = 900.0, month = 12),
             flow(day = 20, amount = 250.0, recurring = true, month = 12),
         )
+        val rent = flow(day = 5, amount = 30.0, income = true, month = 12)
         val flows = charged + flow(day = 3, amount = 100.0, month = 12) +
-            flow(day = 28, amount = 50.0, income = true, month = 12)
+            flow(day = 28, amount = 20.0, income = true, month = 12) + rent
 
         // when
-        val known = knownMonths(mapOf(december to -1_200.0), flows, listOf(december to days), charged)
+        val known = knownMonths(mapOf(december to -1_200.0), flows, listOf(december to days), charged, listOf(rent))
 
         // then
-        known shouldBe mapOf(december to KnownMonth(cash = -1_200.0, income = 50.0, everyday = 1_000.0, card = 900.0))
+        known shouldBe mapOf(
+            december to KnownMonth(cash = -1_200.0, income = 50.0, everyday = 1_000.0, card = 900.0, repeating = 30.0),
+        )
     }
 
     @Test
@@ -83,7 +87,7 @@ class MonthsTest {
         )
 
         // when
-        val months = usualMonths(past, YearMonths, Planned, incomeRepeats = false, known = known).shouldNotBeNull()
+        val months = usualMonths(past, YearMonths, Planned, known = known).shouldNotBeNull()
 
         // then: the card's 1,200 and the 420 usually spent otherwise; the usual pay; the bill as planned
         months.first().everyday shouldBe 1_620.0
@@ -91,9 +95,9 @@ class MonthsTest {
         months.first().moneyIn shouldBe 1_980.0
         months.first().planned shouldBe 760.0 + 250.0
         // and the months after as usual
-        months.drop(1) shouldBe usualMonths(past, YearMonths, Planned, incomeRepeats = false).shouldNotBeNull().drop(1)
+        months.drop(1) shouldBe usualMonths(past, YearMonths, Planned).shouldNotBeNull().drop(1)
         // with the pay planned, the money back comes on top of it
-        usualMonths(past, YearMonths, PlannedPay, incomeRepeats = true, known = known).shouldNotBeNull()
+        usualMonths(past, YearMonths, PlannedPay, repeating = PayRepeats, known = known).shouldNotBeNull()
             .first().moneyIn shouldBe 3_960.0 + 300.0
     }
 
@@ -107,7 +111,7 @@ class MonthsTest {
         )
 
         // when
-        val months = usualMonths(Past, YearMonths, Planned, incomeRepeats = false, known = known).shouldNotBeNull()
+        val months = usualMonths(Past, YearMonths, Planned, known = known).shouldNotBeNull()
 
         // then: December spends 1,450 known, and the usual 760 planned and 720 everyday
         val (december, january) = months
@@ -126,7 +130,7 @@ class MonthsTest {
     @Test
     fun `with nothing known, a month's usual parts are its totals`() {
         // when
-        val months = usualMonths(Past, YearMonths, PlannedPay, incomeRepeats = true).shouldNotBeNull()
+        val months = usualMonths(Past, YearMonths, PlannedPay, repeating = PayRepeats).shouldNotBeNull()
 
         // then
         months.forEach {
@@ -140,7 +144,7 @@ class MonthsTest {
     @Test
     fun `with an income repeating among the planned payments, only what's planned comes in`() {
         // given the pay planned, a thirteenth in December, the past's pay having been entered by hand
-        val usual = usualMonths(Past, YearMonths, PlannedPay, incomeRepeats = true).shouldNotBeNull()
+        val usual = usualMonths(Past, YearMonths, PlannedPay, repeating = PayRepeats).shouldNotBeNull()
 
         // then: the planned pay once, not again as the past's
         usual.first().month shouldBe YearMonth.of(2026, 12)
@@ -150,9 +154,88 @@ class MonthsTest {
     }
 
     @Test
+    fun `a small income that repeats comes in beside the usual pay, and so does one a year`() {
+        // given a side job of 200 a month, and interest of 30 in June
+        val sideJob = moneyIn(planned = { 200.0 }, repeating = listOf(RepeatingIncome(December, aMonth = 200.0)))
+        val interest = moneyIn(
+            planned = { if (it.monthValue == 6) 30.0 else 0.0 },
+            repeating = listOf(RepeatingIncome(YearMonth.of(2027, 6), aMonth = 0.0)),
+        )
+
+        // then
+        sideJob shouldBe List(12) { 1_980.0 + 200.0 }
+        interest shouldBe YearMonths.map { if (it.monthValue == 6) 1_980.0 + 30.0 else 1_980.0 }
+    }
+
+    @Test
+    fun `incomes planned that together bring three quarters of the usual pay or more take its place`() {
+        fun moneyIn(vararg aMonth: Double) =
+            moneyIn(planned = { aMonth.sum() }, repeating = aMonth.map { RepeatingIncome(December, it) }).distinct()
+
+        // Two salaries that together are the pay, a raise, and one that's three quarters of it.
+        moneyIn(1_200.0, 780.0) shouldBe listOf(1_980.0)
+        moneyIn(2_300.0) shouldBe listOf(2_300.0)
+        moneyIn(1_485.0) shouldBe listOf(1_485.0)
+        // Under that, as a rent received, both count.
+        moneyIn(1_484.0) shouldBe listOf(1_980.0 + 1_484.0)
+        moneyIn(600.0) shouldBe listOf(1_980.0 + 600.0)
+    }
+
+    @Test
+    fun `a pay planned to start later leaves the usual pay until then, and none comes back once it ends`() {
+        // given 2,100 planned from March to June
+        val planned = YearMonth.of(2027, 3)..YearMonth.of(2027, 6)
+
+        // when
+        val moneyIn = moneyIn(
+            planned = { if (it in planned) 2_100.0 else 0.0 },
+            repeating = listOf(RepeatingIncome(planned.start, aMonth = 2_100.0)),
+        )
+
+        // then
+        moneyIn shouldBe List(3) { 1_980.0 } + List(4) { 2_100.0 } + List(5) { 0.0 }
+    }
+
+    @Test
+    fun `of two salaries that together are the pay, each takes its own part's place from the month it starts in`() {
+        // given 1,200 planned from December, and the other 780 from January
+        val january = December.plusMonths(1)
+        val first = RepeatingIncome(December, aMonth = 1_200.0)
+        val planned = { month: YearMonth -> if (month == December) 1_200.0 else 1_980.0 }
+
+        // then
+        moneyIn(planned, listOf(first, RepeatingIncome(january, aMonth = 780.0))) shouldBe List(12) { 1_980.0 }
+        // the first one planned all along too
+        val past = Past.map { it.copy(repeating = 1_200.0) }
+        moneyIn(planned, listOf(first, RepeatingIncome(january, aMonth = 780.0)), past) shouldBe List(12) { 1_980.0 }
+        // but what starts beside a pay planned for later comes on top until then
+        moneyIn(
+            planned = { if (it == December) 600.0 else 2_580.0 },
+            repeating = listOf(RepeatingIncome(December, aMonth = 600.0), RepeatingIncome(january, aMonth = 1_980.0)),
+        ) shouldBe List(12) { 2_580.0 }
+    }
+
+    @Test
+    fun `what a planned income brought in the past already isn't in the usual pay beside it`() {
+        // given a rent of 600 received every month, planned all along, over the pay entered by hand
+        val past = Past.map { it.copy(income = it.income + 600.0, repeating = 600.0) }
+        val rent = listOf(RepeatingIncome(December, aMonth = 600.0))
+
+        // then: once each month, and once in December too, received ahead of its day
+        moneyIn(planned = { 600.0 }, repeating = rent, past = past) shouldBe List(12) { 1_980.0 + 600.0 }
+        val received = KnownMonth(cash = 600.0, income = 600.0, everyday = 0.0, card = 0.0, repeating = 600.0)
+        moneyIn(
+            planned = { if (it == December) 0.0 else 600.0 },
+            repeating = rent,
+            past = past,
+            known = mapOf(December to received),
+        ) shouldBe List(12) { 1_980.0 + 600.0 }
+    }
+
+    @Test
     fun `a one-off month of the past doesn't come back, each month ahead spending the median month`() {
         // when
-        val usual = usualMonths(Past, YearMonths, Planned, incomeRepeats = false).shouldNotBeNull()
+        val usual = usualMonths(Past, YearMonths, Planned).shouldNotBeNull()
 
         // then: last August's holidays and December's gifts don't come again
         usual.single { it.month == YearMonth.of(2027, 8) }.spending shouldBe 760.0 + 720.0
@@ -162,7 +245,7 @@ class MonthsTest {
     @Test
     fun `without a repeating income planned, money in is the median month's, a one-off not again`() {
         // when
-        val december = usualMonths(Past, YearMonths, Planned, incomeRepeats = false).shouldNotBeNull().first()
+        val december = usualMonths(Past, YearMonths, Planned).shouldNotBeNull().first()
 
         // then: last December's double pay doesn't come again
         december.moneyIn shouldBe 1_980.0
@@ -174,7 +257,7 @@ class MonthsTest {
         val autumn = Past.takeLast(3)
 
         // when
-        val december = usualMonths(autumn, listOf(YearMonth.of(2026, 12)), Planned, incomeRepeats = false)
+        val december = usualMonths(autumn, listOf(YearMonth.of(2026, 12)), Planned)
             .shouldNotBeNull().single()
 
         // then
@@ -184,7 +267,7 @@ class MonthsTest {
 
     @Test
     fun `with fewer than three months of the past, there's nothing to go by`() {
-        usualMonths(Past.takeLast(2), YearMonths, Planned, incomeRepeats = false).shouldBeNull()
+        usualMonths(Past.takeLast(2), YearMonths, Planned).shouldBeNull()
     }
 
     @Test
@@ -293,7 +376,7 @@ class MonthsTest {
     @Test
     fun `the first car's months are low before it, high in March, and moderate after`() {
         // when
-        val months = simulate(usualMonths(Past, YearMonths, Planned, incomeRepeats = false).shouldNotBeNull(), FirstCar)
+        val months = simulate(usualMonths(Past, YearMonths, Planned).shouldNotBeNull(), FirstCar)
 
         // then
         months shouldHaveSize 12
@@ -314,7 +397,7 @@ class MonthsTest {
     fun `money in from a simulation lowers the month's share`() {
         // given the old car sold in March for 2,500
         val months = simulate(
-            usualMonths(Past, YearMonths, Planned, incomeRepeats = false).shouldNotBeNull(),
+            usualMonths(Past, YearMonths, Planned).shouldNotBeNull(),
             FirstCar + WhatIf.Once(amount = 2_500.0, month = YearMonth.of(2027, 3), income = true),
         )
 
@@ -337,7 +420,7 @@ class MonthsTest {
     @Test
     fun `most months are the middle one, the earliest of its kind`() {
         // when
-        val usual = usualMonths(Past, YearMonths, Planned, incomeRepeats = false).shouldNotBeNull()
+        val usual = usualMonths(Past, YearMonths, Planned).shouldNotBeNull()
         val most = mostMonths(simulate(usual, FirstCar)).shouldNotBeNull()
 
         // then April, the first with the car's payment, and 75% before
@@ -346,8 +429,23 @@ class MonthsTest {
         mostMonths(emptyList()).shouldBeNull()
     }
 
+    // Each month's money in, with what's [planned] in it and those of it that go on [repeating].
+    private fun moneyIn(
+        planned: (YearMonth) -> Double,
+        repeating: List<RepeatingIncome>,
+        past: List<PastMonth> = Past,
+        known: Map<YearMonth, KnownMonth> = emptyMap(),
+    ): List<Double> = usualMonths(
+        past = past,
+        ahead = YearMonths,
+        planned = YearMonths.associateWith { PlannedMonth(income = planned(it), expenses = 0.0) },
+        repeating = repeating,
+        known = known,
+    ).shouldNotBeNull().map { it.moneyIn }
+
     private companion object {
         const val Cent = 0.005
+        val December: YearMonth = YearMonth.of(2026, 12)
 
         // April, June and September 2026: months of 30 days, with their days.
         val ThirtyDays = listOf(4, 6, 9).map { YearMonth.of(2026, it) }
