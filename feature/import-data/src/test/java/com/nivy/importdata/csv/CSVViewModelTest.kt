@@ -37,6 +37,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
+import java.nio.charset.Charset
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -181,6 +182,43 @@ class CSVViewModelTest {
             csv?.get(1)?.values?.get(1) shouldBe "Coffee, \"to go\""
             important?.dateStatus shouldBe MappingStatus(listOf(LocalDateTime.of(2026, 11, 1, 10, 0)), success = true)
             continueEnabled shouldBe true
+        }
+    }
+
+    @Test
+    fun `a file in Windows' own encoding, or in ISO-8859-1, keeps its accented letters`() {
+        file = "Date,Amount,Type,Account,Title\n01/11/2026 10:00,2,Expense,Müller & Söhne,Café\n"
+        listOf(Charset.forName("windows-1252"), Charsets.ISO_8859_1).forEach { charset ->
+            // given
+            writtenIn = charset
+
+            // when
+            csv(CSVEvent.FilePicked(uri)) {
+                // then
+                withClue("$charset") { csv?.get(1)?.values?.drop(3) shouldBe listOf("Müller & Söhne", "Café") }
+            }
+        }
+    }
+
+    @Test
+    fun `a file in UTF-8 stays read so, with a letter cut in half, or one another app couldn't read`() {
+        // given: in ISO-8859-1 each character is the byte of its number, so these are UTF-8's own bytes
+        writtenIn = Charsets.ISO_8859_1
+        fun inUtf8(title: String) =
+            String("Date,Amount,Title\n01/11/2026,2,$title".toByteArray(), Charsets.ISO_8859_1)
+        val files = mapOf(
+            inUtf8("Café à la crème") + "\u00C3" to "Café à la crème\uFFFD",
+            inUtf8("Caf\uFFFD") to "Caf\uFFFD",
+        )
+
+        files.forEach { (bytes, title) ->
+            file = bytes
+
+            // when
+            csv(CSVEvent.FilePicked(uri)) {
+                // then
+                csv?.get(1)?.values?.last() shouldBe title
+            }
         }
     }
 
