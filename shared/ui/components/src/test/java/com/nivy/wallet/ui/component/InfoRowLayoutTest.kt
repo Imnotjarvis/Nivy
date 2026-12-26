@@ -106,6 +106,39 @@ class InfoRowLayoutTest {
     }
 
     @Test
+    fun `a note is on two lines at most, but one that's to be whole takes as many as it needs`() {
+        val note = "Shopping a month at 200.00 EUR, Groceries a month at 150.00 EUR and Eating out at 80.00 EUR"
+        listOf(false to 2, true to 4).forEach { (whole, lines) ->
+            // when
+            draw(textSize = 1f) { InfoRow(title = "Asked", value = "550.00 EUR", note = note, wholeNote = whole) }
+
+            // then: a note on several lines has the row line up at its top
+            lines(note) shouldBe lines
+            text("550.00 EUR").top shouldBe (text("Asked").top plusOrMinus Pixel)
+        }
+        nothingIsCut()
+    }
+
+    @Test
+    fun `a note of one line leaves the row's amount in the middle, also when it's to be whole`() {
+        listOf(false, true).forEach { whole ->
+            // when
+            draw(textSize = 1f) {
+                InfoRow(
+                    title = "Asked",
+                    value = "550.00 EUR",
+                    note = "Last year",
+                    wholeNote = whole,
+                    wrapsTitle = whole,
+                )
+            }
+
+            // then
+            text("550.00 EUR").center.y shouldBe (row().center.y plusOrMinus Pixel)
+        }
+    }
+
+    @Test
     fun `a date before the name is whole, in larger text and with its year`() {
         listOf(1f to "Jan 5, 2027", 1.3f to "Nov 14").forEach { (textSize, date) ->
             // when
