@@ -1,5 +1,6 @@
 package com.nivy.insights
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.data.insights.AskedChat
 import com.nivy.data.insights.AskedOverOthers
 import com.nivy.data.insights.AskedQuestion
@@ -8,19 +9,29 @@ import com.nivy.data.insights.SavedSet
 import com.nivy.data.insights.SavedTurn
 import com.nivy.insights.answer.sentences
 import com.nivy.insights.scene.SampleQuestions
+import com.nivy.insights.scene.andAsked
+import com.nivy.insights.scene.answered
 import com.nivy.insights.scene.asked
 import com.nivy.insights.scene.moved
 import com.nivy.insights.scene.sampleChat
 import com.nivy.insights.scene.surfacesOf
 import com.nivy.insights.scene.totalsId
 import com.nivy.insights.scene.writtenAgain
+import com.nivy.wallet.utils.AppNumberFormat
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Test
 
 /** What of a chat goes with its next question. */
 class GoesAlongTest {
+    @After
+    fun restoreFormat() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
+    }
+
     private val chat: List<SavedTurn> = runBlocking { sampleChat(3) }
     private val totals = InsightsSample.Payload.totalsId()
 
@@ -77,6 +88,37 @@ class GoesAlongTest {
         sent.overOthers shouldBe listOf(AskedOverOthers(SampleQuestions[2], "October", all[2].sentences))
         // over the other totals it's the other way round
         GoesAlong(all, "another").run { answered shouldBe all.drop(2) }
+    }
+
+    @Test
+    fun `every number that goes has a dot, whichever format the app writes them in`() {
+        // given: an amount, a share, a count worked out, the months the balance lasts and a number typed as Europe
+        // does, over other totals; and a cap moved
+        val sentence = "Of 1.200, {calc:c.1.avg*12} is {savedShare.2026-11}, {calcCount:1200/c.1.avg} times, " +
+            "or 1,200 for {balance.monthsCovered} months"
+        NumberDisplayFormat.entries.forEach { format ->
+            AppNumberFormat.chosen = format
+            val all = runBlocking {
+                val reply = answered(emptyList(), sentence = sentence)
+                val others = emptyList<SavedTurn>().andAsked("Is 1.200 enough?", reply)
+                    .map { it.copy(askedAt = 0, totals = it.totals?.copy(id = "another")) }
+                (others + chat).moved("shopping", 120.0)
+            }
+
+            // when
+            val sent = GoesAlong(all, totals).asking(asked("And then?", all), "{}", emptySet())
+
+            // then
+            withClue("in $format") {
+                sent.overOthers.single().sentences shouldBe listOf(
+                    "Of 1.200, 9,000.00\u00A0EUR is 14.9%, 1.6 times, or 1,200 for 4.7 months",
+                )
+                sent.asked.set.map { it.amount } shouldBe listOf(120.0)
+                sent.before.map { it.reply } shouldBe surfacesOf(chat, totals).let { surfaces ->
+                    surfaces.keys.map { writtenAgain(it, surfaces) }
+                }
+            }
+        }
     }
 
     @Test

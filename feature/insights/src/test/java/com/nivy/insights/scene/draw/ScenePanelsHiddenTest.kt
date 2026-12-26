@@ -1,13 +1,21 @@
 package com.nivy.insights.scene.draw
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.ui.testing.HiddenAmountsTest
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
+import org.junit.After
 import org.junit.Test
 
 /** A model's panels while the app hides amounts: none can be read on them, nor heard. */
 class ScenePanelsHiddenTest : HiddenAmountsTest() {
+    @After
+    fun restoreFormat() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
+    }
+
     @Test
     fun `the sample chat's panels hide theirs`() {
         // when
@@ -49,6 +57,14 @@ class ScenePanelsHiddenTest : HiddenAmountsTest() {
         )
         said shouldContain "Spending stayed below income in every tracked month, with income highest in September at " +
             "****\u00A0EUR"
+    }
+
+    @Test
+    fun `amounts written with a decimal comma are hidden too`() {
+        AppNumberFormat.chosen = NumberDisplayFormat.COMMA
+        amountsLeftOn(mayStay = setOf("100 EUR")) { DrawnPanels(sampleChats() + twoViews()) } shouldBe emptySet()
+        said shouldContainAll
+            listOf("Shopping at ****\u00A0EUR", "****\u00A0EUR in October", "Shopping took 17,7% of it")
     }
 
     @Test

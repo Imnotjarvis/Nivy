@@ -1,8 +1,11 @@
 package com.nivy.insights.scene
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.data.insights.SavedTurn
 import com.nivy.insights.InsightsSample
 import com.nivy.insights.scene.ScenePart.Slider
+import com.nivy.wallet.utils.AppNumberFormat
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
@@ -11,6 +14,7 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.util.Locale
@@ -21,6 +25,11 @@ class WrittenAgainTest {
     fun setUp() {
         // Amounts as the app writes them in English.
         Locale.setDefault(Locale.US)
+    }
+
+    @After
+    fun restoreFormat() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
     }
 
     private val totals = InsightsSample.Payload.totalsId()
@@ -46,6 +55,26 @@ class WrittenAgainTest {
         // then: the same messages, each on a line
         lines(writtenAgain("a1", surfaces)) shouldBe lines(replyAt("chat/1-where-it-went"))
         lines(writtenAgain("a3", surfaces)) shouldBe lines(replyAt("chat/3-a-cap"))
+    }
+
+    @Test
+    fun `its numbers have a dot, whichever format the app writes them in`() = runTest {
+        // given: a slider that starts at 1250.5
+        val slider = part("v1", "Slider", """"label":"A cap","most":"{income.avg}","value":{"path":"/set/cap"}""")
+        val figure = part("x1", "Figures", """"items":[{"label":"The cap","value":"{set.cap}"}]""")
+        val panel = part("p1", "Panel", """"title":"With a cap",${children("x1", "v1")}""")
+        val reply = answered(listOf("p1"), panel, figure, slider, set = """"cap":1250.5""")
+
+        NumberDisplayFormat.entries.forEach { format ->
+            // when
+            AppNumberFormat.chosen = format
+            val chat = emptyList<SavedTurn>().andAsked("What if I kept to 1.250,50?", reply)
+
+            // then
+            withClue("in $format") {
+                lines(writtenAgain("a1", surfacesOf(chat, totals))) shouldBe lines(reply)
+            }
+        }
     }
 
     @Test

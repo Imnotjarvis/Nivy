@@ -40,6 +40,6 @@ data class AnsweredQuestion(val asked: AskedQuestion, val reply: String)
 
 /**
  * A question asked over other totals: its [question], or null for an overview, the [period]'s words, and the
- * [sentences] of its answer as the page showed them.
+ * [sentences] of its answer as the page showed them, their numbers with a dot whichever format it writes them in.
  */
 data class AskedOverOthers(val question: String?, val period: String, val sentences: List<String>)

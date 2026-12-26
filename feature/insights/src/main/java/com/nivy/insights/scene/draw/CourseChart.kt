@@ -49,6 +49,7 @@ import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.component.plannedLine
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.AppNumberFormat
 import com.nivy.wallet.utils.formatAlways
 import java.time.YearMonth
 import kotlin.math.abs
@@ -120,7 +121,7 @@ private fun Lines(lines: CourseLines, once: Course.Once?, currency: String, said
     val style = MaterialTheme.typography.labelSmall.copy(color = ink, fontWeight = FontWeight.Bold)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = constraints.maxWidth
-        val name = remember(once, currency, style, width, density, hidden) {
+        val name = remember(once, currency, AppNumberFormat.chosen, style, width, density, hidden) {
             once?.let {
                 val room = Constraints(maxWidth = width)
                 fun measured(words: String) = measurer.measure(words, style, constraints = room)

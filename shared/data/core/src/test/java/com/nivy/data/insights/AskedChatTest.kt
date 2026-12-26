@@ -1,10 +1,19 @@
 package com.nivy.data.insights
 
 import io.kotest.matchers.shouldBe
+import org.junit.After
 import org.junit.Test
+import java.util.Locale
 
 /** What a question is sent as: the exact messages, each by who says it. */
 class AskedChatTest {
+    private val phoneLanguage = Locale.getDefault()
+
+    @After
+    fun speakPhoneLanguage() {
+        Locale.setDefault(phoneLanguage)
+    }
+
     @Test
     fun `a first question goes after the totals, in one message`() {
         messagesOf(chat(AskedQuestion("Where does my money go?"))) shouldBe listOf(
@@ -103,6 +112,18 @@ class AskedChatTest {
         // then
         asked.substringAfter("Set now: ").split(", ").map { it.substringAfter(" is ") } shouldBe
             listOf("0", "5", "100", "99.99", "10000000", "123456789.5", "0.000000001")
+    }
+
+    @Test
+    fun `a slider's amount goes with a dot and in 0-9 from a phone in any language`() {
+        listOf(Locale.GERMANY, Locale.forLanguageTag("ar-EG"), Locale.forLanguageTag("hi-IN-u-nu-deva")).forEach {
+            // given
+            Locale.setDefault(it)
+
+            // then
+            messagesOf(chat(AskedQuestion("Why?", listOf(SavedSet("cap", "A cap", 1_250.5))))).last().content shouldBe
+                "$Payload\n\nThe person asks: Why?\nSet now: {set.cap} is 1250.5"
+        }
     }
 
     private fun chat(

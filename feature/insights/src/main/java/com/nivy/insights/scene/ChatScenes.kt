@@ -1,21 +1,28 @@
 package com.nivy.insights.scene
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.data.insights.SavedScene
 import com.nivy.data.insights.SavedSet
 import com.nivy.data.insights.SavedTurn
 import com.nivy.insights.answer.KeptTotals
+import com.nivy.wallet.utils.AppNumberFormat
 import kotlin.math.abs
 
 // What the page asks of the turns it keeps: how each is drawn, and where its sliders and choices are.
 
 /**
  * What a [turn] of the [chat], one of its turns, shows, its sliders where they are: worked out from what's kept
- * alone, with the numbers the person typed in it and before it. Empty while there's nothing of its answer.
+ * alone, with the numbers the person typed in it and before it, in the [format] chosen now, whichever it was read
+ * in. Empty while there's nothing of its answer.
  */
-internal fun sceneOf(turn: SavedTurn, chat: List<SavedTurn>): Scene {
+internal fun sceneOf(
+    turn: SavedTurn,
+    chat: List<SavedTurn>,
+    format: NumberDisplayFormat = AppNumberFormat.chosen,
+): Scene {
     val totals = turn.totals ?: return Scene(emptyList(), emptyList())
     val asked = chat.takeWhile { it.askedAt != turn.askedAt } + turn
-    val words = SceneWords(KeptTotals(totals), asked.typedNumbers(), advice = turn.question != null)
+    val words = SceneWords(KeptTotals(totals), asked.typedNumbers(), advice = turn.question != null, format)
     return SceneReader(turn.scenes, words, turn.set).read().scene
 }
 

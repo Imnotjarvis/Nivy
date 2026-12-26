@@ -1,5 +1,6 @@
 package com.nivy.insights.answer
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.insights.answer.Measure.Amount
 import com.nivy.insights.answer.Measure.Count
 import com.nivy.insights.answer.Measure.Factor
@@ -26,13 +27,13 @@ internal class TypedNumbers(texts: List<String>) {
     }
 
     /**
-     * [words], the model's, with the numbers in them in the separators of the format chosen: the model spells
+     * [words], the model's, with the numbers in them in the separators of the [format]: the model spells
      * them as English does, and 5,000 reads as five where a comma sets the decimals apart. One spelled just as
      * the person typed it stays so, and so does one spelled as Europe does, 5.000 for "5k": with a 5 of theirs
      * too, as in "5k in 5 months", it's still the larger of the two it may be.
      */
-    fun respelledIn(words: String): String {
-        val symbols = AppNumberFormat.chosen.symbols()
+    fun respelledIn(words: String, format: NumberDisplayFormat = AppNumberFormat.chosen): String {
+        val symbols = format.symbols()
         return InDigits.replace(words) { match ->
             val (number, scale) = match.destructured
             val theirs = valuesOf(number).filter { value -> typed.any { value * timesOf(scale) in it.values } }
@@ -148,7 +149,8 @@ private const val Percent = """(?:%|per\s?cent)"""
 private const val After = """\s?(k\b|hundred\b|thousand\b)?\s*($Percent)?"""
 
 // What comes after a number typed in one breath with a percent: " or 20%", ", 15 or 20 percent", "-20%".
-private val OnToPercent = Regex("(?:\\s*(?:,|-|\u2013|or\\b|and\\b|to\\b)\\s*$Digits)+\\s*$Percent", RegexOption.IGNORE_CASE)
+private val OnToPercent =
+    Regex("(?:\\s*(?:,|-|\u2013|or\\b|and\\b|to\\b)\\s*$Digits)+\\s*$Percent", RegexOption.IGNORE_CASE)
 
 private val InDigits = Regex("($Digits)$After", RegexOption.IGNORE_CASE)
 

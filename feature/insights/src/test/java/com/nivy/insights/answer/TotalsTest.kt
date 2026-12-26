@@ -1,12 +1,17 @@
 package com.nivy.insights.answer
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.data.insights.SavedFigure
 import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedTotals
+import com.nivy.domain.usecase.insights.FigureValue
 import com.nivy.insights.InsightsSample
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.serialization.json.Json
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.util.Locale
@@ -17,6 +22,11 @@ class TotalsTest {
     fun setUp() {
         // Amounts as the app writes them in English.
         Locale.setDefault(Locale.US)
+    }
+
+    @After
+    fun restoreFormat() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
     }
 
     private val sent = SentTotals(InsightsSample.Payload)
@@ -69,6 +79,23 @@ class TotalsTest {
         kept.write("calc:c.3.2026-11-c.3.2026-10") shouldBe "144.00\u00A0EUR"
         kept.currency to kept.today shouldBe ("EUR" to InsightsSample.Today)
         kept.monthStartDay shouldBe 1
+    }
+
+    @Test
+    fun `the months the balance lasts are kept as a number, written in the format chosen now`() {
+        // given: 8,450.00 over the 1,808.26 a month of the last three
+        AppNumberFormat.chosen = NumberDisplayFormat.POINT
+        val kept = kept("balance.monthsCovered")
+        val months = kept.lookup("balance.monthsCovered")
+
+        // then
+        months shouldBe sent.lookup("balance.monthsCovered")
+        months.shouldBeInstanceOf<FigureValue.Tenths>()
+        kept.write("balance.monthsCovered") shouldBe "4.7"
+        AppNumberFormat.chosen = NumberDisplayFormat.COMMA
+        kept.write("balance.monthsCovered") shouldBe "4,7"
+        // and it's no value for a formula, as it's sent as text
+        kept.write("calcCount:balance.monthsCovered*2").shouldBeNull()
     }
 
     @Test

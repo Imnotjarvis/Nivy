@@ -1,5 +1,6 @@
 package com.nivy.insights.scene
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.data.insights.SavedFigure
 import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedTurn
@@ -16,18 +17,20 @@ import com.nivy.insights.answer.savedAmount
 import com.nivy.insights.answer.shown
 import com.nivy.insights.answer.toSaved
 import com.nivy.wallet.domain.pure.data.monthOf
+import com.nivy.wallet.utils.AppNumberFormat
 import java.math.BigDecimal
 import java.time.YearMonth
 
 /**
  * Writes the words and the numbers of an answer's scenes, by a [PlaceholderWriter]: from the [totals] and the
- * numbers the person [typed], and with them from where the scenes' sliders are, which {set.shopping} stands for.
- * A sentence may hold [advice] only where the person asked something, a panel never.
+ * numbers the person [typed], and with them from where the scenes' sliders are, which {set.shopping} stands for,
+ * in the [format]. A sentence may hold [advice] only where the person asked something, a panel never.
  */
 internal class SceneWords(
     private val totals: Totals,
     val typed: TypedNumbers,
     private val advice: Boolean,
+    private val format: NumberDisplayFormat = AppNumberFormat.chosen,
 ) {
     // What was written without a slider in it, which stays the same wherever they are.
     private val sentences = mutableMapOf<Sentence, String?>()
@@ -39,7 +42,7 @@ internal class SceneWords(
 
     /** Writes the texts of a scene whose sliders are where [set] says. */
     inner class Written(set: (String) -> Double?) {
-        private val writer = PlaceholderWriter(IdsOf(totals, set), typed)
+        private val writer = PlaceholderWriter(IdsOf(totals, set), typed, format)
 
         /** The month that was running as the totals were sent, by the day the person's months start on. */
         val month: YearMonth get() = monthOf(totals.today, totals.monthStartDay)
@@ -64,7 +67,7 @@ internal class SceneWords(
         fun amount(text: String?): SavedValue? = value(text)?.takeIf { it.measure == SavedMeasure.Amount }
 
         /** An [amount] of the totals' currency, as it's written. */
-        fun amountOf(amount: Double): SavedValue = savedAmount(amount, totals.currency)
+        fun amountOf(amount: Double): SavedValue = savedAmount(amount, totals.currency, format)
 
         /** Whether [text] is one figure of the income series, money that came in: {income.2026-11}. */
         fun isIncome(text: String?): Boolean =

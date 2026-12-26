@@ -48,8 +48,11 @@ fun localDecimalSeparator(): String {
 }
 
 // Display Formatting
-/** The number with [digits] decimals and no grouping: for a share or a rate, not an amount. */
-fun Double.formatDecimals(digits: Int): String = rounded(digits, whole = "0", AppNumberFormat.chosen)
+/**
+ * The number with [digits] decimals and no grouping, in [format]: for a share or a rate, not an amount.
+ */
+fun Double.formatDecimals(digits: Int, format: NumberDisplayFormat = AppNumberFormat.chosen): String =
+    rounded(digits, whole = "0", format)
 
 /** The number with [decimals] decimals and its thousands apart: 1,234.5 with one. */
 fun Double.formatGrouped(decimals: Int): String = rounded(decimals, whole = "#,##0", AppNumberFormat.chosen)

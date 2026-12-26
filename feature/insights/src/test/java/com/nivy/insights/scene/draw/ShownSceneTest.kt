@@ -1,5 +1,6 @@
 package com.nivy.insights.scene.draw
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.data.insights.SavedTurn
 import com.nivy.insights.scene.ScenePart
 import com.nivy.insights.scene.andAsked
@@ -9,10 +10,15 @@ import com.nivy.insights.scene.first
 import com.nivy.insights.scene.moved
 import com.nivy.insights.scene.ofParts
 import com.nivy.insights.scene.part
+import com.nivy.insights.scene.replyAt
+import com.nivy.insights.scene.sampleChat
 import com.nivy.insights.scene.scene
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.AppNumberFormat
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -30,6 +36,7 @@ class ShownSceneTest {
     @After
     fun showAmounts() {
         AmountPrivacy.hidden = false
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
     }
 
     @Test
@@ -105,6 +112,33 @@ class ShownSceneTest {
         // then
         chat.scene.asShown(givenBy(chat.last(), chat)).sentences shouldContainExactly
             listOf("**** and **** are less than ****\u00A0EUR")
+    }
+
+    @Test
+    fun `a chat hides its amounts with a decimal comma as with a point, however they were typed`() = runTest {
+        // given: a cap of 150, then a trip whose price the model spells as English does
+        fun left(format: NumberDisplayFormat, typed: String, months: String, share: String) = runBlocking {
+            AppNumberFormat.chosen = format
+            val question = "And with a $typed trip in March, or 80,50 EUR less?"
+            val chat = sampleChat(3).moved("shopping", 150.0).andAsked(question, replyAt("replies/november-4"))
+            AmountPrivacy.hidden = true
+
+            // then
+            val given = givenBy(chat.last(), chat)
+            withClue("in $format, asked of $typed") {
+                given.shown(question) shouldBe "And with a **** trip in March, or **** EUR less?"
+                chat.scene.asShown(given).sentences shouldContainExactly listOf(
+                    "A **** trip in March would take $months months of what you'd save with shopping at ****\u00A0EUR",
+                    "Keeping shopping at ****\u00A0EUR, below its ****\u00A0EUR average, " +
+                        "would make up the trip's **** in 10 months",
+                    "The trip's **** comes to $share of today's balance of ****\u00A0EUR",
+                )
+            }
+        }
+        listOf("1,200", "1.200", "1200", "1.2k").forEach { typed ->
+            left(NumberDisplayFormat.POINT, typed, months = "1.6", share = "14.2%")
+            left(NumberDisplayFormat.COMMA, typed, months = "1,6", share = "14,2%")
+        }
     }
 
     @Test

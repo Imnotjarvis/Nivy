@@ -1,5 +1,6 @@
 package com.nivy.insights
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.data.insights.AnsweredQuestion
 import com.nivy.data.insights.AskedChat
 import com.nivy.data.insights.AskedOverOthers
@@ -35,7 +36,10 @@ internal class GoesAlong(private val chat: List<SavedTurn>, totals: String) {
     /** What the person gave by a [turn] of the chat, whose amounts are hidden with the app's own. */
     fun givenBy(turn: SavedTurn): GivenAmounts = givenBy(turn, chat)
 
-    /** The question [asked] next with all that's sent: the [payload], the [kinds] of panels offered, and this. */
+    /**
+     * The question [asked] next with all that's sent: the [payload], the [kinds] of panels offered, and this. A model
+     * reads every number with a dot, whichever format the app writes them in.
+     */
     fun asking(asked: SavedTurn, payload: String, kinds: Set<PanelKind>) = AskedChat(
         payload = payload,
         kinds = kinds,
@@ -43,7 +47,9 @@ internal class GoesAlong(private val chat: List<SavedTurn>, totals: String) {
         before = surfaces.map { (surface, turn) ->
             AnsweredQuestion(AskedQuestion(turn.question, turn.set), writtenAgain(surface, surfaces))
         },
-        overOthers = overOthers.map { AskedOverOthers(it.question, it.period, sceneOf(it, chat).sentences) },
+        overOthers = overOthers.map {
+            AskedOverOthers(it.question, it.period, sceneOf(it, chat, NumberDisplayFormat.POINT).sentences)
+        },
     )
 }
 
