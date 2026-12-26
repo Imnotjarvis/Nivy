@@ -184,9 +184,11 @@ One that looks smaller than those around it gives way to another drawing, as
   share and `{calcCount:...}` for how many. The phone works each one out (`calc`, a parser of + - *
   / and brackets, never an evaluator of code) and writes it as the app writes numbers, an amount
   with `keptAmount`, on a line with its code. A number in a sentence's words is allowed only when a
-  question of the chat holds it, however it was typed (`TypedNumbers`: "5,000", "5.000", "5k" and
-  "five thousand" are one), or as part of a name or a date in the payload ("Car 2", "Nov 28"). One
-  spelled otherwise than the person typed it has the app's separators.
+  question of the chat holds it, however it was typed (`TypedNumbers`: "5,000", "5.000", "5 000",
+  "5k" and "five thousand" are one), or as part of a name or a date in the payload ("Car 2", "Nov
+  28"). It may be a percent only when it was typed as one, or bare beside one or right after it, as
+  "And 30?" after "What if I set aside 20%?", and never when it was money. One spelled otherwise
+  than the person typed it has the app's separators.
 - **An answer comes as A2UI:** messages of version 0.9, one JSON object a line, that say which of
   Nivy's own parts to put together, never how they look: `Answer`, `Sentence`, `Panel`, `Figures`,
   `Flow`, `Bridge`, `Course`, `Hundred`, `Compare`, `Slider`, `Choice`, `Link` and `NivyPanel`, one
@@ -194,8 +196,9 @@ One that looks smaller than those around it gives way to another drawing, as
   draws them. Models get a bracket or a quote wrong now and then, so a reply is read part by part
   (`replyIn`), and one that doesn't read costs only itself. An answer is a sentence at least and
   four panels at most, one or two most of the time. A panel shows whole or not at all: with a value
-  the phone can't work out, a chart whose parts don't come to their whole, or words that don't pass,
-  it's left out.
+  the phone can't work out, a chart whose parts don't come to their whole, or a name in it that
+  doesn't pass, it's left out. Of the words a `Panel` has around its parts, a legend, a finding or a
+  note that doesn't pass is dropped alone, and a title is left empty.
 - **As it's written:** the answer comes as a stream. The page waits for the first sentence that
   passes, then shows each sentence and each panel once it's whole (`SceneReading`), never half of
   one, read by the rules the whole answer is read by. The question leaves its box as it's sent, for
@@ -206,13 +209,14 @@ One that looks smaller than those around it gives way to another drawing, as
   has 16,000 tokens, and may think for 3,200 of them, as one that thinks for longer may never write;
   one that takes no such limit is asked once more without it.
 - **One question after another:** a question goes with those before it (`GoesAlong`): the chat's
-  last 20, those over the same totals, by `totalsId`, with their answers, written again as the page
-  has them (`writtenAgain`), and those over others, as of another period or another day, only in
-  words, as their figures are gone. An answer can change a panel of one before it: the panel shows
-  again, changed, under the new answer, and the earlier one stays as it was. The chat is kept as
-  parts, formulas and the figures they point at (`SavedChat`), never as numbers already written, so
-  a slider still works a month later, on the same totals. Clear, in the page's header, takes the
-  chat off the page and the phone, with an Undo (`KeptChat`).
+  last 20, those over the same totals, by `totalsId`, with their answers, written again as the model
+  wrote them, their sliders where they started (`writtenAgain`), and those over others, as of
+  another period or another day, only in words, as their figures are gone. An answer can change a
+  panel of one before it: the panel shows again, changed, under the new answer, and the earlier one
+  stays as it was. The chat is kept as parts, formulas and the figures they point at (`SavedChat`),
+  never as numbers already written, but for the words of Nivy's own panels in it, so a slider still
+  works a month later, on the same totals. Clear, in the page's header, takes the chat off the page
+  and the phone, with an Undo (`KeptChat`).
 - **Formulas check what they measure:** each value in one is an amount, a share or a count
   (`Measure`). Only two of a kind add up or take away; a share scales an amount or a share, and a
   plain number any value; two of a kind divide into a share, or into how many times one goes in the
@@ -280,7 +284,8 @@ One that looks smaller than those around it gives way to another drawing, as
   share asked has a slider, which starts at that share and stops every 5% from 0% to 50%, or to the
   next 10% up from a share asked or today's above that, and at those two; the second bar, the rows
   and the sentence under them follow it, all in the phone's words. It changes only what the panel
-  shows: nothing is asked or kept, unlike a `Slider`.
+  shows: nothing is asked, and it stays as it's left only while the page is open, where a `Slider`
+  is kept with the chat.
 - **The page is a chat:** what's asked and answered, over the box the next question is typed in,
   which stays at the foot, on the keyboard while it's typed. A question is in a bubble at the page's
   end, as wide as its longest line, in a tint of the accent, as what the person did: when it was
@@ -295,9 +300,9 @@ One that looks smaller than those around it gives way to another drawing, as
   and 10 more each time it's scrolled to their top. A link in an answer opens another page over it,
   and the question goes on under that: Back finds it as it was, or answered. What the chat cost so
   far, every try counted, is by the arrow, in grey, as "This chat" over "0.003 USD": where larger
-  text leaves it no room it goes under the period, and with the keyboard open it gives way. With
-  nothing asked yet the page has the mark, what it's for, and three questions to start from: a tap
-  puts one in the box, and only the arrow sends.
+  text leaves it no room it goes under the period, and where the keyboard leaves no room for it
+  there, it goes. With nothing asked yet the page has the mark, what it's for, and three questions
+  to start from: a tap puts one in the box, and only the arrow sends.
 - **What never leaves the phone:** transactions' titles, notes and tags, their exact times, and the
   names of accounts, loans and budgets (a budget goes by its categories' names, or as All spending).
   Categories go by their names. Nothing from before tracking started is sent. What's sent, which the
