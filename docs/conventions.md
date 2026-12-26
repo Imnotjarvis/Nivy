@@ -83,7 +83,11 @@ One that looks smaller than those around it gives way to another drawing, as
 - **The day a planned payment counts on:** its due day, however late it's paid, by a tap or by
   itself, so that it counts in the month it was planned for; paid before then, the day it's paid.
   With a credit card, it's the day the card charges that purchase
-  (`DueTransactionsUseCase.settle`).
+  (`DueTransactionsUseCase.settle`). It holds before it's paid too: what sums what's due by month or
+  by day asks `CountedDueUseCase`, or `CreditCardChargeUseCase.oncePaid` for an account's next days,
+  which date each payment as it will be once paid on its due day. A transfer into investments counts
+  in the month it's made or due. A list of what's due, as Upcoming or Coming up, keeps the due day;
+  Bills still due, in Budgets, has each bill where its total counts it.
 - **What a repeating plan has planned:** its payments up to the date it remembers (`plannedUntil`).
   One gone from before then was paid, skipped, deleted or moved to another day, which leaves no trace
   of it, so it isn't planned again (`PlannedPaymentsGenerator`). Paid, skipped, deleted from its page,

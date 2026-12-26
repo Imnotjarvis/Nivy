@@ -14,6 +14,8 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
+import com.nivy.data.model.CreditCard
+import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.TransactionId
@@ -27,10 +29,13 @@ import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CategoryRepository
+import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
+import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.spending.FigureTransactionsUseCase
 import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
@@ -72,6 +77,9 @@ class MonthDetailLinksTest {
         expense(day = 2, amount = 15.0, title = "Parking permit", bill = true, paid = false),
         expense(day = 20, amount = 12.0, title = "Music", bill = true, paid = false),
         expense(day = 25, amount = 550.0, title = "Card bill", paid = false),
+        // Charged on the 15th, and on December 15th.
+        expense(day = 25, month = 10, amount = 18.0, title = "Cloud", bill = true, paid = false, card = Visa),
+        expense(day = 21, amount = 22.0, title = "Phone", bill = true, paid = false, card = Visa),
         expense(day = 2, month = 10, amount = 200.0, title = "Desk", category = Shopping),
         expense(day = 5, month = 10, amount = 50.0, title = "Bakery"),
     )
@@ -104,8 +112,17 @@ class MonthDetailLinksTest {
         coEvery { settings() } returns AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0)
     }
 
+    private val countedDueUseCase = CountedDueUseCase(
+        transactionRepository = transactionRepository,
+        creditCardChargeUseCase = CreditCardChargeUseCase(
+            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(Visa) },
+            timeConverter = TestTimeConverter(),
+        ),
+    )
+
     private val useCase = MonthDetailUseCase(
         transactionRepository = transactionRepository,
+        countedDueUseCase = countedDueUseCase,
         accountRepository = accountRepository,
         categoryRepository = categoryRepository,
         budgetRepository = mockk<BudgetRepository> { coEvery { findAll() } returns emptyList() },
@@ -119,6 +136,7 @@ class MonthDetailLinksTest {
         },
         monthSplitUseCase = MonthSplitUseCase(
             transactionRepository = transactionRepository,
+            countedDueUseCase = countedDueUseCase,
             exchangeUseCase = exchangeUseCase,
             appPreferences = appPreferences,
             timeProvider = Running,
@@ -136,6 +154,7 @@ class MonthDetailLinksTest {
 
     private val figureTransactions = FigureTransactionsUseCase(
         transactionRepository = transactionRepository,
+        countedDueUseCase = countedDueUseCase,
         accountRepository = accountRepository,
         categoryRepository = categoryRepository,
         appPreferences = appPreferences,
@@ -153,9 +172,9 @@ class MonthDetailLinksTest {
         // when
         val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
 
-        // then the fixed costs count what's still due too, the overdue as well
+        // then the fixed costs count what's still due too, the overdue as well, and a card's bills as it charges them
         val habits = detail.habits!!
-        habits.fixed.amount shouldBe (427.0 plusOrMinus Cent)
+        habits.fixed.amount shouldBe (445.0 plusOrMinus Cent)
         opened(detail) { figure(FigureKind.Fixed, "Fixed") } shouldBe (habits.fixed.count to habits.fixed.amount)
         opened(detail) { figure(FigureKind.Chosen, "Flexible") } shouldBe
             (habits.flexible.count to habits.flexible.amount)
@@ -240,6 +259,16 @@ class MonthDetailLinksTest {
         val Shopping = category("Shopping", n = 1)
         val Groceries = category("Groceries", n = 2)
 
+        // Its statement closes with the month, and it charges on the 15th of the next.
+        val Visa = CreditCard(
+            id = CreditCardId(UUID(4L, 1L)),
+            account = Bank.id,
+            name = NotBlankTrimmedString.unsafe("Visa"),
+            chargeDay = 15,
+            statementClosingDay = null,
+            creditLimit = null,
+        )
+
         fun account(name: String, n: Long, inBalance: Boolean) = Account(
             id = AccountId(UUID(1L, n)),
             name = NotBlankTrimmedString.unsafe(name),
@@ -275,6 +304,7 @@ class MonthDetailLinksTest {
             paid: Boolean = true,
             bill: Boolean = false,
             leftOut: Boolean = false,
+            card: CreditCard? = null,
         ) = Expense(
             id = TransactionId(UUID.randomUUID()),
             title = NotBlankTrimmedString.unsafe(title),
@@ -288,6 +318,7 @@ class MonthDetailLinksTest {
                 loanRecordId = null,
                 purchaseDateTime = bought,
                 loanId = if (loan) UUID(7L, 7L) else null,
+                creditCard = card?.id,
                 leftOut = leftOut,
             ),
             value = PositiveValue(PositiveDouble.unsafe(amount), AssetCode.EUR),

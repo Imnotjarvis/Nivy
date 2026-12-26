@@ -70,6 +70,7 @@ abstract class PlanTest {
         transactionAmountsUseCase = mockk(),
         plannedPaymentsGenerator = generator,
         creditCardChargeUseCase = mockk<CreditCardChargeUseCase> { coEvery { dated(any()) } answers { firstArg() } },
+        countedDueUseCase = home.countedDue,
         exchangeUseCase = home.exchange,
         appPreferences = preferences,
         timeProvider = phone,

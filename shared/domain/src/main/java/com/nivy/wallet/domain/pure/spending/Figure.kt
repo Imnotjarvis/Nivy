@@ -35,7 +35,7 @@ enum class FigureKind {
     /** The purchases, bills and subscriptions with them, but not a loan's money. */
     Purchases,
 
-    /** The bills and subscriptions planned payments made, and those still due in the range. */
+    /** The bills and subscriptions planned payments made, and those still due that count in the range. */
     Fixed,
 
     /** The purchases made by choice. */

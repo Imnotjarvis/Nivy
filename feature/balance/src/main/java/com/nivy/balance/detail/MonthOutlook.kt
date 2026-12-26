@@ -48,7 +48,7 @@ data class LikelyLowest(
 
 /**
  * The month's outlook from today, the last of its [actualDays]: [balances] as planned, the
- * purchases [spentSoFar], the [planned] purchases due by today and each day after it, and
+ * purchases [spentSoFar], the [planned] purchases that count by today and each day after it, and
  * [history], the everyday spending of each past day counted. Null when the month is over, or with
  * less than [MinHistoryDays] days of history.
  */

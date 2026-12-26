@@ -73,9 +73,10 @@ internal fun daysAhead(nextDays: NextDays): DaysAhead = DaysAhead(
     need = nextDays.need,
     due = nextDays.largestOut?.let { largest ->
         DueOut(
-            payment = named(largest),
+            // What a card charges goes by the card's name, paid already or not.
+            payment = NamedPayment(largest.type, abs(largest.amount), largest.card ?: largest.title),
             others = nextDays.othersThatDay,
-            card = largest.kind is NextDayKind.Card,
+            card = largest.kind is NextDayKind.Card || largest.card != null,
             overdue = largest in nextDays.overdue,
         )
     },

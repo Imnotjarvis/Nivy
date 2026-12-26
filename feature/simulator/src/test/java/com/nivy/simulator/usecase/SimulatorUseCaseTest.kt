@@ -10,6 +10,7 @@ import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.BalanceChange
+import com.nivy.data.model.CreditCard
 import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
@@ -30,9 +31,12 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.model.primitive.PositiveInt
 import com.nivy.data.repository.AccountRepository
+import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.domain.pure.simulator.KnownMonth
 import com.nivy.wallet.domain.pure.simulator.PastMonth
@@ -56,8 +60,15 @@ class SimulatorUseCaseTest {
     private val savings = account("Savings", includeInBalance = false)
     private val pocket = account("Pocket", includeInBalance = true)
 
-    // The bank account's credit card.
-    private val bankCard = CreditCardId(UUID(7L, 1L))
+    // The bank account's credit card. Its statement closes with the month.
+    private val bankCard = CreditCard(
+        id = CreditCardId(UUID(7L, 1L)),
+        account = bank.id,
+        name = NotBlankTrimmedString.unsafe("Visa"),
+        chargeDay = 20,
+        statementClosingDay = null,
+        creditLimit = null,
+    )
 
     // Rent, planned every month from January 10th, planned so far to February 2027.
     private val rent = PlannedPaymentRule(
@@ -127,27 +138,39 @@ class SimulatorUseCaseTest {
     private var today = LocalDateTime.of(2026, 11, 15, 12, 0)
     private var wallet: Double? = 5_000.0
 
+    private val transactionRepository = mockk<TransactionRepository> {
+        coEvery { findFirstPaidTime() } returns Instant.parse("2026-07-03T10:00:00Z")
+        coEvery { findAllBetween(any(), any()) } answers {
+            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
+            paid.filter { it.time in from..to }
+        }
+        coEvery { findAllDueToBetween(any(), any()) } answers {
+            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
+            (due + dueSalaries).filter { it.time in from..to }
+        }
+        coEvery { findAllByRecurringRuleId(rent.id.value) } returns rentPlanned
+        coEvery { findAllByRecurringRuleId(salary.id.value) } answers { dueSalaries }
+        coEvery { balanceChanges(any(), any()) } answers { changes(firstArg(), secondArg()) }
+    }
+
+    private val creditCardChargeUseCase = CreditCardChargeUseCase(
+        creditCardRepository = mockk<CreditCardRepository> {
+            coEvery { findAll() } returns listOf(bankCard)
+            coEvery { findById(bankCard.id) } returns bankCard
+        },
+        timeConverter = TestTimeConverter(),
+    )
+
     // The use case as of [today].
     private val useCase
         get() = SimulatorUseCase(
-            transactionRepository = mockk<TransactionRepository> {
-                coEvery { findFirstPaidTime() } returns Instant.parse("2026-07-03T10:00:00Z")
-                coEvery { findAllBetween(any(), any()) } answers {
-                    val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-                    paid.filter { it.time in from..to }
-                }
-                coEvery { findAllDueToBetween(any(), any()) } answers {
-                    val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-                    (due + dueSalaries).filter { it.time in from..to }
-                }
-                coEvery { findAllByRecurringRuleId(rent.id.value) } returns rentPlanned
-                coEvery { findAllByRecurringRuleId(salary.id.value) } answers { dueSalaries }
-                coEvery { balanceChanges(any(), any()) } answers { changes(firstArg(), secondArg()) }
-            },
+            transactionRepository = transactionRepository,
             accountRepository = mockk<AccountRepository> { coEvery { findAll() } answers { accounts } },
             plannedPaymentRuleRepository = mockk<PlannedPaymentRuleRepository> {
                 coEvery { findAllByOneTime(oneTime = false) } answers { rules }
             },
+            countedDueUseCase = CountedDueUseCase(transactionRepository, creditCardChargeUseCase),
+            creditCardChargeUseCase = creditCardChargeUseCase,
             walletBalanceUseCase = mockk<WalletBalanceUseCase> {
                 coEvery { balance(any(), any()) } answers { BigDecimal.valueOf(wallet ?: walletNow()) }
             },
@@ -203,6 +226,20 @@ class SimulatorUseCaseTest {
         // then: December to February
         months.map { it.planned }.takeWhile { it > 0.0 } shouldBe listOf(500.0, 500.0, 500.0)
         months.sumOf { it.planned } shouldBe 1_500.0
+    }
+
+    @Test
+    fun `a planned payment on a card is paid in the month the card charges it, planned so far or not yet`() = runTest {
+        // given: the rent, due on the 10th, on the card, which charges it on the 20th of the next month
+        rules = listOf(rent.copy(creditCard = bankCard.id))
+        due = due.map { it.copy(metadata = it.metadata.copy(creditCard = bankCard.id)) }
+
+        // when
+        val months = monthsAhead().months.shouldNotBeNull()
+
+        // then: December's in January, and so on; January's bonus as before
+        months.map { it.planned } shouldBe listOf(0.0) + List(59) { 500.0 }
+        months.map { it.plannedIncome } shouldBe listOf(0.0, 1_000.0) + List(58) { 0.0 }
     }
 
     @Test
@@ -468,7 +505,7 @@ class SimulatorUseCaseTest {
 
     // Paid with the bank's card, bought at [bought]: its time is when the card charges it.
     private fun Transaction.byCard(bought: String): Transaction =
-        copy(metadata = metadata.copy(purchaseDateTime = Instant.parse(bought), creditCard = bankCard))
+        copy(metadata = metadata.copy(purchaseDateTime = Instant.parse(bought), creditCard = bankCard.id))
 
     // What the paid transactions dated from [from] to [to] moved each account by, as the database counts
     // them: one into an account from when it was made, though a card charges it later.

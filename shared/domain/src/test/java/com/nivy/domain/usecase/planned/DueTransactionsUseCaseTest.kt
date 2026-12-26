@@ -68,6 +68,7 @@ class DueTransactionsUseCaseTest {
     private val creditCardChargeUseCase = mockk<CreditCardChargeUseCase> {
         coEvery { dated(any()) } answers { firstArg() }
     }
+    private val countedDueUseCase = mockk<CountedDueUseCase>()
 
     // The day's rate from euros to dollars: 1.25.
     private val exchangeUseCase = mockk<ExchangeUseCase> {
@@ -106,6 +107,7 @@ class DueTransactionsUseCaseTest {
         transactionAmountsUseCase = transactionAmountsUseCase,
         plannedPaymentsGenerator = plannedPaymentsGenerator,
         creditCardChargeUseCase = creditCardChargeUseCase,
+        countedDueUseCase = countedDueUseCase,
         exchangeUseCase = exchangeUseCase,
         appPreferences = appPreferences,
         // 2 October 2026, 10:00, in UTC.
@@ -446,7 +448,7 @@ class DueTransactionsUseCaseTest {
     fun `the due balance is in the base currency`() = runTest {
         // given
         val due = listOf(expense(rule = MonthlyRule.id, settled = false))
-        coEvery { transactionRepository.findAllDueToBetween(DueTime, Now) } returns due
+        coEvery { countedDueUseCase.due(DueTime, Now) } returns due
         coEvery { currencyRepository.getBaseCurrency() } returns Usd
         coEvery { transactionAmountsUseCase.balance(due, Usd) } returns -42.0
 

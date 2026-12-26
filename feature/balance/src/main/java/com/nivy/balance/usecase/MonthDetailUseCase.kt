@@ -38,7 +38,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.domain.usecase.spending.dueBy
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.spending.leftOutFlow
 import com.nivy.domain.usecase.spending.toFlow
 import com.nivy.domain.usecase.split.Carried
@@ -78,6 +78,7 @@ import kotlin.random.Random
  */
 class MonthDetailUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
+    private val countedDueUseCase: CountedDueUseCase,
     private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
     private val budgetRepository: BudgetRepository,
@@ -135,17 +136,19 @@ class MonthDetailUseCase @Inject constructor(
                 )
             }
 
-            // What's due from the current month's start, overdue too, as the balance after planned
-            // payments counts it.
+            // What's due and counts from the current month's start, overdue too, as the balance after
+            // planned payments has it.
             val currentStart = TimePeriod.currentMonth(startDayOfMonth, timeProvider)
                 .toRange(startDayOfMonth, timeConverter, timeProvider).from()
             val startOfToday = with(timeConverter) { timeProvider.localDateNow().atStartOfDay().toUTC() }
-            val due = transactionRepository.dueBy(range.to(), monthStart = currentStart, startOfToday = startOfToday)
+            val due = countedDueUseCase.dueBy(range.to(), monthStart = currentStart, startOfToday = startOfToday)
             val signedDue = due.map { it.time to rates.signed(it) }
             val (before, balances) = balances(range.from(), points, baseCurrency, now, signedDue)
 
             val dueInPeriod = due.filter { range.includes(it.time) }
-            val ahead = dueInPeriod.filter { !it.time.isBefore(startOfToday) }.sortedBy { it.time }
+            // Coming up lists what's due in the period from today on, by its due day.
+            val ahead = transactionRepository.findAllDueToBetween(maxOf(range.from(), startOfToday), range.to())
+                .filter { !it.settled }.sortedBy { it.time }
             val previous = month.previous()
             val holdings = holdings(inBalance, rates)
             // The budgets count the month's expenses as Budgets does, of every account. Their limits are
@@ -231,7 +234,7 @@ class MonthDetailUseCase @Inject constructor(
     /**
      * The balance just before the period, which starts at [from], and each of the [points]' at its
      * closing day's end: the wallet's for those begun by today, to now at most; for those ahead, with
-     * what's due by then, [signedDue], added.
+     * what's due and counts by then, [signedDue], added.
      */
     private suspend fun balances(
         from: Instant,

@@ -36,6 +36,7 @@ class DueTransactionsUseCase @Inject constructor(
     private val transactionAmountsUseCase: TransactionAmountsUseCase,
     private val plannedPaymentsGenerator: PlannedPaymentsGenerator,
     private val creditCardChargeUseCase: CreditCardChargeUseCase,
+    private val countedDueUseCase: CountedDueUseCase,
     private val exchangeUseCase: ExchangeUseCase,
     private val appPreferences: AppPreferences,
     private val timeProvider: TimeProvider,
@@ -43,12 +44,9 @@ class DueTransactionsUseCase @Inject constructor(
     private val databaseTransaction: DatabaseTransaction,
     private val undoOffers: UndoOffers,
 ) {
-    /** Income minus expenses of what's due between [from] and [to], in the base currency. */
+    /** Income minus expenses of the planned payments that count from [from] to [to], in the base currency. */
     suspend fun dueBalance(from: Instant, to: Instant): Double =
-        transactionAmountsUseCase.balance(
-            transactionRepository.findAllDueToBetween(startDate = from, endDate = to),
-            currencyRepository.getBaseCurrency()
-        )
+        transactionAmountsUseCase.balance(countedDueUseCase.due(from, to), currencyRepository.getBaseCurrency())
 
     /**
      * Pays a due [transaction], as [settle] does, and offers to take it back.

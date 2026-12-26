@@ -10,6 +10,8 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.CreditCard
+import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.Transaction
@@ -24,10 +26,13 @@ import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CategoryRepository
+import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
+import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.domain.usecase.split.LeftADayUseCase
@@ -60,6 +65,7 @@ import java.util.UUID
  */
 class MonthDetailCarriedOverTest {
     private var transactions = listOf<Transaction>()
+    private var due = listOf<Transaction>()
     private var salary = 1_000.0
     private var carrySince: YearMonth? = null
 
@@ -69,7 +75,10 @@ class MonthDetailCarriedOverTest {
             transactions.filter { it.time in from..to }
         }
         coEvery { findFirstPaidTime() } answers { transactions.minOfOrNull { it.time } }
-        coEvery { findAllDueToBetween(any(), any()) } returns emptyList()
+        coEvery { findAllDueToBetween(any(), any()) } answers {
+            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
+            due.filter { it.time in from..to }
+        }
         coEvery { findAllTransfersMadeBetween(any(), any()) } returns emptyList()
         coEvery { findAllIncomesPaidForBetween(any(), any()) } returns emptyList()
     }
@@ -81,8 +90,16 @@ class MonthDetailCarriedOverTest {
             AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0)
         coEvery { carrySince() } answers { carrySince }
     }
+    private val countedDueUseCase = CountedDueUseCase(
+        transactionRepository = transactionRepository,
+        creditCardChargeUseCase = CreditCardChargeUseCase(
+            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(Visa) },
+            timeConverter = TestTimeConverter(),
+        ),
+    )
     private val monthSplitUseCase = MonthSplitUseCase(
         transactionRepository = transactionRepository,
+        countedDueUseCase = countedDueUseCase,
         exchangeUseCase = mockk<ExchangeUseCase>(),
         appPreferences = appPreferences,
         timeProvider = Today,
@@ -99,6 +116,8 @@ class MonthDetailCarriedOverTest {
 
     @Test
     fun `it says Home's amount a day, whatever is carried over, on whichever day months start`() = runTest {
+        // Bills on a card, the one due in October charged in November and November's in December.
+        due = listOf(cardBill("2026-10-25", 100.0), cardBill("2026-11-18", 40.0))
         // Months from the 20th: October's is the one running on November 15th.
         for (startDay in listOf(1, 10, 20)) {
             for (since in listOf(null, September, October, November)) {
@@ -135,6 +154,17 @@ class MonthDetailCarriedOverTest {
             left = 600.0,
             over = EarlierOver(150.0, first = October, last = October),
         )
+    }
+
+    @Test
+    fun `a bill on a card takes from what's left in the month the card charges it, before it's paid too`() = runTest {
+        // given: 100 due in October, charged on November 20th, and 40 due in November, charged in December
+        transactions = listOf(expense("2026-11-12", 250.0))
+        due = listOf(cardBill("2026-10-25", 100.0), cardBill("2026-11-18", 40.0))
+
+        // then: 650 over the 15 days to come
+        detail().freeToSpend.shouldNotBeNull().left shouldBe 650.0
+        home(startDay = 1).shouldNotBeNull().amount shouldBe (650.0 / 15 plusOrMinus Tiny)
     }
 
     @Test
@@ -199,6 +229,7 @@ class MonthDetailCarriedOverTest {
         period: TimePeriod = TimePeriod.currentMonth(startDay, Today),
     ): MonthDetail = MonthDetailUseCase(
         transactionRepository = transactionRepository,
+        countedDueUseCase = countedDueUseCase,
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(Bank) },
         categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
         budgetRepository = mockk<BudgetRepository> { coEvery { findAll() } returns emptyList() },
@@ -247,6 +278,16 @@ class MonthDetailCarriedOverTest {
             orderNum = 0.0,
         )
 
+        // Its statement closes with the month, and it charges on the 20th of the next.
+        val Visa = CreditCard(
+            id = CreditCardId(UUID(4L, 1L)),
+            account = Bank.id,
+            name = NotBlankTrimmedString.unsafe("Visa"),
+            chargeDay = 20,
+            statementClosingDay = null,
+            creditLimit = null,
+        )
+
         fun month(month: YearMonth) = TimePeriod(
             month = Month.fromMonthValue(month.monthValue),
             year = month.year,
@@ -269,5 +310,13 @@ class MonthDetailCarriedOverTest {
             value = PositiveValue(PositiveDouble.unsafe(amount), AssetCode.EUR),
             account = Bank.id,
         )
+
+        // A planned payment's bill due this day, to pay with the card.
+        fun cardBill(date: String, amount: Double) = expense(date, amount).let {
+            it.copy(
+                settled = false,
+                metadata = it.metadata.copy(recurringRuleId = UUID(8L, 8L), creditCard = Visa.id),
+            )
+        }
     }
 }

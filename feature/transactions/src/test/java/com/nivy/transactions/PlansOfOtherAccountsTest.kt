@@ -105,6 +105,7 @@ class PlansOfOtherAccountsTest {
         transactionAmountsUseCase = mockk(),
         plannedPaymentsGenerator = generator,
         creditCardChargeUseCase = mockk(),
+        countedDueUseCase = mockk(),
         exchangeUseCase = mockk(),
         appPreferences = mockk(),
         timeProvider = Today,

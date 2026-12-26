@@ -110,7 +110,7 @@ class BalanceViewModel @Inject constructor(
             val startDay = periodState.startDayOfMonth
             val end = timePeriod.toRange(startDay, timeConverter, timeProvider).to()
             plannedPaymentsAmount = ioThread {
-                // What's due from the start of the current month to the end of the selected one:
+                // What's planned from the start of the current month to the end of the selected one:
                 // + positive if Income > Expenses else - negative
                 val currentMonth = TimePeriod.currentMonth(startDay, timeProvider)
                     .toRange(startDay, timeConverter, timeProvider)

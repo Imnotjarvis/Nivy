@@ -18,8 +18,10 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.planned.isPlannedAfter
 import com.nivy.domain.usecase.spending.balanceMoves
 import com.nivy.domain.usecase.spending.paidBetween
@@ -47,7 +49,7 @@ import javax.inject.Inject
 
 /**
  * What a simulation is laid on, in the base currency, of the accounts in the balance: the
- * [months] ahead from the [first] one, with the planned payments due in each and the [past]
+ * [months] ahead from the [first] one, with the planned payments of each and the [past]
  * months' median spending, five years of them; the savings [now], and the [start] they set off
  * from at the current month's end, with what the rest of the month likely brings. What's paid but
  * dated after now, as a card's purchases are until it charges them, counts once, in the month it's
@@ -72,6 +74,8 @@ class SimulatorUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val accountRepository: AccountRepository,
     private val plannedPaymentRuleRepository: PlannedPaymentRuleRepository,
+    private val countedDueUseCase: CountedDueUseCase,
+    private val creditCardChargeUseCase: CreditCardChargeUseCase,
     private val walletBalanceUseCase: WalletBalanceUseCase,
     private val exchangeUseCase: ExchangeUseCase,
     private val timeProvider: TimeProvider,
@@ -174,10 +178,11 @@ class SimulatorUseCase @Inject constructor(
     }
 
     /**
-     * What planned payments have due in each of the [months], the current one first: the unpaid
-     * ones planned so far, overdue ones of the current month too, and past the last one each
-     * recurring rule has planned, the ones it would plan next; and whether an income repeats among
-     * them, one a recurring rule plans. Transfers stay within the wallet.
+     * What planned payments bring and pay in each of the [months], the current one first: the unpaid
+     * ones planned so far that count in it, overdue ones of the current month too, and past the last
+     * one each recurring rule has planned, the ones it would plan next, a card's on the day it charges
+     * them; and whether an income repeats among them, one a recurring rule plans. Transfers stay
+     * within the wallet.
      */
     private suspend fun planned(
         months: List<Pair<YearMonth, FromToTimeRange>>,
@@ -188,8 +193,8 @@ class SimulatorUseCase @Inject constructor(
         val rules = plannedPaymentRuleRepository.findAllByOneTime(oneTime = false)
             .filter { it.type != TransactionType.TRANSFER }
         val recurring = rules.map { it.id.value }.toSet()
-        val due = transactionRepository.findAllDueToBetween(months.first().second.from(), end)
-            .filter { !it.settled && it !is Transfer && it.getFromAccount() in accounts }
+        val due = countedDueUseCase.due(months.first().second.from(), end)
+            .filter { it !is Transfer && it.getFromAccount() in accounts }
             .map {
                 Due(
                     time = it.time,
@@ -208,8 +213,10 @@ class SimulatorUseCase @Inject constructor(
                     .maxOfOrNull { it.metadata.paidForDateTime ?: it.time }
                 ?: return@flatMap emptyList()
             val amount = rates.inBase(rule.amount.value, account.asset)
-            occurrences(rule, after = latest, until = end, zone = zone)
-                .map { Due(it, income = rule.type == TransactionType.INCOME, amount = amount, repeats = true) }
+            val income = rule.type == TransactionType.INCOME
+            val dueDays = occurrences(rule, after = latest, until = end, zone = zone)
+            creditCardChargeUseCase.chargeTimes(dueDays, card = rule.creditCard.takeIf { !income })
+                .map { Due(it, income = income, amount = amount, repeats = true) }
         }
         val inMonths = (due + next)
             .mapNotNull { payment -> months.firstOrNull { it.second.includes(payment.time) }?.first?.to(payment) }
@@ -226,10 +233,10 @@ class SimulatorUseCase @Inject constructor(
 
     private fun Instant.localDate(): LocalDate = with(timeConverter) { toLocalDate() }
 
-    // A planned payment: when it's due, what it brings in or pays, and whether a recurring rule plans it.
+    // A planned payment: when it counts, what it brings in or pays, and whether a recurring rule plans it.
     private class Due(val time: Instant, val income: Boolean, val amount: Double, val repeats: Boolean)
 
-    // What planned payments have due in each month, and whether an income repeats among them.
+    // What planned payments bring and pay in each month, and whether an income repeats among them.
     private class Planned(val months: Map<YearMonth, PlannedMonth>, val incomeRepeats: Boolean)
 
     private companion object {

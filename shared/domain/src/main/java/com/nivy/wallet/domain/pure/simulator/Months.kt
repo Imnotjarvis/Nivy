@@ -76,7 +76,7 @@ fun restsAfter(past: List<PastRests>, index: Int): EverydayRest {
 private fun List<Double>.sumsAfter(): List<Double> =
     asReversed().runningFold(0.0) { sum, value -> sum + value }.asReversed().drop(1)
 
-/** What planned payments have due in a month ahead: the money in, and out. */
+/** What planned payments bring and pay in a month ahead: the money in, and out. */
 data class PlannedMonth(val income: Double, val expenses: Double)
 
 /**
@@ -146,7 +146,7 @@ data class UsualMonth(
 }
 
 /**
- * The months [ahead], each with what [planned] has due in it and the everyday spending of [past]'s
+ * The months [ahead], each with what [planned] has in it and the everyday spending of [past]'s
  * median month, so that a holiday or a big purchase doesn't come again. The money in is what's
  * planned: with an income repeating among the planned payments, [incomeRepeats], only that, so that
  * pay entered by hand before it was planned doesn't count twice; without one, the median month's

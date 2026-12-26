@@ -129,11 +129,13 @@ class LentAccountPanelsTest {
         // given
         val visa = NextDayEntry(dec(10), -340.0, "Visa", TransactionType.EXPENSE, NextDayKind.Card(4))
         val card = ahead(100.0, listOf(visa))
+        val unpaid = ahead(100.0, listOf(planned(dec(10), "Insurance", -150.0).copy(card = "Visa")))
         val cardAndMore = ahead(100.0, listOf(visa, planned(dec(10), "Phone", -25.0), planned(dec(10), "Gym", -40.0)))
         val rentAndMore = ahead(100.0, listOf(planned(dec(9), "Rent", -90.0), planned(dec(9), "Gym", -40.0)))
 
         // then
         notes(card).more shouldBe listOf("Visa charges 340.00\u00A0EUR that day")
+        notes(unpaid).more shouldBe listOf("Visa charges 150.00\u00A0EUR that day")
         notes(cardAndMore).more shouldBe listOf("Visa charges 340.00\u00A0EUR, and 2 more are due that day")
         notes(rentAndMore).more shouldBe listOf("Rent, 90.00\u00A0EUR, and 1 more are due today")
         notes(rentAndMore, on = Later).more shouldBe listOf("Rent, 90.00\u00A0EUR, and 1 more are due that day")

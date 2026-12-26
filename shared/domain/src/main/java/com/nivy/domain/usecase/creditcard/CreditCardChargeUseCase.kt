@@ -2,10 +2,12 @@ package com.nivy.domain.usecase.creditcard
 
 import com.nivy.base.time.TimeConverter
 import com.nivy.data.model.CreditCard
+import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.copy
 import com.nivy.data.repository.CreditCardRepository
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -29,13 +31,37 @@ class CreditCardChargeUseCase @Inject constructor(
         if (!transaction.settled) return transaction
         val card = transaction.metadata.creditCard?.let { creditCardRepository.findById(it) }
             ?: return transaction
-        val purchase = transaction.metadata.purchaseDateTime ?: transaction.time
-        val charge = with(timeConverter) {
-            card.chargeDateTime(purchase.toLocalDateTime(), transaction.metadata.chargeShift).toUTC()
-        }
-        val metadata = transaction.metadata.copy(purchaseDateTime = purchase)
-        return if (transaction is Income) transaction else transaction.copy(time = charge, metadata = metadata)
+        return transaction.chargedBy(card)
     }
+
+    /**
+     * The [unpaid] planned payments, each as [dated] has it once it's paid on its due day: one on a
+     * credit card on the day the card charges it, its due day kept as the purchase date.
+     */
+    suspend fun oncePaid(unpaid: List<Transaction>): List<Transaction> {
+        val cards = creditCardRepository.findAll().associateBy { it.id }
+        return unpaid.map { payment ->
+            payment.metadata.creditCard?.let(cards::get)?.let { payment.chargedBy(it) } ?: payment
+        }
+    }
+
+    /** When [card] charges each of the [purchases], made at these times: then, without a card or once it's gone. */
+    suspend fun chargeTimes(purchases: List<Instant>, card: CreditCardId?): List<Instant> {
+        val charging = card?.let { creditCardRepository.findById(it) } ?: return purchases
+        return purchases.map { charging.chargeTime(it) }
+    }
+
+    private fun Transaction.chargedBy(card: CreditCard): Transaction {
+        if (this is Income) return this
+        val purchase = metadata.purchaseDateTime ?: time
+        return copy(
+            time = card.chargeTime(purchase, metadata.chargeShift),
+            metadata = metadata.copy(purchaseDateTime = purchase),
+        )
+    }
+
+    private fun CreditCard.chargeTime(purchase: Instant, shift: Int = 0): Instant =
+        with(timeConverter) { chargeDateTime(purchase.toLocalDateTime(), shift).toUTC() }
 }
 
 /**

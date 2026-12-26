@@ -35,6 +35,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.spending.FigureTransactionsUseCase
 import com.nivy.reports.trends.LikelyMilestone
 import com.nivy.reports.trends.TrendsRange
@@ -136,6 +137,7 @@ class TrendsUseCaseTest {
     // What the page of an amount's transactions lists, from the same fakes.
     private val figureTransactions = FigureTransactionsUseCase(
         transactionRepository = transactionRepository,
+        countedDueUseCase = mockk<CountedDueUseCase>(),
         accountRepository = accountRepository,
         categoryRepository = categoryRepository,
         appPreferences = mockk<AppPreferences>(),
