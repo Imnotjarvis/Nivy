@@ -15,25 +15,15 @@ import java.time.Instant
 
 // The words Insights' page says things in: its period, a total's unit, what went wrong, when it was asked.
 
-/**
- * The [period]'s words, as its chip names it: "Last 12 months", "November". All time, which the
- * choice of a period makes a range to a day ahead, is "All time": its days start where tracking did.
- */
+/** The [period]'s words, as its chip names it: "Last 12 months", "November", "All time". */
 @Composable
 @ReadOnlyComposable
-internal fun periodWords(period: TimePeriod): String {
-    val range = period.fromToRange
-    return if (range != null && range.from == null && range.to?.isAfter(LocalTimeProvider.current.utcNow()) == true) {
-        stringResource(R.string.all_time)
-    } else {
-        period.toDisplayShort(
-            startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
-            timeConverter = LocalTimeConverter.current,
-            timeProvider = LocalTimeProvider.current,
-            timeFormatter = LocalTimeFormatter.current,
-        )
-    }
-}
+internal fun periodWords(period: TimePeriod): String = period.toDisplayShort(
+    startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
+    timeConverter = LocalTimeConverter.current,
+    timeProvider = LocalTimeProvider.current,
+    timeFormatter = LocalTimeFormatter.current,
+)
 
 /** The unit a total is of, as words say it: "day", "month", "year". */
 @Composable

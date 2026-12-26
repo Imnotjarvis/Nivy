@@ -75,10 +75,10 @@ class BudgetPageUseCase @Inject constructor(
         )
     }
 
-    // What the page's chart is over: the [range] itself, or, on a month, the [MonthsShown] that end in
+    // What the page's chart is over: the [range]'s months, or, on a month, the [MonthsShown] that end in
     // it, none of them before the first recorded one.
     private suspend fun spanOf(period: TimePeriod, range: ClosedTimeRange, startDayOfMonth: Int): ClosedTimeRange {
-        val month = period.yearMonth() ?: return range
+        val month = period.yearMonth() ?: return budgetRangeUseCase.fromFirstMonth(range, startDayOfMonth)
         val firstRecorded = budgetRangeUseCase.firstMonth(startDayOfMonth) ?: month
         val first = maxOf(month.minusMonths(MonthsShown - 1), minOf(firstRecorded, month))
         return ClosedTimeRange(

@@ -111,6 +111,73 @@ class BudgetsKeptTest {
     )
 
     @Test
+    fun `that the running month waited for its income is kept with both`() {
+        BudgetsScreenPanels.BucketsHeld.keeps(
+            shown = BucketsHeldShown(
+                currency = "EUR",
+                since = YearMonth.of(2026, 10),
+                times = OctoberAndNovember,
+                soFar = SoFar(
+                    bars = listOf(null, null),
+                    invested = 0.0,
+                    investedAMonth = 0.0,
+                    setAside = 400.0,
+                    carried = 100.0,
+                    leftNow = null,
+                    awaitsIncome = true,
+                ),
+            ),
+            serializer = BucketsHeldShown.serializer(),
+            json = """
+                {
+                  "currency": "EUR",
+                  "since": "2026-10",
+                  "times": {
+                    "parts": [{"month": "2026-10"}, {"month": "2026-11", "look": "NotFinishedYet", "running": true}]
+                  },
+                  "soFar": {
+                    "bars": [null, null],
+                    "invested": 0.0,
+                    "investedAMonth": 0.0,
+                    "setAside": 400.0,
+                    "carried": 100.0,
+                    "leftNow": null,
+                    "awaitsIncome": true
+                  }
+                }
+            """,
+        )
+        BudgetsScreenPanels.SalaryBars.keeps(
+            shown = SalaryBarsShown(
+                currency = "EUR",
+                times = OctoberAndNovember,
+                went = SalaryWent(
+                    bars = List(2) { SalaryBar(0.0, listOf(0.0, 0.0, 0.0, 0.0)) },
+                    buckets = emptyList(),
+                    notSpent = SalaryLeft(100.0, notOver = null, tenths = 50, awaitsIncome = true),
+                ),
+            ),
+            serializer = SalaryBarsShown.serializer(),
+            json = """
+                {
+                  "currency": "EUR",
+                  "times": {
+                    "parts": [{"month": "2026-10"}, {"month": "2026-11", "look": "NotFinishedYet", "running": true}]
+                  },
+                  "went": {
+                    "bars": [
+                      {"salary": 0.0, "stack": [0.0, 0.0, 0.0, 0.0]},
+                      {"salary": 0.0, "stack": [0.0, 0.0, 0.0, 0.0]}
+                    ],
+                    "buckets": [],
+                    "notSpent": {"amount": 100.0, "notOver": null, "tenths": 50, "awaitsIncome": true}
+                  }
+                }
+            """,
+        )
+    }
+
+    @Test
     fun `the spending money left is kept as this, and so a kept answer still draws`() =
         BudgetsScreenPanels.SpendingLeft.keeps(
             shown = SpendingLeftShown(

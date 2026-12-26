@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
+import com.nivy.base.model.IntervalType
 import com.nivy.budgets.BudgetModalData
 import com.nivy.navigation.BudgetPage
 import com.nivy.navigation.Navigation
@@ -15,6 +16,8 @@ import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.ui.testing.phoneAt2x
+import com.nivy.wallet.data.model.LastNTimeRange
+import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.Breakdown
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
@@ -150,6 +153,23 @@ class OneBudgetTapTest : PageTapTest() {
         words shouldNotContain "81.60 EUR left"
         // October's own figures are never beside November's.
         read.none { "44.40 EUR left" in it && "81.60 EUR left" in it } shouldBe true
+    }
+
+    @Test
+    fun `all time goes by its name, on the bar and where nothing was spent, and the last N by their dates`() {
+        // when: with rent alone, no food
+        show(loadedPage(listOf(spent("2026-09-03", 700.0, Rent, "Rent")), TimePeriod.allTime(November12)))
+
+        // then
+        words shouldContain "All time"
+        words.any { "Nothing spent in this budget in all time" in it } shouldBe true
+
+        // when
+        val months = LastNTimeRange(periodN = 2, periodType = IntervalType.MONTH)
+        show(loadedPage(listOf(spent("2026-09-03", 700.0, Rent, "Rent")), TimePeriod(lastNRange = months)))
+
+        // then
+        words.any { "Nothing spent in this budget in Sep 12 - Nov 30" in it } shouldBe true
     }
 
     @Test

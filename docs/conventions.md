@@ -158,7 +158,14 @@ One that looks smaller than those around it gives way to another drawing, as
 - **A budget over a period:** it allows its amount for each of the period's months, counted from
   the day months start on, a month the period only partly covers for the share of its days in it
   (`monthsIn`, `shared:domain`): 600.00 EUR for a 100.00 EUR budget from June to November. Budgets'
-  range splits a period into the same months (`periodMonths`).
+  range splits a period into the same months (`periodMonths`), but for those before the first
+  recorded one, which nothing is known of: they're left out, on the tab and in a budget's page's
+  chart. The last N and all time run to the running month's end, so that it counts whole.
+- **A range's month that waits for its income,** as its own page says (`awaitsIncome`), has nothing
+  left and isn't over until it comes in. Until then the tiles and the rows of Where the salary went
+  don't count it, so that the rows and their shares still come to the salary, and a line under them
+  says that nothing has come in yet. What it invested and set aside so far is in Buckets so far, and
+  what it spent in Where it went.
 - **Left a day:** a month's spending money still left, for each day still to come
   (`MonthSplit.leftADayWith`), for Budgets' tile, Home's line, Balance's Spending money left and
   Insights alike. Where Budgets carries earlier months over, what they went over takes from it in
@@ -582,9 +589,10 @@ One that looks smaller than those around it gives way to another drawing, as
   1st is named by its first and last days ("Oct 25 - Nov 24"). A range of days has its year at both
   ends whenever its first day has one ("Jan 1, 2017 - Dec 31, 2026"; this year's "Jun 1 - Nov 30"),
   the balance widget's too, and a range of a single day is that day, once ("Nov 3"). A month of
-  another year written whole has no comma ("November 2025"). Until another period is picked, a page
-  is on this month, whichever it is as the page loads (`PeriodState`, and `BudgetsPeriod` for
-  Budgets'); a period picked stays.
+  another year written whole has no comma ("November 2025"). All time is "All time", and "all time"
+  in a sentence, never the day it runs to; only a page opened from a budget's goes by the days that
+  one covers. Until another period is picked, a page is on this month, whichever it is as the page
+  loads (`PeriodState`, and `BudgetsPeriod` for Budgets'); a period picked stays.
 - **Another day:** the app can stay open for days. Back on screen on another day than its pages
   loaded on, they load again (`UndoViewModel.onAppShown`), as after Undo: "Today", what's due and
   this month are the new day's, and a period picked, a search or what's typed stays. The balance
@@ -865,7 +873,8 @@ One that looks smaller than those around it gives way to another drawing, as
   period, above). Then Month by month: the six months that end in the one shown, none before the
   first recorded one, each a bar against its limit, the shown one's name in bold; the finding counts
   the finished ones ("Within its limit in 4 of the last 5 months"), and their average is in grey.
-  Over any other period, the bars are its own months, or its years.
+  Over any other period, the bars are its own months, or its years, none before the first recorded
+  month either.
 - **Budgets:** a month's Spending money left ends in its finding: while the month runs, how it keeps
   to an even pace; before it starts, what's left a day ("20.65 EUR a day"); once it's finished,
   "440.00 EUR not spent" or, in red, "280.00 EUR over". A month that isn't this one is named

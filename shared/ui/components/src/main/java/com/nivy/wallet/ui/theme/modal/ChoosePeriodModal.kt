@@ -45,10 +45,8 @@ import com.nivy.wallet.ui.theme.components.IntervalPicker
 import com.nivy.wallet.ui.theme.components.MonthPicker
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.YearMonth
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
 import androidx.compose.material3.MaterialTheme
@@ -119,13 +117,11 @@ fun BoxWithConstraintsScope.ChoosePeriodModal(
 
         Spacer(Modifier.height(24.dp))
 
-        // All time is a range too, up to this time tomorrow, but no date of it was picked: it has a chip
-        // of its own and leaves the dates empty. A date picked is up to its day's last moment.
-        val range = period?.fromToRange
-        val end = with(LocalTimeConverter.current) { range?.to?.toLocalTime() }
-        val allTime = range?.from == null && end != null && end != LocalTime.MAX
+        // All time is a range too, but no date of it was picked: it has a chip of its own and leaves the
+        // dates empty.
+        val allTime = period?.isAllTime == true
         FromToRange(
-            timeRange = range.takeUnless { allTime }
+            timeRange = period?.fromToRange.takeUnless { allTime }
         ) {
             period = TimePeriod(
                 fromToRange = it
@@ -150,12 +146,7 @@ fun BoxWithConstraintsScope.ChoosePeriodModal(
             text = stringResource(R.string.all_time),
             chosen = allTime,
         ) {
-            period = TimePeriod(
-                fromToRange = FromToTimeRange(
-                    from = null,
-                    to = timeProvider.utcNow().plusSeconds(TimeUnit.HOURS.toSeconds(24L))
-                )
-            )
+            period = TimePeriod.allTime(timeProvider)
         }
 
         Spacer(Modifier.height(24.dp))

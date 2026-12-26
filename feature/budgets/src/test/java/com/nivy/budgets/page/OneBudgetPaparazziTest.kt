@@ -46,11 +46,13 @@ class OneBudgetPaparazziTest(
     fun `snapshot a range of months`() =
         snapshot(loadedPage(period = dates("2026-06-01", "2026-11-30")), height = RangeHeight)
 
-    // From March 14, 2023 on: that year is cut, this one isn't over, and 2025 is over its 4,800.00 EUR.
+    // From March 14, 2023 on, with that month's first expense before it: that year is cut, this one isn't
+    // over, and 2025 is over its 4,800.00 EUR.
     @Test
     fun `snapshot a range of years`() = snapshot(
         loadedPage(
             transactions = listOf(
+                spent("2023-03-02", 40.0),
                 spent("2023-04-02", 3_410.0),
                 spent("2024-05-14", 4_560.0),
                 spent("2025-05-20", 5_120.0),

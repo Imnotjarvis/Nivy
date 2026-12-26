@@ -42,7 +42,6 @@ import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.ui.testing.ComposeViewModelTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
-import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.toCloseTimeRange
@@ -239,7 +238,7 @@ abstract class BudgetTabTest : ComposeViewModelTest() {
         /** November 15, 2026, noon, in UTC. */
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
 
-        val AllTime = TimePeriod(fromToRange = FromToTimeRange(from = null, to = null))
+        val AllTime = TimePeriod.allTime(FixedTime)
 
         // A range of September and October, each budget with 10 and 20 spent of it.
         fun sampleRange(budgets: List<Budget>) = BudgetRange(
