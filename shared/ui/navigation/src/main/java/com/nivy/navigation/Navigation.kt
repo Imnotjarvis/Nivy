@@ -66,7 +66,6 @@ class Navigation @Inject constructor() {
   /** Whether [screen] is shown, or covered by what was opened from it: going back leads to it. */
   fun isOpen(screen: Screen) = screen == currentScreen || screen in backStack
 
-
   fun back(): Boolean {
     if (!backStackEmpty()) {
       val screen = backStack.removeAt(backStack.lastIndex)
