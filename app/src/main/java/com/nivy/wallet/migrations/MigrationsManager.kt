@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import com.nivy.wallet.migrations.impl.AccountsWithoutCurrencyMigration
 import com.nivy.wallet.migrations.impl.KeepTransfersWithDeletedAccountsMigration
 import com.nivy.wallet.migrations.impl.LegacySettingsTableMigration
+import com.nivy.wallet.migrations.impl.MissingCategoriesMigration
 import com.nivy.wallet.migrations.impl.TagLinksOfDeletedTransactionsMigration
 import dagger.Lazy
 import kotlinx.coroutines.CancellationException
@@ -22,6 +23,7 @@ class MigrationsManager @Inject constructor(
     private val keepTransfersWithDeletedAccountsMigration: Lazy<KeepTransfersWithDeletedAccountsMigration>,
     private val accountsWithoutCurrencyMigration: Lazy<AccountsWithoutCurrencyMigration>,
     private val tagLinksOfDeletedTransactionsMigration: Lazy<TagLinksOfDeletedTransactionsMigration>,
+    private val missingCategoriesMigration: Lazy<MissingCategoriesMigration>,
     private val legacySettingsTableMigration: Lazy<LegacySettingsTableMigration>,
 ) {
     private val migrations by lazy {
@@ -29,6 +31,7 @@ class MigrationsManager @Inject constructor(
             keepTransfersWithDeletedAccountsMigration.get(),
             accountsWithoutCurrencyMigration.get(),
             tagLinksOfDeletedTransactionsMigration.get(),
+            missingCategoriesMigration.get(),
             legacySettingsTableMigration.get(),
         )
     }

@@ -272,12 +272,13 @@ class SettingsViewModel @Inject constructor(
 
         viewModelScope.launch {
             val switched = ioThread {
+                var converted = true
                 val saved = userWrites.save(R.string.msg_change_not_saved) {
-                    baseCurrencyAmountsUseCase.changeBaseCurrency(to = currency)
+                    converted = baseCurrencyAmountsUseCase.changeBaseCurrency(to = currency)
                 }
                 if (saved) {
-                    syncExchangeRatesUseCase.sync(currency)
-                        .onLeft { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
+                    val downloaded = syncExchangeRatesUseCase.sync(currency).isRight()
+                    if (!converted || !downloaded) toaster.show(R.string.msg_exchange_rates_not_downloaded)
                 }
                 saved
             }

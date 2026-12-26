@@ -68,7 +68,9 @@ import java.time.LocalDateTime
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
 
-    private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase>(relaxUnitFun = true)
+    private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase> {
+        coEvery { changeBaseCurrency(any()) } returns true
+    }
 
     // Whether amounts are hidden, as the settings keep it.
     private val hidden = MutableStateFlow(false)
@@ -453,6 +455,16 @@ class SettingsViewModelTest {
         viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
 
         coVerify(timeout = Timeout) { toaster.show(R.string.msg_exchange_rates_not_downloaded, any()) }
+    }
+
+    @Test
+    fun `amounts with no rate to convert them at are reported, though the new currency's rates came`() {
+        coEvery { baseCurrencyAmounts.changeBaseCurrency(Usd) } returns false
+
+        viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
+
+        coVerify(timeout = Timeout) { toaster.show(R.string.msg_exchange_rates_not_downloaded, any()) }
+        coVerify(exactly = 1) { syncExchangeRates.sync(Usd) }
     }
 
     @Test
