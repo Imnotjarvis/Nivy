@@ -8,6 +8,8 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.CreditCard
+import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.PositiveValue
@@ -22,10 +24,13 @@ import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.ConsumerPrices
 import com.nivy.data.repository.ConsumerPricesRepository
+import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
+import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
@@ -66,12 +71,23 @@ class MonthAndTrendsAgreeTest {
         expense(day = 21, amount = 99.0, account = Hidden),
     )
 
+    // Still unpaid, a subscription on a card, due in September, that the card charges on October 15th:
+    // a month that's over counts what was paid alone.
+    private val due = listOf(
+        expense(day = 25, amount = 9.0, month = 9, recurring = true).let {
+            it.copy(settled = false, metadata = it.metadata.copy(creditCard = Visa.id))
+        },
+    )
+
     private val transactionRepository = mockk<TransactionRepository> {
         coEvery { findAllBetween(any(), any()) } answers {
             val (from, to) = firstArg<Instant>() to secondArg<Instant>()
             transactions.filter { it.time in from..to }
         }
-        coEvery { findAllDueToBetween(any(), any()) } returns emptyList()
+        coEvery { findAllDueToBetween(any(), any()) } answers {
+            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
+            due.filter { it.time in from..to }
+        }
         coEvery { findFirstPaidTime() } returns transactions.minOf { it.time }
         // Nothing paid is dated ahead.
         coEvery { balanceChanges(any(), any()) } returns emptyList()
@@ -96,8 +112,17 @@ class MonthAndTrendsAgreeTest {
         coEvery { convert(any<PositiveValue>(), any()) } returns None
     }
 
+    private val countedDueUseCase = CountedDueUseCase(
+        transactionRepository = transactionRepository,
+        creditCardChargeUseCase = CreditCardChargeUseCase(
+            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(Visa) },
+            timeConverter = TestTimeConverter(),
+        ),
+    )
+
     private val month = MonthDetailUseCase(
         transactionRepository = transactionRepository,
+        countedDueUseCase = countedDueUseCase,
         accountRepository = accountRepository,
         categoryRepository = categoryRepository,
         budgetRepository = mockk<BudgetRepository> { coEvery { findAll() } returns emptyList() },
@@ -167,6 +192,16 @@ class MonthAndTrendsAgreeTest {
         val Bank = account("Bank", n = 1, inBalance = true)
         val Hidden = account("Savings box", n = 2, inBalance = false)
 
+        // Its statement closes with the month, and it charges on the 15th of the next.
+        val Visa = CreditCard(
+            id = CreditCardId(UUID(4L, 1L)),
+            account = Bank.id,
+            name = NotBlankTrimmedString.unsafe("Visa"),
+            chargeDay = 15,
+            statementClosingDay = null,
+            creditLimit = null,
+        )
+
         /** November 15, 2026, noon, in UTC: October is over. */
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
 
@@ -182,7 +217,8 @@ class MonthAndTrendsAgreeTest {
             orderNum = n.toDouble(),
         )
 
-        fun october(day: Int): Instant = LocalDateTime.of(2026, 10, day, 13, 0).toInstant(ZoneOffset.UTC)
+        fun on(day: Int, month: Int = 10): Instant =
+            LocalDateTime.of(2026, month, day, 13, 0).toInstant(ZoneOffset.UTC)
 
         fun expense(
             day: Int,
@@ -190,12 +226,13 @@ class MonthAndTrendsAgreeTest {
             account: Account = Bank,
             recurring: Boolean = false,
             loan: Boolean = false,
+            month: Int = 10,
         ) = Expense(
             id = TransactionId(UUID.randomUUID()),
             title = null,
             description = null,
             category = null,
-            time = october(day),
+            time = on(day, month),
             settled = true,
             metadata = Metadata.copy(
                 recurringRuleId = if (recurring) UUID(8L, 8L) else null,
@@ -210,7 +247,7 @@ class MonthAndTrendsAgreeTest {
             title = null,
             description = null,
             category = null,
-            time = october(day),
+            time = on(day),
             settled = true,
             metadata = Metadata,
             value = PositiveValue(PositiveDouble.unsafe(amount), Eur),

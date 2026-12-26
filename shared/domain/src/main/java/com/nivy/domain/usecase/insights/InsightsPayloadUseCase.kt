@@ -24,6 +24,7 @@ import com.nivy.data.repository.LoanRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.spending.paidBetween
 import com.nivy.domain.usecase.spending.toFlow
 import com.nivy.domain.usecase.split.Carried
@@ -74,6 +75,7 @@ import javax.inject.Inject
  */
 class InsightsPayloadUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
+    private val countedDueUseCase: CountedDueUseCase,
     private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
     private val budgetRepository: BudgetRepository,
@@ -362,7 +364,7 @@ class InsightsPayloadUseCase @Inject constructor(
         val due = if (tomorrow.isAfter(until)) {
             emptyList()
         } else {
-            transactionRepository.findAllDueToBetween(startOf(tomorrow), endOf(until)).filter { !it.settled }
+            countedDueUseCase.due(startOf(tomorrow), endOf(until))
         }
         val out = due.filterIsInstance<Expense>().mapNotNull { rates.inBaseOrNull(it.value) }
         val coming = due.filterIsInstance<Income>().mapNotNull { rates.inBaseOrNull(it.value) }
@@ -396,13 +398,12 @@ class InsightsPayloadUseCase @Inject constructor(
     /**
      * Each of the [days] ahead's balance at its end, as the Balance screen's month counts a day
      * ahead: the wallet then, which holds what's paid but charged on a later day, with every planned
-     * payment still due from the [month]'s first day to then, those overdue too, income up and
-     * expenses down.
+     * payment still due that counts from the [month]'s first day to then, those overdue too, income up
+     * and expenses down.
      */
     private suspend fun Context.balancesAhead(days: List<LocalDate>, month: PeriodMonth): List<Double> {
         if (days.isEmpty()) return emptyList()
-        val due = transactionRepository.findAllDueToBetween(startOf(month.monthFirst), endOf(month.monthLast))
-            .filter { !it.settled }
+        val due = countedDueUseCase.due(startOf(month.monthFirst), endOf(month.monthLast))
             .map { it.time to rates.signed(it) }
         val ends = days.map { endOf(it) }
         return walletBalanceUseCase.balances(baseCurrency, ends).zip(ends) { wallet, end ->

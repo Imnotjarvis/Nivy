@@ -5,6 +5,7 @@ import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Transaction
+import com.nivy.data.model.copy
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
@@ -12,6 +13,7 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.periodMonths
 import com.nivy.wallet.domain.pure.spending.Figure
@@ -27,6 +29,7 @@ import javax.inject.Inject
  */
 class FigureTransactionsUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
+    private val countedDueUseCase: CountedDueUseCase,
     private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
     private val appPreferences: AppPreferences,
@@ -60,14 +63,16 @@ class FigureTransactionsUseCase @Inject constructor(
             )
         }
 
-    // What the Balance page counts as fixed before it's paid: due in the [range], from the running month's start.
+    // What the Balance page counts as fixed before it's paid: what counts in the [range], from the running month's
+    // start, each on its due day, as its page has it, and not on the day a card charges it.
     private suspend fun dueIn(range: ClosedTimeRange): List<Transaction> {
         val today = timeProvider.localDateNow()
         val month = periodMonths(today, today, appPreferences.startDayOfMonth()).single()
         val startOfToday = with(timeConverter) { today.atStartOfDay().toUTC() }
-        return transactionRepository
+        return countedDueUseCase
             .dueBy(range.to, monthStart = month.range(timeConverter).from, startOfToday = startOfToday)
             .filter { !it.time.isBefore(range.from) }
+            .map { it.copy(time = it.metadata.purchaseDateTime ?: it.time) }
     }
 }
 

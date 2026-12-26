@@ -93,6 +93,23 @@ class InsightsPayloadAheadTest : InsightsPayloadFixture() {
     }
 
     @Test
+    fun `a planned payment on a card counts from the day the card charges it`() = runTest {
+        // given: due in October, charged on November 20th, and due in November, charged on December 20th
+        val bank = numbers.account("Bank")
+        val card = numbers.card(bank, chargeDay = 20)
+        numbers.income(bank, 2_000.0, on = at("2026-10-01"))
+        numbers.planned(bank, TransactionType.EXPENSE, 300.0, due = at("2026-10-28"), card = card)
+        numbers.planned(bank, TransactionType.EXPENSE, 80.0, due = at("2026-11-18"), card = card)
+
+        // when
+        val payload = payload(from = at("2026-11-01"), to = at("2026-11-30"))
+
+        // then
+        payload.ahead shouldBe BalanceAhead(until = "Nov 30", end = 1_700.0, lowest = LowestBalance(1_700.0, "Nov 20"))
+        payload.planned shouldBe Planned(until = "Nov 30", outCount = 1, outTotal = 300.0, inCount = 0, inTotal = 0.0)
+    }
+
+    @Test
     fun `on the month's last day there's no balance ahead`() = runTest {
         // given: a payment due today, and one next month
         val bank = numbers.account("Bank")

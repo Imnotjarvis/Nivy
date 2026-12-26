@@ -38,6 +38,7 @@ class CarriedOverUseCaseTest {
     private val monthSplitUseCase = spyk(
         MonthSplitUseCase(
             transactionRepository = numbers.transactions,
+            countedDueUseCase = numbers.countedDue,
             exchangeUseCase = numbers.exchange,
             appPreferences = appPreferences,
             timeProvider = Today,

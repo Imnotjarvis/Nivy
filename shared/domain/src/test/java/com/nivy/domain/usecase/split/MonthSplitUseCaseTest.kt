@@ -8,6 +8,8 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
+import com.nivy.data.model.CreditCard
+import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.PositiveValue
@@ -21,8 +23,11 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
+import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.split.Broker
@@ -114,8 +119,17 @@ class MonthSplitUseCaseTest {
         }
     }
 
+    private val countedDueUseCase = CountedDueUseCase(
+        transactionRepository = transactionRepository,
+        creditCardChargeUseCase = CreditCardChargeUseCase(
+            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(Visa) },
+            timeConverter = TestTimeConverter(),
+        ),
+    )
+
     private val useCase = MonthSplitUseCase(
         transactionRepository = transactionRepository,
+        countedDueUseCase = countedDueUseCase,
         exchangeUseCase = mockk<ExchangeUseCase> {
             // 1 USD = 0.5 EUR; pesos have no rate.
             coEvery { convert(any<PositiveValue>(), Eur) } answers {
@@ -404,12 +418,12 @@ class MonthSplitUseCaseTest {
 
     @Test
     fun `a planned transfer into investments, once paid by card, counts once, by the day it was made`() = runTest {
-        // given: 100 planned to the broker on the 25th
-        val planned = transfer(day = 25, from = MainBank, to = Broker, amount = 100.0, paid = false)
+        // given: 100 planned to the broker on the 25th, by a card that charges it on December 15th
+        val planned = transfer(day = 25, from = MainBank, to = Broker, amount = 100.0, paid = false).by(Visa)
         due += planned
         val whilePlanned = split()
 
-        // when: paid by card on the 25th, charged on December 15th
+        // when: paid on the 25th
         due -= planned
         paid += transfer(day = 15, month = 12, from = MainBank, to = Broker, amount = 100.0, made = at(25))
         val november = split()
@@ -599,7 +613,19 @@ class MonthSplitUseCaseTest {
             purchaseDateTime = null,
         )
 
+        // Its statement closes with the month, and it charges on the 15th of the next.
+        val Visa = CreditCard(
+            id = CreditCardId(UUID(4L, 1L)),
+            account = MainBank.id,
+            name = NotBlankTrimmedString.unsafe("Visa"),
+            chargeDay = 15,
+            statementClosingDay = null,
+            creditLimit = null,
+        )
+
         fun Transaction.leftOut(): Transaction = copy(metadata = metadata.copy(leftOut = true))
+
+        fun Transaction.by(card: CreditCard): Transaction = copy(metadata = metadata.copy(creditCard = card.id))
 
         fun at(day: Int, month: Int = 11): Instant = LocalDateTime.of(2026, month, day, 9, 0).toInstant(ZoneOffset.UTC)
 

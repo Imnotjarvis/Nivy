@@ -87,6 +87,7 @@ class AccountShownTest {
         // given
         val charged = NextDayEntry(dec(10), -340.0, "Visa", TransactionType.EXPENSE, NextDayKind.Card(4))
         val card = ahead(100.0, listOf(planned(dec(10), "Phone", -25.0), charged))
+        val byCard = ahead(100.0, listOf(planned(dec(10), "Insurance", -150.0).copy(card = "Visa")))
         val late = ahead(20.0, scheduled = emptyList(), overdue = listOf(planned(dec(5), "Phone", -25.0)))
         val savings = NextDayKind.Transfer("Savings", out = true)
         val unnamed = ahead(100.0, listOf(NextDayEntry(dec(10), -200.0, null, TransactionType.TRANSFER, savings)))
@@ -94,6 +95,7 @@ class AccountShownTest {
         // then
         daysAhead(card).due shouldBe
             DueOut(NamedPayment(TransactionType.EXPENSE, 340.0, "Visa"), others = 1, card = true)
+        daysAhead(byCard).due shouldBe DueOut(NamedPayment(TransactionType.EXPENSE, 150.0, "Visa"), card = true)
         daysAhead(late).due shouldBe DueOut(NamedPayment(TransactionType.EXPENSE, 25.0, "Phone"), overdue = true)
         daysAhead(unnamed).due shouldBe DueOut(NamedPayment(TransactionType.TRANSFER, 200.0))
     }

@@ -11,6 +11,7 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
 import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.copy
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
@@ -197,6 +198,44 @@ class CreditCardChargeUseCaseTest {
 
         useCase.dated(expense) shouldBe expense
     }
+
+    @Test
+    fun `planned payments not paid yet are dated as they will be once paid on their due day`() = runTest {
+        // given: one charged as usual, one with its charge moved, and one on no card
+        val card = card(chargeDay = 15)
+        coEvery { creditCardRepository.findAll() } returns listOf(card)
+        coEvery { creditCardRepository.findById(card.id) } returns card
+        val due = Instant.parse("2026-10-03T18:30:00Z")
+        val onCard = expense(card.id, time = due, settled = false)
+        val moved = expense(card.id, time = due, settled = false).let {
+            it.copy(metadata = it.metadata.copy(chargeShift = 1))
+        }
+        val onNone = expense(card = null, time = due, settled = false)
+
+        // when
+        val dated = useCase.oncePaid(listOf(onCard, moved, onNone))
+
+        // then
+        dated.map { it.time } shouldBe listOf("2026-11-15", "2026-12-15", "2026-10-03").map(::at)
+        dated shouldBe listOf(onCard, moved, onNone).map { useCase.dated(it.copy(settled = true)).unpaid() }
+    }
+
+    @Test
+    fun `purchases are charged at their charge times, and at once without a card or once it's gone`() = runTest {
+        val card = card(chargeDay = 15)
+        val gone = CreditCardId(UUID.randomUUID())
+        coEvery { creditCardRepository.findById(card.id) } returns card
+        coEvery { creditCardRepository.findById(gone) } returns null
+        val purchases = listOf("2026-10-03", "2026-11-20").map(::at)
+
+        useCase.chargeTimes(purchases, card.id) shouldBe listOf("2026-11-15", "2026-12-15").map(::at)
+        useCase.chargeTimes(purchases, card = null) shouldBe purchases
+        useCase.chargeTimes(purchases, gone) shouldBe purchases
+    }
+
+    private fun Transaction.unpaid(): Transaction = copy(settled = false)
+
+    private fun at(day: String): Instant = Instant.parse("${day}T18:30:00Z")
 
     private fun card(chargeDay: Int, statementClosingDay: Int? = null) = CreditCard(
         id = CreditCardId(UUID.randomUUID()),

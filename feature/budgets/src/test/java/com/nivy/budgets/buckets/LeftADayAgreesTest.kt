@@ -13,6 +13,8 @@ import com.nivy.budgets.BudgetsPeriod
 import com.nivy.budgets.range.BudgetRangeUseCase
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.CreditCard
+import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.Transaction
@@ -27,10 +29,13 @@ import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CategoryRepository
+import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.domain.usecase.split.LeftADayUseCase
@@ -62,6 +67,7 @@ import java.util.UUID
  */
 class LeftADayAgreesTest : ComposeViewModelTest() {
     private var transactions = listOf<Transaction>()
+    private var due = listOf<Transaction>()
     private var fromIncome = false
     private var carrySince: YearMonth? = null
     private var startDay = 1
@@ -72,7 +78,10 @@ class LeftADayAgreesTest : ComposeViewModelTest() {
             transactions.filter { it.time in from..to }
         }
         coEvery { findFirstPaidTime() } answers { transactions.minOfOrNull { it.time } }
-        coEvery { findAllDueToBetween(any(), any()) } returns emptyList()
+        coEvery { findAllDueToBetween(any(), any()) } answers {
+            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
+            due.filter { it.time in from..to }
+        }
         coEvery { findAllTransfersMadeBetween(any(), any()) } returns emptyList()
         coEvery { findAllIncomesPaidForBetween(any(), any()) } returns emptyList()
     }
@@ -86,8 +95,18 @@ class LeftADayAgreesTest : ComposeViewModelTest() {
         coEvery { carrySince() } answers { carrySince }
     }
 
+    private val countedDueUseCase = CountedDueUseCase(
+        transactionRepository = transactionRepository,
+        creditCardChargeUseCase = CreditCardChargeUseCase(
+            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(Visa) },
+            timeConverter = TestTimeConverter(),
+        ),
+    )
+
     @Test
     fun `Home says the tile's number, whatever the months before carried over, on whichever day months start`() {
+        // Bills on a card, the one due in October charged in November and November's in December.
+        due = listOf(cardBill("2026-10-25", 100.0), cardBill("2026-11-18", 40.0))
         for (day in listOf(1, 10)) {
             for (since in listOf(null, September, October, November)) {
                 for (spentInOctober in listOf(400.0, 1_150.0, 3_000.0)) {
@@ -112,6 +131,17 @@ class LeftADayAgreesTest : ComposeViewModelTest() {
                 }
             }
         }
+    }
+
+    @Test
+    fun `a bill on a card takes from the month the card charges it in, before it's paid too, on the tab and at Home`() {
+        // given: 100 due in October, charged on November 20th, and 40 due in November, charged in December
+        transactions = listOf(expense("2026-11-12", 250.0))
+        due = listOf(cardBill("2026-10-25", 100.0), cardBill("2026-11-18", 40.0))
+
+        // then: 650 over the 15 days to come
+        tile(tab()).shouldNotBeNull() shouldBe (650.0 / 15 plusOrMinus Tiny)
+        home().shouldNotBeNull().amount shouldBe (650.0 / 15 plusOrMinus Tiny)
     }
 
     @Test
@@ -191,6 +221,7 @@ class LeftADayAgreesTest : ComposeViewModelTest() {
 
     private fun split(today: FixedTimeProvider) = MonthSplitUseCase(
         transactionRepository = transactionRepository,
+        countedDueUseCase = countedDueUseCase,
         exchangeUseCase = mockk<ExchangeUseCase>(),
         appPreferences = appPreferences,
         timeProvider = today,
@@ -227,6 +258,16 @@ class LeftADayAgreesTest : ComposeViewModelTest() {
             orderNum = 0.0,
         )
 
+        // Its statement closes with the month, and it charges on the 20th of the next.
+        val Visa = CreditCard(
+            id = CreditCardId(UUID(4L, 1L)),
+            account = Bank.id,
+            name = NotBlankTrimmedString.unsafe("Visa"),
+            chargeDay = 20,
+            statementClosingDay = null,
+            creditLimit = null,
+        )
+
         // Bought by choice at nine in the morning of this day.
         fun expense(date: String, amount: Double) = Expense(
             id = TransactionId(UUID.randomUUID()),
@@ -244,5 +285,13 @@ class LeftADayAgreesTest : ComposeViewModelTest() {
             value = PositiveValue(PositiveDouble.unsafe(amount), AssetCode.EUR),
             account = Bank.id,
         )
+
+        // A planned payment's bill due this day, to pay with the card.
+        fun cardBill(date: String, amount: Double) = expense(date, amount).let {
+            it.copy(
+                settled = false,
+                metadata = it.metadata.copy(recurringRuleId = UUID(8L, 8L), creditCard = Visa.id),
+            )
+        }
     }
 }

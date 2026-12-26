@@ -271,9 +271,10 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
     private fun MutableMap<String, Figure>.planned() {
         val planned = payload.planned ?: return
         val time = "from tomorrow to ${planned.until}"
+        val onCard = "one on a card by the day it's charged"
         if (planned.outCount > 0) {
-            count("planned.out.count", "Planned payments out $time", planned.outCount)
-            amount("planned.out.total", "Planned payments out $time, in all", planned.outTotal)
+            count("planned.out.count", "Planned payments out $time, $onCard", planned.outCount)
+            amount("planned.out.total", "Planned payments out $time, in all, $onCard", planned.outTotal)
         }
         if (planned.inCount > 0) {
             count("planned.in.count", "Planned income $time", planned.inCount)
@@ -284,9 +285,9 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
     // The balance to the month's last day, as the Balance screen's month counts each day ahead.
     private fun MutableMap<String, Figure>.ahead() {
         val ahead = payload.ahead ?: return
-        val counts = "counting only the planned payments of every account due by then, those overdue this month " +
-            "too, and what's already spent but charged on a later day, as a card's purchase is: before any other " +
-            "spending to come"
+        val counts = "counting only the planned payments of every account due by then, or charged by then when " +
+            "on a card, those overdue this month too, and what's already spent but charged on a later day, as a " +
+            "card's purchase is: before any other spending to come"
         text("ahead.until", "The month's last day, where the balance ahead ends", ahead.until)
         val end = "Balance of the accounts in the balance on ${ahead.until}, the month's last day, as the Balance " +
             "screen's month counts it: balance.now, $counts"

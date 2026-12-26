@@ -27,6 +27,7 @@ import com.nivy.data.repository.AccountValueRepository
 import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
+import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.transactions.AccountInvestmentData
 import com.nivy.transactions.MonthValue
@@ -112,6 +113,10 @@ class AccountScreenPanelsTest {
             creditCardRepository = mockk<CreditCardRepository> {
                 coEvery { findByAccount(any()) } returns emptyList()
             },
+            creditCardChargeUseCase = CreditCardChargeUseCase(
+                mockk<CreditCardRepository> { coEvery { findAll() } returns emptyList() },
+                StandardTimeConverter(Asked),
+            ),
             timeProvider = Asked,
             timeConverter = StandardTimeConverter(Asked),
             dispatchers = TestDispatchersProvider,

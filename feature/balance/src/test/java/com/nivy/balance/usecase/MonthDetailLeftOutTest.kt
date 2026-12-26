@@ -26,10 +26,13 @@ import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CategoryRepository
+import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
+import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
@@ -101,8 +104,17 @@ class MonthDetailLeftOutTest {
         coEvery { convert(any<PositiveValue>(), any()) } returns None
     }
 
+    private val countedDueUseCase = CountedDueUseCase(
+        transactionRepository = transactionRepository,
+        creditCardChargeUseCase = CreditCardChargeUseCase(
+            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns emptyList() },
+            timeConverter = TestTimeConverter(),
+        ),
+    )
+
     private val useCase = MonthDetailUseCase(
         transactionRepository = transactionRepository,
+        countedDueUseCase = countedDueUseCase,
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(Bank) },
         categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
         budgetRepository = mockk<BudgetRepository> { coEvery { findAll() } returns listOf(Total) },
@@ -114,6 +126,7 @@ class MonthDetailLeftOutTest {
         },
         monthSplitUseCase = MonthSplitUseCase(
             transactionRepository = transactionRepository,
+            countedDueUseCase = countedDueUseCase,
             exchangeUseCase = exchangeUseCase,
             appPreferences = appPreferences,
             timeProvider = Today,

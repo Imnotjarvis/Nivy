@@ -7,6 +7,7 @@ import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.fake.FakeAccountDao
 import com.nivy.data.db.dao.fake.FakeAccountValueDao
+import com.nivy.data.db.dao.fake.FakeCreditCardDao
 import com.nivy.data.db.dao.fake.FakeExchangeRatesDao
 import com.nivy.data.db.dao.fake.FakeTagAssociationDao
 import com.nivy.data.db.dao.fake.FakeTagDao
@@ -16,6 +17,8 @@ import com.nivy.data.db.entity.ExchangeRateEntity
 import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.CreditCard
+import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Tag
 import com.nivy.data.model.TagId
 import com.nivy.data.model.primitive.AssociationId
@@ -23,6 +26,7 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.AccountValueRepository
+import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.ExchangeRatesRepository
 import com.nivy.data.repository.TagRepository
@@ -30,12 +34,15 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.fake.fakeRepositoryMemoFactory
 import com.nivy.data.repository.mapper.AccountMapper
 import com.nivy.data.repository.mapper.AccountValueMapper
+import com.nivy.data.repository.mapper.CreditCardMapper
 import com.nivy.data.repository.mapper.ExchangeRateMapper
 import com.nivy.data.repository.mapper.TagMapper
 import com.nivy.data.repository.mapper.TransactionMapper
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.account.AccountTransactionsUseCase
+import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import io.mockk.coEvery
 import io.mockk.mockk
 import java.time.Instant
@@ -95,6 +102,17 @@ internal class HomeNumbers {
         ),
         currencyRepository = currencies,
     )
+    private val creditCardDao = FakeCreditCardDao()
+    val creditCards = CreditCardRepository(
+        creditCardDao = creditCardDao,
+        writeCreditCardDao = creditCardDao,
+        mapper = CreditCardMapper(),
+        dispatchersProvider = TestDispatchersProvider,
+    )
+    val countedDue = CountedDueUseCase(
+        transactionRepository = transactions,
+        creditCardChargeUseCase = CreditCardChargeUseCase(creditCards, timeConverter),
+    )
     private val accountValueDao = FakeAccountValueDao()
     val accountBalance = AccountBalanceUseCase(
         transactionRepository = transactions,
@@ -117,6 +135,20 @@ internal class HomeNumbers {
         val entity = AccountEntity(name = name, currency = currency, color = 0, includeInBalance = included)
         accountDao.save(entity)
         return checkNotNull(accounts.findById(AccountId(entity.id)))
+    }
+
+    /** A credit card [account] pays, whose statement closes with the month, charged on [chargeDay]. */
+    suspend fun card(account: Account, chargeDay: Int): CreditCard {
+        val card = CreditCard(
+            id = CreditCardId(UUID.randomUUID()),
+            account = account.id,
+            name = NotBlankTrimmedString.unsafe("Visa"),
+            chargeDay = chargeDay,
+            statementClosingDay = null,
+            creditLimit = null,
+        )
+        creditCards.saveAccountCards(account.id, listOf(card))
+        return card
     }
 
     /** A tag named [name], on [transactions]. */
@@ -174,7 +206,7 @@ internal class HomeNumbers {
         )
     }
 
-    /** A planned income or expense, due on [due] and not paid, of the planned payment [rule]. */
+    /** A planned income or expense, due on [due] and not paid, of the planned payment [rule], to pay with [card]. */
     suspend fun planned(
         account: Account,
         type: TransactionType,
@@ -182,6 +214,7 @@ internal class HomeNumbers {
         due: Instant,
         leftOut: Boolean = false,
         rule: UUID? = null,
+        card: CreditCard? = null,
     ) {
         transactionDao.save(
             TransactionEntity(
@@ -190,6 +223,7 @@ internal class HomeNumbers {
                 amount = amount,
                 dueDate = due,
                 recurringRuleId = rule,
+                creditCardId = card?.id?.value,
                 leftOut = leftOut,
             )
         )

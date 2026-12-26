@@ -8,6 +8,8 @@ import com.nivy.data.model.Budget
 import com.nivy.data.model.BudgetId
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
+import com.nivy.data.model.CreditCard
+import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.PositiveValue
@@ -44,6 +46,16 @@ internal val Months = listOf("2026-08" to August, "2026-09" to September, "2026-
 
 internal val Bank = account("Bank", n = 1, inBalance = true)
 internal val Hidden = account("Savings box", n = 2, inBalance = false)
+
+/** The bank's credit card: its statement closes with the month, and it charges on the 20th of the next. */
+internal val Visa = CreditCard(
+    id = CreditCardId(UUID(4L, 1L)),
+    account = Bank.id,
+    name = NotBlankTrimmedString.unsafe("Visa"),
+    chargeDay = 20,
+    statementClosingDay = null,
+    creditLimit = null,
+)
 
 internal val Groceries = category("Groceries", n = 1)
 internal val Transport = category("Transport", n = 2)
@@ -88,6 +100,7 @@ internal fun expense(
     leftOut: Boolean = false,
     category: Category? = null,
     settled: Boolean = true,
+    card: CreditCard? = null,
 ) = Expense(
     id = TransactionId(UUID.randomUUID()),
     title = null,
@@ -98,6 +111,7 @@ internal fun expense(
     metadata = Metadata.copy(
         recurringRuleId = if (recurring) UUID(8L, 8L) else null,
         loanId = if (loan) UUID(7L, 7L) else null,
+        creditCard = card?.id,
         leftOut = leftOut,
     ),
     value = PositiveValue(PositiveDouble.unsafe(amount), account.asset),
