@@ -559,7 +559,7 @@ One that looks smaller than those around it gives way to another drawing, as
   figure says what it is in grey ("+11.7% return"). Where the totals count transfers, as Reports'
   can, so do the counts: one into the report's accounts is income, one out of them an expense.
   Home's tiles have no count, and shorten a total from 100k on (`IncomeExpensesTotals`).
-  A category's tiles open nothing, so only their Add buttons take a tap.
+  A category's tiles and an investment's open nothing, so only their buttons take a tap.
 - **Figures that add up:** where a page's net counts what its tiles leave out, as Reports' cash
   flow counts the transfers its totals may not, a grey line under the net says what that was
   ("Including 300.00 EUR transferred out"), so the net follows from the figures beside it. A

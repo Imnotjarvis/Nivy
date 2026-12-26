@@ -20,12 +20,24 @@ import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 
-/** What a tap on the income and expense tiles opens: an account's its pie charts, a category's nothing. */
+/**
+ * What a tap on the tiles of totals opens: an account's income and expenses its pie charts, a category's
+ * nothing, nor do an investment's.
+ */
 class TotalsTilesTapTest : PageTapTest() {
     private val restaurants = previewCategory("Restaurants")
     private val anAccount = PageSample.State
     private val aCategory = PageSample.State.copy(account = null, category = restaurants)
     private val unspecified = PageSample.State.copy(account = null, category = null)
+    private val anInvestment = PageSample.State.copy(
+        investment = InvestmentData(
+            invested = 2_100.0,
+            gain = 245.5,
+            cash = 150.0,
+            transfersIn = 3,
+            values = persistentListOf(),
+        ),
+    )
 
     private val page = TransactionsScreen()
     private val nav = Navigation().apply { navigateTo(page) }
@@ -61,6 +73,25 @@ class TotalsTilesTapTest : PageTapTest() {
             initialTransactionId = null,
             type = TransactionType.EXPENSE,
             categoryId = restaurants.id.value,
+        )
+    }
+
+    @Test
+    fun `an investment's tiles take no tap`() {
+        on(anInvestment, takesNoTap("Invested"), takesNoTap("Gain"))
+
+        words shouldContain "Invested"
+        words shouldContain "Gain"
+        nav.currentScreen shouldBe page
+    }
+
+    @Test
+    fun `an investment's button still transfers more to it`() {
+        on(anInvestment, tap("Add transfer"))
+        nav.currentScreen shouldBe EditTransactionScreen(
+            initialTransactionId = null,
+            type = TransactionType.TRANSFER,
+            toAccountId = PageSample.Bank.id.value,
         )
     }
 
