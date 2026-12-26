@@ -112,7 +112,8 @@ class ImportViewModel @Inject internal constructor(
         onboardingViewModel: OnboardingViewModel
     ) {
         if (screen.launchedFromOnboarding) {
-            val importSuccess = importResult?.succeeded ?: false
+            // The wallet came in as well where an import before brought it, the same file's as a rule.
+            val importSuccess = importResult?.succeeded == true || cashewResult?.isAgain == true
             onboardingViewModel.importFinished(
                 success = importSuccess
             )

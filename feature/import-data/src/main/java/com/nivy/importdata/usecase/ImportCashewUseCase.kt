@@ -50,7 +50,10 @@ data class CashewImportResult(
     val budgets: Int = 0,
     val tags: Int = 0,
     val leftOut: List<LeftOut> = emptyList(),
-)
+) {
+    /** Whether an import before brought some of the file. */
+    val isAgain: Boolean get() = leftOut.any { it.reason == LeftOut.Reason.InNivyAlready }
+}
 
 // How far the import is (0 to 1) after each of its stages.
 private object Progress {
@@ -136,10 +139,16 @@ internal class ImportCashewUseCase @Inject constructor(
     private suspend fun nivyWallet(data: CashewData): NivyWallet {
         val accounts = accountRepository.findAll()
         val base = data.primaryCurrency()?.takeIf { accounts.isEmpty() } ?: currencyRepository.getBaseCurrency()
+        val loans = loanRepository.findAll()
         return NivyWallet(
             accounts = accounts,
             categories = categoryRepository.findAll(),
             tags = tagRepository.findAll(),
+            transactions = transactionRepository.findAll(),
+            plannedPayments = listOf(true, false).flatMap { plannedPaymentRuleRepository.findAllByOneTime(it) },
+            loans = loans,
+            loanRecords = loans.flatMap { loanRepository.findRecordsByLoanId(it.id) },
+            budgets = budgetRepository.findAll(),
             manualRates = exchangeRatesRepository.findAllManuallyOverridden(),
             baseCurrency = base,
             zone = timeProvider.getZoneId(),
@@ -169,6 +178,14 @@ internal class ImportCashewUseCase @Inject constructor(
             plan.plannedPayments.forEach {
                 plannedPaymentRuleRepository.save(it)
                 plannedPaymentsGenerator.generate(it, previous = null)
+            }
+            // What was due of each is paid: a one-time plan has nothing left, another goes on after it.
+            plan.paidPlans.forEach { (rule, paidUpTo) ->
+                if (rule.interval == null) {
+                    plannedPaymentRuleRepository.deleteById(rule.id)
+                } else {
+                    plannedPaymentsGenerator.topUp(rule, handledUpTo = paidUpTo)
+                }
             }
             budgetRepository.saveMany(plan.budgets)
             exchangeRatesRepository.saveManyRates(plan.rates)

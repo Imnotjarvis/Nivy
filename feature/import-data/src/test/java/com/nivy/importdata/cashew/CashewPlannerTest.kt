@@ -248,6 +248,25 @@ class CashewPlannerTest {
         plan.categories.shouldBeEmpty()
     }
 
+    @Test
+    fun `a balance correction or a transfer that isn't paid is listed`() {
+        // when
+        val plan = plan {
+            wallet("w1", "Bank")
+            wallet("w2", "Savings")
+            transaction("t1", -20.5, category = "0", name = "Correction", paid = false)
+            transaction("in", 50.0, wallet = "w2", category = "0", name = "Aside", paid = false)
+            transaction("out", -50.0, category = "0", paired = "in", name = "Aside", paid = false)
+        }
+
+        // then
+        val day = LocalDate.of(2026, 10, 5)
+        plan.transactions.shouldBeEmpty()
+        plan.leftOut shouldBe listOf(
+            LeftOut(Reason.NotPaid, listOf(LeftOut.Item("Aside", day), LeftOut.Item("Correction", day))),
+        )
+    }
+
     private fun account(name: String, currency: String) = Account(
         id = AccountId(UUID.randomUUID()),
         name = NotBlankTrimmedString.unsafe(name),
