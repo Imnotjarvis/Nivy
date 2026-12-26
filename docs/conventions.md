@@ -33,7 +33,10 @@ set then.
   `TestDispatchersProvider`. The older `*Act` classes are gone; don't bring the pattern back.
 - **Writes:** a change of several rows is one database transaction, `DatabaseTransaction.run { }`,
   in the use case or repository that makes it: cut short, none of it stays.
-- **Screens:** a `ComposeViewModel` per screen, its state and events next to it.
+- **Screens:** a `ComposeViewModel` per screen, its state and events next to it. One of a screen
+  that isn't legacy (`isLegacy`) is cleared as the screen is left, or covered by another page,
+  except where the screen says it stays (`keptWhileCovered`), as Insights does, whose answer may
+  still be on its way: it's then cleared only once the page is left for good (`KeptPages`).
 - **UI pieces:** a dialog or component that one feature uses lives in that feature;
   `shared:ui:components` holds what two or more use.
 
@@ -162,65 +165,91 @@ One that looks smaller than those around it gives way to another drawing, as
 - **An answer, resting on the figures:** the model answers in its own words, a sentence at a time,
   each with what it's for (`AnswerRole`): the answer itself, up to three reasons, and what the
   question needs that the totals don't hold. The page shows the answer first, in bold, or without
-  one what's missing, then the rest, five sentences at most. An answer or a reason with nothing the
-  phone writes in it, a figure, a name, a date or a formula, is left out, so the model can't answer
-  from what it knows of other people's money, and so is any sentence with a placeholder the phone
-  can't work out or a number the model came up with. The phone checks the figures, never whether one
-  sentence follows from another: the instructions hold the model to that, to sentences that make
-  sense without each other, and to the person's own figures. It says what the person could do only
-  when they ask: without a question, and in a panel always, a line with a word of advice ("should",
-  "consider", "try to", "you could") is left out. Emoji, exclamation marks and final periods are
-  taken out.
+  one what's missing, then the rest, five sentences at most, then its panels. An answer or a reason
+  with nothing the phone writes in it, a figure, a name, a date or a formula, is left out, so the
+  model can't answer from what it knows of other people's money, and so is any sentence with a
+  placeholder the phone can't work out or a number the model came up with. The phone checks the
+  figures, never whether one sentence follows from another: the instructions hold the model to that,
+  to sentences that make sense without each other, and to the person's own figures. It says what the
+  person could do only when they ask: without a question, and in a panel always, a line with a word
+  of advice ("should", "consider", "try to", "you could") is left out. Emoji, exclamation marks and
+  final periods are taken out.
 - **An answer or none, never both:** the page never says that something was left out. Where the
   answer itself is, the first sentence that passes leads in its place. With none that does there's
-  no answer, whatever panels came: the page says so (`NothingPassed`) and shows nothing else, and
-  the question is back in its box. An answer without a sentence to read couldn't be read
-  (`Unreadable`). The model's own text is never shown.
+  no answer, whatever panels came: the phone asks once more by itself, and with none again the page
+  says so (`NothingPassed`), or that the reply couldn't be read (`Unreadable`), and shows nothing
+  else, and the question is back in its box. The model's own text is never shown.
 - **The phone writes every number:** a sentence points at the payload's figures, by id
   (`{spending.total}`) or by a formula of ids: `{calc:...}` for an amount, `{calcPct:...}` for a
-  share and `{calcCount:...}` for how many. The phone works each one out (`calc`, a parser of
-  + - * / and brackets, never an evaluator of code) and writes it as the app writes numbers, an
-  amount with `keptAmount`, on a line with its code. A number in a sentence's words is allowed only
-  when the question holds it, however it was typed (`TypedNumbers`: "5,000", "5.000", "5k" and "five
-  thousand" are one), or as part of a name or a date in the payload ("Car 2", "Nov 28"). One spelled
-  otherwise than the person typed it has the app's separators.
+  share and `{calcCount:...}` for how many. The phone works each one out (`calc`, a parser of + - *
+  / and brackets, never an evaluator of code) and writes it as the app writes numbers, an amount
+  with `keptAmount`, on a line with its code. A number in a sentence's words is allowed only when a
+  question of the chat holds it, however it was typed (`TypedNumbers`: "5,000", "5.000", "5k" and
+  "five thousand" are one), or as part of a name or a date in the payload ("Car 2", "Nov 28"). One
+  spelled otherwise than the person typed it has the app's separators.
+- **An answer comes as A2UI:** messages of version 0.9, one JSON object a line, that say which of
+  Nivy's own parts to put together, never how they look: `Answer`, `Sentence`, `Panel`, `Figures`,
+  `Flow`, `Bridge`, `Course`, `Hundred`, `Compare`, `Slider`, `Choice`, `Link` and `NivyPanel`, one
+  of Nivy's whole panels. `InsightsPrompt.kt` teaches them, `scene/` reads them and `scene/draw/`
+  draws them. Models get a bracket or a quote wrong now and then, so a reply is read part by part
+  (`replyIn`), and one that doesn't read costs only itself. An answer is a sentence at least and
+  four panels at most, one or two most of the time. A panel shows whole or not at all: with a value
+  the phone can't work out, a chart whose parts don't come to their whole, or words that don't pass,
+  it's left out.
 - **As it's written:** the answer comes as a stream. The page waits for the first sentence that
-  passes, then shows each sentence and each panel once it's whole (`answerSoFar`), never half of
+  passes, then shows each sentence and each panel once it's whole (`SceneReading`), never half of
   one, read by the rules the whole answer is read by. The question leaves its box as it's sent, for
-  a bubble over the answer. When no answer comes, or it breaks off, the question is back in its box,
-  unless another was typed meanwhile, and the page says what happened, with Try again. Only a whole
-  answer is kept, the last one alone. The model has 16,000 tokens, and may think for 3,200 of them,
-  as one that thinks for longer may never write; one that takes no such limit is asked once more
-  without it.
+  a bubble over the answer. A reply the model finished that comes to no answer is asked for once
+  more by itself, the page still waiting (`Answering`). When no answer comes, or it breaks off, the
+  question is back in its box, unless another was typed meanwhile, and the page says what happened,
+  with Try again. Only whole answers are kept, and only they go with the next question. The model
+  has 16,000 tokens, and may think for 3,200 of them, as one that thinks for longer may never write;
+  one that takes no such limit is asked once more without it.
+- **One question after another:** a question goes with those before it (`GoesAlong`): the chat's
+  last 20, those over the same totals, by `totalsId`, with their answers, written again as the page
+  has them (`writtenAgain`), and those over others, as of another period or another day, only in
+  words, as their figures are gone. An answer can change a panel of one before it: the panel shows
+  again, changed, under the new answer, and the earlier one stays as it was. The chat is kept as
+  parts, formulas and the figures they point at (`SavedChat`), never as numbers already written, so
+  a slider still works a month later, on the same totals. Clear, in the page's header, takes the
+  chat off the page and the phone, with an Undo (`KeptChat`).
 - **Formulas check what they measure:** each value in one is an amount, a share or a count
   (`Measure`). Only two of a kind add up or take away; a share scales an amount or a share, and a
   plain number any value; two of a kind divide into a share, or into how many times one goes in the
   other (5,000 at 600 a month is 8.3 months); and an amount over a count is an amount each. A `calc`
   has to come out as an amount, a `calcPct` as a share and a `calcCount` as a count. The plain
-  numbers are those the question holds: each scales a value, or is an amount or a count itself, and
-  a percent is a share, as its fraction (0.4 for 40%), or what that much more or less scales by (1.4
-  and 0.6), never an amount. Besides those, only 12, 52, 365 and 7, the calendar's, which scale an
-  amount or a count; 1, the whole of a share; and, for the average of a sum, how many values it adds
-  up. A count added to money, or a number the model came up with, can't be worked out, and its
-  sentence is left out; so is one whose formula comes out below zero, as the words around it go the
-  other way.
+  numbers are those the chat's questions hold, and the amounts their sliders were left at: each
+  scales a value, or is an amount or a count itself, and a percent is a share, as its fraction (0.4
+  for 40%), or what that much more or less scales by (1.4 and 0.6), never an amount. Besides those,
+  only 12, 52, 365 and 7, the calendar's, which scale an amount or a count; 1, the whole of a share;
+  and, for the average of a sum, how many values it adds up. A count added to money, or a number the
+  model came up with, can't be worked out, and its sentence is left out; so is one whose formula
+  comes out below zero, as the words around it go the other way.
+- **Sliders are worked out on the phone:** a `Slider` sets an amount the answer's formulas read
+  (`{set.shopping}`), and everything that follows from it, sentences and charts, is worked out again
+  at each stop, with nothing asked. It stops only where all that the answer shows can still be
+  worked out, and nothing said in words turns below zero (`SliderStops`). Where it's left is kept
+  with the chat and goes with the next question, which says so under it: "Last 12 months, shopping a
+  month at 120.00 EUR".
 - **Sample answers are read, never typed:** the pictures' answers go through the reader from
   sentences and panels as a model writes them, over a sample payload, and a test checks their
   figures against ones worked out by hand, so a calculation that goes wrong can't move its own
   expected result.
-- **Panels:** an answer can hold panels too: Nivy's own charts and rows, each of a kind in
-  `PanelKind`: first those the model fills, by references to the payload that was sent, then those
-  Nivy fills, from what's on the phone. Every kind has the same slots (a title, a finding and notes,
-  then series, items, a highlight, a value set against, a month, a rate and a change), and those its
-  kind doesn't use stay empty. A panel the model fills is left out for a kind not offered, a slot
-  its kind doesn't use, a reference the payload sent doesn't hold, a value of the wrong measure, a
-  bucket that isn't one, a rate the question doesn't hold, or more than its kind allows. Its words
-  are held to a sentence's rules, 200 characters at most as shown and 600 as the model typed them,
-  formulas and all, and a note that doesn't pass is dropped alone. Each value is one placeholder. A
-  split with a share asked holds no words of the model's, whatever it wrote, as Nivy writes all of
-  them. An answer keeps 10 panels at most, and one `finding` at most. A saved panel keeps its names
-  and its values, never an id, so it reads the same after categories change rank. Its words stay as
-  they were written; its values are written as they're drawn, in the number format chosen by then.
+- **Panels:** beside those a model puts together from parts, an answer can hold Nivy's own
+  (`NivyPanel`), charts and rows, each of a kind in `PanelKind`: first those the model fills, by
+  references to the payload that was sent, then those Nivy fills, from what's on the phone. Every
+  kind has the same slots (a title, a finding and notes, then series, items, a highlight, a value
+  set against, a month, a rate and a change), and those its kind doesn't use aren't read. A panel
+  the model fills is left out for a kind not offered, a reference the payload sent doesn't hold, a
+  value of the wrong measure, a bucket that isn't one, a rate no question of the chat holds, or more
+  than its kind allows. Its words are held to a sentence's rules, 200 characters at most as shown
+  and 600 as the model typed them, formulas and all, and a note that doesn't pass is dropped alone.
+  Each value is one placeholder. A split with a share asked holds no words of the model's, whatever
+  it wrote, as Nivy writes all of them. An answer keeps one `finding` at most. Kept, one of Nivy's
+  panels has its names and its values, never an id, and one of parts has its ids with the totals
+  they were written over (`SavedTotals`), so both read the same after categories change rank. Of
+  Nivy's panels only the words stay as they were written; all else in the chat is written as it's
+  drawn, in the number format chosen by then.
 - **Panels Nivy fills:** a screen lends its own (`ScreenPanels`, in `shared:ui:components`, bound
   into Hilt's set): Trends, the Balance page, What if, Budgets and the account page. Each says,
   before the model is asked, which of its panels have something to show (`ReadyPanel`), and only
@@ -241,48 +270,53 @@ One that looks smaller than those around it gives way to another drawing, as
   with 3 whole ones that have a share; stacked spending over 2 to 37 buckets, with fixed or chosen
   spending or 2 categories or more; a budget's months over 2 to 37 of them; and income and spending
   added up over 2 buckets or more. The answer in words comes first, then each panel, in the answer's
-  order: its title, its chart, its finding, its notes. The model is asked for 3 at most, and for an
-  overview up to 10. Tiles sit under their panel, as Budgets has them. A month cut short or still
-  running is drawn as Budgets draws it, with its key, and is never a point of a line: a tile's, or
-  the saved share's. A budget's month cut short is set against the share of its amount for its days,
-  and this month against all of it, as on Budgets. Only what was saved, and its share, go below
-  zero: a bars panel with a value below it is left out, and so is one with fewer than 2 values. Rows
-  never cut a name, an amount or a note, at any text size: a value too wide to sit beside its name
-  goes under it. The split with a share asked has a slider, which starts at that share and stops
-  every 5% from 0% to 50%, or to the next 10% up from a share asked or today's above that, and at
-  those two; the second bar, the rows and the sentence under them follow it, all in the phone's
-  words. It changes only what the panel shows: nothing is asked or saved.
+  order: its title, its chart, its finding, its notes. The model is asked for 1 or 2. Tiles sit
+  under their panel, as Budgets has them. A month cut short or still running is drawn as Budgets
+  draws it, with its key, and is never a point of a line: a tile's, or the saved share's. A budget's
+  month cut short is set against the share of its amount for its days, and this month against all of
+  it, as on Budgets. Only what was saved, and its share, go below zero: a bars panel with a value
+  below it is left out, and so is one with fewer than 2 values. Rows never cut a name, an amount or
+  a note, at any text size: a value too wide to sit beside its name goes under it. The split with a
+  share asked has a slider, which starts at that share and stops every 5% from 0% to 50%, or to the
+  next 10% up from a share asked or today's above that, and at those two; the second bar, the rows
+  and the sentence under them follow it, all in the phone's words. It changes only what the panel
+  shows: nothing is asked or kept, unlike a `Slider`.
 - **The page is a chat:** what's asked and answered, over the box the next question is typed in,
   which stays at the foot, on the keyboard while it's typed. A question is in a bubble at the page's
   end, as wide as its longest line, in a tint of the accent, as what the person did: when it was
-  asked over it, in grey, and what it was asked of under it. Its answer has no bubble or panel: its
-  words are on the page at the text's edge, then its panels, then Nivy's mark with the model that
-  gave it, or in grey with what went wrong. While the model works the mark draws itself, beside what
-  it's doing, and each sentence and panel comes in as a page does; with animations off nothing
-  moves. A question sent comes to the top of the page, those before it scrolled away, and its answer
-  is written under it, the page staying where it is. The answers before stay while the page is open,
-  though each question goes on its own, without them, and a line under the last answer says so. With
+  asked over it, in grey, and under it what it was asked of, and where the sliders of the answer
+  before were. Its answer has no bubble or panel: its words are on the page at the text's edge, then
+  its panels, then Nivy's mark with the model that gave it, or in grey with what went wrong. While
+  the model works the mark draws itself, beside what it's doing, and each sentence and panel comes
+  in as a page does; with animations off nothing moves. A question sent comes to the top of the
+  page, those before it scrolled away, and its answer is written under it, the page staying where it
+  is. The chat is there again as the page opens, at its last question, and a line under the last
+  answer says when it goes on from those before it. Of a long chat the page has the last 10 turns,
+  and 10 more each time it's scrolled to their top. A link in an answer opens another page over it,
+  and the question goes on under that: Back finds it as it was, or answered. What the chat cost so
+  far, every try counted, is by the arrow, in grey, as "This chat" over "0.003 USD": where larger
+  text leaves it no room it goes under the period, and with the keyboard open it gives way. With
   nothing asked yet the page has the mark, what it's for, and three questions to start from: a tap
   puts one in the box, and only the arrow sends.
 - **What never leaves the phone:** transactions' titles, notes and tags, their exact times, and the
   names of accounts, loans and budgets (a budget goes by its categories' names, or as All spending).
   Categories go by their names. Nothing from before tracking started is sent. What's sent, which the
   question mark in the page's header opens, lists exactly what goes, built from the same payload
-  object that's sent. Of a panel Nivy fills, the request says only that there's something to show,
-  never what: the kinds it offers are in its instructions, beside the payload. The key, the payload,
-  the question and the answer are never logged; the OpenRouter client is its own `HttpClient`, with
-  no logging.
+  object that's sent, and from the same `GoesAlong` for the questions before and the sliders. Of a
+  panel Nivy fills, the request says only that there's something to show, never what: the kinds it
+  offers are in its instructions, beside the payload. The key, the payload, the question and the
+  answer are never logged; the OpenRouter client is its own `HttpClient`, with no logging.
 - **The key:** the person's own OpenRouter key, kept on the phone only, sealed by a Keystore key
-  (AES/GCM) in the app's DataStore. Backups leave it out, with the model and the last answer, and
-  Delete everything removes all three. Settings says only whether a key is added, never any part
-  of it; a key that no longer opens, as on a new phone, is removed, to be added again.
+  (AES/GCM) in the app's DataStore. Backups leave it out, with the model and the chat, and Delete
+  everything removes all three. Settings says whether a key is added, never any part of it, and
+  under it what OpenRouter charged the key this month; a key that no longer opens, as on a new
+  phone, is removed, to be added again.
 
 ### Adding a panel to answers
 
 - **Its kind:** an entry in `PanelKind`, with its key, who fills it and the slots it uses, after the
   others of the same filler; and a line in `kindRules` (`InsightsPrompt.kt`) that tells the model
-  what it shows and how to write its slots. The schema and the reader's checks of its slots follow
-  from these.
+  what it shows and how to write its slots. The reader's checks of its slots follow from these.
 - **One Nivy fills, from what's on the phone:** a `ScreenPanel` in its screen's `ScreenPanels`, made
   of a serializable class of all it draws and the composable that draws it; and, in `ready`, the
   function that takes that class from the page's own figures, null with nothing to show. The page
@@ -293,6 +327,8 @@ One that looks smaller than those around it gives way to another drawing, as
   `SavedPanel` (`PanelReader`, or `BucketPanelReader` for one over the buckets), and how it's drawn
   (`AnswerPanels.kt`, or `BucketPanels.kt`). A chart that a screen has already moves to
   `shared:ui:components`, for both.
+- **A part the model puts together:** a line in the parts' rules (`InsightsPrompt.kt`), how it's read
+  (`scene/`, into a `ScenePart`, whole or not at all), and how it's drawn (`scene/draw/`).
 - **Its tests:** what it shows against the page's own figures or ones worked out by hand, when it's
   offered and when it's left out, what's kept read back, and its pictures in light, dark and minimal
   colors.
@@ -415,22 +451,24 @@ One that looks smaller than those around it gives way to another drawing, as
   in a message with Undo, over whatever page is on screen: Skip, Pay, Get and Transfer, a quick add,
   "Add it" for a payment from a notification, the automatic payments added as the app opens, and
   Delete of one thing (`DeleteWithUndoUseCase`): a transaction, a planned payment, a quick add, a
-  budget, a loan's payment, an investment's value, a simulation or one of its items. The use case
-  that does it offers it (`UndoOffers`), or its view model for "Add it", with what puts everything
-  back as it was, and the app's root shows it (`UndoViewModel`, `UndoMessage`), one
-  at a time, the latest. It says what, how much and, for a payment that doesn't count today, the day
-  it does: "Paid Rent, 650.00 EUR, on Nov 1". It stays 5 seconds, 8 for what the app added by
-  itself, and goes with the person from page to page, but not into an editor. It sits above the
-  bottom bar, in the same place on a page without one, and above the keyboard. A page that loads as
-  it opens takes `LocalOutsideChanges` as its key, so Undo loads it again, or loads in
+  budget, a loan's payment, an investment's value, a simulation or one of its items; and Clear of
+  Insights' chat (`KeptChat`). What does it offers it (`UndoOffers`), its use case most of the time,
+  with what puts everything back as it was, and the app's root shows it (`UndoViewModel`,
+  `UndoMessage`), one at a time, the latest. It says what, how much and, for a payment that doesn't
+  count today, the day it does: "Paid Rent, 650.00 EUR, on Nov 1". It stays 5 seconds, 8 for what
+  the app added by itself, and goes with the person from page to page, but not into an editor. It
+  sits above the bottom bar, in the same place on a page without one, above the keyboard, and 12 dp
+  over what a page keeps at its foot (`PageFoot`), as Insights does its box. A page that loads as it
+  opens takes `LocalOutsideChanges` as its key, so Undo loads it again, or loads in
   `PageLoadEffect`, which says whether it's opening, where a month, a row or a search would
   otherwise be lost. One given its transactions as it opens reads them again (`asTheyAreNow`). A
   second tap, before the page shows the first one's change, does nothing: what the use case takes
   away is read again first. An editor that saves as it changes deletes once its saves are done, and
   saves nothing after. What takes away much at once asks first (`DeleteModal`): Skip all, which can
   be undone too, and an account, a category, a loan with its payments, a tag, or all the data, which
-  can't. An account, a category or a loan deleted ends the Undo there was (`UndoOffers.withdraw`):
-  what it would bring back may have nothing left to go into.
+  can't. Clear alone doesn't: a chat is no record of money, and it's all back with Undo. An account,
+  a category or a loan deleted ends the Undo there was (`UndoOffers.withdraw`): what it would bring
+  back may have nothing left to go into.
 - **Dark:** there's one dark theme, on true black (`TrueBlack`): the pages, and the sheets and menus
   over them, are off on an OLED screen, and the panels a step lighter (`CardDark`). Black doesn't
   show where it starts over black, so what opens over a page has an edge in the panels' grey: a
@@ -481,7 +519,8 @@ One that looks smaller than those around it gives way to another drawing, as
   the code in regular weight, a space between them (`figureAndCode`), so the number leads; in a row
   or a sentence both have the text's weight. A small label over an amount is in regular weight and
   the secondary grey, so the amount leads: "Spent" over Expenses' total, "Received" over Income's,
-  "Active balance" over Home's, Accounts' and Balance's, "Net worth" over Trends'.
+  "Active balance" over Home's, Accounts' and Balance's, "Net worth" over Trends'. What a model's
+  answers cost is in US dollars, with 3 decimals under 0.10 USD (`costInDollars`).
 - **Number format:** one setting, "Number format", for every number the app writes, or reads as it's
   typed: "Like my phone", as it starts, "1.234,56" or "1,234.56", the thousands set apart to match.
   "Like my phone" goes by the phone's first language, not by the one Android words the app in, which
@@ -491,8 +530,8 @@ One that looks smaller than those around it gives way to another drawing, as
   own, and `NumbersWrittenOneWayTest`, in `app`, finds one that doesn't. The balance widget and the
   notification of a payment added read the setting themselves, as they do Hide amounts. Amounts
   stored, backed up, exported or sent to a model are never written this way: those are plain
-  numbers, with a dot. Only the words of Insights' last answer, its sentences and its panels', are
-  kept as they were written, until the next question.
+  numbers, with a dot. What Insights' chat keeps is written again as it's drawn; only the words of
+  Nivy's own panels in it stay as they were written.
 - **Hidden amounts:** one switch, Privacy's "Hide amounts", hides every amount in the app, in the
   balance widget and in the notification of a payment added; the eye beside Home's balance does the
   same (`AmountPrivacy`). An amount reads `****`, with its sign and its code: "-**** EUR". What
@@ -501,10 +540,10 @@ One that looks smaller than those around it gives way to another drawing, as
   kept, so that the chart stays as it is. What's being typed shows, on the number keys and in its
   form; the amount a form opened with stays hidden until another is typed (`hiddenInForm`), as does
   one worked out from it, which would tell it, and a tap shows it on the number keys. A text kept
-  with an amount in it, as a question asked in Insights and its answer are, keeps the real one and
-  is masked where it's drawn. An import shows what the picked file holds, its amounts too, so that
-  how it's read can be checked. The shared formatters do all this, while the page is composed: an
-  amount written ahead, in a view model or in `remember`, wouldn't follow the switch, and one
+  with an amount in it, as the questions asked in Insights and their answers are, keeps the real one
+  and is masked where it's drawn. An import shows what the picked file holds, its amounts too, so
+  that how it's read can be checked. The shared formatters do all this, while the page is composed:
+  an amount written ahead, in a view model or in `remember`, wouldn't follow the switch, and one
   compared or searched by its text would be the same as any other. `formatAlways` writes one that's
   never hidden, for what's typed, kept, compared or searched.
 - **One name for a total:** "Active balance" is what the accounts in the balance hold: Home's figure,
@@ -710,8 +749,9 @@ One that looks smaller than those around it gives way to another drawing, as
   transactions, Privacy, Insights, Notifications and Your data. A section's title is over its panel
   as a day's date is over its rows, and the rows are pieces of the panel. A row has its icon in the
   text's color, its name, a grey line under it where the name alone doesn't say what changes, and at
-  its end the value set, in the text's color, or a switch that the whole row turns. A setting with a
-  few values opens a sheet of `ChoiceRow`s that applies a tap and closes. Values are said in words,
+  its end the value set, in the text's color, or a switch that the whole row turns. A row that only
+  says something, as what Insights' key was charged this month, takes no tap. A setting with a few
+  values opens a sheet of `ChoiceRow`s that applies a tap and closes. Values are said in words,
   never units ("Round", not "16 dp"), and "Like my phone" where Nivy follows the phone's setting. A
   switch is named for what it shows or turns on ("Total above accounts"), except where hiding is the
   point, as Privacy's "Hide amounts". When what a switch turns on has failed, its grey line says so
@@ -848,16 +888,17 @@ One that looks smaller than those around it gives way to another drawing, as
   from another has the arrow that leaves it at the row's start, where Home has its menu button, and
   its title 16 dp after it, as far from the button as the arrow is from the button's edge; a tab has
   its title there. At the end are the page's own round buttons, 48 dp each and 8 dp apart, whose
-  names TalkBack reads, Delete last and red. What's under the row starts 16 dp below it, or 8 dp for
-  a grey line that goes with the title. A title is never cut or made smaller: too long for its room,
-  it goes on onto a second line, and where one of its words has no room beside the buttons, it goes
-  under them. Where 12 dp after the arrow saves it a line, as it does Categories' on a phone 360 dp
-  wide, it starts there. The header scrolls away with its page; where it
-  stays, as in Reports, Expenses, Insights and a budget's page, it's solid, and on Expenses, Income
-  and a budget's page, once the total under it has scrolled away, the total takes the title's place
-  ("Expenses 1,480.00 EUR", `TotalPageHeader`). An account's, a category's or a loan's page has its
-  arrow in the same place, on its color, and its name under it. The arrow leaves a page; a × closes
-  what lies over one, an editor or a sheet. The page that only searches has the arrow in its field.
+  names TalkBack reads, Delete last and red; before Insights' is a pill as tall, Clear, once
+  something was asked. What's under the row starts 16 dp below it, or 8 dp for a grey line that goes
+  with the title. A title is never cut or made smaller: too long for its room, it goes on onto a
+  second line, and where one of its words has no room beside the buttons, it goes under them. Where
+  12 dp after the arrow saves it a line, as it does Categories' on a phone 360 dp wide, it starts
+  there. The header scrolls away with its page; where it stays, as in Reports, Expenses, Insights
+  and a budget's page, it's solid, and on Expenses, Income and a budget's page, once the total under
+  it has scrolled away, the total takes the title's place ("Expenses 1,480.00 EUR",
+  `TotalPageHeader`). An account's, a category's or a loan's page has its arrow in the same place,
+  on its color, and its name under it. The arrow leaves a page; a × closes what lies over one, an
+  editor or a sheet. The page that only searches has the arrow in its field.
 - **Headers:** an account's, a category's or a loan's colored header stands 1.15:1 or more off the
   page, in light, dark and minimal colors (`headerTintOver`): a tint fainter than that takes as
   much more of its color as it needs, and a color itself too near the page goes on toward the
