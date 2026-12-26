@@ -13,27 +13,33 @@ class NivyAppStarter @Inject constructor(
     private val context: Context
 ) : AppStarter {
 
-    override fun getRootIntent(): Intent {
-        return Intent(context, RootActivity::class.java)
+    override fun openIntent(): Intent {
+        return rootIntent().apply {
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
     }
 
     override fun homeIntent(): Intent {
-        return getRootIntent().apply {
+        return rootIntent().apply {
             applyFreshTaskFlags()
         }
     }
 
     override fun addTransactionIntent(type: TransactionType): Intent {
-        return getRootIntent().apply {
+        return rootIntent().apply {
             // The action tells PendingIntents apart: two PendingIntents are the same when their
             // intents match by component, action, data and categories, and extras don't count.
-            // Without it, a widget button and the reminder notification (both open RootActivity)
-            // would share one PendingIntent and cancel or rewrite each other's.
+            // Without it, a widget's button and another start of RootActivity could share one
+            // PendingIntent and cancel or rewrite each other's.
             action = RootViewModel.ACTION_ADD_TRANSACTION
             putExtra(RootViewModel.EXTRA_ADD_TRANSACTION_TYPE, type)
             applyFreshTaskFlags()
         }
     }
+
+    private fun rootIntent() = Intent(context, RootActivity::class.java)
 
     private fun Intent.applyFreshTaskFlags() {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK

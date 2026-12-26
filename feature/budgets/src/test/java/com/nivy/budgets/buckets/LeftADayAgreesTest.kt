@@ -192,7 +192,7 @@ class LeftADayAgreesTest : ComposeViewModelTest() {
                 dispatchers = TestDispatchersProvider,
             ),
             carriedOverUseCase = carriedOver(today),
-            budgetsPeriod = BudgetsPeriod(today),
+            budgetsPeriod = BudgetsPeriod(PeriodState(today), today),
         )
         var shown: BudgetScreenState? = null
         viewModel.runTest(listOf(BudgetScreenEvent.OnOpen), context = paparazzi.context) { shown = this }

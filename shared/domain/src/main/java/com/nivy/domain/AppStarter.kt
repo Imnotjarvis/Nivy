@@ -11,8 +11,8 @@ import com.nivy.base.model.TransactionType
  * restricts more with each release.
  */
 interface AppStarter {
-    /** The app as it is; for notifications. */
-    fun getRootIntent(): Intent
+    /** The app as its icon opens it: where it was left, rather than a second one over it; for notifications. */
+    fun openIntent(): Intent
 
     /** The app's home screen, in a fresh task. */
     fun homeIntent(): Intent

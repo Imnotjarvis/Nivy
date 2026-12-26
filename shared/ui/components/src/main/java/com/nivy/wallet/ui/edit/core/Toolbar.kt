@@ -47,7 +47,7 @@ fun Toolbar(
     val nav = navigation()
     Layout(
         contents = listOf(
-            { CloseButton { nav.back() } },
+            { CloseButton { nav.backOrMain() } },
             { Type(type = type, onChange = onChangeTransactionTypeModal.takeIf { typeEditable }) },
             {
                 menu?.invoke()

@@ -4,7 +4,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.ivy.widget.balance.WalletBalanceWidgetReceiver
@@ -105,14 +104,10 @@ class AndroidPaymentsOnPhone @Inject constructor(
         .setOnlyAlertOnce(true)
         .setAutoCancel(true)
 
-    // As its icon opens it: where it was left, rather than a second one over it.
     private fun openNivy(): PendingIntent = PendingIntent.getActivity(
         context,
         0,
-        appStarter.getRootIntent()
-            .setAction(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LAUNCHER)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        appStarter.openIntent(),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 

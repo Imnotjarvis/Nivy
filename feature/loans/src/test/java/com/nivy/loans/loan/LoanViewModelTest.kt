@@ -27,12 +27,14 @@ import com.nivy.data.repository.LoanRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.ui.testing.runTest
+import com.nivy.ui.time.impl.DateTimePicker
 import com.nivy.wallet.domain.logic.model.CreateLoanData
 import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
 import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
@@ -41,6 +43,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -89,7 +92,12 @@ class LoanViewModelTest {
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(bank, oldDollars) },
         timeConverter = TestTimeConverter(),
         timeProvider = FixedTime,
-        dateTimePicker = mockk(relaxed = true),
+        // November 20 is picked, as soon as the picker opens.
+        dateTimePicker = mockk<DateTimePicker> {
+            every { pickDate(any<Instant>(), any()) } answers {
+                secondArg<(LocalDate) -> Unit>()(LocalDate.of(2026, 11, 20))
+            }
+        },
         dispatchers = TestDispatchersProvider,
         userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
     )
@@ -167,6 +175,24 @@ class LoanViewModelTest {
 
         viewModel.runTest(events = listOf(LoanScreenEvent.OnAddLoan)) {
             loanModalData?.selectedAccount shouldBe bank
+        }
+    }
+
+    @Test
+    fun `a date picked for a new loan stays as the page loads again under its dialog`() {
+        // given
+        viewModel.runTest(events = listOf(LoanScreenEvent.OnAddLoan, LoanScreenEvent.OnChangeDate)) {}
+
+        // when
+        viewModel.runTest {
+            // then
+            dateTime shouldBe Instant.parse("2026-11-20T12:00:00Z")
+        }
+
+        // when: closed
+        viewModel.runTest(events = listOf(LoanScreenEvent.OnLoanModalDismiss)) {
+            // then
+            dateTime shouldBe FixedTime.utcNow()
         }
     }
 

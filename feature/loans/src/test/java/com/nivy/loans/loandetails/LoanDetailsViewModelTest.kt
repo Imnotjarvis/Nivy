@@ -470,6 +470,18 @@ class LoanDetailsViewModelTest {
         }
     }
 
+    @Test
+    fun `a date picked for a new payment stays as the page loads again under its dialog`() {
+        // given
+        viewModel.runTest(events = listOf(LoanDetailsScreenEvent.OnAddRecord, LoanRecordModalEvent.OnChangeDate)) {}
+
+        // when
+        viewModel.runTest {
+            // then
+            dateTime shouldBe Instant.parse("2026-11-20T12:00:00Z")
+        }
+    }
+
     private fun record(
         amount: Double,
         type: LoanRecordType,

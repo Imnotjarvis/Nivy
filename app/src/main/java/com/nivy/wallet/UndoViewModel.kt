@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nivy.base.time.TimeProvider
 import com.nivy.data.DataObserver
 import com.nivy.data.DataWriteEvent
 import com.nivy.data.model.Category
@@ -34,6 +35,8 @@ class UndoViewModel @Inject constructor(
     private val dataObserver: DataObserver,
     private val categoryRepository: CategoryRepository,
     private val userWrites: UserWrites,
+    private val periodState: PeriodState,
+    private val timeProvider: TimeProvider,
 ) : ViewModel() {
 
     /** What can be taken back now, or null. */
@@ -47,6 +50,9 @@ class UndoViewModel @Inject constructor(
     /** How many times what the pages show has changed from outside them. */
     var outsideChanges by mutableIntStateOf(0)
         private set
+
+    // The day the pages last loaded on, all of them.
+    private var loadedOn = timeProvider.localDateNow()
 
     init {
         viewModelScope.launch {
@@ -78,6 +84,18 @@ class UndoViewModel @Inject constructor(
         viewModelScope.launch {
             userWrites.run(R.string.msg_change_not_saved) { undoOffers.accept(offer) }
         }
+    }
+
+    /**
+     * The app is back on screen. On another day than its pages loaded on, what they say of today, and
+     * this month where no other period was picked, isn't true any more: they load again.
+     */
+    fun onAppShown() {
+        val today = timeProvider.localDateNow()
+        if (today == loadedOn) return
+        loadedOn = today
+        periodState.initSelected(startDayOfMonth = periodState.startDayOfMonth)
+        outsideChanges++
     }
 
     // The app closed with it, an offer isn't waiting when it opens again.

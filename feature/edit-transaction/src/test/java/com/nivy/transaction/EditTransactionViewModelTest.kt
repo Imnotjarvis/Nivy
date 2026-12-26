@@ -51,7 +51,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         expense.title?.value shouldBe "Lunch"
         expense.time shouldBe FixedTime.utcNow()
         expense.settled shouldBe true
-        verify { nav.back() }
+        verify { nav.backOrMain() }
     }
 
     @Test
@@ -88,7 +88,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         val transfer = saved().shouldBeInstanceOf<Transfer>()
         transfer.fromValue shouldBe PositiveValue(PositiveDouble.unsafe(100.0), Eur)
         transfer.toValue shouldBe PositiveValue(PositiveDouble.unsafe(200.0), Usd)
-        verify(exactly = 1) { nav.back() }
+        verify(exactly = 1) { nav.backOrMain() }
     }
 
     @Test
@@ -147,7 +147,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         coVerifyOrder {
             paymentNotificationActions.addedAs(notification, expense.id, any())
             transactionRepo.save(expense)
-            nav.back()
+            nav.backOrMain()
         }
         coVerify(exactly = 1) { paymentNotificationActions.addedAs(any(), any(), any()) }
     }
@@ -167,7 +167,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
 
         // then
         coVerify { toaster.show(R.string.msg_transaction_not_saved, any()) }
-        verify(exactly = 0) { nav.back() }
+        verify(exactly = 0) { nav.backOrMain() }
 
         // when
         coEvery { paymentNotificationActions.addedAs(any(), any(), any()) } coAnswers {
@@ -179,7 +179,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         val saves = mutableListOf<Transaction>()
         coVerify(exactly = 2) { transactionRepo.save(capture(saves)) }
         saves.distinctBy { it.id }.size shouldBe 1
-        verify(exactly = 1) { nav.back() }
+        verify(exactly = 1) { nav.backOrMain() }
     }
 
     @Test
@@ -261,7 +261,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
 
         coVerify(exactly = 0) { transactionRepo.save(any()) }
-        verify(exactly = 0) { nav.back() }
+        verify(exactly = 0) { nav.backOrMain() }
     }
 
     @Test
@@ -274,7 +274,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
 
         saved() shouldBe original.copy(value = PositiveValue(PositiveDouble.unsafe(30.0), Eur))
         // Still open: each change is saved as it's made.
-        verify(exactly = 0) { nav.back() }
+        verify(exactly = 0) { nav.backOrMain() }
     }
 
     @Test
@@ -308,7 +308,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
 
         coVerify { toaster.show(R.string.msg_transaction_not_saved, any()) }
-        verify(exactly = 0) { nav.back() }
+        verify(exactly = 0) { nav.backOrMain() }
     }
 
     @Test
@@ -392,7 +392,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
 
         coVerify(exactly = 0) { transactionRepo.save(any()) }
         coVerify { toaster.show(R.string.msg_transaction_not_saved, any()) }
-        verify(exactly = 0) { nav.back() }
+        verify(exactly = 0) { nav.backOrMain() }
     }
 
     @Test
@@ -407,7 +407,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         written.complete(Unit)
 
         coVerify(exactly = 1) { transactionRepo.save(any()) }
-        verify(exactly = 1) { nav.back() }
+        verify(exactly = 1) { nav.backOrMain() }
     }
 
     @Test
@@ -420,7 +420,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.onEvent(EditTransactionViewEvent.Duplicate)
 
         coVerify { toaster.show(R.string.msg_transaction_not_saved, any()) }
-        verify(exactly = 0) { nav.back() }
+        verify(exactly = 0) { nav.backOrMain() }
     }
 
     @Test
@@ -433,7 +433,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.onEvent(EditTransactionViewEvent.OnPayPlannedPayment)
 
         coVerify { toaster.show(R.string.msg_change_not_saved, any()) }
-        verify(exactly = 0) { nav.back() }
+        verify(exactly = 0) { nav.backOrMain() }
     }
 
     @Test

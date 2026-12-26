@@ -60,7 +60,7 @@ class AndroidPaymentsOnPhoneTest {
 
             override fun getPackageName() = Nivy
         }
-        AndroidPaymentsOnPhone(context, appStarter = mockk { every { getRootIntent() } answers { Intent(Root) } })
+        AndroidPaymentsOnPhone(context, appStarter = mockk { every { openIntent() } returns Opens })
     }
 
     @Before
@@ -126,8 +126,7 @@ class AndroidPaymentsOnPhoneTest {
         phone.show(First, "12.50 EUR", "Added to Intesa Sanpaolo")
 
         // then
-        val icons = Intent(Root).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        started.single().intent.filterEquals(icons) shouldBe true
+        started.single().intent shouldBe Opens
         posted.single().notification.contentIntent shouldBe started.single().opens
     }
 
@@ -204,7 +203,7 @@ class AndroidPaymentsOnPhoneTest {
 
     private companion object {
         const val Nivy = "com.ivy.wallet.offline"
-        val Root = Intent().setComponent(ComponentName(Nivy, "com.ivy.wallet.RootActivity"))
+        val Opens = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val First: UUID = UUID.randomUUID()
         val Second: UUID = UUID.randomUUID()
     }

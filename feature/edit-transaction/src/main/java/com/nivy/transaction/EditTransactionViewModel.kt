@@ -29,7 +29,6 @@ import com.nivy.domain.usecase.account.ShownBalancesUseCase
 import com.nivy.domain.usecase.category.MostUsedCategoriesUseCase
 import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.navigation.EditTransactionScreen
-import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.R
@@ -140,7 +139,7 @@ class EditTransactionViewModel @Inject constructor(
 
         val getAccounts = accountRepository.findAll()
         if (getAccounts.isEmpty()) {
-            closeScreen()
+            nav.backOrMain()
             return@read false
         }
 
@@ -411,7 +410,7 @@ class EditTransactionViewModel @Inject constructor(
                     id?.let { deleteWithUndo.transaction(TransactionId(it)) }
                 }
             }
-            if (deleted) closeScreen()
+            if (deleted) nav.backOrMain()
         }
     }
 
@@ -425,7 +424,7 @@ class EditTransactionViewModel @Inject constructor(
             }
 
             saveHaptics.ended(saved)
-            if (saved) closeScreen()
+            if (saved) nav.backOrMain()
         }
     }
 
@@ -546,17 +545,8 @@ class EditTransactionViewModel @Inject constructor(
         if (byButton) saveHaptics.ended(saved)
         when {
             !saved -> Unit
-            closeScreen -> closeScreen()
+            closeScreen -> nav.backOrMain()
             else -> accounts.readBalances(loadedTransaction())
-        }
-    }
-
-    private fun closeScreen() {
-        if (nav.backStackEmpty()) {
-            nav.resetBackStack()
-            nav.navigateTo(MainScreen)
-        } else {
-            nav.back()
         }
     }
 

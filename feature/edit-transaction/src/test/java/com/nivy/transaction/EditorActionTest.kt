@@ -1,5 +1,10 @@
 package com.nivy.transaction
 
+import com.nivy.base.model.TransactionType
+import com.nivy.navigation.EditPlannedScreen
+import com.nivy.navigation.EditTransactionScreen
+import com.nivy.navigation.MainScreen
+import com.nivy.navigation.Navigation
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 
@@ -36,5 +41,21 @@ class EditorActionTest {
     @Test
     fun `a new transaction with a date has nothing in the menu`() {
         editorActions(saved = false, repeatable = false, canBecomePlanned = false) shouldBe emptyList()
+    }
+
+    @Test
+    fun `planned from a widget's editor, with nothing under it, the new editor closes to the main page`() {
+        // given
+        val planned = EditPlannedScreen(plannedPaymentRuleId = null, type = TransactionType.EXPENSE)
+        val nav = Navigation()
+        nav.navigateTo(EditTransactionScreen(initialTransactionId = null, type = TransactionType.EXPENSE))
+
+        // when
+        leave(nav, planned)
+
+        // then
+        nav.currentScreen shouldBe planned
+        nav.back()
+        nav.currentScreen shouldBe MainScreen
     }
 }

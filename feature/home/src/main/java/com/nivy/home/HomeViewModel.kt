@@ -35,6 +35,7 @@ import com.nivy.navigation.BalanceScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.LoadTimer
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.wallet.MainScreenState
 import com.nivy.wallet.PeriodState
@@ -48,14 +49,10 @@ import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.domain.usecase.StartDayOfMonthUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import com.nivy.data.DataObserver
-import com.nivy.data.DataWriteEvent
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
@@ -87,7 +84,6 @@ class HomeViewModel @Inject constructor(
     private val syncExchangeRatesUseCase: SyncExchangeRatesUseCase,
     private val userWrites: UserWrites,
     private val dispatchers: DispatchersProvider,
-    private val dataObserver: DataObserver,
     private val insightsSettings: InsightsSettings,
 ) : ComposeViewModel<HomeState, HomeEvent>() {
 
@@ -132,12 +128,8 @@ class HomeViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): HomeState {
-        LaunchedEffect(Unit) {
+        LaunchedEffect(LocalOutsideChanges.current) {
             start()
-        }
-        // A quick add, or taking it back, changes the transactions while Home shows.
-        LaunchedEffect(Unit) {
-            dataObserver.writeEvents.filterIsInstance<DataWriteEvent.TransactionsChanged>().collectLatest { reload() }
         }
 
         return HomeState(

@@ -1,5 +1,9 @@
 package com.nivy.accounts
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withCompositionLocals
 import com.nivy.accounts.usecase.AccountDataUseCase
 import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
@@ -15,6 +19,7 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.repository.AccountRepository
 import com.nivy.domain.UserWrites
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
@@ -121,6 +126,21 @@ class AccountsViewModelTest {
         ) {
             accountsData.map { it.account } shouldBe listOf(bank, cash, savings)
         }
+    }
+
+    @Test
+    fun `back on another day, the balances and the month's figures load again`() {
+        coEvery { accountDataUseCase.accountsData(any(), any(), any(), any()) } answers {
+            firstArg<List<Account>>().data()
+        }
+        var changes by mutableIntStateOf(0)
+
+        runComposeTest(
+            present = { withCompositionLocals(LocalOutsideChanges provides changes) { viewModel.uiState() } },
+            actions = { changes++ },
+        ) {}
+
+        coVerify(exactly = 2) { accountDataUseCase.accountsData(any(), any(), any(), any()) }
     }
 
     private fun List<Account>.data(): ImmutableList<AccountData> = map {

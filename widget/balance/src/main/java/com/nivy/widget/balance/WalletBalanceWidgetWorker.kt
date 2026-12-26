@@ -31,6 +31,8 @@ class WalletBalanceWidgetWorker @AssistedInject constructor(
     private val cornerRadius: WidgetCornerRadius,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        // First: what comes in while the numbers are read is drawn next time.
+        val untilNext = numbers.untilNextRedraw()
         val shown = numbers.load()
         val radius = cornerRadius.dp()
         val widget = WalletBalanceWidget(getAppStarter = { appStarter })
@@ -44,14 +46,16 @@ class WalletBalanceWidgetWorker @AssistedInject constructor(
             }
             widget.update(applicationContext, id)
         }
-        // While a widget is placed, it's drawn again as the next month starts.
-        if (ids.isNotEmpty()) enqueueNextMonth(applicationContext, numbers.untilNextMonth())
+        // While a widget is placed, it's drawn again as what it shows changes by itself.
+        if (ids.isNotEmpty()) enqueueNext(applicationContext, untilNext)
         return Result.success()
     }
 
     companion object {
         private const val UniqueName = "wallet_balance_widget"
-        private const val NextMonthName = "wallet_balance_widget_next_month"
+
+        // WorkManager keeps it by this name: another would leave one scheduled before an update.
+        private const val NextName = "wallet_balance_widget_next_month"
 
         /** Reads the numbers again and redraws; a request made meanwhile replaces one still to run. */
         fun enqueue(context: Context) {
@@ -64,12 +68,12 @@ class WalletBalanceWidgetWorker @AssistedInject constructor(
 
         /**
          * Reads and redraws once more after [delay]. Each run schedules it again, so it replaces the
-         * one scheduled before: there's one at a time, at the start day the settings have now. The
-         * run it starts replaces itself too, its redraw done.
+         * one scheduled before: there's one at a time, by what's stored now. The run it starts
+         * replaces itself too, its redraw done.
          */
-        private fun enqueueNextMonth(context: Context, delay: Duration) {
+        private fun enqueueNext(context: Context, delay: Duration) {
             WorkManager.getInstance(context).enqueueUniqueWork(
-                NextMonthName,
+                NextName,
                 ExistingWorkPolicy.REPLACE,
                 OneTimeWorkRequestBuilder<WalletBalanceWidgetWorker>().setInitialDelay(delay).build(),
             )

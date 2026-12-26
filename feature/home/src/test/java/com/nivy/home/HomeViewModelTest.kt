@@ -1,13 +1,17 @@
 package com.nivy.home
 
 import android.database.sqlite.SQLiteFullException
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withCompositionLocals
 import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
 import com.nivy.base.model.TransactionType
+import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
-import com.nivy.data.DataObserver
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.PositiveValue
@@ -31,6 +35,7 @@ import com.nivy.home.usecase.OverdueTransactionsUseCase
 import com.nivy.home.usecase.UpcomingTransactions
 import com.nivy.home.usecase.UpcomingTransactionsUseCase
 import com.nivy.navigation.Navigation
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.ui.testing.ComposeViewModelTest
 import com.nivy.ui.testing.runComposeTest
@@ -92,7 +97,12 @@ class HomeViewModelTest : ComposeViewModelTest() {
         coEvery { leftADay(any(), any(), any(), any()) } returns LeftADay(34.72, lastDay = false)
     }
 
-    private val periodState = PeriodState(FixedTime)
+    // The day the current month is counted from: a test moves it on, as the app stays open.
+    private var today = FixedTime.localDateNow()
+    private val calendar = object : TimeProvider by FixedTime {
+        override fun localDateNow() = today
+    }
+    private val periodState = PeriodState(calendar)
 
     // Whether amounts are hidden, as the settings keep it.
     private val hidden = MutableStateFlow(false)
@@ -126,13 +136,12 @@ class HomeViewModelTest : ComposeViewModelTest() {
         overdueTransactionsUseCase = overdueTransactions,
         transactionDao = mockk(relaxed = true),
         startDayOfMonthUseCase = mockk { coEvery { startDay() } returns 1 },
-        timeProvider = FixedTime,
+        timeProvider = calendar,
         timeConverter = TestTimeConverter(),
         features = mockk(relaxed = true),
         syncExchangeRatesUseCase = syncExchangeRates,
         userWrites = UserWrites(toaster, saveHaptics),
         dispatchers = TestDispatchersProvider,
-        dataObserver = DataObserver(),
         insightsSettings = mockk { every { keyAdded } returns insightsKey },
     )
 
@@ -399,6 +408,62 @@ class HomeViewModelTest : ComposeViewModelTest() {
     }
 
     @Test
+    fun `back on another day, Home moves on to the month that began, where none was picked`() {
+        // given
+        balance.complete(BigDecimal("1234.50"))
+
+        // when
+        withOutsideChange({ today = LocalDate.of(2026, 12, 1) }) {
+            // then
+            period shouldBe December
+            contentPeriod shouldBe December
+        }
+    }
+
+    @Test
+    fun `back on another day, a month picked on Home stays, and loads again`() {
+        // given
+        balance.complete(BigDecimal("1234.50"))
+        viewModel.runTest(events = listOf(HomeEvent.SelectPreviousMonth)) { period shouldBe October }
+
+        // when
+        withOutsideChange({ today = LocalDate.of(2026, 12, 1) }) {
+            // then
+            period shouldBe October
+        }
+        // November, October as it's picked, and October each time Home opens and is back.
+        coVerify(exactly = 4) { historyWithDateDividers.history(any(), any()) }
+    }
+
+    @Test
+    fun `a quick add added over Home shows on it`() {
+        // given
+        balance.complete(BigDecimal("1234.50"))
+        val lunch = persistentListOf<TransactionHistoryItem>(
+            TransactionHistoryDateDivider(date = LocalDate.of(2026, 11, 6), income = 0.0, expenses = 20.0),
+        )
+
+        // when
+        withOutsideChange({ coEvery { historyWithDateDividers.history(any(), any()) } returns lunch }) {
+            // then
+            history shouldBe lunch
+        }
+    }
+
+    // Home as it shows, then once [change] has happened outside it.
+    private fun withOutsideChange(change: () -> Unit, verify: HomeState.() -> Unit) {
+        var changes by mutableIntStateOf(0)
+        runComposeTest(
+            present = { withCompositionLocals(LocalOutsideChanges provides changes) { viewModel.uiState() } },
+            actions = {
+                change()
+                changes++
+            },
+            verify = verify,
+        )
+    }
+
+    @Test
     fun `back on the screen in the same month, what it holds is still the month's`() {
         balance.complete(BigDecimal("1234.50"))
         viewModel.runTest { contentPeriod shouldBe November }
@@ -448,6 +513,7 @@ class HomeViewModelTest : ComposeViewModelTest() {
             account = AccountId(UUID.randomUUID()),
         )
 
+        val October = TimePeriod(month = Month.fromMonthValue(10), year = 2026)
         val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)
         val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
 

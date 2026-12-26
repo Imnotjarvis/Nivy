@@ -557,7 +557,17 @@ One that looks smaller than those around it gives way to another drawing, as
   1st is named by its first and last days ("Oct 25 - Nov 24"). A range of days has its year at both
   ends whenever its first day has one ("Jan 1, 2017 - Dec 31, 2026"; this year's "Jun 1 - Nov 30"),
   the balance widget's too, and a range of a single day is that day, once ("Nov 3"). A month of
-  another year written whole has no comma ("November 2025").
+  another year written whole has no comma ("November 2025"). Until another period is picked, a page
+  is on this month, whichever it is as the page loads (`PeriodState`, and `BudgetsPeriod` for
+  Budgets'); a period picked stays.
+- **Another day:** the app can stay open for days. Back on screen on another day than its pages
+  loaded on, they load again (`UndoViewModel.onAppShown`), as after Undo: "Today", what's due and
+  this month are the new day's, and a period picked, a search or what's typed stays. The balance
+  widget draws itself again as the next month starts, and as a transaction paid ahead of its date
+  comes into the balance.
+- **Opened from outside:** Nivy's icon and its notifications open it where it was left
+  (`AppStarter.openIntent`); its widgets, shortcuts and tile open it anew, on their page. An editor
+  opened so has no page under it: its × and its Save lead to the main page (`backOrMain`).
 - **A shared period:** where a list's figures are all of one period, as the account and category
   cards' this month, the period is said once, in a small grey label over the list at the page
   text's edge, not on each row. A figure then has a glyph for what it is, as Home's income and

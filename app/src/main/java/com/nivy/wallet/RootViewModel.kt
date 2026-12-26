@@ -247,6 +247,18 @@ class RootViewModel @Inject constructor(
         }
     }
 
+    /**
+     * The open app is asked for again, as it is by its icon and its notifications: it stays as it was
+     * left. Asked for a transaction to add, as by another app, it opens that over the page there, unless
+     * it isn't set up yet. One that isn't started yet starts with the activity's intent, in [start].
+     */
+    fun openAgain(intent: Intent) {
+        if (!started) return
+        viewModelScope.launch {
+            if (isOnboardingCompleted()) handleSpecialStart(intent)
+        }
+    }
+
     @Suppress("SwallowedException")
     private fun handleSpecialStart(intent: Intent): Boolean {
         val addTrnType: TransactionType? = try {

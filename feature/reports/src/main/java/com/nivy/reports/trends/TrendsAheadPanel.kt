@@ -39,10 +39,11 @@ import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.likelihood
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.formatInt
+import java.time.YearMonth
 
 /** How the months ahead are looked at: one of them [picked] or none, and the [target], null where it starts. */
 @Stable
-internal class AheadLook(picked: MutableState<Int?>, target: MutableState<Double?>) {
+internal class AheadLook(picked: MutableState<YearMonth?>, target: MutableState<Double?>) {
     var picked by picked
     var target by target
 }
@@ -50,7 +51,7 @@ internal class AheadLook(picked: MutableState<Int?>, target: MutableState<Double
 /** An [AheadLook] with no month picked and the target where it starts, kept through a rotation. */
 @Composable
 internal fun rememberAheadLook(): AheadLook {
-    val picked = rememberSaveable { mutableStateOf<Int?>(null) }
+    val picked = rememberSaveable { mutableStateOf<YearMonth?>(null) }
     val target = rememberSaveable { mutableStateOf<Double?>(null) }
     return remember { AheadLook(picked, target) }
 }
@@ -62,9 +63,10 @@ internal fun AheadPanel(outlook: NetWorthOutlook, ahead: List<TimePeriod>, curre
         outlook = outlook,
         ahead = ahead,
         currency = currency,
-        picked = look.picked?.takeIf { it in outlook.spread.indices },
+        // By its date, as the months ahead read again may start from a later one.
+        picked = look.picked?.let { ahead.indexOf(it.period()) }?.takeIf { it in outlook.spread.indices },
         target = look.target ?: defaultTarget(outlook.months.first().likely),
-        onPick = { look.picked = it },
+        onPick = { index -> look.picked = index?.let { ahead[it].yearMonth() } },
         onTarget = { look.target = it },
     )
 }
