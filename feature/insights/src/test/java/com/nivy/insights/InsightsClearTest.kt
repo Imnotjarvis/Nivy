@@ -15,12 +15,9 @@ import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerifyOrder
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
@@ -234,12 +231,6 @@ class InsightsClearTest : InsightsPageTest() {
             asked.single().before.size shouldBe 1
             kept.value shouldBe SavedChat(chat.take(1) + last.turn)
         }
-    }
-
-    // The person taps Undo while the message is there.
-    private fun undo() {
-        val offer = checkNotNull(undoOffers.current.value)
-        CoroutineScope(Dispatchers.Unconfined).launch { undoOffers.accept(offer) }
     }
 
     // The cap on shopping in the sample chat's third answer moved to [value].

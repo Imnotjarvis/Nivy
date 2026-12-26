@@ -322,8 +322,9 @@ private fun Suggestion(question: String, onClick: () -> Unit) {
  * while the app hides them: the question in its bubble, the answer's words on the page, its first sentence, the
  * answer itself, in bold, then its panels, those a screen lends drawn by [lent], and under them Nivy's mark with
  * the model that gave it, or what it's doing. Sent from this page ([sentHere]), each part comes in as it's
- * there, and so does what's still written once the page is back from under another. The [first one][isFirst] is under the header, any other where the page fades out over it once it's
- * scrolled to. Only under the [last one][isLast], with others over it, it says that it goes on from them.
+ * there, and so does what's still to be written once the page is back from under another. The [first one][isFirst]
+ * is under the header, any other where the page fades out over it once it's scrolled to. Only under the
+ * [last one][isLast], with others over it, it says that it goes on from them.
  */
 @Composable
 private fun Exchange(
@@ -339,7 +340,7 @@ private fun Exchange(
 ) {
     val turn = shown.turn
     val scene = shown.scene.asShown(shown.given)
-    // What's there as it's first here stays still, unless it's the question just sent.
+    // What's there as it's first on the page stays still, unless it's the question just sent.
     var moves by remember { mutableStateOf(sentHere && isLast) }
     LaunchedEffect(Unit) { if (progress.underway) moves = true }
     Column(modifier.padding(top = topGap(isFirst), bottom = FadeHeight)) {

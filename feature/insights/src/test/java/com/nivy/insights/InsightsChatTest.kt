@@ -50,6 +50,43 @@ class InsightsChatTest : InsightsPageTest() {
     }
 
     @Test
+    fun `of a long chat the page has the last ten turns, and ten more each time it's asked for them`() {
+        // given
+        val chat = List(24) { i -> chat(1).single().copy(askedAt = i + 1L) }
+        kept.value = SavedChat(chat)
+
+        // then
+        test {
+            before shouldBe chat.dropLast(1)
+            earlier shouldBe 14
+        }
+        test(InsightsEvent.ShowEarlier) { earlier shouldBe 4 }
+        test(InsightsEvent.ShowEarlier) { earlier shouldBe 0 }
+        test(InsightsEvent.ShowEarlier) { earlier shouldBe 0 }
+
+        // and a chat that's back once its Clear is undone is as one the page opens with
+        test(InsightsEvent.Clear) { earlier shouldBe 0 }
+        test(then = ::undo) {
+            before shouldBe chat.dropLast(1)
+            earlier shouldBe 14
+        }
+    }
+
+    @Test
+    fun `the turns left off the page go with a question all the same, and are kept with it`() {
+        // given
+        val chat = List(12) { i -> chat(1).single().copy(askedAt = i + 1L) }
+        kept.value = SavedChat(chat)
+
+        // then
+        test(*ask("Where did it go?")) {
+            earlier shouldBe 2
+            asked.single().before.size shouldBe 12
+            saves.single().turns shouldBe chat + last.turn
+        }
+    }
+
+    @Test
     fun `until the chat kept from before is read, the page doesn't say that nothing was asked`() {
         // given
         val reading = CompletableDeferred<SavedChat?>()

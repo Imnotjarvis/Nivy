@@ -24,6 +24,7 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Before
@@ -120,6 +122,12 @@ abstract class InsightsPageTest {
         },
         verify = verify,
     )
+
+    /** The message that the chat was cleared has its Undo tapped. */
+    protected fun undo() {
+        val offer = checkNotNull(undoOffers.current.value)
+        CoroutineScope(Dispatchers.Unconfined).launch { undoOffers.accept(offer) }
+    }
 
     /** A [question] typed, and sent. */
     protected fun ask(question: String) =

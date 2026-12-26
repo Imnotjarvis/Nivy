@@ -31,8 +31,8 @@ val LargeTextPhone = NarrowPhone.copy(fontScale = 2f)
 /**
  * A phone's window around a test's [preview], with its bars, and its [keyboard] while that's open. The
  * [navigationBar] is a finger's, 24 dp; a picture that has one of three buttons drawn over it gives that one's
- * height, or what stands over the bar is drawn under it. A field that's typed in asks for the phone's own keyboard, which the tests' renderer can crash starting: here the
- * asking ends.
+ * height, or what stands over the bar is drawn under it. A field that's typed in asks for the phone's own
+ * keyboard, which the tests' renderer can crash starting: here the asking ends.
  */
 @Composable
 fun PhoneWindow(keyboard: Dp = 0.dp, navigationBar: Dp = 24.dp, preview: @Composable () -> Unit) {

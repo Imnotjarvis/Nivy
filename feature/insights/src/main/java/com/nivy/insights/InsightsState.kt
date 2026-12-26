@@ -10,10 +10,10 @@ import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
  * Insights' page: the [period] whose totals are sent, its own and not the app's, the [payload] of it once
  * it's put together, with what says which [totals] those are, as a [SavedTurn] names the ones it was asked
  * over, the [question] being typed, and over it the chat: the turns [before] the last question, their
- * answers whole, the oldest first, so many of which are [earlier] than those on the page until it's scrolled to
- * its top, what the page [shows] of the last one, and what the chat [cost] so far in US dollars, null until some
- * of it is known. [model] is the OpenRouter model's whole id. [choosePeriod] and
- * [showingSent] are the sheets open.
+ * answers whole, the oldest first, the first [earlier] of them left off the page until it's scrolled to its
+ * top, what the page [shows] of the last question, and what the chat [cost] so far in US dollars, null until
+ * some of it is known. [model] is the OpenRouter model's whole id. [choosePeriod] and [showingSent] are the
+ * sheets open.
  */
 @Immutable
 data class InsightsState(
