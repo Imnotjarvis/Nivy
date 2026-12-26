@@ -27,6 +27,7 @@ internal data class CashewWallet(
     val iconName: String?,
     val order: Int,
     val currency: String?,
+    val created: Instant?,
 )
 
 internal data class CashewCategory(
@@ -37,6 +38,7 @@ internal data class CashewCategory(
     val order: Int,
     /** The main category of a subcategory; none for a main category. */
     val mainCategoryPk: String?,
+    val created: Instant?,
 )
 
 internal data class CashewTransaction(

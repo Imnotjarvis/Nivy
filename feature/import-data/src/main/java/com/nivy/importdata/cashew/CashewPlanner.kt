@@ -27,6 +27,7 @@ import com.nivy.data.model.primitive.AssociationId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.model.primitive.PositiveInt
+import com.nivy.data.model.sync.UniqueId
 import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase
 import com.nivy.importdata.cashew.LeftOut.Reason
 import java.time.Instant
@@ -40,13 +41,17 @@ internal fun planCashewImport(data: CashewData, wallet: NivyWallet): CashewPlan 
 /**
  * Turns Cashew's rows into Nivy's. Only what Cashew counts comes over as a transaction: paid
  * rows, not the ones skipped or still to pay. What's planned becomes Nivy's planned payments, what
- * was lent or borrowed its loans, a subcategory or a goal a tag; the rest is listed in [LeftOut].
+ * was lent or borrowed its loans, a subcategory or a goal a tag; the rest is listed in [LeftOut],
+ * and so is what the wallet has already ([CashewAgain]).
  */
 internal class CashewPlanner(internal val data: CashewData, internal val wallet: NivyWallet) {
-    /** Each wallet's account, by Cashew's pk: a new one, or the wallet's of the same name and currency. */
+    /**
+     * Each wallet's account, by Cashew's pk: the one an import before made of it, whatever it's called by
+     * now, or the wallet's of the same name and currency, or a new one.
+     */
     internal val accounts = mutableMapOf<String, Account>()
 
-    /** Each category's, by Cashew's pk: a subcategory has its main category's. */
+    /** Each category's, by Cashew's pk, known as an account is: a subcategory has its main category's. */
     internal val categories = mutableMapOf<String, Category>()
     private val subcategoryNames = mutableMapOf<String, String>()
     private val goals = data.objectives.filterNot { it.loan }.associateBy { it.pk }
@@ -62,7 +67,9 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
     internal val loanRecords = mutableListOf<LoanRecord>()
     private val leftOut = linkedMapOf<Reason, MutableList<LeftOut.Item>>()
     internal var found = 0
-    private var imported = 0
+
+    // The Cashew row each transaction and planned payment is made of, by its id: a transfer's first half.
+    private val rowsById = mutableMapOf<UUID, CashewTransaction>()
 
     fun plan(): CashewPlan {
         planAccounts()
@@ -71,7 +78,8 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
         val (corrections, others) = counted.partition { it.categoryPk == BalanceCorrection }
         planCorrections(corrections)
         val longTermLoans = data.objectives.filter { it.loan }.associateBy { it.pk }
-        val (inLoans, rest) = others.partition { it.loanPk in longTermLoans }
+        // What's still to come of a loan is a planned payment, as any other.
+        val (inLoans, rest) = others.partition { it.paid && it.loanPk in longTermLoans }
         inLoans.groupBy { it.loanPk }.forEach { (pk, rows) -> longTermLoans[pk]?.let { planLongTermLoan(it, rows) } }
         rest.filter { it.type == CashewType.Subscription || it.type == CashewType.Repetitive }
             .groupBy(::seriesOf)
@@ -84,21 +92,25 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
                 CashewType.Subscription, CashewType.Repetitive -> Unit // planned above, by series
             }
         }
-        return CashewPlan(
+        val plan = CashewPlan(
             accounts = newAccounts,
             categories = newCategories,
             tags = newTags,
             transactions = transactions,
             tagLinks = tagLinks,
             plannedPayments = rules,
+            paidPlans = emptyMap(),
             loans = loans,
             loanRecords = loanRecords,
             budgets = planBudgets(),
             rates = planRates(),
             found = found,
-            imported = imported,
+            leftOut = emptyList(),
+        )
+        return CashewAgain(planner = this, plan).onlyNew().copy(
             // A loan with several payments without a rate is named once.
-            leftOut = leftOut.map { (reason, items) -> LeftOut(reason, items.distinct()) },
+            leftOut = leftOut.filterValues { it.isNotEmpty() }
+                .map { (reason, items) -> LeftOut(reason, items.distinct()) },
         )
     }
 
@@ -109,8 +121,12 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
         data.wallets.sortedBy { it.order }.forEachIndexed { index, cashew ->
             val asset = currency(cashew.currency)
             val name = NotBlankTrimmedString.from(cashew.name).getOrNull() ?: NotBlankTrimmedString.unsafe(asset.code)
-            accounts[cashew.pk] = existing[nameKey(name.value)]?.takeIf { it.asset == asset } ?: Account(
-                id = AccountId(UUID.randomUUID()),
+            // The first wallet has the same pk in every Cashew: when it was made tells it from another's.
+            val id = AccountId(cashewId("wallets", cashew.pk, cashew.created))
+            val there = wallet.accounts.find { it.id == id }
+                ?: existing[nameKey(name.value)]?.takeIf { it.asset == asset }
+            accounts[cashew.pk] = there ?: Account(
+                id = id,
                 name = name,
                 asset = asset,
                 color = cashewColor(cashew.colour) ?: pickerColor(index),
@@ -138,9 +154,12 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
             .partition { it.mainCategoryPk == null }
         mains.sortedBy { it.order }.forEachIndexed { index, cashew ->
             val name = NotBlankTrimmedString.from(cashew.name).getOrNull() ?: return@forEachIndexed
+            // As a wallet's: the categories Cashew starts with have the same pks in every Cashew.
+            val id = CategoryId(cashewId("categories", cashew.pk, cashew.created))
+            wallet.categories.find { it.id == id }?.let { byName[nameKey(name.value)] = it }
             categories[cashew.pk] = byName.getOrPut(nameKey(name.value)) {
                 Category(
-                    id = CategoryId(UUID.randomUUID()),
+                    id = id,
                     name = name,
                     color = cashewColor(cashew.colour) ?: pickerColor(index),
                     icon = cashewIcon(cashew.iconName),
@@ -199,7 +218,7 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
         title: String?,
         category: CategoryId?,
     ): Transaction {
-        val id = TransactionId(UUID.randomUUID())
+        val id = transactionId(cashew)
         val value = PositiveValue(amount = amount, asset = account.asset)
         val name = title?.let { NotBlankTrimmedString.from(it).getOrNull() }
         val description = description(cashew.note)
@@ -216,12 +235,17 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
         }
     }
 
-    private fun add(transaction: Transaction, vararg rows: CashewTransaction) {
+    private fun transactionId(cashew: CashewTransaction) = TransactionId(cashewId("transactions", cashew.pk))
+
+    private fun add(transaction: Transaction, cashew: CashewTransaction) {
         transactions += transaction
-        imported += rows.size
+        rowsById[transaction.id.value] = cashew
         val linked = AssociationId(transaction.id.value)
-        tagsOf(rows.first()).forEach { tagLinks += TagAssociation(id = it, associatedId = linked) }
+        tagsOf(cashew).forEach { tagLinks += TagAssociation(id = it, associatedId = linked) }
     }
+
+    /** The row that the plan's transaction or planned payment of this [id] is made of. */
+    internal fun rowOf(id: UniqueId): CashewTransaction = rowsById.getValue(id.value)
 
     /** A note as a description; none for the ones Cashew writes itself on a transfer or a correction. */
     private fun description(note: String): NotBlankTrimmedString? =
@@ -242,6 +266,11 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
         leftOut.getOrPut(reason) { mutableListOf() } += item
     }
 
+    /** Lists for the [reason] only what has one of these [names]. */
+    internal fun keepOnly(reason: Reason, names: List<String>) {
+        leftOut[reason]?.retainAll { it.name in names }
+    }
+
     /** How Cashew names a transaction: its title, or its category's name without one. */
     internal fun label(cashew: CashewTransaction): String =
         cashew.name.trim().ifEmpty { data.categories.find { it.pk == cashew.categoryPk }?.name?.trim().orEmpty() }
@@ -253,8 +282,8 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
     /**
      * Cashew's balance corrections: a transfer is two of them, the half the money left pointing at
      * the half it arrived in. A paid pair is a transfer; a correction alone adjusts a balance. A
-     * pair still to come is a planned transfer, from its next one on, with its paid ones before it
-     * linked to it, as a series of payments is.
+     * pair still to come is a planned transfer, from its next one on; its paid ones are linked to it,
+     * as a series of payments' are.
      */
     private fun planCorrections(rows: List<CashewTransaction>) {
         val byPk = rows.associateBy { it.pk }
@@ -269,25 +298,25 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
             // The money left the half below zero.
             pairs += if (half.amount <= other.amount) half to other else other to half
         }
-        val ruleIds = pairs.filter { (from, _) -> !from.paid && from.type in Planned }
-            .groupBy { (from, _) -> seriesOf(from) }
-            .mapValues { (_, series) ->
-                val (from, to) = series.minBy { (from, _) -> from.date }
-                planTransferRule(from, to)
-            }
+        val (toCome, unpaid) = pairs.filter { (from, _) -> !from.paid }.partition { (from, _) -> from.type in Planned }
+        unpaid.forEach { (from, _) -> leave(Reason.NotPaid, from) }
+        toCome.groupBy { (from, _) -> seriesOf(from) }.values.forEach { series ->
+            val (from, to) = series.minBy { (from, _) -> from.date }
+            planTransferRule(from, to)
+        }
         pairs.filter { (from, _) -> from.paid }.forEach { (from, to) ->
-            val ruleId = from.takeIf { it.type in Planned }?.let { ruleIds[seriesOf(it)] }
-            planTransfer(from, to, metadata = ruleId?.let { planned(it, from) } ?: NoMetadata)
+            planTransfer(from, to, metadata = if (from.type in Planned) planned(from) else NoMetadata)
         }
         rows.filter { it.pk !in paired }.forEach { correction ->
-            when {
-                correction.paid -> bringOver(
+            if (correction.paid) {
+                bringOver(
                     correction,
                     title = correction.name.ifBlank { AdjustAccountBalanceUseCase.AdjustTitle },
                     category = null,
                 )
-                // A correction still to come, alone: Nivy plans none.
-                correction.type in Planned -> leave(Reason.NotPaid, correction)
+            } else {
+                // Still to come, alone: Nivy plans none.
+                leave(Reason.NotPaid, correction)
             }
         }
     }
@@ -295,6 +324,17 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
     // The series a repeating row is of; an upcoming one is its own.
     private fun seriesOf(cashew: CashewTransaction): String =
         if (cashew.type == CashewType.Upcoming) cashew.pk else cashew.pk.substringBefore(SeriesKeySeparator)
+
+    /** The id of the planned payment a repeating or upcoming row is of. */
+    private fun planId(cashew: CashewTransaction): UUID = cashewId("plans", seriesOf(cashew))
+
+    /** The planned payment, and when it was due, that the plan's [transaction] pays; null when it pays none. */
+    internal fun occurrence(transaction: Transaction): Occurrence? =
+        rowOf(transaction.id).takeIf { it.type in Planned }?.let {
+            Occurrence(planId(it), due = dueDate(it), oneTime = it.type == CashewType.Upcoming)
+        }
+
+    private fun dueDate(cashew: CashewTransaction): Instant = cashew.dueDate ?: cashew.date
 
     private fun planTransfer(from: CashewTransaction, to: CashewTransaction, metadata: TransactionMetadata) {
         val fromAccount = accounts[from.walletPk]
@@ -307,7 +347,7 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
             fromAmount == null || toAmount == null -> leave(Reason.NoAmount, from)
             else -> add(
                 Transfer(
-                    id = TransactionId(UUID.randomUUID()),
+                    id = transactionId(from),
                     title = transferTitle(from, to),
                     description = description(from.note),
                     category = null,
@@ -320,35 +360,31 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
                     toValue = PositiveValue(toAmount, toAccount.asset),
                 ),
                 from,
-                to,
             )
         }
     }
 
     /**
      * A transfer still to come, [from] one wallet [to] another: a planned transfer of what leaves,
-     * once or repeating as in Cashew until its end. Returns the planned payment's id, or null for
-     * none: it ended, or can't come over, and is listed.
+     * once or repeating as in Cashew until its end. One that can't come over is listed.
      */
-    private fun planTransferRule(from: CashewTransaction, to: CashewTransaction): UUID? {
+    private fun planTransferRule(from: CashewTransaction, to: CashewTransaction) {
         val fromAccount = accounts[from.walletPk]
         val toAccount = accounts[to.walletPk]
         val amount = PositiveDouble.from(abs(from.amount)).getOrNull()
         val once = from.type == CashewType.Upcoming
         val interval = if (once) null else interval(from)
-        return when {
-            from.endDate?.let { from.date > it } == true -> null
-            fromAccount == null || toAccount == null -> null.also { leave(Reason.NoAccount, from) }
-            amount == null -> null.also { leave(Reason.NoAmount, from) }
-            !once && interval == null -> null.also { leave(Reason.CantRepeat, from) }
-            else -> UUID.randomUUID().also { id ->
-                rules += rule(from, id, fromAccount, amount, interval).copy(
-                    type = TransactionType.TRANSFER,
-                    toAccount = toAccount.id,
-                    title = transferTitle(from, to),
-                    category = null,
-                )
-            }
+        when {
+            from.endDate?.let { from.date > it } == true -> Unit
+            fromAccount == null || toAccount == null -> leave(Reason.NoAccount, from)
+            amount == null -> leave(Reason.NoAmount, from)
+            !once && interval == null -> leave(Reason.CantRepeat, from)
+            else -> rules += rule(from, fromAccount, amount, interval).copy(
+                type = TransactionType.TRANSFER,
+                toAccount = toAccount.id,
+                title = transferTitle(from, to),
+                category = null,
+            )
         }
     }
 
@@ -365,12 +401,11 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
      * its occurrences linked, as after deleting a planned payment in Nivy.
      */
     private fun planSeries(series: List<CashewTransaction>) {
-        val ruleId = UUID.randomUUID()
-        series.filterNot { it.paid }.minByOrNull { it.date }?.let { next -> planRule(next, ruleId) }
-        series.filter { it.paid }.forEach { bringOver(it, metadata = planned(ruleId, it)) }
+        series.filterNot { it.paid }.minByOrNull { it.date }?.let(::planRule)
+        series.filter { it.paid }.forEach { bringOver(it, metadata = planned(it)) }
     }
 
-    private fun planRule(next: CashewTransaction, ruleId: UUID) {
+    private fun planRule(next: CashewTransaction) {
         val account = accounts[next.walletPk]
         val amount = PositiveDouble.from(abs(next.amount)).getOrNull()
         val interval = interval(next)
@@ -380,14 +415,14 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
             account == null -> leave(Reason.NoAccount, next)
             amount == null -> leave(Reason.NoAmount, next)
             interval == null -> leave(Reason.CantRepeat, next)
-            else -> rules += rule(next, ruleId, account, amount, interval)
+            else -> rules += rule(next, account, amount, interval)
         }
     }
 
     /** One upcoming payment: a one-time planned payment until paid, then an occurrence of one. */
     private fun planUpcoming(cashew: CashewTransaction) {
         if (cashew.paid) {
-            bringOver(cashew, metadata = planned(UUID.randomUUID(), cashew))
+            bringOver(cashew, metadata = planned(cashew))
             return
         }
         val account = accounts[cashew.walletPk]
@@ -395,18 +430,17 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
         when {
             account == null -> leave(Reason.NoAccount, cashew)
             amount == null -> leave(Reason.NoAmount, cashew)
-            else -> rules += rule(cashew, UUID.randomUUID(), account, amount, interval = null)
+            else -> rules += rule(cashew, account, amount, interval = null)
         }
     }
 
     private fun rule(
         cashew: CashewTransaction,
-        id: UUID,
         account: Account,
         amount: PositiveDouble,
         interval: PlannedPaymentInterval?,
     ) = PlannedPaymentRule(
-        id = PlannedPaymentRuleId(id),
+        id = PlannedPaymentRuleId(planId(cashew).also { rowsById[it] = cashew }),
         type = if (cashew.amount > 0) TransactionType.INCOME else TransactionType.EXPENSE,
         account = account.id,
         toAccount = null,
@@ -434,8 +468,8 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
     }
 
     /** A paid occurrence of a planned payment: when it was due, and the rule it's of. */
-    private fun planned(ruleId: UUID, cashew: CashewTransaction) =
-        NoMetadata.copy(recurringRuleId = ruleId, paidForDateTime = cashew.dueDate ?: cashew.date)
+    private fun planned(cashew: CashewTransaction) =
+        NoMetadata.copy(recurringRuleId = planId(cashew), paidForDateTime = dueDate(cashew))
     // endregion
 
     internal companion object {

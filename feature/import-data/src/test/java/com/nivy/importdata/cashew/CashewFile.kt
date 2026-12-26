@@ -26,16 +26,22 @@ internal class CashewFile(version: Int = 46) : AutoCloseable {
     /** The tables as the import reads them. */
     val tables: CashewTables = JdbcCashewTables(connection)
 
-    fun wallet(pk: String, name: String, currency: String? = "eur", colour: String? = null, order: Int = 0) =
-        insert(
-            "wallets",
-            "wallet_pk" to pk,
-            "name" to name,
-            "currency" to currency,
-            "colour" to colour,
-            "order" to order,
-            "date_created" to Created,
-        )
+    fun wallet(
+        pk: String,
+        name: String,
+        currency: String? = "eur",
+        colour: String? = null,
+        order: Int = 0,
+        created: String = "2026-01-10T09:00:00Z",
+    ) = insert(
+        "wallets",
+        "wallet_pk" to pk,
+        "name" to name,
+        "currency" to currency,
+        "colour" to colour,
+        "order" to order,
+        "date_created" to seconds(created),
+    )
 
     fun category(
         pk: String,

@@ -33,6 +33,7 @@
     <string name="cashew_category_limits">Budgets without their limits per category</string>
     <string name="cashew_budget_without_rate">Budgets in a currency without an exchange rate</string>
     <string name="cashew_loan_payment_without_rate">Loan payments in another currency, counted without a rate</string>
+    <string name="cashew_in_nivy_already">Already in Nivy</string>
     <string name="importing_the_csv_file">Importing the CSV file</string>
     <string name="finish">Finish</string>
     <string name="add_description">Add description</string>

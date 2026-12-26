@@ -15,7 +15,6 @@ import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.importdata.cashew.CashewPlanner.Companion.NoMetadata
 import com.nivy.importdata.cashew.LeftOut.Reason
 import java.time.Instant
-import java.util.UUID
 import kotlin.math.abs
 
 /**
@@ -34,6 +33,7 @@ internal fun CashewPlanner.planLentOrBorrowed(cashew: CashewTransaction) {
     }
     val category = categories[cashew.categoryPk]
     val loan = loan(
+        pk = cashew.pk,
         name = label(cashew),
         amount = amount,
         lent = cashew.type == CashewType.Credit,
@@ -47,7 +47,7 @@ internal fun CashewPlanner.planLentOrBorrowed(cashew: CashewTransaction) {
         bringOver(cashew, metadata = loanMetadata(loan.id, record = null), title = loan.name.value)
     } else {
         loanRecords += LoanRecord(
-            id = LoanRecordId(UUID.randomUUID()),
+            id = recordId(cashew),
             loan = loan.id,
             amount = amount,
             note = null,
@@ -62,12 +62,11 @@ internal fun CashewPlanner.planLentOrBorrowed(cashew: CashewTransaction) {
 }
 
 /**
- * A long-term loan: Cashew's first amount lent or borrowed is the loan, any later one adds to it,
- * and an amount the other way pays some back. Without an amount to start from, its transactions
- * come over as they are.
+ * A long-term loan, of its [paid] transactions, oldest first: Cashew's first amount lent or borrowed is
+ * the loan, any later one adds to it, and an amount the other way pays some back. Without an amount to
+ * start from, they come over as they are.
  */
-internal fun CashewPlanner.planLongTermLoan(objective: CashewObjective, rows: List<CashewTransaction>) {
-    val paid = rows.filter { it.paid }.sortedBy { it.date }
+internal fun CashewPlanner.planLongTermLoan(objective: CashewObjective, paid: List<CashewTransaction>) {
     // Lent, the money left the wallet; borrowed, it came in.
     val lent = objective.income
     fun addsToLoan(cashew: CashewTransaction) = if (lent) cashew.amount < 0 else cashew.amount > 0
@@ -80,6 +79,7 @@ internal fun CashewPlanner.planLongTermLoan(objective: CashewObjective, rows: Li
         return
     }
     val loan = loan(
+        pk = objective.pk,
         name = objective.name.trim().ifEmpty { label(first) },
         amount = amount,
         lent = lent,
@@ -91,7 +91,7 @@ internal fun CashewPlanner.planLongTermLoan(objective: CashewObjective, rows: Li
     loans += loan
     bringOver(first, metadata = loanMetadata(loan.id, record = null), title = loan.name.value)
     paid.filter { it !== first }.forEach { cashew ->
-        val recordId = LoanRecordId(UUID.randomUUID())
+        val recordId = recordId(cashew)
         val transaction = bringOver(cashew, metadata = loanMetadata(loan.id, recordId)) ?: return@forEach
         val recordAccount = accounts.getValue(cashew.walletPk)
         val recordAmount = transaction.getFromValue().amount
@@ -109,7 +109,10 @@ internal fun CashewPlanner.planLongTermLoan(objective: CashewObjective, rows: Li
     }
 }
 
+private fun recordId(cashew: CashewTransaction) = LoanRecordId(cashewId("loan_records", cashew.pk))
+
 private fun CashewPlanner.loan(
+    pk: String,
     name: String,
     amount: PositiveDouble,
     lent: Boolean,
@@ -118,7 +121,7 @@ private fun CashewPlanner.loan(
     account: Account,
     date: Instant,
 ) = Loan(
-    id = LoanId(UUID.randomUUID()),
+    id = LoanId(cashewId("loans", pk)),
     name = NotBlankTrimmedString.from(name).getOrNull() ?: NotBlankTrimmedString.unsafe(DefaultLoanName),
     amount = amount,
     type = if (lent) LoanType.LEND else LoanType.BORROW,
