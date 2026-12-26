@@ -45,6 +45,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
@@ -154,6 +157,7 @@ internal fun Conversation(
                 Modifier
                     .fillMaxSize()
                     .keepsPlace(place, earlier)
+                    .nestedScroll(rememberHeldTop(earlier > 0))
                     .verticalScroll(scroll),
             ) {
                 // One list, so that an answer stays as it is once another question follows it.
@@ -244,6 +248,24 @@ private fun Modifier.keepsPlace(place: LastPlace, earlier: Int): Modifier = layo
     val placed = measurable.measure(constraints)
     place.laidOut(placed.height, earlier)
     layout(placed.width, placed.height) { placed.place(0, 0) }
+}
+
+// What's left over of a drag down at the chat's top, while turns are [leftOff] the page: the drag brings those, so
+// it's taken here, or the page would start down with the finger to go back, and hang there as they come in. With
+// none left off, it goes back as on any page.
+@Composable
+private fun rememberHeldTop(leftOff: Boolean): NestedScrollConnection {
+    val holds by rememberUpdatedState(leftOff)
+    return remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+                if (holds && source == NestedScrollSource.UserInput && available.y > 0f) {
+                    Offset(0f, available.y)
+                } else {
+                    Offset.Zero
+                }
+        }
+    }
 }
 
 // The page fades out into its color, [page], under the header once it's scrolled, and over the question's

@@ -20,10 +20,7 @@ import org.junit.Test
 class EarlierTurnsTest : PageTapTest() {
     private val sample = runBlocking { sampleChat(4) }
 
-    // 24 questions, each with the sample's first answer.
-    private val long = List(24) { i -> sample[0].copy(question = "Question ${'a' + i}", askedAt = i + 1L) }
-        .map { turn -> turn.copy(scenes = turn.scenes.map { it.copy(answers = turn.askedAt) }) }
-        .today()
+    private val long = longChat(sample)
 
     private val seen = SeenOnFrames()
     private val scroll = ScrollState(AtLastQuestion)

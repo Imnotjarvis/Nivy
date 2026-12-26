@@ -61,3 +61,9 @@ internal fun List<SavedTurn>.today(): List<SavedTurn> {
         )
     }
 }
+
+/** A chat of 24 questions, "Question a" to "Question x", each with the first answer of the [sample] chat. */
+internal fun longChat(sample: List<SavedTurn>): List<SavedTurn> =
+    List(24) { i -> sample[0].copy(question = "Question ${'a' + i}", askedAt = i + 1L) }
+        .map { turn -> turn.copy(scenes = turn.scenes.map { it.copy(answers = turn.askedAt) }) }
+        .today()
