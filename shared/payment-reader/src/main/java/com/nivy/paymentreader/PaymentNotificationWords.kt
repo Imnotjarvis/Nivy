@@ -33,6 +33,8 @@ private const val Number = """(?<![\d.,'’])$NotWhole\d{1,9}(?:[.,'’]\d{3})*(
 internal val CountrySigns = mapOf(
     "US$" to "USD", "CA$" to "CAD", "C$" to "CAD", "AU$" to "AUD", "A$" to "AUD", "NZ$" to "NZD", "S$" to "SGD",
     "HK$" to "HKD", "NT$" to "TWD", "MX$" to "MXN", "R$" to "BRL", "CN¥" to "CNY", "JP¥" to "JPY",
+    "AR$" to "ARS", "COL$" to "COP", "RD$" to "DOP", "EC$" to "XCD", "TT$" to "TTD", "J$" to "JMD", "BB$" to "BBD",
+    "BZ$" to "BZD", "GY$" to "GYD", "FJ$" to "FJD", "N$" to "NAD",
 )
 private val Symbol = """(?<!\p{L})(?:${CountrySigns.keys.joinToString("|", transform = Regex::escape)})|€|\$|£|¥"""
 private val Codes = listOf(
@@ -63,8 +65,8 @@ internal val AmountPattern = Regex(
         """(?!$NumberOfElse)($Number) ?(?:($Symbol)(?!(?<=\p{L}[\$¥])\d)|($Codes)\b)""",
 )
 
-// The code after an amount, which says what its sign doesn't: "$20.00 CAD". In "$64.10 HKD 500.00" it's the
-// next one's.
+// The code after an amount, which says what its sign doesn't: "$20.00 CAD", with a "$" of its own on the next
+// amount too, "$20.00 CAD $0.50". In "$64.10 HKD 500.00" it's the next one's.
 internal val CodeAfterSign = Regex(""" ?($Codes)\b(?! ?\d)""")
 internal val Decimals = Regex("""[.,](\d{1,2})$""")
 
