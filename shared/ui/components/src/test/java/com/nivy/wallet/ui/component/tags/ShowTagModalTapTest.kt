@@ -8,6 +8,7 @@ import com.nivy.data.model.TagId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
@@ -66,6 +67,16 @@ class ShowTagModalTapTest : PageTapTest() {
         // then
         named shouldBe listOf("Trip")
         lastOfItsDialog() shouldContainAll listOf("Tag Name", "Trip", "Add")
+    }
+
+    @Test
+    fun `a tag needs a name to be added, more than a space`() {
+        // when
+        onTheSheet(tap("Add new"), type(" ", field = 1), tap("Add"))
+
+        // then: the dialog is still there
+        named shouldBe emptyList()
+        words shouldContain "Tag Name"
     }
 
     @Test

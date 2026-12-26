@@ -6,6 +6,8 @@ import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.chart.chartPoints
 import com.nivy.wallet.domain.pure.chart.chartStep
+import com.nivy.wallet.domain.pure.data.periodMonths
+import com.nivy.wallet.utils.withDayOfMonthSafe
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
@@ -33,7 +35,7 @@ data class PeriodChart(
     val before: PeriodBefore? = null,
 )
 
-/** The period before's line, all of it, and what it had come to as far into it as the period's got. */
+/** The period before's line, all of it, and what it had come to by its [sameDay], to compare with the period. */
 @Immutable
 data class PeriodBefore(
     val points: ImmutableList<LocalDate>,
@@ -43,16 +45,20 @@ data class PeriodBefore(
 )
 
 /**
- * The period right before [days], as long: as many months when they're whole months, so that a
- * month's is the month before and a year's the year before, otherwise as many days.
+ * The period right before [days], as long: as many months when they're whole months, from
+ * [startDayOfMonth] or from another day, so that a month's is the month before and a year's the year
+ * before, otherwise as many days.
  */
-internal fun periodBefore(days: ClosedRange<LocalDate>): ClosedRange<LocalDate> {
+internal fun periodBefore(days: ClosedRange<LocalDate>, startDayOfMonth: Int): ClosedRange<LocalDate> {
     val after = days.endInclusive.plusDays(1)
+    val own = periodMonths(days.start, days.endInclusive, startDayOfMonth)
     val months = ChronoUnit.MONTHS.between(days.start, after)
-    val start = if (months > 0 && days.start.plusMonths(months) == after) {
-        days.start.minusMonths(months)
-    } else {
-        days.start.minusDays(ChronoUnit.DAYS.between(days.start, after))
+    val start = when {
+        own.none { it.cut } ->
+            own.first().month.minusMonths(own.size.toLong()).atDay(1).withDayOfMonthSafe(startDayOfMonth)
+
+        months > 0 && days.start.plusMonths(months) == after -> days.start.minusMonths(months)
+        else -> days.start.minusDays(ChronoUnit.DAYS.between(days.start, after))
     }
     return start..days.start.minusDays(1)
 }
@@ -81,13 +87,15 @@ internal fun accountChart(days: ClosedRange<LocalDate>, today: LocalDate, flows:
 /**
  * A category's chart of [days]: what it took out, or brought in when it brings in more, added up to
  * [today], or the period's last day; over [before]'s, the period before's days and what moved in
- * them, when anything did. None before the period starts, or when nothing moved now or before.
+ * them, when anything did, compared by their [sameDay]: without one, the day as far into them, or
+ * their last where they're fewer. None before the period starts, or when nothing moved now or before.
  */
 internal fun categoryChart(
     days: ClosedRange<LocalDate>,
     today: LocalDate,
     flows: List<Flow>,
     before: Pair<ClosedRange<LocalDate>, List<Flow>>?,
+    sameDay: LocalDate? = null,
 ): PeriodChart? {
     if (today < days.start) return null
     val through = minOf(today, days.endInclusive)
@@ -108,15 +116,15 @@ internal fun categoryChart(
         through = through,
         before = before?.first?.takeIf { earlier.any { value(it) > 0 } }?.let { beforeDays ->
             val beforePoints = chartPoints(beforeDays, step)
-            val sameDay = minOf(
+            val by = sameDay ?: minOf(
                 beforeDays.start.plusDays(ChronoUnit.DAYS.between(days.start, through)),
                 beforeDays.endInclusive,
             )
             PeriodBefore(
                 points = beforePoints.toImmutableList(),
                 addedUp = addedUp(beforePoints, beforePoints.lastIndex, earlier, value).toImmutableList(),
-                sameDay = sameDay,
-                bySameDay = earlier.filter { it.day <= sameDay }.sumOf(value),
+                sameDay = by,
+                bySameDay = earlier.filter { it.day <= by }.sumOf(value),
             )
         },
     )

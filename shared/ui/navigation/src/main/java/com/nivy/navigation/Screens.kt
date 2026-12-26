@@ -50,6 +50,7 @@ data class PieChartStatisticScreen(
     val type: TransactionType,
     val accountList: ImmutableList<UUID> = persistentListOf(),
     val transactions: ImmutableList<Transaction> = persistentListOf(),
+    // Whether the total it's opened from counts transfers: a report's by its own switch, an account's by the setting.
     val treatTransfersAsIncomeExpense: Boolean = false,
 ) : Screen
 

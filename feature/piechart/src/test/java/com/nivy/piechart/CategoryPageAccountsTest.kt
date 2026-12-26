@@ -110,7 +110,6 @@ class CategoryPageAccountsTest {
                 dispatchers = TestDispatchersProvider,
             ),
             appPreferences = mockk {
-                coEvery { transfersAsIncomeExpense() } returns false
                 coEvery { pieChartByAccount() } returns false
             },
             timeProvider = FixedTime,

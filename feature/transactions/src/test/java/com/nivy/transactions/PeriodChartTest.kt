@@ -83,12 +83,28 @@ class PeriodChartTest {
 
     @Test
     fun `the period before a month is the month before, before whole months as many, else as many days`() {
-        periodBefore(November) shouldBe LocalDate.of(2026, 10, 1)..LocalDate.of(2026, 10, 31)
-        periodBefore(LocalDate.of(2026, 10, 25)..nov(24)) shouldBe
-            LocalDate.of(2026, 9, 25)..LocalDate.of(2026, 10, 24)
-        periodBefore(LocalDate.of(2026, 1, 1)..LocalDate.of(2026, 12, 31)) shouldBe
-            LocalDate.of(2025, 1, 1)..LocalDate.of(2025, 12, 31)
-        periodBefore(nov(3)..nov(12)) shouldBe LocalDate.of(2026, 10, 24)..nov(2)
+        // given: whichever day months start on
+        for (startDay in listOf(1, 25, 31)) {
+            periodBefore(November, startDay) shouldBe LocalDate.of(2026, 10, 1)..LocalDate.of(2026, 10, 31)
+            periodBefore(LocalDate.of(2026, 10, 25)..nov(24), startDay) shouldBe
+                LocalDate.of(2026, 9, 25)..LocalDate.of(2026, 10, 24)
+            periodBefore(LocalDate.of(2026, 1, 1)..LocalDate.of(2026, 12, 31), startDay) shouldBe
+                LocalDate.of(2025, 1, 1)..LocalDate.of(2025, 12, 31)
+            periodBefore(nov(3)..nov(12), startDay) shouldBe LocalDate.of(2026, 10, 24)..nov(2)
+        }
+    }
+
+    @Test
+    fun `before whole months from a day some months don't have are as many of those, each its own days`() {
+        // given: months from the 31st
+        val may = LocalDate.of(2027, 5, 31)..LocalDate.of(2027, 6, 29)
+        val decemberToFebruary = LocalDate.of(2027, 12, 31)..LocalDate.of(2028, 3, 30)
+
+        // then
+        periodBefore(may, 31) shouldBe LocalDate.of(2027, 4, 30)..LocalDate.of(2027, 5, 30)
+        periodBefore(decemberToFebruary, 31) shouldBe LocalDate.of(2027, 9, 30)..LocalDate.of(2027, 12, 30)
+        // The same days are no whole months where months start on the 1st: before them, as many days.
+        periodBefore(may, 1) shouldBe LocalDate.of(2027, 5, 1)..LocalDate.of(2027, 5, 30)
     }
 
     @Test

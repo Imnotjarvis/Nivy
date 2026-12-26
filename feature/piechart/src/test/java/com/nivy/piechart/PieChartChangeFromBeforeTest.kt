@@ -12,6 +12,9 @@ import com.nivy.domain.usecase.category.CategoryIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsInRangeUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.piechart.usecase.PieChartUseCase
+import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.monthBefore
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewTransaction
 import io.kotest.matchers.shouldBe
@@ -163,7 +166,7 @@ class PieChartChangeFromBeforeTest {
         accounts: List<Account> = emptyList(),
         transfers: Boolean = false,
     ): ChangeFromBefore? = runBlocking {
-        val period = month.period()
+        val period = TimePeriod(month = Month.fromMonthValue(month.monthValue), year = month.year)
         useCase.pieChart(
             baseCurrency = "EUR",
             range = period.toRange(1, TestTimeConverter(), November9),

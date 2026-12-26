@@ -18,7 +18,9 @@ import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.ui.R
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.FromToTimeRange
+import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.chartDays
+import com.nivy.wallet.data.model.monthBefore
 import kotlinx.collections.immutable.toImmutableList
 import java.time.Instant
 import java.util.UUID
@@ -45,7 +47,8 @@ class CategoryPeriodLoader @Inject constructor(
         given: List<Transaction> = emptyList(),
     ): PageContent {
         val filter = accountFilterList.toSet()
-        val range = requireNotNull(page.period).toRange(periodState.startDayOfMonth, timeConverter, timeProvider)
+        val period = requireNotNull(page.period)
+        val range = period.toRange(periodState.startDayOfMonth, timeConverter, timeProvider)
 
         // The transactions in the period, read once: the totals, history and chart all come from them.
         val inPeriod = if (given.isEmpty()) {
@@ -60,7 +63,7 @@ class CategoryPeriodLoader @Inject constructor(
             income = categoryLogic.countedTotal(inPeriod.filterIsInstance<Income>()),
             expenses = categoryLogic.countedTotal(inPeriod.filterIsInstance<Expense>()),
             history = categoryLogic.withDateDividers(inPeriod).toImmutableList(),
-            chart = chartOf(range, inPeriod) { categoryLogic.inPeriod(pageCategory, it, filter) },
+            chart = chartOf(period, range, inPeriod) { categoryLogic.inPeriod(pageCategory, it, filter) },
             upcoming = dueOf(categoryLogic.upcoming(pageCategory, range, filter), categoryLogic::dueTotal),
             overdue = dueOf(categoryLogic.overdue(pageCategory, range, filter), categoryLogic::dueTotal),
         )
@@ -105,10 +108,12 @@ class CategoryPeriodLoader @Inject constructor(
     }
 
     /**
-     * The chart of the [now] transactions in the period's [range], over what moved in the period
-     * before, which [before] reads; none before a period that starts at the first transaction.
+     * The chart of the [now] transactions in the [period]'s [range], over what moved in the period
+     * before, which [before] reads: a month's is the month before, and what of it counts, as Expenses
+     * has them. None before a period that starts at the first transaction.
      */
     private suspend fun chartOf(
+        period: TimePeriod,
         range: FromToTimeRange,
         now: List<Transaction>,
         before: suspend (FromToTimeRange) -> List<Transaction>,
@@ -117,9 +122,12 @@ class CategoryPeriodLoader @Inject constructor(
         val flows = categoryLogic.flows(now, day)
         val today = timeProvider.localDateNow()
         val days = range.chartDays(flows.minOfOrNull { it.day }, today, timeConverter) ?: return null
-        val earlier = periodBefore(days).takeIf { range.from != null }?.let { beforeDays ->
-            beforeDays to categoryLogic.flows(before(beforeDays.toTimeRange(timeConverter)), day)
+        val startDay = periodState.startDayOfMonth
+        val month = monthBefore(period, startDay, timeConverter, timeProvider)
+        val daysBefore = month?.whole?.chartDays(first = null, today, timeConverter) ?: periodBefore(days, startDay)
+        val earlier = daysBefore.takeIf { range.from != null }?.let {
+            it to categoryLogic.flows(before(it.toTimeRange(timeConverter)), day)
         }
-        return categoryChart(days, today, flows, earlier)
+        return categoryChart(days, today, flows, earlier, sameDay = month?.let { day(it.then.to()) })
     }
 }

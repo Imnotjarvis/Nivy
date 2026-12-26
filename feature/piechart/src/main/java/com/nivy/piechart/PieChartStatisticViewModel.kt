@@ -15,6 +15,7 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.monthBefore
 import com.nivy.wallet.ui.component.Breakdown
 import com.nivy.wallet.utils.ioThread
 import com.nivy.navigation.PieChartStatisticScreen
@@ -126,15 +127,13 @@ class PieChartStatisticViewModel @Inject constructor(
         }
         val baseCurrency = currencyRepository.getBaseCurrency().code
         val startDay = periodState.startDayOfMonth
-        val transfersCount = page.treatTransfersAsIncomeExpense && page.accountList.isNotEmpty() &&
-            appPreferences.transfersAsIncomeExpense()
         val data = ioThread {
             pieChartUseCase.pieChart(
                 baseCurrency = baseCurrency,
                 range = period.toRange(startDay, timeConverter, timeProvider),
                 type = page.type,
                 accountIdFilterList = page.accountList,
-                treatTransferAsIncExp = transfersCount,
+                treatTransferAsIncExp = page.treatTransfersAsIncomeExpense && page.accountList.isNotEmpty(),
                 existingTransactions = given,
                 // What the page was given isn't of its month, so there's no month before to compare it with.
                 monthBefore = if (given == null) {
