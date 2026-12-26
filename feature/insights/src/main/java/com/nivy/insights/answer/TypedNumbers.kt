@@ -12,19 +12,32 @@ import com.nivy.wallet.utils.symbols
 import kotlin.math.abs
 
 /**
- * The numbers the person typed in the [texts], the questions they asked, each as it may be meant: "5,000",
- * "5.000", "5000" and "5k" are one number, in the digits of any script, and "two" and "half" are numbers too.
- * They're the only ones an answer may repeat in its words, a percent only where it was typed as one, and, but
- * for the calendar's, the only plain numbers a formula may hold: any other is one the model came up with.
+ * The numbers the person typed in their [questions], the oldest first, each as it may be meant: "5,000", "5.000",
+ * "5 000", "5000" and "5k" are one number, in the digits of any script, and "two" and "half" are numbers too. As a
+ * gap may also part two numbers, "3 500" is a 3 and a 500 as well. With them go the amounts [set] another way, as
+ * with a slider. They're the only ones an answer may repeat in its words, and, but for the calendar's, the only
+ * plain numbers a formula may hold: any other is one the model came up with.
+ *
+ * An answer may repeat a number as a percent, or count with it as a share, only when it may be one. A number typed
+ * with "%" or "percent" is one. One typed bare may be one, as well as an amount or a count, when
+ * - a percent follows it in the same breath, as the 10 of "10 or 20%", or
+ * - it's 100 or less, and the number typed just before it, in the same question or an earlier one, is a percent or
+ *   may be one: "And 30?" after "What if I set aside 20%?", and then "And 40?".
+ *
+ * An amount of money never is one: a number with a currency beside it, as "50 EUR" or "50€", the [currency]'s code
+ * in small letters too, or with "a day", "a week", "a month" or "a year" right after it, or "per month" or "/month".
+ * A bare number after it isn't one either. Nor are the amounts [set], which come between no two typed numbers.
  */
-internal class TypedNumbers(texts: List<String>) {
-    private val typed = texts.flatMap { numbersIn(it, InDigitsOrWords) }
+internal class TypedNumbers(questions: List<String>, currency: String = "", set: List<Double> = emptyList()) {
+    private val typed = typedIn(questions, currency) + set.map { TypedNumber(text = null, values = listOf(it)) }
 
     /** Whether the person typed every number in [words]. */
-    fun holdAllOf(words: String): Boolean = numbersIn(words, InDigits).all { number ->
-        typed.filter { it.percent || it.beforePercent || !number.percent }
-            .any { it.text == number.text || it.values.any(number.values::contains) }
+    fun holdAllOf(words: String): Boolean = InDigits.findAll(words.inAscii()).all { match ->
+        holds(numberOf(match)) || partedIn(match).let { it.isNotEmpty() && it.all(::holds) }
     }
+
+    private fun holds(number: TypedNumber): Boolean = typed.filter { it.percent || it.mayBePercent || !number.percent }
+        .any { it.text == number.text || it.values.any(number.values::contains) }
 
     /**
      * [words], the model's, with the numbers in them in the separators of the [format]: the model spells
@@ -70,47 +83,62 @@ internal class TypedNumbers(texts: List<String>) {
     }
 }
 
-// A number typed as [text], what it may stand for, its [values], whether it's typed as a [percent], and whether it
-// comes just [beforePercent], as the 10 of "10 or 20%", and so may be one too.
-private class TypedNumber(
-    val text: String,
+// A number typed as [text], null for one set another way, what it may stand for, its [values], whether it's typed as a
+// [percent], and whether, typed bare, it [mayBePercent] too.
+private data class TypedNumber(
+    val text: String?,
     val values: List<Double>,
-    val percent: Boolean,
-    val beforePercent: Boolean,
+    val percent: Boolean = false,
+    val mayBePercent: Boolean = false,
 ) {
     // What a formula may hold of it.
     val inFormulas: List<Quantity>
         get() = values.flatMap { value ->
             val share = value / PercentWhole
-            if (percent) {
-                listOf(value, 1 + share, 1 - share).map { Quantity(it, Typed) } + Quantity(share, setOf(Typed, Share))
+            val itself = Quantity(value, if (percent) setOf(Typed) else setOf(Typed, Amount, Count))
+            if (percent || mayBePercent) {
+                listOf(1 + share, 1 - share).map { Quantity(it, Typed) } + itself + Quantity(share, setOf(Typed, Share))
             } else {
-                listOf(Quantity(value, setOf(Typed, Amount, Count)), Quantity(share, Typed))
+                listOf(itself, Quantity(share, Typed))
             }
         }
 }
 
-private fun numbersIn(text: String, pattern: Regex): List<TypedNumber> = text.inAscii().let { ascii ->
-    pattern.findAll(ascii).toList().map { match ->
-        val (number, scale, percent) = match.destructured
-        TypedNumber(
-            text = number,
-            values = valuesOf(number).map { it * timesOf(scale) },
-            percent = percent.isNotEmpty(),
-            beforePercent = OnToPercent.matchesAt(ascii, match.range.last + 1),
-        )
+// The numbers in the [questions], in order, each followed by those a gap in it may part.
+private fun typedIn(questions: List<String>, currency: String): List<TypedNumber> {
+    var afterPercent = false
+    return questions.map { it.inAscii() }.flatMap { question ->
+        InDigitsOrWords.findAll(question).toList().flatMap { match ->
+            val number = numberOf(match)
+            val end = match.range.last + 1
+            val isMoney = question.hasCurrencyBeside(match.range, currency) || EachPeriod.matchesAt(question, end)
+            val upToWhole = number.values.isNotEmpty() && number.values.all { it <= PercentWhole }
+            val mayBePercent = !number.percent && !isMoney &&
+                (OnToPercent.matchesAt(question, end) || afterPercent && upToWhole)
+            afterPercent = number.percent || mayBePercent
+            listOf(number.copy(mayBePercent = mayBePercent)) + partedIn(match)
+        }
     }
 }
 
-// A number in words, or in digits as English writes it, 1,234.56, or as much of Europe does, 1.234,56.
-// None for a date.
+private fun numberOf(match: MatchResult): TypedNumber {
+    val (number, scale, percent) = match.destructured
+    return TypedNumber(number, valuesOf(number).map { it * timesOf(scale) }, percent.isNotEmpty())
+}
+
+// The numbers of the one in this [match] when each gap in it parts two: 3 and 500 for "3 500". None without a gap.
+private fun partedIn(match: MatchResult): List<TypedNumber> =
+    if (GapsIn.matches(match.groupValues[1])) Parted.findAll(match.value).map(::numberOf).toList() else emptyList()
+
+// A number in words, or in digits as English writes it, 1,234.56, or as much of Europe does, 1.234,56, its thousands
+// also set apart by a gap. None for a date.
 private fun valuesOf(number: String): List<Double> = Words[number.lowercase()] ?: listOfNotNull(
     englishValueOf(number),
-    number.takeIf(EuropeanNumber::matches)?.replace(".", "")?.replace(',', '.')?.toDouble(),
+    number.withoutGaps().takeIf(EuropeanNumber::matches)?.replace(".", "")?.replace(',', '.')?.toDouble(),
 ).distinct()
 
 private fun englishValueOf(number: String): Double? =
-    number.takeIf(EnglishNumber::matches)?.replace(",", "")?.toDouble()
+    number.withoutGaps().takeIf(EnglishNumber::matches)?.replace(",", "")?.toDouble()
 
 private fun timesOf(scale: String): Double = Scales[scale.lowercase()] ?: 1.0
 
@@ -140,19 +168,31 @@ private val Words: Map<String, List<Double>> = mapOf(
 
 private val Scales = mapOf("k" to 1_000.0, "hundred" to 100.0, "thousand" to 1_000.0)
 
-// 0-9, as the text is read with its digits in ASCII.
-private const val Digits = """[0-9]+(?:[.,][0-9]+)*"""
+// 0-9, as the text is read with its digits in ASCII: with no gap in them, or with one between their thousands.
+private const val DigitsAlone = """[0-9]+(?:[.,][0-9]+)*"""
+private const val Digits = """(?:$DigitsWithGaps|$DigitsAlone)"""
 
 private const val Percent = """(?:%|per\s?cent)"""
 
 // What may come after a number: "k", "hundred" or "thousand", then "%" or "percent".
 private const val After = """\s?(k\b|hundred\b|thousand\b)?\s*($Percent)?"""
 
-// What comes after a number typed in one breath with a percent: " or 20%", ", 15 or 20 percent", "-20%".
-private val OnToPercent =
-    Regex("(?:\\s*(?:,|-|\u2013|or\\b|and\\b|to\\b)\\s*$Digits)+\\s*$Percent", RegexOption.IGNORE_CASE)
+// What comes after a number typed in one breath with a percent: " or 20%", ", 15 or 20 percent", "-20%", " vs 20%".
+// Each number is taken whole, by (?>), as there are too many ways to part a long "1,2,3" to try them all.
+private val OnToPercent = Regex(
+    "(?:\\s*(?:,|-|\u2013|/|or\\b|and\\b|to\\b|vs\\b\\.?)\\s*(?>$Digits))+\\s*$Percent",
+    RegexOption.IGNORE_CASE,
+)
+
+// What comes after an amount that's for each of so many days: " a month", "/month", " per week".
+private val EachPeriod =
+    Regex("""\s*(?:(?:a|per|each|every)\s+|/\s*)(?:day|week|month|year)\b""", RegexOption.IGNORE_CASE)
 
 private val InDigits = Regex("($Digits)$After", RegexOption.IGNORE_CASE)
+
+private val GapsIn = Regex(DigitsWithGaps)
+
+private val Parted = Regex("($DigitsAlone)$After", RegexOption.IGNORE_CASE)
 
 private val InDigitsOrWords =
     Regex("($Digits|\\b(?:${Words.keys.joinToString("|")})\\b)$After", RegexOption.IGNORE_CASE)

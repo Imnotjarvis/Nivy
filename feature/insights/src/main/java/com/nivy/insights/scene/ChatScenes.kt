@@ -22,7 +22,8 @@ internal fun sceneOf(
 ): Scene {
     val totals = turn.totals ?: return Scene(emptyList(), emptyList())
     val asked = chat.takeWhile { it.askedAt != turn.askedAt } + turn
-    val words = SceneWords(KeptTotals(totals), asked.typedNumbers(), advice = turn.question != null, format)
+    val typed = asked.typedNumbers(totals.currency)
+    val words = SceneWords(KeptTotals(totals), typed, advice = turn.question != null, format)
     return SceneReader(turn.scenes, words, turn.set).read().scene
 }
 

@@ -105,11 +105,11 @@ internal class NotedTotals(private val totals: Totals) : Totals by totals {
 }
 
 /**
- * The numbers the person gave in these turns, the last of them the one an answer is to: typed in the
- * questions, or by the sliders that went with them.
+ * The numbers the person gave in these turns, the last of them the one an answer is to, over totals in this
+ * [currency]: typed in the questions, or by the sliders that went with them.
  */
-internal fun List<SavedTurn>.typedNumbers(): TypedNumbers =
-    TypedNumbers(flatMap { turn -> listOfNotNull(turn.question) + turn.set.map { plainNumber(it.amount).toString() } })
+internal fun List<SavedTurn>.typedNumbers(currency: String): TypedNumbers =
+    TypedNumbers(mapNotNull { it.question }, currency, set = flatMap { turn -> turn.set.map { it.amount } })
 
 /** A [number] as it's typed, "120", or "12.5": never "120.0", nor in an exponent's form. */
 internal fun plainNumber(number: Double): BigDecimal =

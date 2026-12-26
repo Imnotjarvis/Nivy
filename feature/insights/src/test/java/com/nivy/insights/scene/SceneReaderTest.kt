@@ -177,6 +177,20 @@ class SceneReaderTest {
     }
 
     @Test
+    fun `a bare number after a percent is told as one`() = runTest {
+        // given: a slider at 50 between the two questions
+        val saved = "Setting aside 30% takes {calc:split.salary*0.3} a month, {calcPct:0.3} of it"
+        val before = sampleChat(3).moved("shopping", 50.0).map { it.copy(question = "What if I set aside 20%?") }
+
+        // when
+        val after = before.andAsked("And 30?", answered(emptyList(), sentence = saved).replace("a1", "a4"))
+
+        // then
+        after.last().set.single().amount shouldBe 50.0
+        after.scene.sentences shouldBe listOf("Setting aside 30% takes 720.00\u00A0EUR a month, 30.0% of it")
+    }
+
+    @Test
     fun `at most 4 panels are shown, the first that are whole`() = runTest {
         val ids = (1..6).map { "p$it" }
         val panels = ids.map { panel(it, if (it == "p2") "x9" else "x1") }

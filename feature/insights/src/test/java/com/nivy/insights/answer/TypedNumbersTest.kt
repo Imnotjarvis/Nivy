@@ -1,11 +1,13 @@
 package com.nivy.insights.answer
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.insights.answer.Measure.Amount
 import com.nivy.insights.answer.Measure.Count
 import com.nivy.insights.answer.Measure.Factor
 import com.nivy.insights.answer.Measure.Share
 import com.nivy.insights.answer.Measure.Typed
 import com.nivy.insights.answer.Measure.Whole
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.Test
@@ -74,6 +76,100 @@ class TypedNumbersTest {
             }
         }
         TypedNumbers(listOf("If I save 300, is that 20%?")).holdAllOf("Yes, 300%") shouldBe false
+    }
+
+    @Test
+    fun `a bare number of 100 or less after a percent may be one too, and so on from one question to the next`() {
+        // given
+        val typed = TypedNumbers(listOf("What if I set aside 20%?", "And 30?", "And 40?"))
+
+        // then
+        listOf("30%", "30 percent", "40%", "30").map { typed.holdAllOf("Setting aside $it") } shouldBe List(4) { true }
+        listOf(0.3, 0.4).map(typed::measuresOf) shouldBe List(2) { setOf(Typed, Share) }
+        listOf(1.3, 0.7, 1.4, 0.6).map(typed::measuresOf) shouldBe List(4) { setOf(Typed) }
+        // and may still be an amount
+        typed.measuresOf(30.0) shouldBe setOf(Typed, Amount, Count)
+        // in one question too, but not before a percent, nor over 100, which ends it
+        TypedNumbers(listOf("20% or maybe 30?")).holdAllOf("At 30%") shouldBe true
+        TypedNumbers(listOf("And 30?", "What if I set aside 20%?")).holdAllOf("At 30%") shouldBe false
+        TypedNumbers(listOf("What about 20%?", "And 1,200?", "And 30?")).run {
+            listOf("1,200%", "30%").map { holdAllOf("At $it") } shouldBe List(2) { false }
+        }
+    }
+
+    @Test
+    fun `an amount of money is never a percent, nor is a bare number after it`() {
+        listOf(
+            "50 a month", "50 a week", "50 a day", "50 a year", "50 per month", "50/month",
+            "50 EUR", "50 eur", "50\u20AC", "\u20AC50", "50 euros", "50 USD",
+        ).forEach { amount ->
+            withClue(amount) {
+                TypedNumbers(listOf("What if I set aside 20%?", "And $amount?", "And 30?"), currency = "EUR").run {
+                    listOf("50%", "30%").map { holdAllOf("That's $it") } shouldBe List(2) { false }
+                    listOf(0.5, 0.3).map(::measuresOf) shouldBe List(2) { setOf(Typed) }
+                    listOf(1.5, 1.3).flatMap(::measuresOf).shouldBeEmpty()
+                    measuresOf(50.0) shouldBe setOf(Typed, Amount, Count)
+                }
+            }
+        }
+        // before a percent too
+        TypedNumbers(listOf("What if I save \u20AC50 or 20%?")).holdAllOf("At 50%") shouldBe false
+        TypedNumbers(listOf("What if I cut food by 50 a month?")).holdAllOf("It's 50% of it") shouldBe false
+    }
+
+    @Test
+    fun `a slider's amount is never a percent, and comes between no two numbers typed`() {
+        // given: it was at 50 as "And 30?" was asked
+        val typed = TypedNumbers(listOf("What if I set aside 20%?", "And 30?"), set = listOf(50.0, 1_250.5))
+
+        // then
+        listOf("30%", "50", "1,250.5").map { typed.holdAllOf("At $it") } shouldBe List(3) { true }
+        typed.holdAllOf("At 50%") shouldBe false
+        typed.measuresOf(50.0) shouldBe setOf(Typed, Amount, Count)
+        // and as nobody typed it, it's written in the format chosen
+        typed.respelledIn("At 1250.5", NumberDisplayFormat.COMMA) shouldBe "At 1250,5"
+    }
+
+    @Test
+    fun `each percent of two in one breath counts in a formula too`() {
+        listOf("10 or 20%", "10 vs 20%", "10 vs. 20%", "10/20%", "10% or 20?", "10% or 20%").forEach { percents ->
+            withClue(percents) {
+                TypedNumbers(listOf("What if I cut groceries by $percents?")).run {
+                    listOf(0.1, 0.2).map(::measuresOf) shouldBe List(2) { setOf(Typed, Share) }
+                    listOf(0.9, 1.1, 0.8, 1.2).map(::measuresOf) shouldBe List(4) { setOf(Typed) }
+                    holdAllOf("10% less, or 20%") shouldBe true
+                }
+            }
+        }
+        TypedNumbers(listOf("10 or 20%?")).measuresOf(10.0) shouldBe setOf(Typed, Amount, Count)
+    }
+
+    @Test
+    fun `thousands set apart by a gap are one number, and may be two`() {
+        listOf("5 000", "5\u00A0000", "5\u202F000", "5'000", "5\u2019000").forEach { amount ->
+            withClue(amount) {
+                TypedNumbers(listOf("How long to save $amount?")).run {
+                    measuresOf(5_000.0) shouldBe setOf(Typed, Amount, Count)
+                    listOf(amount, "5,000", "5k").map { holdAllOf("Saving $it") } shouldBe List(3) { true }
+                    // as typed it stays, and written by the model it goes by the format
+                    listOf(amount, "5,000").map { respelledIn(it, NumberDisplayFormat.COMMA) } shouldBe
+                        listOf(amount, "5.000")
+                }
+            }
+        }
+        listOf("1 234,56", "1'234.56", "1\u202F234,56").forEach { amount ->
+            TypedNumbers(listOf("And $amount?")).measuresOf(1_234.56) shouldBe setOf(Typed, Amount, Count)
+        }
+        // either, where a gap may part two numbers
+        TypedNumbers(listOf("Can I buy 3 500 EUR phones?")).run {
+            listOf(3.0, 500.0, 3_500.0).map(::measuresOf) shouldBe List(3) { setOf(Typed, Amount, Count) }
+        }
+        TypedNumbers(listOf("Can I buy 3 phones of 500 EUR?")).holdAllOf("Yes, 3 500 EUR phones") shouldBe true
+        // and two, where three digits don't follow it
+        TypedNumbers(listOf("And 2 30, or 2025 300?")).run {
+            listOf(2.0, 30.0, 2_025.0, 300.0).map(::measuresOf) shouldBe List(4) { setOf(Typed, Amount, Count) }
+            listOf(230.0, 2_025_300.0).flatMap(::measuresOf).shouldBeEmpty()
+        }
     }
 
     @Test

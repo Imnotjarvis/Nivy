@@ -46,7 +46,7 @@ internal class SceneReading(
     data class Read(val turn: SavedTurn?, val wrote: Boolean, val whole: Boolean)
 
     private val totals = SentTotals(sent)
-    private val typed = (before + asked).typedNumbers()
+    private val typed = (before + asked).typedNumbers(sent.currency)
     private val kept = SavedTotals(
         id = sent.totalsId(),
         grouping = sent.grouping.key,
