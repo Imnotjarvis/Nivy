@@ -3,6 +3,7 @@ package com.nivy.wallet.migrations
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import com.nivy.data.preferences.InMemoryPreferencesDataStore
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CancellationException
@@ -13,7 +14,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 class RunPendingMigrationsTest {
-    private val dataStore = InMemoryDataStore()
+    private val dataStore = InMemoryPreferencesDataStore()
 
     @Test
     fun `a migration runs once`() = runTest {
@@ -94,13 +95,5 @@ class RunPendingMigrationsTest {
                 error("failed")
             }
         }
-    }
-
-    private class InMemoryDataStore : DataStore<Preferences> {
-        private val state = MutableStateFlow(emptyPreferences())
-        override val data: Flow<Preferences> = state
-
-        override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
-            transform(state.value).also { state.value = it }
     }
 }

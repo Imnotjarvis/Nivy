@@ -6,8 +6,10 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
+import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.insights.InsightsSettings
@@ -18,9 +20,11 @@ import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.theme.modal.ChooseStartDateOfMonthModal
 import com.nivy.wallet.ui.theme.modal.startDayOfMonthLine
+import com.nivy.wallet.utils.AppNumberFormat
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDateTime
+import java.util.Locale
 
 /**
  * The settings' option dialogs, each with an option chosen: in light and dark, in both color modes.
@@ -48,6 +52,24 @@ class SettingsDialogsPaparazziTest(
         ChooseDateFormatModal(visible = true, selected = DateDisplayFormat.entries.first(), dismiss = {}, onSelect = {})
     }
 
+    // Like my phone chosen, on a phone in Italian, though the app is in English: its example in grey.
+    @Test
+    fun `snapshot the number format dialog`() = numberFormatShot(NumberDisplayFormat.PHONE)
+
+    // The decimal comma chosen: the phone's example still beside its name, on an outlined row.
+    @Test
+    fun `snapshot the number format dialog, the comma chosen`() = numberFormatShot(NumberDisplayFormat.COMMA)
+
+    private fun numberFormatShot(chosen: NumberDisplayFormat) {
+        val phoneLanguage = AppNumberFormat.phoneLanguage
+        AppNumberFormat.phoneLanguage = { Locale.ITALY }
+        try {
+            shot { ChooseNumberFormatModal(visible = true, selected = chosen, dismiss = {}, onSelect = {}) }
+        } finally {
+            AppNumberFormat.phoneLanguage = phoneLanguage
+        }
+    }
+
     @Test
     fun `snapshot the lock delay dialog`() = shot {
         ChooseLockDelayModal(visible = true, selected = AppLockDelay.ONE_MINUTE, dismiss = {}, onSelect = {})
@@ -58,10 +80,21 @@ class SettingsDialogsPaparazziTest(
         ChooseCornerRadiusModal(visible = true, dismiss = {}, onSet = {})
     }
 
-    // Nivy's palette chosen, or minimal colors.
+    // Nivy's accent chosen, or minimal colors. The wallpaper's is the one Android starts with.
     @Test
     fun `snapshot the colors dialog`() = shot {
         ChooseColorsModal(visible = true, dismiss = {}, onChoosePalette = {}, onChooseMinimal = {})
+    }
+
+    // Amber, no longer offered, is still there for who has it, over both columns, in minimal colors too.
+    @Test
+    fun `snapshot the colors dialog, Amber chosen`() {
+        ColorMode.palette = ColorPalette.AMBER
+        try {
+            shot { ChooseColorsModal(visible = true, dismiss = {}, onChoosePalette = {}, onChooseMinimal = {}) }
+        } finally {
+            ColorMode.palette = ColorPalette.NIVY
+        }
     }
 
     // Soft, the strength the app starts with: the preview's header and chips in light tints.

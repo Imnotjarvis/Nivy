@@ -5,6 +5,7 @@ import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.domain.RootScreen
 
@@ -25,6 +26,7 @@ sealed interface SettingsEvent {
 
     data class SetStartDateOfMonth(val startDate: Int) : SettingsEvent
     data class SetDateFormat(val format: DateDisplayFormat) : SettingsEvent
+    data class SetNumberFormat(val format: NumberDisplayFormat) : SettingsEvent
 
     /** A radius in dp, or null to match the phone's screen corners. */
     data class SetCornerRadius(val dp: Int?) : SettingsEvent

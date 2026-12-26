@@ -52,8 +52,10 @@ import com.nivy.wallet.utils.springBounce
  * for what's under the panel that would move on its own, as a list's rows, to hold still meanwhile
  * and follow the panel's edge. A legend that changes, as from one of the panel's views to another,
  * is laid out for the [widestLegend] it can be, measured but never drawn: beside the title or under
- * it whichever shows, so the panel stays as tall. A panel that doesn't fold may go without a title,
- * an empty one: it's then its content alone, with no legend either, as a finding on its own.
+ * it whichever shows, so the panel stays as tall. With [legendUnder], the legend is under the title
+ * even where it has room beside it: for a title that changes, whose length would move it from one to
+ * the other. A panel that doesn't fold may go without a title, an empty one: it's then its content
+ * alone, with no legend either, as a finding on its own.
  */
 @Composable
 fun ChartPanel(
@@ -64,6 +66,7 @@ fun ChartPanel(
     onExpandedChange: ((Boolean) -> Unit)? = null,
     onFoldingChange: (Boolean) -> Unit = {},
     widestLegend: (@Composable RowScope.() -> Unit)? = null,
+    legendUnder: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -75,7 +78,7 @@ fun ChartPanel(
             .padding(horizontal = 16.dp, vertical = 20.dp),
     ) {
         if (onExpandedChange == null) {
-            if (title.isNotEmpty()) TitleAndLegend(title, legend, widestLegend)
+            if (title.isNotEmpty()) TitleAndLegend(title, legend, widestLegend, legendUnder)
         } else {
             Row(
                 modifier = Modifier
@@ -123,12 +126,14 @@ fun ChartPanel(
 }
 
 // A panel's title with its legend at the row's end, or under the title where the two would meet:
-// a longer title, a narrower phone. Laid out for the [widest] legend too, when there is one.
+// a longer title, a narrower phone; always under it with [under]. Laid out for the [widest] legend
+// too, when there is one.
 @Composable
 private fun TitleAndLegend(
     title: String,
     legend: @Composable RowScope.() -> Unit,
     widest: (@Composable RowScope.() -> Unit)?,
+    under: Boolean,
 ) {
     Layout(
         modifier = Modifier
@@ -154,17 +159,17 @@ private fun TitleAndLegend(
         val roomWidth = maxOf(legendPlaced.width, widestPlaced?.width ?: 0)
         val roomHeight = maxOf(legendPlaced.height, widestPlaced?.height ?: 0)
         val width = constraints.maxWidth
-        if (legendBeside(titlePlaced.width, roomWidth, TitleGap.roundToPx(), width)) {
+        if (!under && legendBeside(titlePlaced.width, roomWidth, TitleGap.roundToPx(), width)) {
             val height = maxOf(titlePlaced.height, roomHeight)
             layout(width, height) {
                 titlePlaced.place(0, (height - titlePlaced.height) / 2)
                 legendPlaced.place(width - legendPlaced.width, (height - legendPlaced.height) / 2)
             }
         } else {
-            val under = titlePlaced.height + LegendUnder.roundToPx()
-            layout(width, under + roomHeight) {
+            val legendTop = titlePlaced.height + LegendUnder.roundToPx()
+            layout(width, legendTop + roomHeight) {
                 titlePlaced.place(0, 0)
-                legendPlaced.place(0, under)
+                legendPlaced.place(0, legendTop)
             }
         }
     }

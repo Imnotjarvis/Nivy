@@ -14,6 +14,7 @@ import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -66,6 +67,12 @@ class AppPreferences @Inject constructor(
     }.distinctUntilChanged()
     suspend fun setDateFormat(format: DateDisplayFormat) = set(DateFormat, format.name)
 
+    /** How numbers are written, as it changes. */
+    val numberFormat: Flow<NumberDisplayFormat> = dataStore.data.map { prefs ->
+        NumberDisplayFormat.entries.find { it.name == prefs[NumberFormat] } ?: NumberDisplayFormat.Default
+    }.distinctUntilChanged()
+    suspend fun setNumberFormat(format: NumberDisplayFormat) = set(NumberFormat, format.name)
+
     /** The corner radius the user picked, in dp, or null to match the phone's screen corners. */
     val cornerRadius: Flow<Int?> = dataStore.data.map { it[CornerRadiusDp] }.distinctUntilChanged()
     suspend fun setCornerRadius(dp: Int?) {
@@ -76,9 +83,9 @@ class AppPreferences @Inject constructor(
     val minimalColors: Flow<Boolean> = dataStore.data.map { it[MinimalColors] ?: false }.distinctUntilChanged()
     suspend fun setMinimalColors(minimal: Boolean) = set(MinimalColors, minimal)
 
-    /** The palette of the app's own colors (see ColorMode), as it changes: Nivy's until another is chosen. */
+    /** The palette the accent comes from (see ColorMode), as it changes: Nivy's until another is chosen. */
     val colorPalette: Flow<ColorPalette> = dataStore.data.map { prefs ->
-        ColorPalette.entries.find { it.name == prefs[ColorPaletteName] } ?: ColorPalette.NIVY
+        ColorPalette.stored(prefs[ColorPaletteName]) ?: ColorPalette.NIVY
     }.distinctUntilChanged()
     suspend fun setColorPalette(palette: ColorPalette) = set(ColorPaletteName, palette.name)
 
@@ -111,8 +118,8 @@ class AppPreferences @Inject constructor(
 
     /**
      * Each change of a setting the balance widget draws with: the theme, the palette, minimal
-     * colors, the hidden amounts, the lock, and the start day and date format that name its month.
-     * The app redraws the widget on it.
+     * colors, the hidden amounts, the number format, the lock, and the start day and date format that
+     * name its month. The app redraws the widget on it.
      */
     val balanceWidgetChanges: Flow<Unit> = dataStore.data
         .map { prefs -> BalanceWidgetSettings.map { prefs[it] } + prefs.hidesAmounts() }
@@ -244,6 +251,19 @@ class AppPreferences @Inject constructor(
     suspend fun declinedAutomaticPayments(): Set<String> = get(DeclinedAutomaticPayments, emptySet())
     suspend fun setDeclinedAutomaticPayments(ids: Set<String>) = set(DeclinedAutomaticPayments, ids)
 
+    /** Whether the payments the chosen apps' notifications tell of are added, as it changes: off until turned on. */
+    val paymentsFromNotifications: Flow<Boolean> =
+        dataStore.data.map { it[PaymentsFromNotifications] ?: false }.distinctUntilChanged()
+    suspend fun setPaymentsFromNotifications(on: Boolean) = set(PaymentsFromNotifications, on)
+
+    /** Whether Nivy says so, with a notification of its own, when it adds a payment from another app's. */
+    suspend fun tellPayments(): Boolean = get(TellPayments, true)
+    suspend fun setTellPayments(tell: Boolean) = set(TellPayments, tell)
+
+    /** When a chosen app last posted a notification that Nivy got, or null if none did. */
+    suspend fun paymentsHeardAt(): Instant? = dataStore.data.first()[PaymentsHeardAt]?.let(Instant::ofEpochMilli)
+    suspend fun setPaymentsHeardAt(at: Instant) = set(PaymentsHeardAt, at.toEpochMilli())
+
     private suspend fun <T> get(key: Preferences.Key<T>, default: T): T =
         dataStore.data.first()[key] ?: default
 
@@ -261,6 +281,7 @@ class AppPreferences @Inject constructor(
         private val LockDelay = stringPreferencesKey("lock_delay")
         private val StartDayOfMonth = intPreferencesKey("start_date_of_month")
         private val DateFormat = stringPreferencesKey("date_format")
+        private val NumberFormat = stringPreferencesKey("number_format")
         private val CornerRadiusDp = intPreferencesKey("corner_radius")
         private val MinimalColors = booleanPreferencesKey("minimal_colors")
         private val ColorPaletteName = stringPreferencesKey("color_palette")
@@ -280,6 +301,9 @@ class AppPreferences @Inject constructor(
         private val ConsumerPriceIndex = stringPreferencesKey("consumer_price_index")
         private val ConsumerPricesTriedAt = longPreferencesKey("consumer_prices_tried_at")
         private val DeclinedAutomaticPayments = stringSetPreferencesKey("declined_automatic_payments")
+        private val PaymentsFromNotifications = booleanPreferencesKey("payments_from_notifications")
+        private val TellPayments = booleanPreferencesKey("tell_payments")
+        private val PaymentsHeardAt = longPreferencesKey("payments_heard_at")
         private const val CardDismissedSuffix = "_cj_dismissed"
 
         // The settings that used to live in the database's settings table.
@@ -305,6 +329,7 @@ class AppPreferences @Inject constructor(
             AppLockEnabled,
             StartDayOfMonth,
             DateFormat,
+            NumberFormat,
         )
 
         // The names backups use for the buckets (see SettingsInBackup for the settings).

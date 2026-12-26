@@ -36,13 +36,13 @@ class MainBottomBarColorTest {
     @Test
     fun `every tab takes the accent of the palette the settings choose`() {
         // given
-        val sunset = ColorPalette.SUNSET.colors()
-        ColorMode.palette = ColorPalette.SUNSET
+        val pink = ColorPalette.PINK.colors()
+        ColorMode.palette = ColorPalette.PINK
 
         // when
         val colors = MainTab.entries.map { it.bottomBarColor }
 
         // then
-        colors.forEach { it shouldBe sunset.accent.light }
+        colors.forEach { it shouldBe pink.accent.light }
     }
 }

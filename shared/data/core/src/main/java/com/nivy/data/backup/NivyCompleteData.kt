@@ -7,8 +7,10 @@ import com.nivy.data.db.entity.CategoryEntity
 import com.nivy.data.db.entity.AccountValueEntity
 import com.nivy.data.db.entity.CreditCardEntity
 import com.nivy.data.db.entity.ExchangeRateEntity
+import com.nivy.data.db.entity.KnownShopEntity
 import com.nivy.data.db.entity.LoanEntity
 import com.nivy.data.db.entity.LoanRecordEntity
+import com.nivy.data.db.entity.PaymentSourceEntity
 import com.nivy.data.db.entity.PlannedPaymentRuleEntity
 import com.nivy.data.db.entity.QuickAddEntity
 import com.nivy.data.db.entity.SimulationEntity
@@ -58,6 +60,12 @@ data class NivyCompleteData(
     val simulations: List<SimulationEntity> = emptyList(),
     @SerialName("simulationItems")
     val simulationItems: List<SimulationItemEntity> = emptyList(),
+    /** The apps and cards of the payments read from notifications. The payments read aren't in a backup. */
+    @SerialName("paymentSources")
+    val paymentSources: List<PaymentSourceEntity> = emptyList(),
+    /** The shops those payments are from, each with the last one's transaction. */
+    @SerialName("knownShops")
+    val knownShops: List<KnownShopEntity> = emptyList(),
 )
 
 /**

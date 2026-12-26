@@ -69,7 +69,10 @@ data class SavedTotals(
     val names: List<String> = emptyList(),
 )
 
-/** What an id stood for: a [value] that's an amount, a share or a count, by its [measure], or a [text]. */
+/**
+ * What an id stood for: a [value] that's an amount, a share or a count, by its [measure], or, with none, a number no
+ * formula takes, written to its tenth; or a [text].
+ */
 @Serializable
 data class SavedFigure(val value: Double? = null, val measure: SavedMeasure? = null, val text: String? = null)
 

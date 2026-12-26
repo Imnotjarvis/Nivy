@@ -15,6 +15,14 @@ exceptions:
 The rules are in the root `build.gradle.kts`, checked by `./gradlew :assertModuleGraph`, and
 allow only these two links.
 
+`shared:payment-reader`, which reads the notifications of the banks and wallets the person chose,
+depends on no other module; the rest gets it through `shared:domain`. It runs in a process of its
+own, `:reader`, which the app's manifest keeps offline, and hands over the payment alone, never a
+notification's title or text (`Handover`). `StaysOfflineTest`, and `PaymentReaderProcessTest` in
+`app`, hold it to that. The main process takes it in at `PaymentHandover`, which can be the first
+thing that starts it: whatever that call uses reads the settings itself, as nothing a screen sets is
+set then.
+
 ## Where code goes
 
 - **Data access:** repositories in `shared:data:core` (`com.nivy.data.repository`), over Room's
@@ -37,17 +45,20 @@ preferences file names, the add-transaction intent action, and the six classes t
 class name (`RootActivity`, `PaymentTileService`, the three widget receivers and
 `TransactionReminderWorker`). The manifest writes those classes' names in full.
 
+`com.nivy.paymentreader.PaymentListener` is Nivy's own, and stays too: Android keeps the access to
+notifications a person gave under that name, so another name or package would lose it.
+
 ## The app icon
 
 Nivy's mark is an N drawn as one chart line that ends on a dot; every drawable that shows it uses
 the same points. The launcher icon is the mark in white on `nivy_icon` (#6866D4, the accent's
 lighter tone: 4.4:1 on a black wallpaper, 4.7:1 on a white one), as vectors in `app/src/main`; the
-mark is its monochrome layer too, for themed icons. The debug build, which installs over the demo
-build, shows it on graphite (`app/src/debug`). Where the app starts, the mark stands alone in
-`nivy_icon`, 96 dp tall, the size the welcome screen's logo starts at. Notifications and the quick
-settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them. In Insights it
-signs what Nivy says (`AnswerMark`), in the accent, or in grey where no answer came or one broke
-off, and draws itself while one is on its way.
+mark is its monochrome layer too, for themed icons. The debug build, which installs beside Nivy as
+an app of its own, shows it on graphite (`app/src/debug`). Where the app starts, the mark stands
+alone in `nivy_icon`, 96 dp tall, the size the welcome screen's logo starts at. Notifications and
+the quick settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them. In
+Insights it signs what Nivy says (`AnswerMark`), in the accent, or in grey where no answer came or
+one broke off, and draws itself while one is on its way.
 
 ## Icons
 
@@ -75,9 +86,17 @@ One that looks smaller than those around it gives way to another drawing, as
   (`DueTransactionsUseCase.settle`).
 - **What a repeating plan has planned:** its payments up to the date it remembers (`plannedUntil`).
   One gone from before then was paid, skipped, deleted or moved to another day, which leaves no trace
-  of it, so it isn't planned again (`PlannedPaymentsGenerator`). Paid, skipped or deleted from its
-  page, one is the same to its plan (`DueTransactionsUseCase`): the next is planned after it, and a
-  plan with nothing left to pay, as one paid once, goes.
+  of it, so it isn't planned again (`PlannedPaymentsGenerator`). Paid, skipped, deleted from its page,
+  or gone with an account it was moved to, one is the same to its plan (`DueTransactionsUseCase`): the
+  next is planned after it, and a plan with nothing left to pay, as one paid once, goes.
+- **A payment read from a notification:** it's added once, whatever tells of it: the same
+  notification again, a wallet's and the bank's, one entered by hand or a planned one. The rules are
+  `NotificationDecisions` (`shared:domain`), and what they keep out is listed with why, to be added by
+  a tap: so is what can be another payment or the same. One transaction and what's kept of its
+  notification change together, one payment at a time (`OneAtATime`). A payment gets the title and
+  category that the last one from its shop has by then, however the person changed them
+  (`KnownShops`). What comes in from there is kept apart from what's paid, and PayPal's own name is
+  no shop's.
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.
 - **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many
@@ -163,7 +182,8 @@ One that looks smaller than those around it gives way to another drawing, as
   + - * / and brackets, never an evaluator of code) and writes it as the app writes numbers, an
   amount with `keptAmount`, on a line with its code. A number in a sentence's words is allowed only
   when the question holds it, however it was typed (`TypedNumbers`: "5,000", "5.000", "5k" and "five
-  thousand" are one), or as part of a name or a date in the payload ("Car 2", "Nov 28").
+  thousand" are one), or as part of a name or a date in the payload ("Car 2", "Nov 28"). One spelled
+  otherwise than the person typed it has the app's separators.
 - **As it's written:** the answer comes as a stream. The page waits for the first sentence that
   passes, then shows each sentence and each panel once it's whole (`answerSoFar`), never half of
   one, read by the rules the whole answer is read by. The question leaves its box as it's sent, for
@@ -199,7 +219,8 @@ One that looks smaller than those around it gives way to another drawing, as
   formulas and all, and a note that doesn't pass is dropped alone. Each value is one placeholder. A
   split with a share asked holds no words of the model's, whatever it wrote, as Nivy writes all of
   them. An answer keeps 10 panels at most, and one `finding` at most. A saved panel keeps its names
-  and its values as written, never an id, so it reads the same after categories change rank.
+  and its values, never an id, so it reads the same after categories change rank. Its words stay as
+  they were written; its values are written as they're drawn, in the number format chosen by then.
 - **Panels Nivy fills:** a screen lends its own (`ScreenPanels`, in `shared:ui:components`, bound
   into Hilt's set): Trends, the Balance page, What if, Budgets and the account page. Each says,
   before the model is asked, which of its panels have something to show (`ReadyPanel`), and only
@@ -330,6 +351,9 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Current tab:** a bar's current tab shows by its color alone, with no mark or pill around it. A
   press on a tab shows a circle around its icon. Both hold in either style of the bottom bar, which
   stays in its place as the page scrolls.
+- **A press on a track:** in a track (`SegmentedTrack`), a press shows where the option's fill would be,
+  8 dp inside the track, about as far from its edge as the bar's circle is from the pill's. All of
+  the option still takes the tap.
 - **Choices in sight:** in a dialog, chips to choose from wrap onto as many lines as they need
   (`ListItemFlowRow`) rather than scroll, so the chosen ones are always in sight. A list of choices
   is made of `ChoiceRow`s; the account sheet's rows, which hold an icon and a balance too, share
@@ -389,10 +413,11 @@ One that looks smaller than those around it gives way to another drawing, as
   it (`SaveClicks`), as the page that saved may be gone by then.
 - **Undo:** a tap that takes something off a page, or adds it, without asking first says what it did
   in a message with Undo, over whatever page is on screen: Skip, Pay, Get and Transfer, a quick add,
-  the automatic payments added as the app opens, and Delete of one thing (`DeleteWithUndoUseCase`):
-  a transaction, a planned payment, a quick add, a budget, a loan's payment, an investment's value,
-  a simulation or one of its items. The use case that does it offers it (`UndoOffers`), with what
-  puts everything back as it was, and the app's root shows it (`UndoViewModel`, `UndoMessage`), one
+  "Add it" for a payment from a notification, the automatic payments added as the app opens, and
+  Delete of one thing (`DeleteWithUndoUseCase`): a transaction, a planned payment, a quick add, a
+  budget, a loan's payment, an investment's value, a simulation or one of its items. The use case
+  that does it offers it (`UndoOffers`), or its view model for "Add it", with what puts everything
+  back as it was, and the app's root shows it (`UndoViewModel`, `UndoMessage`), one
   at a time, the latest. It says what, how much and, for a payment that doesn't count today, the day
   it does: "Paid Rent, 650.00 EUR, on Nov 1". It stays 5 seconds, 8 for what the app added by
   itself, and goes with the person from page to page, but not into an editor. It sits above the
@@ -457,20 +482,31 @@ One that looks smaller than those around it gives way to another drawing, as
   or a sentence both have the text's weight. A small label over an amount is in regular weight and
   the secondary grey, so the amount leads: "Spent" over Expenses' total, "Received" over Income's,
   "Active balance" over Home's, Accounts' and Balance's, "Net worth" over Trends'.
-- **Hidden amounts:** one switch, Privacy's "Hide amounts", hides every amount in the app and in the
-  balance widget; the eye beside Home's balance does the same (`AmountPrivacy`). An amount reads
-  `****`, with its sign and its code: "-**** EUR". What isn't an amount stays: colors, percentages,
-  counts, a chart's shape, exchange rates, and the fixed sizes purchases are sorted by ("under 15
-  EUR"). An amount written on a chart is left out, its room kept, so that the chart stays as it is.
-  What's being typed shows, on the number keys and in its form; the amount a form opened with stays
-  hidden until another is typed (`hiddenInForm`), as does one worked out from it, which would tell
-  it, and a tap shows it on the number keys. A text kept with an amount in it, as a question asked
-  in Insights and its answer are, keeps the real one and is masked where it's drawn. An import shows
-  what the picked file holds, its amounts too, so that how it's read can be checked. The shared
-  formatters do all this, while the page is composed: an amount written ahead, in a view model or in
-  `remember`, wouldn't follow the switch, and one compared or searched by its text would be the same
-  as any other. `formatAlways` writes one that's never hidden, for what's typed, kept, compared or
-  searched.
+- **Number format:** one setting, "Number format", for every number the app writes, or reads as it's
+  typed: "Like my phone", as it starts, "1.234,56" or "1,234.56", the thousands set apart to match.
+  "Like my phone" goes by the phone's first language, not by the one Android words the app in, which
+  is English on any phone that lists it (`AppNumberFormat`). The number keys write a number and read
+  it back, so one written with other separators than it's read with would be saved wrong: every
+  number goes through the functions in `AmountFormatting.kt`, or `numberFormat` for a pattern of its
+  own, and `NumbersWrittenOneWayTest`, in `app`, finds one that doesn't. The balance widget and the
+  notification of a payment added read the setting themselves, as they do Hide amounts. Amounts
+  stored, backed up, exported or sent to a model are never written this way: those are plain
+  numbers, with a dot. Only the words of Insights' last answer, its sentences and its panels', are
+  kept as they were written, until the next question.
+- **Hidden amounts:** one switch, Privacy's "Hide amounts", hides every amount in the app, in the
+  balance widget and in the notification of a payment added; the eye beside Home's balance does the
+  same (`AmountPrivacy`). An amount reads `****`, with its sign and its code: "-**** EUR". What
+  isn't an amount stays: colors, percentages, counts, a chart's shape, exchange rates, and the fixed
+  sizes purchases are sorted by ("under 15 EUR"). An amount written on a chart is left out, its room
+  kept, so that the chart stays as it is. What's being typed shows, on the number keys and in its
+  form; the amount a form opened with stays hidden until another is typed (`hiddenInForm`), as does
+  one worked out from it, which would tell it, and a tap shows it on the number keys. A text kept
+  with an amount in it, as a question asked in Insights and its answer are, keeps the real one and
+  is masked where it's drawn. An import shows what the picked file holds, its amounts too, so that
+  how it's read can be checked. The shared formatters do all this, while the page is composed: an
+  amount written ahead, in a view model or in `remember`, wouldn't follow the switch, and one
+  compared or searched by its text would be the same as any other. `formatAlways` writes one that's
+  never hidden, for what's typed, kept, compared or searched.
 - **One name for a total:** "Active balance" is what the accounts in the balance hold: Home's figure,
   the Balance page it opens, the widget, Accounts' total and what Insights sends. "Net worth" is
   every account's, on Accounts and Trends. Neither has another name, nor goes by the other's.
@@ -652,8 +688,13 @@ One that looks smaller than those around it gives way to another drawing, as
   currency first, of all those Nivy knows but the base, then opens the same keypad. A transfer's
   rate opens on it too, from its editor's page, and can always go back to the market's
   (`RateHeader`).
-- **Imports:** every page of an import is an `ImportPage`: a header that stays, in onboarding with
-  Skip at its end, panels, and the main action at the foot, as wide as the panels. What
+- **Pages of panels:** an import's pages and those of the payments from notifications are
+  `PanelPage`s: a header that stays, a grey note under it where there's something to say of the whole
+  page, panels of `PanelRow`s, or of `SettingRow`s where they're settings, and the main action, if
+  there's one, at the foot, as wide as the panels. What it still waits for is said over it ("Pick at
+  least one").
+- **Imports:** every page of an import is an `ImportPage`: a `PanelPage`, in onboarding with Skip at
+  its header's end. What
   to import from is a row each of one panel, and so are the steps to a file, each with its number. A
   CSV file's page has the file's first rows, then a row a field, in a panel each for the columns
   Nivy needs, those a file can have, and transfers': the field over what its column reads as, in
@@ -677,6 +718,19 @@ One that looks smaller than those around it gives way to another drawing, as
   instead, and what to do, in the text's color, as the weekly backup's does when it can't get to its
   folder. Deleting everything is a panel of its own under Your data's, away from what's tapped more
   often, in the text's color, behind two confirmations: no red, and no Danger zone.
+- **Payments from notifications:** before any app is chosen, the page says what Nivy reads and what
+  leaves the phone, and leads to the apps. After that its first panel says how it's going: while it
+  can't listen, the switch's line says why in the text's color, and the row under it does something
+  about it. What Android allows can change on its own pages: it's read again each time the page is
+  back at the front. The account of an app or a card is a guess until one is picked, the one shown
+  too. A payment that wasn't added has why as its name, what's known of it in grey ("25.00 EUR at
+  Esselunga", but "from Mario Rossi" for money received and "to" for money sent), and "Add it" at its
+  end, except where nothing was paid.
+- **The notification of a payment added:** silent, one a payment, with Undo: "12.50 EUR at
+  Esselunga" over "Added to Intesa Sanpaolo", or "Payment at Esselunga" while amounts are hidden or
+  Nivy has its lock on. Once either is turned on, those there with an amount go. It shows on the
+  unlocked phone alone, never on the lock screen, on a watch or in a car (`PaymentsOnPhone`), and goes
+  with its payment, once the app is left if it's undone there.
 - **The page you're on:** on an account's or a category's page, a row leaves out that account's or
   category's chip, which every row there would repeat; a transfer keeps its two accounts, which say
   which way the money went, one over the other where both names don't fit on a line. A compact row
@@ -723,6 +777,16 @@ One that looks smaller than those around it gives way to another drawing, as
   grey under the name. At the row's end, the neutral round button (`CircleButton`, 48 dp) with the
   calendar opens the picker, as a tap on the date does. The picker's own date, at its top, is 24 sp,
   so that its year fits at any text size.
+- **The accent:** the one color of the app's own that the Colors setting changes, from Nivy's to one
+  of a few others, or the wallpaper's, offered only where Android gives it. Each choice shows the
+  one color it gives, two a row, the tick in its place once chosen. Minimal is one of the choices,
+  not a switch beside them, and has no accent. A color that means something is the same whatever the
+  accent: the green of money in and the red of a warning (`IncomeExpenseColors.kt`), the orange of
+  what's upcoming, a tag's blue (`MeaningColors.kt`). Nivy's own accents don't look like any of them,
+  so a payment to come never looks like an action; the wallpaper's is the phone's, and can. What
+  outlives its drawing keeps where a color comes from, not the color, as the accent can change while
+  the app is open: the balance widget names the wallpaper's, so the launcher draws a new one without
+  the app.
 - **Money's colors:** one meaning a color. An amount is in the text's color, with its minus sign
   when it's money out; green is only for money in, orange only for what's upcoming, red only for
   what's over a limit or below zero, short or overdue; green and red stay so in minimal colors. An
@@ -731,7 +795,7 @@ One that looks smaller than those around it gives way to another drawing, as
   text's color; an adverse one is red, with words that say so. A level, like the simulator's
   pressure, is a word in the text's color, never a traffic light, and progress, like a loan paid
   back, is in the accent at every level.
-- **Buckets:** Budgets' four buckets are shades of the palette's accent (`BucketShade`), each 3:1 or
+- **Buckets:** Budgets' four buckets are shades of the accent (`BucketShade`), each 3:1 or
   more against the panel. Spending money is the accent and Bills the shade farthest from it in
   lightness, so fixed and flexible spending on Balance and Trends, which take Bills' and Spending
   money's shades, differ by lightness; Set aside, the lighter, and Investments, the darker, go
@@ -773,14 +837,22 @@ One that looks smaller than those around it gives way to another drawing, as
   own color is drawn as everywhere, only softened (`asItemColor`), its name and its figure beside
   it, or in its row, whose dot has the same color; in minimal colors its grey keeps 3:1 against the
   panel (`asMark`), and a donut's parts take theirs by their place (`partGreys`).
+- **Legends:** a panel's legend is at the end of its title's row or, where the two would meet, under
+  the title, its keys side by side. Where the title changes with the range, as over Trends' net
+  worth, it's under the title over all of them (`legendUnder`), so the chart stays where it is.
+- **Dates under a chart:** over more than a year, Trends' charts name each January and the first month
+  there is. No two touch (`MonthLabels`): the first month's gives way to a January near it, and where
+  the Januaries themselves have no room, every other one is left out, or more.
 - **Page headers:** every page has the same header (`PageHeader`), so nothing jumps from one to the
   next: its title in 24 sp, centered on a row 48 dp tall, 20 dp below the status bar. A page opened
   from another has the arrow that leaves it at the row's start, where Home has its menu button, and
-  its title 8 dp after it; a tab has its title there. At the end are the page's own round buttons,
-  48 dp each and 8 dp apart, whose names TalkBack reads, Delete last and red. What's under the row
-  starts 16 dp below it, or 8 dp for a grey line that goes with the title. A title is never cut or
-  made smaller: too long for its room, it goes on onto a second line, and where one of its words has
-  no room beside the buttons, it goes under them. The header scrolls away with its page; where it
+  its title 16 dp after it, as far from the button as the arrow is from the button's edge; a tab has
+  its title there. At the end are the page's own round buttons, 48 dp each and 8 dp apart, whose
+  names TalkBack reads, Delete last and red. What's under the row starts 16 dp below it, or 8 dp for
+  a grey line that goes with the title. A title is never cut or made smaller: too long for its room,
+  it goes on onto a second line, and where one of its words has no room beside the buttons, it goes
+  under them. Where 12 dp after the arrow saves it a line, as it does Categories' on a phone 360 dp
+  wide, it starts there. The header scrolls away with its page; where it
   stays, as in Reports, Expenses, Insights and a budget's page, it's solid, and on Expenses, Income
   and a budget's page, once the total under it has scrolled away, the total takes the title's place
   ("Expenses 1,480.00 EUR", `TotalPageHeader`). An account's, a category's or a loan's page has its
@@ -870,8 +942,11 @@ uses becomes `internal`.
 - A failure of something the user did (a save, an import, a download) is shown, not only
   logged. A view model writes what the person asked for through `UserWrites.save(message) { }`
   where a button adds, saves or pays, as the phone clicks for it, and through
-  `UserWrites.run(message) { }` for the rest: when the database refuses, they show the message, and
-  the screen stays as it was. `UserWrites.refuse(message)` says why a save isn't tried.
+  `UserWrites.run(message) { }` for the rest: when the database, or the settings' file, refuses, they
+  show the message, and the screen stays as it was. `UserWrites.refuse(message)` says why a save
+  isn't tried.
+- Nothing of a payment read from a notification is ever logged, nor the message of a failure on its
+  way in, which can hold it: `orLogged` logs only its kind and where it was.
 
 ## Checks
 
@@ -887,13 +962,14 @@ uses becomes `internal`.
 - CodeQL fails on a critical or high finding. A false alarm passes once
   `config/codeql/false-alarms.txt` says why it is one.
 - Unit tests: JUnit 4 with kotest matchers and MockK, named in backticks, with `// given`,
-  `// when` and `// then`. Fake DAOs live in `shared:data:core-testing`, and what the screens' tests
-  share in `shared:ui:testing`: `wordsOn` reads what a text says on a day, `phoneAt2x` is the phone
-  for a picture that keeps its pixels, `PhoneWindow` gives a page the phone's bars and its keyboard,
-  `PanelsFrame` puts panels in it as an answer has them, `PageTapTest` taps a page and its sheets by
-  what they read, `HiddenAmountsTest` finds the amounts still read on a page and its sheets while the
-  app hides them, and `FingerTest` moves a finger over a page, for what the page does and what the
-  phone clicks or ticks meanwhile.
+  `// when` and `// then`. Fake DAOs, and settings kept in memory (`InMemoryPreferencesDataStore`),
+  live in `shared:data:core-testing`, and what the screens' tests share in `shared:ui:testing`:
+  `wordsOn` reads what a text says on a day, `phoneAt2x` is the phone for a picture that keeps its
+  pixels, `PhoneWindow` gives a page the phone's bars and its keyboard, `PanelsFrame` puts panels in
+  it as an answer has them, `PageTapTest` taps a page and its sheets by what they read,
+  `HiddenAmountsTest` finds the amounts still read on a page and its sheets while the app hides them,
+  `onWallpaper` gives the phone a picture for wallpaper, and `FingerTest` moves a finger over a page,
+  for what the page does and what the phone clicks or ticks meanwhile.
 - Screenshot tests (Paparazzi) cover light, dark and minimal colors. After a UI change, record
   their reference images on CI (Actions > Build > Run workflow > `record-screenshots`, on your
   branch). The run's `screenshots` artifact holds the changes as a patch: apply it at the

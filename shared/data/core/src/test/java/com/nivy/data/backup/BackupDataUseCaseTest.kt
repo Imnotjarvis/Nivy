@@ -4,6 +4,7 @@ import android.content.Context
 import arrow.core.left
 import arrow.core.right
 import com.nivy.base.di.KotlinxSerializationModule
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
 import com.nivy.data.db.dao.fake.FakeAccountDao
@@ -12,8 +13,10 @@ import com.nivy.data.db.dao.fake.FakeBudgetDao
 import com.nivy.data.db.dao.fake.FakeCategoryDao
 import com.nivy.data.db.dao.fake.FakeCreditCardDao
 import com.nivy.data.db.dao.fake.FakeExchangeRatesDao
+import com.nivy.data.db.dao.fake.FakeKnownShopDao
 import com.nivy.data.db.dao.fake.FakeLoanDao
 import com.nivy.data.db.dao.fake.FakeLoanRecordDao
+import com.nivy.data.db.dao.fake.FakePaymentSourceDao
 import com.nivy.data.db.dao.fake.FakePlannedPaymentDao
 import com.nivy.data.db.dao.fake.FakeQuickAddDao
 import com.nivy.data.db.dao.fake.FakeSimulationDao
@@ -213,6 +216,8 @@ class BackupDataUseCaseTest : BackupTestSetup {
         private val exchangeRates = FakeExchangeRatesDao()
         private val quickAdds = FakeQuickAddDao()
         private val simulations = FakeSimulationDao()
+        private val paymentSources = FakePaymentSourceDao()
+        private val knownShops = FakeKnownShopDao()
         val preferences = AppPreferences(InMemoryPreferencesDataStore())
         val backup = newBackupDataUseCase(
             accountDao = accounts,
@@ -230,6 +235,8 @@ class BackupDataUseCaseTest : BackupTestSetup {
             exchangeRatesDao = exchangeRates,
             quickAddDao = quickAdds,
             simulationDao = simulations,
+            paymentSourceDao = paymentSources,
+            knownShopDao = knownShops,
         )
 
         suspend fun tables() = NivyCompleteData(
@@ -248,6 +255,8 @@ class BackupDataUseCaseTest : BackupTestSetup {
             quickAdds = quickAdds.findAll(),
             simulations = simulations.findAll(),
             simulationItems = simulations.findAllItems(),
+            paymentSources = paymentSources.findAll(),
+            knownShops = knownShops.findAll(),
         ).tables()
 
         suspend fun balance(account: String) =
@@ -261,6 +270,7 @@ class BackupDataUseCaseTest : BackupTestSetup {
         // The file is from before Hide amounts: its balance and its income were hidden.
         preferences.hideAmounts.first() shouldBe true
         preferences.transfersAsIncomeExpense() shouldBe true
+        preferences.numberFormat.first() shouldBe NumberDisplayFormat.COMMA
         // The buckets: the salary, and the buffer amount set aside as a share of it.
         preferences.salary() shouldBe 2_000.0
         preferences.setAsideShare() shouldBe 0.075
@@ -923,6 +933,8 @@ private fun NivyCompleteData.tables() = NivyCompleteData(
     quickAdds = quickAdds.sortedBy { it.id },
     simulations = simulations.sortedBy { it.id },
     simulationItems = simulationItems.sortedBy { it.id },
+    paymentSources = paymentSources.sortedBy { "${it.kind} ${it.id}" },
+    knownShops = knownShops.sortedBy { it.name },
 )
 
 /**

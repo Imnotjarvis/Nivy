@@ -2,6 +2,7 @@ package com.nivy.settings
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.net.Uri
 import com.nivy.domain.RootScreen
 import java.time.LocalDate
@@ -27,4 +28,8 @@ internal class ActivityStandIn(base: Context) : ContextWrapper(base), RootScreen
     override fun openFile(onOpened: (Uri) -> Unit) = Unit
 
     override fun openFolder(onOpened: (Uri) -> Unit) = Unit
+
+    override fun openPage(page: Intent) = false
+
+    override fun askToNotify() = Unit
 }

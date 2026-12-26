@@ -4,9 +4,9 @@ import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedValue
 import com.nivy.domain.usecase.insights.FigureValue
 import com.nivy.domain.usecase.insights.cents
-import com.nivy.domain.usecase.insights.monthsText
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.utils.formatAlways
+import com.nivy.wallet.utils.formatDecimals
 import com.nivy.wallet.utils.unbroken
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -63,6 +63,18 @@ internal class PlaceholderWriter(private val totals: Totals, private val typed: 
     fun allows(words: String): Boolean =
         typed.holdAllOf(totals.numberedNames.fold(words) { left, name -> left.replace(name, " ") })
 
+    /**
+     * [words], what the model wrote around its placeholders, with the numbers in them in the separators of
+     * the format chosen ([TypedNumbers.respelledIn]), but for those in a name or a date of the payload.
+     */
+    fun respelledIn(words: String): String = respelledIn(words, totals.numberedNames.filter { it in words })
+
+    // The [words] around each of the [names], which stay as they are.
+    private fun respelledIn(words: String, names: List<String>): String = when (val name = names.firstOrNull()) {
+        null -> typed.respelledIn(words)
+        else -> words.split(name).joinToString(name) { respelledIn(it, names.drop(1)) }
+    }
+
     /** What [inside] stands for, written; null when it can't be. */
     fun write(inside: String): String? = valueOf(inside)?.written ?: wordsOf(inside)
 
@@ -82,16 +94,25 @@ internal class PlaceholderWriter(private val totals: Totals, private val typed: 
     /** Whether [inside] is a formula, a calc, a calcPct or a calcCount, rather than an id. */
     fun isFormula(inside: String): Boolean = Formulas.keys.any { inside.startsWith(it) }
 
-    // The words an id stands for, as a bucket's name or a weekday; null for a formula or a value.
+    // The words an id stands for, as a bucket's name or a weekday, or the months the balance lasts, which
+    // are sent as text; null for a formula or a value.
     private fun wordsOf(inside: String): String? =
-        if (isFormula(inside)) null else (totals.lookup(inside.trim()) as? FigureValue.Text)?.value
+        if (isFormula(inside)) {
+            null
+        } else {
+            when (val value = totals.lookup(inside.trim())) {
+                is FigureValue.Text -> value.value
+                is FigureValue.Tenths -> value.value.formatDecimals(1)
+                else -> null
+            }
+        }
 
     // A figure's value and what it measures, for a formula to work with; words are none.
     private fun quantity(id: String): Quantity? = when (val value = totals.lookup(id)) {
         is FigureValue.Amount -> Quantity(value.value, Measure.Amount)
         is FigureValue.Share -> Quantity(value.value, Measure.Share)
         is FigureValue.Count -> Quantity(value.value, Measure.Count)
-        is FigureValue.Text, null -> null
+        is FigureValue.Tenths, is FigureValue.Text, null -> null
     }
 
     // A [value] and how it's written, a count as [count] writes it. A plain number is none.
@@ -124,11 +145,13 @@ internal fun writtenShare(value: Double): String = percentTenths((value * Tenths
 internal fun writtenCount(value: Double): String = value.roundToLong().toString()
 
 /** A count that was worked out, to its tenth where it isn't whole: "3" purchases more, "7.9" months. */
-internal fun writtenTimes(value: Double): String =
-    monthsText((value * TenthsInOne).roundToLong() / TenthsInOne).removeSuffix(".0")
+internal fun writtenTimes(value: Double): String {
+    val tenths = (value * TenthsInOne).roundToLong()
+    return if (tenths % TenthsInOne == 0L) writtenCount(value) else (tenths.toDouble() / TenthsInOne).formatDecimals(1)
+}
 
 private const val TenthsInWhole = 1000
 
-private const val TenthsInOne = 10.0
+private const val TenthsInOne = 10
 
 private val PlaceholderPattern = Regex("""\{([^{}]*)\}""")

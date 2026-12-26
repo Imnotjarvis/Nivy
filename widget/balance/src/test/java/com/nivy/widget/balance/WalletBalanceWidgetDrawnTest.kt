@@ -14,6 +14,7 @@ import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import app.cash.paparazzi.Paparazzi
 import com.nivy.base.model.ColorPalette
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.domain.AppStarter
 import io.kotest.matchers.shouldBe
@@ -61,6 +62,15 @@ class WalletBalanceWidgetDrawnTest {
     }
 
     @Test
+    fun `the widget draws its three figures in the number format the settings choose`() {
+        // given
+        val kept = mutablePreferencesOf().apply { store(Shown.copy(numberFormat = NumberDisplayFormat.COMMA)) }
+
+        // then
+        wordsOf(kept) shouldBe listOf("-2.419,50", "EUR", "December", "2.500,00 EUR", "80,50 EUR")
+    }
+
+    @Test
     fun `a widget kept with only its balance or only its income hidden is drawn with no amount`() {
         listOf("hideBalance", "hideIncome").forEach { before ->
             // given: kept before the app was updated, so without Hide amounts
@@ -83,7 +93,7 @@ class WalletBalanceWidgetDrawnTest {
         }
         val widget = WalletBalanceWidget(getAppStarter = { starter })
         val views = runBlocking {
-            GlanceRemoteViews().compose(context, DpSize(320.dp, 200.dp), state = kept) { widget.Kept(context) }
+            GlanceRemoteViews().compose(context, DpSize(320.dp, 200.dp), state = kept) { widget.Kept() }
         }.remoteViews
         return views.apply(context, FrameLayout(context)).words()
     }
@@ -103,6 +113,7 @@ class WalletBalanceWidgetDrawnTest {
             expense = 80.5,
             period = "December",
             hideAmounts = false,
+            numberFormat = NumberDisplayFormat.PHONE,
             theme = Theme.AUTO,
             palette = ColorPalette.NIVY,
             minimalColors = false,

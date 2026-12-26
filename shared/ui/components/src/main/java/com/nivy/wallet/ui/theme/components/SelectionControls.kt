@@ -4,8 +4,10 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,13 +32,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
@@ -50,7 +56,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Gray
@@ -58,6 +66,7 @@ import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.design.system.shapes.nestedShape
+import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.ui.R
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -69,9 +78,10 @@ import kotlin.math.floor
  * A track of options, one per label, the [selected] one filled with the brand color; [onSelect]
  * gets the index of the one tapped. Another picked, the fill glides there in about 250 ms, and each
  * label takes the color that reads on the fill where the fill is, and only there. One picked on the way
- * turns it without a stop. The caller gives the room at its sides with [modifier]. The track is [track]:
- * the panels' color, or on a panel the page's. The options are side by side, or [stacked] one under the
- * other, for where a word of a label would have no room beside the others.
+ * turns it without a stop. A press on an option shows where its fill would be; all of the option takes
+ * the tap. The caller gives the room at its sides with [modifier]. The track is [track]: the panels'
+ * color, or on a panel the page's. The options are side by side, or [stacked] one under the other, for
+ * where a word of a label would have no room beside the others.
  */
 @Composable
 fun SegmentedTrack(
@@ -87,8 +97,8 @@ fun SegmentedTrack(
     val options = remember(labels.size) { List(labels.size) { Rect.Zero }.toMutableStateList() }
     val position = animateFloatAsState(selected.toFloat(), Glide, visibilityThreshold = Settled, label = "track_fill")
     val gliding by remember(selected) { derivedStateOf { position.value != selected.toFloat() } }
-    // The track keeps 8 dp around the options: corners concentric with its own.
-    val shape = nestedShape(8.dp)
+    // The track keeps 8 dp around the fill: corners concentric with its own.
+    val shape = nestedShape(FillInset)
     // Readable on the fill, also where minimal colors turn it into the text color.
     val onFill = readableTint(Nivy, White)
 
@@ -98,7 +108,7 @@ fun SegmentedTrack(
         val from = floor(at)
         val option = lerp(options[from.toInt()], options[ceil(at).toInt()], at - from)
         // 8 dp inside the option's top and bottom, rounded to pixels as padding rounds it.
-        val inset = 8.dp.roundToPx().toFloat()
+        val inset = FillInset.roundToPx().toFloat()
         val fill = Size(option.width, option.height - 2 * inset)
         translate(option.left, option.top + inset) {
             drawOutline(shape.createOutline(fill, layoutDirection, this), color, blendMode = blendMode)
@@ -143,8 +153,9 @@ fun SegmentedTrack(
     }
 }
 
-// One option of SegmentedTrack: its label in [color], tappable within [shape]. The track draws the fill
-// behind it, and, as it glides, the label's part on it.
+// One option of SegmentedTrack: its label in [color]. All of it takes a tap, and shows it only where the
+// fill, of this [shape], would be. The track draws the fill behind it, and, as it glides, the label's part
+// on it.
 @Composable
 private fun SegmentedOption(
     label: String,
@@ -154,20 +165,43 @@ private fun SegmentedOption(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    Text(
-        modifier = modifier
-            .clip(shape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            // Outside the fill, and inside it, around the label.
-            .padding(vertical = 8.dp)
-            .padding(vertical = 8.dp),
-        text = label,
-        style = MaterialTheme.typography.bodyLarge.copy(
-            color = color,
-            fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Center
+    val touches = rememberInteractionSource()
+    Box(modifier) {
+        // The press: behind the label, so its corners don't cut a wide one, and drawn on the whole option,
+        // so it starts under the finger.
+        Box(Modifier.matchParentSize().clip(FillShape(shape)).indication(touches, LocalIndication.current))
+        Text(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectable(selected, touches, indication = null, role = Role.RadioButton, onClick = onClick)
+                // Outside the fill, and inside it, around the label.
+                .padding(vertical = FillInset)
+                .padding(vertical = 8.dp),
+            text = label,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                color = color,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+            ),
         )
-    )
+    }
+}
+
+// How far inside an option's top and bottom its fill is.
+private val FillInset = 8.dp
+
+// Where an option's fill goes, of this [shape], on the whole option.
+private data class FillShape(private val shape: Shape) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val inset = with(density) { FillInset.roundToPx() }.toFloat()
+        val fill = shape.createOutline(Size(size.width, size.height - 2 * inset), layoutDirection, density)
+        return Outline.Generic(
+            Path().apply {
+                addOutline(fill)
+                translate(Offset(0f, inset))
+            },
+        )
+    }
 }
 
 /**
@@ -245,7 +279,8 @@ fun SelectableOptionRow(
  * One of a dialog's choices, in a list across it, 24 dp from its sides: the [chosen] one is filled
  * with the accent and has a tick before its [text], in [style]; the others are outlined. What tells
  * it apart besides its name, as a file's column has its first value, is its [sample], in grey at the
- * row's end: on one line, cut before the name would be.
+ * row's end: on one line, cut before the name would be. Where several can be chosen, its [role] is a
+ * checkbox.
  */
 @Composable
 fun ChoiceRow(
@@ -254,9 +289,10 @@ fun ChoiceRow(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyLarge,
     sample: String? = null,
+    role: Role = Role.RadioButton,
     onClick: () -> Unit,
 ) {
-    ChoiceFrame(chosen = chosen, onClick = onClick, modifier = modifier) { share, content ->
+    ChoiceFrame(chosen = chosen, onClick = onClick, modifier = modifier, role = role) { share, content ->
         Spacer(Modifier.width(4.dp))
         // Every row keeps the tick's room, the menus' 32 dp, so the texts line up; the rows stay as
         // tall.
@@ -298,6 +334,7 @@ internal fun ChoiceFrame(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     start: Dp = 24.dp,
+    role: Role = Role.RadioButton,
     content: @Composable RowScope.(share: Float, color: Color) -> Unit,
 ) {
     val shape = MaterialTheme.shapes.medium
@@ -308,7 +345,7 @@ internal fun ChoiceFrame(
             .fillMaxWidth()
             .clip(shape)
             .choiceFrame(share, SoftOutline, shape)
-            .selectable(selected = chosen, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = chosen, role = role, onClick = onClick)
             .padding(end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

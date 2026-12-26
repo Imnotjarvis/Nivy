@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.DateDisplayFormat
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,9 +33,10 @@ class BalanceWidgetChangesTest {
         preferences.setAppLockEnabled(true)
         preferences.setStartDayOfMonth(15)
         preferences.setDateFormat(DateDisplayFormat.ISO)
+        preferences.setNumberFormat(NumberDisplayFormat.COMMA)
 
         // then
-        changes.size shouldBe 7
+        changes.size shouldBe 8
     }
 
     @Test

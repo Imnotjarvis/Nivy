@@ -51,6 +51,7 @@ internal class SceneReading(
         grouping = sent.grouping.key,
         currency = sent.currency,
         today = sent.today,
+        monthStartDay = sent.monthStartDay,
         names = totals.numberedNames,
     )
 

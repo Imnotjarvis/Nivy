@@ -28,6 +28,12 @@ import com.nivy.importdata.usecase.CashewImportResult
 import com.nivy.navigation.CSVScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
+import com.nivy.wallet.ui.component.GreyText
+import com.nivy.wallet.ui.component.PageAction
+import com.nivy.wallet.ui.component.PanelSectionTitle
+import com.nivy.wallet.ui.component.RowName
+import com.nivy.wallet.ui.component.panel
+import com.nivy.wallet.ui.component.readAsOne
 import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.edit.core.EditorChip
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
@@ -68,11 +74,11 @@ internal fun ImportResultUI(
                     nav.navigateTo(CSVScreen(launchedFromOnboarding))
                 }
             }
-            ImportAction(text = stringResource(R.string.finish), onClick = onFinish)
+            PageAction(text = stringResource(R.string.finish), onClick = onFinish)
         },
     ) {
         if (added.isNotEmpty()) {
-            item { ImportSectionTitle(stringResource(R.string.import_added)) }
+            item { PanelSectionTitle(stringResource(R.string.import_added)) }
             panel(added) { (name, count), piece -> CountRow(stringResource(name), count, piece) }
         }
         rowsNotImported(result.failedRows, whole = allRows, onShowAll = { allRows = true })
@@ -129,7 +135,7 @@ internal fun countsAdded(
 private fun LazyListScope.rowsNotImported(rows: List<CSVRow>, whole: Boolean, onShowAll: () -> Unit) {
     if (rows.isEmpty()) return
     item {
-        ImportSectionTitle(
+        PanelSectionTitle(
             text = stringResource(R.string.import_not_imported),
             note = pluralStringResource(
                 R.plurals.import_rows_of_the_file,

@@ -2,6 +2,7 @@ package com.nivy.settings
 
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.DateDisplayFormat
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.data.backup.WeeklyBackup
 import com.nivy.data.insights.InsightsSettings
@@ -18,6 +19,7 @@ data class SettingsState(
     val treatTransfersAsIncomeExpense: Boolean,
     val startDateOfMonth: Int,
     val dateFormat: DateDisplayFormat,
+    val numberFormat: NumberDisplayFormat,
     val progressState: Boolean,
     val featuresOn: ImmutableSet<SettingFeature>,
     // This showing of Settings has read them: before, it shows what's left of the last one, filling
@@ -31,6 +33,8 @@ data class SettingsState(
     // The weekly backup, while it's on, and when the last backup was saved, by hand or the weekly one.
     val weeklyBackup: WeeklyBackup? = null,
     val lastBackupAt: Instant? = null,
+    // Null where the phone can't have it, before Android 11: Settings leaves it out then.
+    val paymentsFromNotifications: PaymentsFromNotifications? = null,
 )
 
 /** What Insights' key was charged this month, as far as Settings knows. */
@@ -47,6 +51,9 @@ sealed interface InsightsSpent {
     /** All the key was charged, in US [dollars]. */
     data class Known(val dollars: Double) : InsightsSpent
 }
+
+/** Whether payments are added from notifications. [Stopped]: it's on, but Android no longer lets Nivy read them. */
+enum class PaymentsFromNotifications { Off, On, Stopped }
 
 /**
  * The settings kept as feature flags ([com.nivy.domain.features.Features]), each on or off, as

@@ -6,7 +6,7 @@ import com.nivy.data.db.entity.CreditCardEntity
 import org.jetbrains.annotations.VisibleForTesting
 import java.util.UUID
 
-/** The cards alone: it has no transactions, planned payments or quick adds to unlink from a deleted card. */
+/** The cards alone: it has no transactions, planned payments or anything else to unlink from a deleted card. */
 @VisibleForTesting
 class FakeCreditCardDao : CreditCardDao, WriteCreditCardDao {
     private val items = mutableListOf<CreditCardEntity>()
@@ -31,11 +31,15 @@ class FakeCreditCardDao : CreditCardDao, WriteCreditCardDao {
 
     override suspend fun unlinkQuickAdds(id: UUID) = Unit
 
+    override suspend fun unlinkPaymentSources(id: UUID) = Unit
+
     override suspend fun deleteCreditCardRow(id: UUID) {
         items.removeIf { it.id == id }
     }
 
-    override suspend fun deleteAllByAccountId(accountId: UUID) {
+    override suspend fun unlinkPaymentSourcesOfAccount(accountId: UUID) = Unit
+
+    override suspend fun deleteCreditCardRowsOfAccount(accountId: UUID) {
         items.removeIf { it.accountId == accountId }
     }
 

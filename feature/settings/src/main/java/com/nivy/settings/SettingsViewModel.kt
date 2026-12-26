@@ -28,6 +28,7 @@ import com.nivy.domain.RootScreen
 import com.nivy.domain.UserWrites
 import com.nivy.domain.features.BoolFeature
 import com.nivy.domain.features.Features
+import com.nivy.domain.notification.PaymentReader
 import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.domain.usecase.csv.ExportCsvUseCase
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
@@ -41,6 +42,7 @@ import com.nivy.ui.time.DateFormatState
 import com.nivy.wallet.ThemeState
 import com.nivy.wallet.domain.usecase.StartDayOfMonthUseCase
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.AppNumberFormat
 import com.nivy.wallet.utils.getISOFormattedDateTime
 import com.nivy.wallet.utils.ioThread
 import com.nivy.wallet.utils.uiThread
@@ -80,6 +82,7 @@ class SettingsViewModel @Inject constructor(
     private val insightsSettings: InsightsSettings,
     private val openRouter: OpenRouterDataSource,
     private val dispatchers: DispatchersProvider,
+    private val paymentReader: PaymentReader,
     @ApplicationContext
     private val context: Context,
 ) : ComposeViewModel<SettingsState, SettingsEvent>() {
@@ -92,6 +95,7 @@ class SettingsViewModel @Inject constructor(
     private val treatTransfersAsIncomeExpense = mutableStateOf(false)
     private val startDateOfMonth = mutableIntStateOf(1)
     private val progressState = mutableStateOf(false)
+    private val notificationsAllowed = mutableStateOf(false)
 
     // What Insights' key was charged this month, as last told, and the asking for it.
     private val insightsSpent = mutableStateOf<InsightsSpent>(InsightsSpent.Asked)
@@ -120,6 +124,7 @@ class SettingsViewModel @Inject constructor(
             treatTransfersAsIncomeExpense = treatTransfersAsIncomeExpense.value,
             startDateOfMonth = startDateOfMonth.intValue,
             dateFormat = dateFormatState.format,
+            numberFormat = AppNumberFormat.chosen,
             progressState = progressState.value,
             featuresOn = SettingFeature.entries.filter { it.across(it.flag.asEnabledState()) }.toImmutableSet(),
             loaded = loaded,
@@ -128,7 +133,24 @@ class SettingsViewModel @Inject constructor(
             insightsSpent = if (keyAdded) insightsSpent.value else InsightsSpent.NoKey,
             weeklyBackup = backupSettings.weekly.collectAsState(initial = null).value,
             lastBackupAt = backupSettings.lastBackupAt.collectAsState(initial = null).value,
+            paymentsFromNotifications = paymentsFromNotifications(),
         )
+    }
+
+    @Composable
+    private fun paymentsFromNotifications(): PaymentsFromNotifications? {
+        if (!paymentReader.available) return null
+        val on by appPreferences.paymentsFromNotifications.collectAsState(initial = false)
+        return when {
+            !on -> PaymentsFromNotifications.Off
+            notificationsAllowed.value -> PaymentsFromNotifications.On
+            else -> PaymentsFromNotifications.Stopped
+        }
+    }
+
+    /** Settings opens, or is at the front again: Android's page may have changed what Nivy can read. */
+    fun onShown() {
+        notificationsAllowed.value = paymentReader.allowed()
     }
 
     // The flag [this] is kept as.
@@ -150,6 +172,8 @@ class SettingsViewModel @Inject constructor(
     private fun SettingFeature.across(value: Boolean) = if (this == SettingFeature.TotalAboveAccounts) !value else value
 
     private suspend fun onStart() {
+        // Under a page that's held back, Settings shows before it's at the front.
+        onShown()
         initializeCurrency()
         initializeCurrentTheme()
         initializeLockApp()
@@ -205,6 +229,9 @@ class SettingsViewModel @Inject constructor(
 
             // Saved; the root view model updates the format the app's dates use.
             is SettingsEvent.SetDateFormat -> viewModelScope.launch { appPreferences.setDateFormat(event.format) }
+
+            // Saved; the root view model updates the format the app's numbers use, typed ones too.
+            is SettingsEvent.SetNumberFormat -> viewModelScope.launch { appPreferences.setNumberFormat(event.format) }
 
             // Saved; the root view model updates the radius the app's shapes use.
             is SettingsEvent.SetCornerRadius -> viewModelScope.launch { appPreferences.setCornerRadius(event.dp) }

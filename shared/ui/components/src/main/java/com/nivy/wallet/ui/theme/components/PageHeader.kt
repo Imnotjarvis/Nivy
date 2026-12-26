@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -31,10 +32,12 @@ val PageHeaderTop = 20.dp
 val PageHeaderHeight = 48.dp
 
 // The page's room from the screen's edges, and the title's after the arrow, before what's at the
-// row's end and, where it goes under the row, from the row. Before the end it's the least there is:
-// Categories' title, with its arrow and two buttons, just fits a phone 360 dp wide.
+// row's end and, where it goes under the row, from the row. After the arrow it's as much as the arrow
+// has inside its button, or the tight one where that saves the title a line: with it, Categories'
+// title, its arrow and two buttons just fit a phone 360 dp wide.
 private val PageMargin = 24.dp
-private val BackGap = 8.dp
+private val BackGap = 16.dp
+private val TightBackGap = 12.dp
 private val EndGap = 4.dp
 private val UnderRowGap = 8.dp
 
@@ -44,7 +47,8 @@ private val UnderRowGap = 8.dp
  * [onBack], at the start, where Home has its menu button; a tab has none.
  *
  * The title is never cut: too long for its room, it goes on onto a second line, and where one of its
- * words has no room beside the buttons, it goes under them, across the page.
+ * words has no room beside the buttons, it goes under them, across the page. Before it takes a line
+ * more, it comes 4 dp closer to the arrow, if that's enough to spare it.
  *
  * Once a page that keeps its header in sight has scrolled its figure away under it, [folded],
  * [foldedTitle] takes the title's place, the header as tall as it was.
@@ -82,19 +86,19 @@ fun PageHeader(
         val width = constraints.maxWidth
         val row = PageHeaderHeight.roundToPx()
         val arrow = arrows.singleOrNull()?.measure(Constraints())
-        val start = if (arrow != null) arrow.width + BackGap.roundToPx() else 0
-
-        // The end leaves the title its whole line where it can: words there, as Settings' version, go
-        // onto two lines before the title does, and buttons keep their width.
         val text = titles.first()
-        val gap = EndGap.roundToPx()
-        val most = (width - start).coerceAtLeast(0)
-        val least = ends.single().minIntrinsicWidth(row).coerceAtMost(most)
-        val spare = most - gap - text.maxIntrinsicWidth(Constraints.Infinity)
-        val buttons = ends.single().measure(Constraints(maxWidth = spare.coerceIn(least, most)))
-        val room = if (buttons.width > 0) (most - buttons.width - gap).coerceAtLeast(0) else most
+        val split = RowSplit(width, row, EndGap.roundToPx(), text, ends.single())
+        val start = if (arrow != null) {
+            val usual = arrow.width + BackGap.roundToPx()
+            val tight = arrow.width + TightBackGap.roundToPx()
+            if (split.titleHeight(tight) < split.titleHeight(usual)) tight else usual
+        } else {
+            0
+        }
 
-        val onRow = text.minIntrinsicWidth(Constraints.Infinity) <= room
+        val buttons = ends.single().measure(Constraints(maxWidth = split.endRoom(start)))
+        val room = split.titleRoom(start, buttons.width)
+        val onRow = split.isOnRow(room)
         val lines = text.measure(Constraints(maxWidth = if (onRow) room else width))
         // On the row, its first line is centered on it, whatever goes under.
         val top = when {
@@ -110,6 +114,41 @@ fun PageHeader(
             buttons.placeRelative(width - buttons.width, (row - buttons.height) / 2)
         }
     }
+}
+
+/**
+ * How a header's row, [width] wide and [row] tall, is shared by its [title] and what's at its [end],
+ * [gap] apart, for a title that starts at a given place. In pixels.
+ */
+private class RowSplit(
+    private val width: Int,
+    private val row: Int,
+    private val gap: Int,
+    private val title: IntrinsicMeasurable,
+    private val end: IntrinsicMeasurable,
+) {
+    // The end leaves the title its whole line where it can: words there, as Settings' version, go
+    // onto two lines before the title does, and buttons keep their width.
+    fun endRoom(start: Int): Int {
+        val most = most(start)
+        val least = end.minIntrinsicWidth(row).coerceAtMost(most)
+        val spare = most - gap - title.maxIntrinsicWidth(Constraints.Infinity)
+        return spare.coerceIn(least, most)
+    }
+
+    fun titleRoom(start: Int, endWidth: Int): Int =
+        if (endWidth > 0) (most(start) - endWidth - gap).coerceAtLeast(0) else most(start)
+
+    // It goes under the row where one of its words has no room on it.
+    fun isOnRow(titleRoom: Int): Boolean = title.minIntrinsicWidth(Constraints.Infinity) <= titleRoom
+
+    // From the row's top to its last line: the fewer lines it takes, the less.
+    fun titleHeight(start: Int): Int {
+        val room = titleRoom(start, end.maxIntrinsicWidth(row).coerceAtMost(endRoom(start)))
+        return if (isOnRow(room)) title.minIntrinsicHeight(room) else row + title.minIntrinsicHeight(width)
+    }
+
+    private fun most(start: Int) = (width - start).coerceAtLeast(0)
 }
 
 @Composable

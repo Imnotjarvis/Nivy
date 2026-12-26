@@ -88,8 +88,16 @@ class DueTransactionsUseCase @Inject constructor(
     }
 
     /**
-     * Deletes the [due] transactions, skipped or deleted from their page, which is the same to the rules
-     * that planned them: each goes on after them, or ends with its last one.
+     * Deletes the [due] transactions with the account they're on, which can't be taken back. The rules
+     * still there that planned them go on after them, or end, as in [skip].
+     */
+    suspend fun deleteForGood(due: List<Transaction>) {
+        delete(due)
+    }
+
+    /**
+     * Deletes the [due] transactions, skipped, deleted from their page or with their account, which is
+     * the same to the rules that planned them: each goes on after them, or ends with its last one.
      * @return what to take back, in one database transaction with what else the caller does
      */
     internal suspend fun delete(due: List<Transaction>): List<Handled> = databaseTransaction.run {

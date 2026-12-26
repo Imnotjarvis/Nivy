@@ -1,9 +1,8 @@
 package com.nivy.wallet.utils
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.wallet.domain.data.NivyCurrency
 import java.math.RoundingMode
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
 import kotlin.math.abs
 import kotlin.math.round
 import kotlin.math.truncate
@@ -20,13 +19,19 @@ private const val N_100K = 100000
 private const val THOUSAND = 1000
 private const val TWO_DECIMALS = 100
 
+// The decimals an amount of crypto shows, at most.
+private const val CryptoDecimals = 9
+
+/** The number this text, written by the formatters here or typed on the number keys, stands for. */
 fun String.amountToDoubleOrNull(): Double? {
     return this.normalizeExpression().toDoubleOrNull()
 }
 
+/** This text with its numbers as code reads them: no separator between thousands, a dot, 0-9 and -. */
 fun String.normalizeExpression(): String {
-    return this.removeGroupingSeparator()
-        .normalizeDecimalSeparator()
+    val symbols = AppNumberFormat.chosen.symbols()
+    return replace(symbols.groupingSeparator.toString(), "")
+        .replace(symbols.decimalSeparator.toString(), ".")
         .toAscii()
 }
 
@@ -37,25 +42,29 @@ private fun String.toAscii(): String = filterNot { it.category == CharCategory.F
     .joinToString("")
     .replace('\u2212', '-')
 
-private fun String.removeGroupingSeparator(): String {
-    return replace(localGroupingSeparator(), "")
-}
-
-private fun String.normalizeDecimalSeparator(): String {
-    return replace(localDecimalSeparator(), ".")
-}
-
+/** What sets the decimals apart in the format chosen ([AppNumberFormat]): the number keys' own key. */
 fun localDecimalSeparator(): String {
-    return DecimalFormatSymbols.getInstance().decimalSeparator.toString()
-}
-
-private fun localGroupingSeparator(): String {
-    return DecimalFormatSymbols.getInstance().groupingSeparator.toString()
+    return AppNumberFormat.chosen.symbols().decimalSeparator.toString()
 }
 
 // Display Formatting
 /** The number with [digits] decimals and no grouping: for a share or a rate, not an amount. */
-fun Double.formatDecimals(digits: Int) = "%.${digits}f".format(this)
+fun Double.formatDecimals(digits: Int): String = rounded(digits, whole = "0", AppNumberFormat.chosen)
+
+/** The number with [decimals] decimals and its thousands apart: 1,234.5 with one. */
+fun Double.formatGrouped(decimals: Int): String = rounded(decimals, whole = "#,##0", AppNumberFormat.chosen)
+
+// With exactly [decimals] decimals, after its whole part in the pattern [whole].
+private fun Double.rounded(decimals: Int, whole: String, format: NumberDisplayFormat): String {
+    val pattern = if (decimals > 0) "$whole.${"0".repeat(decimals)}" else whole
+    return numberFormat(pattern, format).format(roundedHalfUp(decimals))
+}
+
+// Half up from the digits the number reads as, so that 1.005 is 1.01: DecimalFormat alone goes by what
+// the number holds, a little less, and rounds halves to even. A BigDecimal has no -0, and can't be made
+// of NaN nor of the infinities, which are written as they are.
+private fun Double.roundedHalfUp(decimals: Int): Number =
+    if (isFinite()) toBigDecimal().setScale(decimals, RoundingMode.HALF_UP) else this
 
 /** [gain] as a share of [invested], signed, to one decimal: +6.2%; null when nothing is invested. */
 fun formatGainPercent(gain: Double, invested: Double): String? =
@@ -128,12 +137,14 @@ fun Double.format(currency: NivyCurrency?): String =
 /**
  * This amount in [currencyCode]'s format, also while amounts are hidden: for what's being typed,
  * and for a text that's saved or read back as a number, which a mask would lose. What's only shown
- * goes by [format].
+ * goes by [Double.format]. Its separators are [format]'s: the one chosen, which it's read back with
+ * too, or, for the balance widget, the setting as it read it.
  */
-fun Double.formatAlways(currencyCode: String): String = formatAlways(NivyCurrency.fromCode(currencyCode))
+fun Double.formatAlways(currencyCode: String, format: NumberDisplayFormat = AppNumberFormat.chosen): String =
+    formatAlways(NivyCurrency.fromCode(currencyCode), format)
 
-fun Double.formatAlways(currency: NivyCurrency?): String =
-    DecimalFormat(if (currency?.isCrypto == true) "#,##0.#########" else "#,##0.00")
+fun Double.formatAlways(currency: NivyCurrency?, format: NumberDisplayFormat = AppNumberFormat.chosen): String =
+    numberFormat(if (currency?.isCrypto == true) "#,##0.#########" else "#,##0.00", format)
         // Never -0.00.
         .format(if (showsAsZero(currency)) 0.0 else this)
 
@@ -145,31 +156,31 @@ fun Double.showsAsZero(currency: NivyCurrency?): Boolean =
 fun shortenAmount(amount: Double): String =
     if (AmountPrivacy.hidden) amount.masked() else shortenAlways(amount)
 
-/** [shortenAmount], also while amounts are hidden: for the balance widget, which reads the setting itself. */
-fun shortenAlways(amount: Double): String {
+/**
+ * [shortenAmount], also while amounts are hidden, in [format]: for the balance widget, which reads both
+ * settings itself. An amount under a thousand has nothing to shorten, and keeps the decimals it has.
+ */
+fun shortenAlways(amount: Double, format: NumberDisplayFormat = AppNumberFormat.chosen): String {
     return when {
         abs(amount) >= MILLION_ROUNDED -> {
-            formatShortenedNumber(amount / MILLION, "m")
+            formatShortenedNumber(amount / MILLION, "m", format)
         }
 
         abs(amount) >= THOUSAND -> {
-            formatShortenedNumber(amount / THOUSAND, "k")
+            formatShortenedNumber(amount / THOUSAND, "k", format)
         }
 
-        else -> amount.toString()
+        else -> numberFormat("0.#########", format).format(amount.roundedHalfUp(CryptoDecimals))
     }
 }
 
 private fun formatShortenedNumber(
     number: Double,
     extension: String,
+    format: NumberDisplayFormat,
 ): String {
     val rounded = round(number * TWO_DECIMALS) / TWO_DECIMALS
-    return if (rounded == truncate(rounded)) {
-        "${rounded.toLong()}$extension"
-    } else {
-        "${rounded.formatDecimals(2)}$extension"
-    }
+    return rounded.rounded(if (rounded == truncate(rounded)) 0 else 2, whole = "0", format) + extension
 }
 
 fun shouldShortAmount(amount: Double): Boolean {
@@ -177,9 +188,13 @@ fun shouldShortAmount(amount: Double): Boolean {
 }
 
 fun formatInt(number: Long): String {
-    return DecimalFormat("#,###,###,###").format(number)
+    return numberFormat("#,###,###,###").format(number)
 }
 
+/**
+ * [amount], a text the number keys wrote, with [newSymbol] typed after it and its thousands apart
+ * again; null when that isn't an amount of [currency], or has too many decimals for one.
+ */
 fun formatInputAmount(
     currency: String,
     amount: String,
@@ -199,7 +214,7 @@ fun formatInputAmount(
             decimalCount <= decimalCountMax
     if (amountDouble != null && decimalCountOkay) {
         // As a number with decimals, cut: the whole part of -0.55 keeps its minus, -0.
-        val whole = DecimalFormat("#,##0").apply { roundingMode = RoundingMode.DOWN }.format(amountDouble)
+        val whole = numberFormat("#,##0").apply { roundingMode = RoundingMode.DOWN }.format(amountDouble)
         return whole + decimalPartString?.let { localDecimalSeparator() + it }.orEmpty()
     }
 

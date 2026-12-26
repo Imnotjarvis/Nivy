@@ -1,9 +1,11 @@
 package com.nivy.loans.loan
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import com.nivy.base.model.LoanType
 import com.nivy.base.model.Theme
-import com.nivy.design.system.colors.Blue
+import com.nivy.design.system.colors.ThemeTones
+import com.nivy.design.system.colors.shown
 import com.nivy.loans.loan.data.DisplayLoan
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.previewLoan
@@ -17,6 +19,8 @@ fun LoanScreenUiTest(isDark: Boolean) {
         UI(state = sampleLoanScreenState())
     }
 }
+
+private val Blue: Color get() = ThemeTones(light = Color(0xFF34698F), dark = Color(0xFF93BEDB)).tone.shown()
 
 /**
  * A loan lent and still open, and one paid back, as the screenshots show them. Its colors are the

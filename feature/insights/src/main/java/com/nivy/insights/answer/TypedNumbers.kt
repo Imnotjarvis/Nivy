@@ -6,6 +6,8 @@ import com.nivy.insights.answer.Measure.Factor
 import com.nivy.insights.answer.Measure.Share
 import com.nivy.insights.answer.Measure.Typed
 import com.nivy.insights.answer.Measure.Whole
+import com.nivy.wallet.utils.AppNumberFormat
+import com.nivy.wallet.utils.symbols
 import kotlin.math.abs
 
 /**
@@ -21,6 +23,31 @@ internal class TypedNumbers(texts: List<String>) {
     fun holdAllOf(words: String): Boolean = numbersIn(words, InDigits).all { number ->
         typed.filter { it.percent || it.beforePercent || !number.percent }
             .any { it.text == number.text || it.values.any(number.values::contains) }
+    }
+
+    /**
+     * [words], the model's, with the numbers in them in the separators of the format chosen: the model spells
+     * them as English does, and 5,000 reads as five where a comma sets the decimals apart. One spelled just as
+     * the person typed it stays so, and so does one spelled as Europe does, 5.000 for "5k": with a 5 of theirs
+     * too, as in "5k in 5 months", it's still the larger of the two it may be.
+     */
+    fun respelledIn(words: String): String {
+        val symbols = AppNumberFormat.chosen.symbols()
+        return InDigits.replace(words) { match ->
+            val (number, scale) = match.destructured
+            val theirs = valuesOf(number).filter { value -> typed.any { value * timesOf(scale) in it.values } }
+            if (typed.any { it.text == number } || theirs.isEmpty() || theirs.max() != englishValueOf(number)) {
+                match.value
+            } else {
+                match.value.map { char ->
+                    when (char) {
+                        ',' -> symbols.groupingSeparator
+                        '.' -> symbols.decimalSeparator
+                        else -> char
+                    }
+                }.joinToString("")
+            }
+        }
     }
 
     /**
@@ -65,10 +92,9 @@ private class TypedNumber(
 private fun numbersIn(text: String, pattern: Regex): List<TypedNumber> = text.inAscii().let { ascii ->
     pattern.findAll(ascii).toList().map { match ->
         val (number, scale, percent) = match.destructured
-        val times = Scales[scale.lowercase()] ?: 1.0
         TypedNumber(
             text = number,
-            values = valuesOf(number).map { it * times },
+            values = valuesOf(number).map { it * timesOf(scale) },
             percent = percent.isNotEmpty(),
             beforePercent = OnToPercent.matchesAt(ascii, match.range.last + 1),
         )
@@ -78,9 +104,14 @@ private fun numbersIn(text: String, pattern: Regex): List<TypedNumber> = text.in
 // A number in words, or in digits as English writes it, 1,234.56, or as much of Europe does, 1.234,56.
 // None for a date.
 private fun valuesOf(number: String): List<Double> = Words[number.lowercase()] ?: listOfNotNull(
-    number.takeIf(EnglishNumber::matches)?.replace(",", ""),
-    number.takeIf(EuropeanNumber::matches)?.replace(".", "")?.replace(',', '.'),
-).map { it.toDouble() }.distinct()
+    englishValueOf(number),
+    number.takeIf(EuropeanNumber::matches)?.replace(".", "")?.replace(',', '.')?.toDouble(),
+).distinct()
+
+private fun englishValueOf(number: String): Double? =
+    number.takeIf(EnglishNumber::matches)?.replace(",", "")?.toDouble()
+
+private fun timesOf(scale: String): Double = Scales[scale.lowercase()] ?: 1.0
 
 private const val PercentWhole = 100.0
 
@@ -124,6 +155,7 @@ private val InDigits = Regex("($Digits)$After", RegexOption.IGNORE_CASE)
 private val InDigitsOrWords =
     Regex("($Digits|\\b(?:${Words.keys.joinToString("|")})\\b)$After", RegexOption.IGNORE_CASE)
 
-private val EnglishNumber = Regex("""[0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?""")
+// No thousands after a 0 alone: "0,125" is an eighth as Europe writes it, and never 125.
+private val EnglishNumber = Regex("""(?!0,)[0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?""")
 
-private val EuropeanNumber = Regex("""[0-9]+(?:\.[0-9]{3})*(?:,[0-9]+)?""")
+private val EuropeanNumber = Regex("""(?!0\.)[0-9]+(?:\.[0-9]{3})*(?:,[0-9]+)?""")

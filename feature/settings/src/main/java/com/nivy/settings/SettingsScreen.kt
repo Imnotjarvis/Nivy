@@ -21,6 +21,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.navigation.rememberOnBack
 import com.nivy.navigation.screenScopedViewModel
@@ -38,6 +40,7 @@ import com.nivy.wallet.ui.theme.modal.startDayOfMonthLine
 @Composable
 fun BoxWithConstraintsScope.SettingsScreen() {
     val viewModel: SettingsViewModel = screenScopedViewModel()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onShown() }
     UI(state = viewModel.uiState(), onEvent = viewModel::onEvent)
 }
 
@@ -52,6 +55,7 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
     var chooseThemeVisible by remember { mutableStateOf(false) }
     var chooseStartDateOfMonthVisible by remember { mutableStateOf(false) }
     var chooseDateFormatVisible by remember { mutableStateOf(false) }
+    var chooseNumberFormatVisible by remember { mutableStateOf(false) }
     var chooseLockDelayVisible by remember { mutableStateOf(false) }
     var chooseCornerRadiusVisible by remember { mutableStateOf(false) }
     var chooseColorsVisible by remember { mutableStateOf(false) }
@@ -95,6 +99,7 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
                 onChooseCurrency = { currencyModalVisible = true },
                 onChooseStartDay = { chooseStartDateOfMonthVisible = true },
                 onChooseDateFormat = { chooseDateFormatVisible = true },
+                onChooseNumberFormat = { chooseNumberFormatVisible = true },
             )
         }
 
@@ -163,6 +168,13 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
         selected = state.dateFormat,
         dismiss = { chooseDateFormatVisible = false },
         onSelect = { onEvent(SettingsEvent.SetDateFormat(it)) },
+    )
+
+    ChooseNumberFormatModal(
+        visible = chooseNumberFormatVisible,
+        selected = state.numberFormat,
+        dismiss = { chooseNumberFormatVisible = false },
+        onSelect = { onEvent(SettingsEvent.SetNumberFormat(it)) },
     )
 
     ChooseLockDelayModal(

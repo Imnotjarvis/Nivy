@@ -8,6 +8,7 @@ import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.InMemoryPreferencesDataStore
 import io.kotest.assertions.withClue
@@ -41,6 +42,8 @@ class SettingsInBackupTest {
             "consumer_price_index",
             "consumer_prices_tried_at",
         )
+        // Reading payments from notifications is turned on on the phone that reads them, never by a file.
+        val thisPhones = setOf("payments_from_notifications", "payments_heard_at")
 
         // when: every key the app declares
         val declared = AppPreferences::class.java.declaredFields
@@ -48,7 +51,8 @@ class SettingsInBackupTest {
             .map { field -> (field.apply { isAccessible = true }.get(null) as Preferences.Key<*>).name }
 
         // then
-        SettingsInBackup(here).current().keys shouldBe declared.toSet() - elsewhere - notSettings
+        SettingsInBackup(here).current().keys shouldBe
+            declared.toSet() - elsewhere - notSettings - thisPhones
     }
 
     @Test
@@ -62,12 +66,14 @@ class SettingsInBackupTest {
 
         // then
         restored.showNotifications() shouldBe false
+        restored.tellPayments() shouldBe false
         restored.hideAmounts.first() shouldBe true
         restored.transfersAsIncomeExpense() shouldBe true
         restored.minimalColors.first() shouldBe true
         restored.pieChartByAccount() shouldBe true
         restored.periodChartExpanded() shouldBe false
         restored.dateFormat.first() shouldBe DateDisplayFormat.ISO
+        restored.numberFormat.first() shouldBe NumberDisplayFormat.POINT
         restored.colorPalette.first() shouldBe ColorPalette.OCEAN
         restored.colorStrength.first() shouldBe ColorStrength.STRONG
         restored.bottomBarStyle.first() shouldBe BottomBarStyle.CLASSIC
@@ -110,6 +116,13 @@ class SettingsInBackupTest {
 
         // then
         SettingsInBackup(here).current() shouldBe before
+    }
+
+    @Test
+    fun `a backup made with Sunset, which came down to its accent, brings Pink`() = runTest {
+        SettingsInBackup(here).restore(mapOf("color_palette" to "SUNSET"))
+
+        here.colorPalette.first() shouldBe ColorPalette.PINK
     }
 
     @Test
@@ -199,12 +212,14 @@ class SettingsInBackupTest {
 
     private suspend fun AppPreferences.changeEverySetting() {
         setShowNotifications(false)
+        setTellPayments(false)
         setHideAmounts(true)
         setTransfersAsIncomeExpense(true)
         setMinimalColors(true)
         setPieChartByAccount(true)
         setPeriodChartExpanded(false)
         setDateFormat(DateDisplayFormat.ISO)
+        setNumberFormat(NumberDisplayFormat.POINT)
         setColorPalette(ColorPalette.OCEAN)
         setColorStrength(ColorStrength.STRONG)
         setBottomBarStyle(BottomBarStyle.CLASSIC)

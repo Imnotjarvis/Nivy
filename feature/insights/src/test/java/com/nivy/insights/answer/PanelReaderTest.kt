@@ -1,5 +1,6 @@
 package com.nivy.insights.answer
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.data.insights.SavedBudget
 import com.nivy.data.insights.SavedItem
 import com.nivy.data.insights.SavedOver
@@ -9,11 +10,13 @@ import com.nivy.data.insights.SavedSplitParts
 import com.nivy.domain.usecase.insights.CategorySpending
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.insights.InsightsSample
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.time.YearMonth
@@ -33,6 +36,11 @@ class PanelReaderTest {
     fun setUp() {
         // Amounts and shares as the app writes them in English.
         Locale.setDefault(Locale.US)
+    }
+
+    @After
+    fun tearDown() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
     }
 
     private fun read(
@@ -57,6 +65,35 @@ class PanelReaderTest {
                 notes = listOf("1,826.78\u00A0EUR a month on average"),
             ),
         )
+    }
+
+    @Test
+    fun `a panel's words have the question's numbers in the format chosen, as a sentence does`() {
+        // given
+        AppNumberFormat.chosen = NumberDisplayFormat.COMMA
+
+        // when
+        val panel = read(
+            panel(
+                "rows",
+                title = "Saving 5,000",
+                finding = "It's 5,000 at {saved.avg} a month",
+                notes = listOf("Of 5,000"),
+                items = listOf(item("Months to 5,000", "{calcCount:5000/saved.avg}", "For 5,000")),
+            ),
+            question = "How long until I've saved 5000 EUR?",
+        ).single()
+
+        // then
+        panel shouldBe SavedPanel(
+            kind = "rows",
+            title = "Saving 5.000",
+            finding = "It's 5.000 at 635,72\u00A0EUR a month",
+            notes = listOf("Of 5.000"),
+            // By hand from the sample: 5,000 over the 635.72 saved a month.
+            items = listOf(SavedItem("Months to 5.000", panel.items.single().value, "For 5.000")),
+        )
+        panel.items.single().value.written shouldBe "7,9"
     }
 
     @Test

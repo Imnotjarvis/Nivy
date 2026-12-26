@@ -77,16 +77,17 @@ class PageHeaderLayoutTest {
 
         // then
         arrow().right shouldBe (width() - 24f plusOrMinus Pixel)
-        title().right shouldBe (arrow().left - 8f plusOrMinus Pixel)
+        title().right shouldBe (arrow().left - 16f plusOrMinus Pixel)
         button(0).left shouldBe (24f plusOrMinus Pixel)
     }
 
     @Test
-    fun `a title with two buttons keeps its line on a phone 360 dp wide`() {
+    fun `a title with two buttons keeps its line on a phone 360 dp wide, closer to the arrow`() {
         // when: the longest title with two buttons
         draw(Narrow) { PageHeader(title = "Categories", onBack = {}) { Buttons(2) } }
 
         // then
+        title().left shouldBe (arrow().right + 12f plusOrMinus Pixel)
         title().center.y shouldBe (arrow().center.y plusOrMinus Pixel)
         title().height shouldBeLessThan 48f
         button(1).right shouldBe (width() - 24f plusOrMinus Pixel)
@@ -107,6 +108,23 @@ class PageHeaderLayoutTest {
         title().height shouldBe (2 * short.height plusOrMinus Pixel)
         header().bottom shouldBe (title().bottom plusOrMinus Pixel)
         arrow() shouldBe Rect(left = 24f, top = 20f, right = 72f, bottom = 68f)
+    }
+
+    @Test
+    fun `a long title comes closer to the arrow only where that saves it a line`() {
+        // when: two lines, but three with the usual gap
+        draw { PageHeader(title = "1,246 of 1,248 transactions imported", onBack = {}) }
+
+        // then
+        title().left shouldBe (arrow().right + 12f plusOrMinus Pixel)
+        val twoLines = title().height
+
+        // when: two lines either way
+        draw { PageHeader(title = "Insurance, taxes and other bills", onBack = {}) }
+
+        // then
+        title().left shouldBe (arrow().right + 16f plusOrMinus Pixel)
+        title().height shouldBe twoLines
     }
 
     @Test
@@ -146,7 +164,7 @@ class PageHeaderLayoutTest {
         // then: the title stays there for its height, not drawn
         header() shouldBe open
         val figure = nodes.single { it.first.reads("Spent 1,234.00 EUR") }.second
-        figure.left shouldBe 80f
+        figure.left shouldBe 88f
         figure.center.y shouldBe (arrow().center.y plusOrMinus Pixel)
     }
 

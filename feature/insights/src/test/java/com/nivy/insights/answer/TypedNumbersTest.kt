@@ -25,6 +25,7 @@ class TypedNumbersTest {
         TypedNumbers(listOf("And 12,50 a day?")).measuresOf(12.5) shouldBe setOf(Typed, Amount, Count)
         // and a decimal is never a bigger number
         TypedNumbers(listOf("And 1.5?")).run { measuresOf(15.0) + measuresOf(1_500.0) }.shouldBeEmpty()
+        listOf("0.125", "0,125").map { TypedNumbers(listOf("And $it?")).measuresOf(125.0) } shouldBe List(2) { emptySet() }
     }
 
     @Test

@@ -15,7 +15,7 @@ import com.nivy.base.model.ColorStrength
 object ColorMode {
     var minimal: Boolean by mutableStateOf(false)
 
-    /** The palette the app's own colors come from (see AppColors), as chosen in the settings. */
+    /** Where the accent comes from (see AppColors), as chosen in the settings. */
     var palette: ColorPalette by mutableStateOf(ColorPalette.NIVY)
 
     /** How much of their color accounts, categories and loans show (see tintOver), as chosen in the settings. */
@@ -28,7 +28,7 @@ object ColorMode {
     var dark: Boolean by mutableStateOf(false)
 }
 
-/** The app's own colors, as the palette chosen gives them. */
+/** The accent and its shades, as the palette chosen gives them. */
 internal val appColors: AppColors get() = ColorMode.palette.colors()
 
 /**

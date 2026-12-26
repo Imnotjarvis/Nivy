@@ -1,8 +1,11 @@
 package com.nivy.wallet.ui.edit.core
 
 import androidx.compose.runtime.mutableStateOf
+import com.nivy.base.model.NumberDisplayFormat
+import com.nivy.ui.testing.runComposeTest
 import com.nivy.wallet.ui.component.amount.amountKeys
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -27,6 +30,7 @@ class AmountTypingTest {
     fun tearDown() {
         Locale.setDefault(phoneLanguage)
         AmountPrivacy.hidden = false
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
     }
 
     @Test
@@ -218,6 +222,35 @@ class AmountTypingTest {
         // None at all shows, as there's nothing to hide.
         edited.value = edited.value.copy(amount = 0.0)
         typing.isHidden shouldBe false
+    }
+
+    @Test
+    fun `another number format, which would read what's typed as another amount, starts it again`() {
+        // given: a quick add of 42.50 euros, whose amount can be left empty
+        lateinit var typing: AmountTyping
+
+        runComposeTest(
+            present = {
+                typing = rememberAmountTyping(
+                    amount = 42.5,
+                    currency = "EUR",
+                    startsOpen = true,
+                    emptyAmount = "Any amount",
+                    onAmountChange = ::given,
+                )
+            },
+            // when
+            actions = {
+                typing.press("1234.5")
+                AppNumberFormat.chosen = NumberDisplayFormat.COMMA
+            },
+        ) {
+            // then: neither 1.2345 nor, as with nothing typed, 0
+            typing.isOpen shouldBe true
+            typing.enter() shouldBe true
+            done.shouldBeEmpty()
+            typing.shown.text shouldBe "42,50"
+        }
     }
 
     private fun typing(amount: Double, startsOpen: Boolean = false, emptyAmount: String? = null) = AmountTyping(

@@ -7,6 +7,8 @@ import androidx.compose.ui.res.stringResource
 import com.nivy.navigation.CSVScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
+import com.nivy.wallet.ui.component.PanelGap
+import com.nivy.wallet.ui.component.PanelRow
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyIcon
@@ -27,7 +29,7 @@ internal fun ImportFrom(
     ) {
         item { PanelGap() }
         item {
-            ImportRow(
+            PanelRow(
                 name = stringResource(R.string.nivy_backup),
                 note = stringResource(R.string.import_backup_note),
                 piece = PanelPiece(first = true, last = false),
@@ -37,7 +39,7 @@ internal fun ImportFrom(
             )
         }
         item {
-            ImportRow(
+            PanelRow(
                 name = stringResource(R.string.cashew),
                 note = stringResource(R.string.import_cashew_note),
                 piece = PanelPiece.Middle,
@@ -47,7 +49,7 @@ internal fun ImportFrom(
             )
         }
         item {
-            ImportRow(
+            PanelRow(
                 name = stringResource(R.string.import_csv),
                 note = stringResource(R.string.import_csv_note),
                 piece = PanelPiece(first = false, last = true),

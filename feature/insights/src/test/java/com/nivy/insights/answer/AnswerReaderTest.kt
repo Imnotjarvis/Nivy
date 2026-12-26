@@ -1,15 +1,18 @@
 package com.nivy.insights.answer
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.data.insights.AnswerRole
 import com.nivy.insights.InsightsSample
 import com.nivy.insights.scene.made
 import com.nivy.insights.scene.part
 import com.nivy.insights.scene.root
 import com.nivy.insights.scene.written
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.serialization.json.JsonObject
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.util.Locale
@@ -22,6 +25,11 @@ class AnswerReaderTest {
     fun setUp() {
         // Amounts and shares as the app writes them in English.
         Locale.setDefault(Locale.US)
+    }
+
+    @After
+    fun tearDown() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
     }
 
     private fun read(vararg sentences: JsonObject, question: String? = null): List<String> =
@@ -44,6 +52,99 @@ class AnswerReaderTest {
             "You saved 25.8% of your income",
             "301 purchases by choice",
         )
+    }
+
+    @Test
+    fun `every number is written in the format chosen, the months the balance lasts too`() {
+        // given
+        val asked = "How long until I've saved 5,000 EUR?"
+        val answer = arrayOf(
+            "Spending was {spending.2026-11}, {calcPct:c.3.2026-11/spending.2026-11} of it on shopping",
+            "The balance lasts {balance.monthsCovered} months",
+            "Saving 5,000 takes {calcCount:5000/saved.avg} months",
+            "What you save pays the loan back in {calcCount:loans.owe/saved.avg} months",
+        )
+        lines(*answer, question = asked) shouldBe listOf(
+            "Spending was 2,042.66\u00A0EUR, 20.8% of it on shopping",
+            "The balance lasts 4.7 months",
+            "Saving 5,000 takes 7.9 months",
+            "What you save pays the loan back in 5 months",
+        )
+
+        // when
+        AppNumberFormat.chosen = NumberDisplayFormat.COMMA
+
+        // then: the 5,000 is the question's own, as the person typed it
+        lines(*answer, question = asked) shouldBe listOf(
+            "Spending was 2.042,66\u00A0EUR, 20,8% of it on shopping",
+            "The balance lasts 4,7 months",
+            "Saving 5,000 takes 7,9 months",
+            "What you save pays the loan back in 5 months",
+        )
+    }
+
+    @Test
+    fun `a number of the question's is in the format chosen however the model spells it, or as the person typed it`() {
+        // given
+        val takes = "Saving 5,000 takes {calcCount:5000/saved.avg} months"
+        val asked = listOf("5000", "5k", "5.000", "5,000").map { "How long until I've saved $it EUR?" }
+        // By hand from the sample: 1,234.50 of the 2,400.00 salary is 51.4%.
+        val decimal = "1,234.5, or 1234.5, is {calcPct:1234.5/split.salary} of your salary"
+        val decimals = listOf("1234,50", "1.234,5", "1234.5").map { "How much of my salary is $it EUR?" }
+
+        listOf(NumberDisplayFormat.PHONE, NumberDisplayFormat.POINT).forEach { format ->
+            // when
+            AppNumberFormat.chosen = format
+
+            // then: as the model spells them
+            asked.map { line(takes, it) } shouldBe List(4) { "Saving 5,000 takes 7.9 months" }
+            decimals.map { line(decimal, it) } shouldBe List(3) { "1,234.5, or 1234.5, is 51.4% of your salary" }
+        }
+
+        // when
+        AppNumberFormat.chosen = NumberDisplayFormat.COMMA
+
+        // then
+        asked.map { line(takes, it) } shouldBe
+            List(3) { "Saving 5.000 takes 7,9 months" } + "Saving 5,000 takes 7,9 months"
+        decimals.map { line(decimal, it) } shouldBe
+            List(2) { "1.234,5, or 1234,5, is 51,4% of your salary" } + "1.234,5, or 1234.5, is 51,4% of your salary"
+        // and one the model spells as Europe does, already
+        line("Saving 5.000 takes {calcCount:5000/saved.avg} months", asked.first()) shouldBe
+            "Saving 5.000 takes 7,9 months"
+    }
+
+    @Test
+    fun `a number that may be either of two of the question's is the larger, spelled in the format chosen`() {
+        // given
+        AppNumberFormat.chosen = NumberDisplayFormat.COMMA
+        val asked = listOf("Can I save 5000 EUR in 5 months?", "Can I save 5k in five months?")
+
+        // then: 5.000 is never a five, which 5,000 would read as
+        asked.forEach { question ->
+            line("Saving 5.000 in 5 months takes {saved.avg}", question) shouldBe
+                "Saving 5.000 in 5 months takes 635,72\u00A0EUR"
+            line("Saving 5,000 in 5 months takes {saved.avg}", question) shouldBe
+                "Saving 5.000 in 5 months takes 635,72\u00A0EUR"
+        }
+        // and a part of one is never its thousands
+        line("At 0.125 of {saved.avg}", "What if I kept 0,125 of what I save?") shouldBe
+            "At 0,125 of 635,72\u00A0EUR"
+    }
+
+    @Test
+    fun `a number in a name of the totals' stays as it's spelled whichever format is chosen`() {
+        // given: Shopping named Car 2.0, and a question with a 2 of its own
+        AppNumberFormat.chosen = NumberDisplayFormat.COMMA
+        val categories = payload.categories.map { if (it.id == "c.3") it.copy(name = "Car 2.0") else it }
+        val sentences = listOf(sentence("Of the 5,000, Car 2.0 took {c.3.avg}, over 2.0 months, and Car 2.0 stays"))
+
+        // then
+        readSentences(
+            reply = replyOf(sentences),
+            payload = payload.copy(categories = categories),
+            question = "Can I spend 5000 EUR on it in 2 months?",
+        ) shouldBe listOf("Of the 5.000, Car 2.0 took 270,44\u00A0EUR, over 2,0 months, and Car 2.0 stays")
     }
 
     @Test

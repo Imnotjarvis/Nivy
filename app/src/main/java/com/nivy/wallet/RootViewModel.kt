@@ -18,8 +18,11 @@ import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.domain.features.Features
+import com.nivy.domain.notification.KeptNotifications
+import com.nivy.domain.notification.PaymentReader
 import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.AppNumberFormat
 import com.nivy.wallet.utils.readOnly
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.MainScreen
@@ -45,6 +48,8 @@ class RootViewModel @Inject constructor(
     private val appPreferences: AppPreferences,
     private val transactionReminderScheduler: TransactionReminderScheduler,
     private val weeklyBackupUseCase: WeeklyBackupUseCase,
+    private val paymentReader: PaymentReader,
+    private val keptNotifications: KeptNotifications,
     private val toaster: Toaster,
     private val migrationsManager: MigrationsManager,
     private val dateFormatState: DateFormatState,
@@ -164,7 +169,7 @@ class RootViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            // Its own colors come from the palette chosen in the settings.
+            // Its accent comes from the palette chosen in the settings.
             appPreferences.colorPalette.collect { ColorMode.palette = it }
         }
 
@@ -176,6 +181,11 @@ class RootViewModel @Inject constructor(
         viewModelScope.launch {
             // Every amount is hidden or shown as the settings change, from Home's eye too.
             appPreferences.hideAmounts.collect { AmountPrivacy.hidden = it }
+        }
+
+        viewModelScope.launch {
+            // Numbers are written, and read as they're typed, in the format chosen in the settings.
+            appPreferences.numberFormat.collect { AppNumberFormat.chosen = it }
         }
 
         viewModelScope.launch {
@@ -193,6 +203,12 @@ class RootViewModel @Inject constructor(
                 features.allFeatures.forEach { it.isEnabled(appContext) }
                 // So are the amounts to hide: the first screen would show them for a moment.
                 AmountPrivacy.hidden = appPreferences.hideAmounts.first()
+                // And the number format: an amount typed as soon as the app opens has to be read back
+                // as it was written, or it would be saved wrong.
+                AppNumberFormat.chosen = appPreferences.numberFormat.first()
+                // And the colors: it would open in Nivy's purple.
+                ColorMode.palette = appPreferences.colorPalette.first()
+                ColorMode.minimal = appPreferences.minimalColors.first()
 
                 // Navigation is a singleton that outlives activities: a widget's task-clearing
                 // launch would otherwise put the old activity's screens behind the new one.
@@ -211,6 +227,16 @@ class RootViewModel @Inject constructor(
 
         viewModelScope.launch {
             weeklyBackupUseCase.keepScheduled()
+        }
+
+        viewModelScope.launch {
+            // A backup restored, or all data deleted, changes which apps' payments are read.
+            paymentReader.tellOfChanges()
+        }
+
+        viewModelScope.launch {
+            // What was read from notifications is kept for 30 days: also once nothing is read any more.
+            keptNotifications.deleteOld()
         }
     }
 

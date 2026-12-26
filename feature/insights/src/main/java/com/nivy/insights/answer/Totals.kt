@@ -64,6 +64,7 @@ internal fun FigureValue.toSaved(): SavedFigure = when (this) {
     is FigureValue.Amount -> SavedFigure(value, SavedMeasure.Amount)
     is FigureValue.Share -> SavedFigure(value, SavedMeasure.Share)
     is FigureValue.Count -> SavedFigure(value, SavedMeasure.Count)
+    is FigureValue.Tenths -> SavedFigure(value)
     is FigureValue.Text -> SavedFigure(text = value)
 }
 
@@ -73,6 +74,6 @@ private fun SavedFigure.toValue(): FigureValue? {
         SavedMeasure.Amount -> FigureValue.Amount(number)
         SavedMeasure.Share -> FigureValue.Share(number)
         SavedMeasure.Count -> FigureValue.Count(number)
-        null -> null
+        null -> FigureValue.Tenths(number)
     }
 }

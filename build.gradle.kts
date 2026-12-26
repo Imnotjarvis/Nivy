@@ -44,6 +44,8 @@ moduleGraphAssert {
         ":shared:(?!ui:components)[a-z:-]+ -X> :shared:ui:components",
         ":widget:.* -X> :(app|feature):.*",
         ".* -X> :app",
+        // What reads notifications knows nothing else of Nivy, so it can't reach what goes online.
+        ":shared:payment-reader -X> .*",
         // Features don't depend on each other; main and import-data keep their existing links.
         ":feature:(?!(?:main|import-data) )[a-z-]+ -X> :feature:.*",
         ":feature:main -X> :feature:(?!(?:accounts|home)$).*",

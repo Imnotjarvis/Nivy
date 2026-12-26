@@ -14,6 +14,7 @@ import com.nivy.data.DataObserver
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.NivyRoomDatabase
 import com.nivy.data.file.FileSystem
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
@@ -81,8 +82,15 @@ class BackupDataUseCaseAndroidTest {
             accountValueWriter = db.writeAccountValueDao,
             exchangeRatesDao = db.exchangeRatesDao,
             exchangeRatesWriter = db.writeExchangeRatesDao,
-            quickAddDao = db.quickAddDao,
-            quickAddWriter = db.writeQuickAddDao,
+            transactionSources = TransactionSourcesInBackup(
+                quickAddDao = db.quickAddDao,
+                quickAddWriter = db.writeQuickAddDao,
+                paymentSourceDao = db.paymentSourceDao,
+                paymentSourceWriter = db.writePaymentSourceDao,
+                knownShopDao = db.knownShopDao,
+                knownShopWriter = db.writeKnownShopDao,
+                accountDao = db.accountDao,
+            ),
             simulationDao = db.simulationDao,
             simulationWriter = db.writeSimulationDao,
             transaction = DatabaseTransaction(db, DataObserver()),
@@ -141,6 +149,8 @@ class BackupDataUseCaseAndroidTest {
         quickAdds = db.quickAddDao.findAll(),
         simulations = db.simulationDao.findAll(),
         simulationItems = db.simulationDao.findAllItems(),
+        paymentSources = db.paymentSourceDao.findAll(),
+        knownShops = db.knownShopDao.findAll(),
     ).tables()
 
     private suspend fun shouldHaveTheBackupsSettingsAndBalances() {
@@ -150,6 +160,7 @@ class BackupDataUseCaseAndroidTest {
         // The file is from before Hide amounts: its balance and its income were hidden.
         appPreferences.hideAmounts.first() shouldBe true
         appPreferences.transfersAsIncomeExpense() shouldBe true
+        appPreferences.numberFormat.first() shouldBe NumberDisplayFormat.COMMA
         // The buckets: the salary, and the buffer amount set aside as a share of it.
         appPreferences.salary() shouldBe 2_000.0
         appPreferences.setAsideShare() shouldBe 0.075
@@ -260,6 +271,8 @@ private fun NivyCompleteData.tables() = NivyCompleteData(
     quickAdds = quickAdds.sortedBy { it.id },
     simulations = simulations.sortedBy { it.id },
     simulationItems = simulationItems.sortedBy { it.id },
+    paymentSources = paymentSources.sortedBy { "${it.kind} ${it.id}" },
+    knownShops = knownShops.sortedBy { it.name },
 )
 
 private val Far: Instant = Instant.parse("3000-01-01T00:00:00Z")

@@ -1,5 +1,6 @@
 package com.nivy.domain
 
+import android.content.Intent
 import android.net.Uri
 import java.time.LocalDate
 
@@ -38,4 +39,13 @@ interface RootScreen {
 
     /** Asks the user to pick a folder, for the app to read and write the files in it. */
     fun openFolder(onOpened: (Uri) -> Unit)
+
+    /** Opens [page], one of Android's or of the phone's own, over the app: false when the phone doesn't have it. */
+    fun openPage(page: Intent): Boolean
+
+    /**
+     * Asks the person to let Nivy post notifications or, where Android won't ask them, opens its page about
+     * Nivy's. What they chose is Android's to say, once the page that asked is back at the front.
+     */
+    fun askToNotify()
 }

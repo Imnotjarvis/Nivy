@@ -10,18 +10,24 @@ import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.domain.features.Features
+import com.nivy.domain.notification.KeptNotifications
+import com.nivy.domain.notification.PaymentReader
 import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.SettingsScreen
 import com.nivy.ui.R
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.AppNumberFormat
+import com.nivy.wallet.utils.amountToDoubleOrNull
+import com.nivy.wallet.utils.formatGrouped
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -60,20 +66,23 @@ class RootViewModelTest {
     private val appLockSetting = MutableStateFlow(true)
     private val lockDelaySetting = MutableStateFlow(AppLockDelay.ONE_MINUTE)
     private val paletteSetting = MutableStateFlow(ColorPalette.NIVY)
+    private val minimalSetting = MutableStateFlow(false)
     private val strengthSetting = MutableStateFlow(ColorStrength.SOFT)
     private val barStyleSetting = MutableStateFlow(BottomBarStyle.PILL)
     private val hideAmountsSetting = MutableStateFlow(false)
+    private val numberFormatSetting = MutableStateFlow(NumberDisplayFormat.PHONE)
     private val appPreferences = mockk<AppPreferences>(relaxed = true) {
         every { theme } returns themeSetting
         every { appLockEnabled } returns appLockSetting
         every { appLockDelay } returns lockDelaySetting
         every { dateFormat } returns emptyFlow()
         every { cornerRadius } returns emptyFlow()
-        every { minimalColors } returns emptyFlow()
+        every { minimalColors } returns minimalSetting
         every { colorPalette } returns paletteSetting
         every { colorStrength } returns strengthSetting
         every { bottomBarStyle } returns barStyleSetting
         every { hideAmounts } returns hideAmountsSetting
+        every { numberFormat } returns numberFormatSetting
         coEvery { isAppLockEnabled() } answers { appLockSetting.value }
         coEvery { isOnboardingCompleted() } returns true
         coEvery { settings() } returns null
@@ -82,6 +91,8 @@ class RootViewModelTest {
     private val themeState = ThemeState()
     private val nav = Navigation()
     private val weeklyBackupUseCase = mockk<WeeklyBackupUseCase>(relaxUnitFun = true)
+    private val paymentReader = mockk<PaymentReader>(relaxUnitFun = true)
+    private val keptNotifications = mockk<KeptNotifications>(relaxUnitFun = true)
     private val toaster = mockk<Toaster>(relaxed = true)
 
     private var now = 0L
@@ -99,9 +110,11 @@ class RootViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
         ColorMode.palette = ColorPalette.NIVY
+        ColorMode.minimal = false
         ColorMode.strength = ColorStrength.SOFT
         AppBottomBar.style = BottomBarStyle.PILL
         AmountPrivacy.hidden = false
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
     }
 
     private fun viewModel() = RootViewModel(
@@ -111,6 +124,8 @@ class RootViewModelTest {
         appPreferences = appPreferences,
         transactionReminderScheduler = mockk(relaxed = true),
         weeklyBackupUseCase = weeklyBackupUseCase,
+        paymentReader = paymentReader,
+        keptNotifications = keptNotifications,
         toaster = toaster,
         migrationsManager = mockk(relaxed = true),
         dateFormatState = mockk(relaxed = true),
@@ -150,10 +165,10 @@ class RootViewModelTest {
         startedViewModel()
 
         // when
-        paletteSetting.value = ColorPalette.SUNSET
+        paletteSetting.value = ColorPalette.PINK
 
         // then
-        ColorMode.palette shouldBe ColorPalette.SUNSET
+        ColorMode.palette shouldBe ColorPalette.PINK
     }
 
     @Test
@@ -200,6 +215,55 @@ class RootViewModelTest {
     }
 
     @Test
+    fun `numbers are written and read as chosen in the settings, as it changes`() = runTest(dispatcher) {
+        // given
+        startedViewModel()
+        AppNumberFormat.chosen shouldBe NumberDisplayFormat.PHONE
+
+        // when
+        numberFormatSetting.value = NumberDisplayFormat.COMMA
+
+        // then
+        1_234.56.formatGrouped(2) shouldBe "1.234,56"
+        "1.234,56".amountToDoubleOrNull() shouldBe 1_234.56
+
+        // when
+        numberFormatSetting.value = NumberDisplayFormat.POINT
+
+        // then
+        1_234.56.formatGrouped(2) shouldBe "1,234.56"
+        "1,234.56".amountToDoubleOrNull() shouldBe 1_234.56
+    }
+
+    @Test
+    fun `the first screen waits until the app knows its colors`() = runTest(dispatcher) {
+        // given: a phone in minimal colors, Pink before them, that takes a while to read its settings
+        every { appPreferences.colorPalette } returns flow {
+            delay(1_000)
+            emit(ColorPalette.PINK)
+        }
+        every { appPreferences.minimalColors } returns flow {
+            delay(1_000)
+            emit(true)
+        }
+
+        // when
+        startedViewModel()
+        advanceTimeBy(1_001)
+
+        // then
+        nav.currentScreen shouldBe null
+
+        // when
+        advanceTimeBy(1_000)
+
+        // then
+        nav.currentScreen shouldBe MainScreen
+        ColorMode.palette shouldBe ColorPalette.PINK
+        ColorMode.minimal shouldBe true
+    }
+
+    @Test
     fun `the first screen waits until the app knows whether to hide its amounts`() = runTest(dispatcher) {
         // given: a phone that hides them, and takes a while to read its settings
         every { appPreferences.hideAmounts } returns flow {
@@ -222,12 +286,53 @@ class RootViewModelTest {
     }
 
     @Test
+    fun `the first screen waits until the app knows how to read a number typed on it`() = runTest(dispatcher) {
+        // given: a phone with the decimal comma chosen, that takes a while to read its settings
+        every { appPreferences.numberFormat } returns flow {
+            delay(1_000)
+            emit(NumberDisplayFormat.COMMA)
+        }
+
+        // when
+        startedViewModel()
+
+        // then
+        nav.currentScreen shouldBe null
+
+        // when
+        advanceTimeBy(1_001)
+
+        // then
+        nav.currentScreen shouldBe MainScreen
+        AppNumberFormat.chosen shouldBe NumberDisplayFormat.COMMA
+    }
+
+    @Test
     fun `starting the app keeps the weekly backup scheduled`() = runTest(dispatcher) {
         // when
         startedViewModel()
 
         // then
         coVerify(exactly = 1) { weeklyBackupUseCase.keepScheduled() }
+    }
+
+    @Test
+    fun `while Nivy is open, the part that reads payments is told of the apps a backup brings`() =
+        runTest(dispatcher) {
+            // when
+            startedViewModel()
+
+            // then
+            coVerify(exactly = 1) { paymentReader.tellOfChanges() }
+        }
+
+    @Test
+    fun `starting the app deletes what was read from notifications over 30 days ago`() = runTest(dispatcher) {
+        // when
+        startedViewModel()
+
+        // then
+        coVerify(exactly = 1) { keptNotifications.deleteOld() }
     }
 
     @Test

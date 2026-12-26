@@ -6,8 +6,11 @@ import com.nivy.data.model.Budget
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
+import com.nivy.data.model.PlannedPaymentRuleId
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.getFromAccount
+import com.nivy.data.model.getToAccount
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.without
 import com.nivy.data.repository.AccountRepository
@@ -20,6 +23,7 @@ import com.nivy.data.repository.QuickAddRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UndoOffers
 import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
+import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.navigation.Navigation
 import com.nivy.wallet.utils.ioThread
 import java.util.UUID
@@ -36,6 +40,7 @@ class AccountCategoryDeletion @Inject constructor(
     private val quickAddRepository: QuickAddRepository,
     private val budgetRepository: BudgetRepository,
     private val baseCurrencyAmountsUseCase: BaseCurrencyAmountsUseCase,
+    private val dueTransactionsUseCase: DueTransactionsUseCase,
     private val transaction: DatabaseTransaction,
     private val undoOffers: UndoOffers,
     private val nav: Navigation,
@@ -49,10 +54,13 @@ class AccountCategoryDeletion @Inject constructor(
             // One database transaction: a deletion cut short leaves the account as it was, its
             // transfers with other accounts included.
             transaction.run {
-                keepTransfersWithOtherAccounts(AccountId(accountId))
+                val transactions = transactionRepository.findAll()
+                keepTransfersWithOtherAccounts(AccountId(accountId), transactions)
                 baseCurrencyAmountsUseCase.convertLoansIn(AccountId(accountId))
-                transactionRepository.deleteAllByAccountId(accountId = AccountId(accountId))
+                // Its own plans first: one that's left when its payments go is another account's.
                 plannedPaymentRuleRepository.deleteAllByAccountId(accountId = AccountId(accountId))
+                deleteDueOfOtherAccounts(AccountId(accountId), transactions)
+                transactionRepository.deleteAllByAccountId(accountId = AccountId(accountId))
                 creditCardRepository.deleteAllByAccountId(accountId = AccountId(accountId))
                 accountValueRepository.deleteAllByAccountId(accountId = AccountId(accountId))
                 quickAddRepository.deleteAllByAccountId(accountId = AccountId(accountId))
@@ -69,15 +77,11 @@ class AccountCategoryDeletion @Inject constructor(
      * The money a transfer with another account moved was paid all the same: the other account keeps
      * it, as an expense when it went to the deleted account and an income when it came from it, with
      * a note naming the deleted account. Left a transfer, it would count for neither account, and the
-     * other account's balance would change. A planned transfer still to come goes with its planned
-     * payment: no money moved.
+     * other account's balance would change. One still to come goes: no money moved.
      */
-    private suspend fun keepTransfersWithOtherAccounts(deleted: AccountId) {
+    private suspend fun keepTransfersWithOtherAccounts(deleted: AccountId, transactions: List<Transaction>) {
         val name = accountRepository.findById(deleted)?.name?.value ?: return
-        val transfers = transactionRepository.findAll().filterIsInstance<Transfer>()
-        // Those out of it go with the account's own transactions.
-        transfers.filter { !it.settled && it.toAccount == deleted }.forEach { transactionRepository.deleteById(it.id) }
-        transfers
+        transactions.filterIsInstance<Transfer>()
             .filter { it.settled }
             .mapNotNull { transfer ->
                 when (deleted) {
@@ -87,6 +91,22 @@ class AccountCategoryDeletion @Inject constructor(
                 }
             }
             .forEach { transactionRepository.save(it) }
+    }
+
+    /**
+     * Deletes what's due on the [deleted] account that isn't its own: the transfers into it, and the
+     * payments of another account's plan that were moved to it on their page. That plan goes on after
+     * them, or ends.
+     */
+    private suspend fun deleteDueOfOtherAccounts(deleted: AccountId, transactions: List<Transaction>) {
+        val due = transactions.filter {
+            !it.settled && (it.getFromAccount() == deleted || it.getToAccount() == deleted)
+        }
+        val plansLeft = due.mapNotNullTo(mutableSetOf()) { it.metadata.recurringRuleId }
+            .filter { plannedPaymentRuleRepository.findById(PlannedPaymentRuleId(it)) != null }
+        dueTransactionsUseCase.deleteForGood(
+            due.filter { it.getToAccount() == deleted || it.metadata.recurringRuleId in plansLeft }
+        )
     }
 
     suspend fun deleteCategory(categoryId: UUID) {

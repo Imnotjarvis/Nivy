@@ -2,6 +2,7 @@ package com.nivy.widget.balance
 
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.DateDisplayFormat
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.base.resource.ResourceProvider
 import com.nivy.base.time.TimeConverter
@@ -23,9 +24,9 @@ import javax.inject.Inject
 
 /**
  * What the balance widget shows, and how: whether the app is locked, the balance, this month's
- * income and expenses and the month's name, whether the settings hide the amounts, and the theme
- * and colors they choose. All read from what's stored, not from what the app's screens hold, so
- * it's the same in a process started for the widget alone.
+ * income and expenses and the month's name, whether the settings hide the amounts, the format they
+ * write numbers in, and the theme and colors they choose. All read from what's stored, not from what
+ * the app's screens hold, so it's the same in a process started for the widget alone.
  */
 class WalletBalanceWidgetNumbers @Inject constructor(
     private val appPreferences: AppPreferences,
@@ -46,6 +47,7 @@ class WalletBalanceWidgetNumbers @Inject constructor(
         // The month the income and expenses are summed over, as Home's month chip names it.
         val period: String,
         val hideAmounts: Boolean,
+        val numberFormat: NumberDisplayFormat,
         val theme: Theme,
         val palette: ColorPalette,
         val minimalColors: Boolean,
@@ -71,6 +73,7 @@ class WalletBalanceWidgetNumbers @Inject constructor(
             expense = incomeExpense.expense.toDouble(),
             period = periodName(period, month, startDayOfMonth),
             hideAmounts = appPreferences.hideAmounts.first(),
+            numberFormat = appPreferences.numberFormat.first(),
             // Until onboarding saves a theme, the app follows the phone's light or dark.
             theme = appPreferences.settings()?.theme ?: Theme.AUTO,
             palette = appPreferences.colorPalette.first(),

@@ -22,6 +22,20 @@ class ColorPaletteSettingTest {
     }
 
     @Test
+    fun `Sunset, which came down to its accent, is Pink`() = runTest {
+        store.edit { it[stringPreferencesKey("color_palette")] = "SUNSET" }
+
+        preferences.colorPalette.first() shouldBe ColorPalette.PINK
+    }
+
+    @Test
+    fun `Amber stays with who chose it, though it's no longer offered`() = runTest {
+        store.edit { it[stringPreferencesKey("color_palette")] = "AMBER" }
+
+        preferences.colorPalette.first() shouldBe ColorPalette.AMBER
+    }
+
+    @Test
     fun `a palette this version doesn't have is Nivy's`() = runTest {
         // given one a later version might add, or one an earlier one had
         store.edit { it[stringPreferencesKey("color_palette")] = "FOREST" }

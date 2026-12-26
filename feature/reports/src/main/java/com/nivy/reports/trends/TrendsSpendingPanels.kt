@@ -32,7 +32,6 @@ import com.nivy.wallet.domain.pure.spending.CategoryShift
 import com.nivy.wallet.domain.pure.spending.FigureCategories.AllBut
 import com.nivy.wallet.domain.pure.spending.FigureCategories.Only
 import com.nivy.wallet.domain.pure.spending.FigureKind
-import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.LegendDot
@@ -76,7 +75,7 @@ internal fun CategoriesPanel(
             height = CategoryBarsHeight,
             onSelect = onSelect,
         )
-        AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == categories.first().values.size })
+        MonthLabels(axis, categories.first().values.size, selected)
         val taken = categories.map { it.values[selected] }
         val spent = taken.sum()
         Spacer(Modifier.height(12.dp))
@@ -278,7 +277,7 @@ internal fun FixedFlexiblePanel(
             tag = "trends_fixed_chart",
             onSelect = onSelect,
         )
-        AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == months.size })
+        MonthLabels(axis, months.size, selected)
         trendChange(months.filter { it.full }.map { it.fixed })?.let { change ->
             Spacer(Modifier.height(12.dp))
             PanelNote(

@@ -1,10 +1,12 @@
 package com.nivy.domain.usecase.insights
 
 import com.nivy.base.model.LoanType
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.db.entity.LoanRecordEntity
 import com.nivy.wallet.domain.pure.spending.Runway
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -269,7 +271,31 @@ class InsightsPayloadTodayTest : InsightsPayloadFixture() {
             now = 1_800.0,
             runway = Runway(months = 1_800.0 / 1_000.0, monthly = 1_000.0, over = 1),
         )
-        payload.lookup("balance.monthsCovered") shouldBe FigureValue.Text("1.8")
+        payload.lookup("balance.monthsCovered") shouldBe FigureValue.Tenths(1.8)
+    }
+
+    @Test
+    fun `what's sent is written the same whichever way the app writes numbers`() = runTest {
+        // given
+        val bank = numbers.account("Bank")
+        numbers.income(bank, 3_000.0, on = at("2026-10-01"))
+        numbers.expense(bank, 1_234.56, on = at("2026-10-10"))
+        val payload = payload(from = at("2026-10-01"), to = at("2026-11-30"))
+
+        // when
+        val sent = try {
+            NumberDisplayFormat.entries.map { format ->
+                AppNumberFormat.chosen = format
+                payload.toJson()
+            }
+        } finally {
+            AppNumberFormat.chosen = NumberDisplayFormat.Default
+        }
+
+        // then: 1,765.44 left at 1,234.56 a month
+        sent.distinct() shouldBe listOf(payload.toJson())
+        sent.first() shouldContain "\"amount\":1234.56"
+        sent.first() shouldContain "\"text\":\"1.4\""
     }
 
     @Test
@@ -298,7 +324,7 @@ class InsightsPayloadTodayTest : InsightsPayloadFixture() {
             )
             payload.lookup("balance.monthlySpending") shouldBe FigureValue.Amount(900.0)
             payload.lookup("balance.monthsAveraged") shouldBe FigureValue.Count(2.0)
-            payload.lookup("balance.monthsCovered") shouldBe FigureValue.Text("2.7")
+            payload.lookup("balance.monthsCovered") shouldBe FigureValue.Tenths(2_400.0 / 900.0)
         }
 
     @Test

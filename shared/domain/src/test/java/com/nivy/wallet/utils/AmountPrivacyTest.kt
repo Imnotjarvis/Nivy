@@ -145,7 +145,7 @@ class AmountPrivacyTest {
     }
 
     @Test
-    fun `what writes an amount is told when amounts are hidden, so it's written again`() {
+    fun `what writes an amount is told when amounts are hidden or written otherwise, so it's written again`() {
         // given: what a composition reads as it draws an amount
         val read = mutableSetOf<Any>()
         val snapshot = Snapshot.takeSnapshot(readObserver = read::add)
@@ -154,7 +154,7 @@ class AmountPrivacyTest {
         snapshot.enter { amountAndCode(1_234.5, "EUR", shorten = true) }
         snapshot.dispose()
 
-        // then
-        read.size shouldBe 1
+        // then: whether amounts are hidden, and the number format
+        read.size shouldBe 2
     }
 }

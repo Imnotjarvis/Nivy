@@ -105,6 +105,7 @@ class SettingsInsightsTest {
             insightsSettings = insightsSettings,
             openRouter = openRouter,
             dispatchers = TestDispatchersProvider,
+            paymentReader = mockk(relaxed = true),
             context = mockk(),
         )
     }

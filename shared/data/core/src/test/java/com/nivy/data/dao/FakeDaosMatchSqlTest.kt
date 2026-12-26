@@ -4,8 +4,11 @@ import com.nivy.base.model.IntervalType
 import com.nivy.base.model.LoanType
 import com.nivy.base.model.TransactionType
 import com.nivy.data.db.dao.fake.FakeBudgetDao
+import com.nivy.data.db.dao.fake.FakeKnownShopDao
 import com.nivy.data.db.dao.fake.FakeLoanDao
 import com.nivy.data.db.dao.fake.FakeLoanRecordDao
+import com.nivy.data.db.dao.fake.FakePaymentNotificationDao
+import com.nivy.data.db.dao.fake.FakePaymentSourceDao
 import com.nivy.data.db.dao.fake.FakePlannedPaymentDao
 import com.nivy.data.db.dao.fake.FakeQuickAddDao
 import com.nivy.data.db.dao.fake.FakeSimulationDao
@@ -13,8 +16,11 @@ import com.nivy.data.db.dao.fake.FakeTagAssociationDao
 import com.nivy.data.db.dao.fake.FakeTagDao
 import com.nivy.data.db.dao.fake.FakeTransactionDao
 import com.nivy.data.db.entity.BudgetEntity
+import com.nivy.data.db.entity.KnownShopEntity
 import com.nivy.data.db.entity.LoanEntity
 import com.nivy.data.db.entity.LoanRecordEntity
+import com.nivy.data.db.entity.PaymentNotificationEntity
+import com.nivy.data.db.entity.PaymentSourceEntity
 import com.nivy.data.db.entity.PlannedPaymentRuleEntity
 import com.nivy.data.db.entity.QuickAddEntity
 import com.nivy.data.db.entity.SimulationEntity
@@ -233,6 +239,75 @@ class FakeDaosMatchSqlTest {
         dao.findAllItems() shouldBe listOf(other)
     }
 
+    @Test
+    fun `the payments read since a time have those of that very moment, the newest first`() = runTest {
+        val dao = FakePaymentNotificationDao()
+        val atNow = paymentNotification(Now)
+        val later = paymentNotification(Later)
+        listOf(paymentNotification(Now.minusMillis(1)), atNow, later).forEach { dao.save(it) }
+
+        dao.findSince(Now) shouldBe listOf(later, atNow)
+    }
+
+    @Test
+    fun `the payments older than a time go, and those of that very moment stay`() = runTest {
+        val dao = FakePaymentNotificationDao()
+        val atNow = paymentNotification(Now)
+        listOf(paymentNotification(Now.minusMillis(1)), atNow).forEach { dao.save(it) }
+
+        dao.deleteOlderThan(Now)
+
+        dao.findSince(Instant.EPOCH) shouldBe listOf(atNow)
+    }
+
+    @Test
+    fun `an app or a card is one by its kind and its id, both of them its key`() = runTest {
+        val dao = FakePaymentSourceDao()
+        val card = PaymentSourceEntity(PaymentSourceEntity.Card, "1501", name = null, accountId = Account)
+        val app = PaymentSourceEntity(PaymentSourceEntity.App, "1501", name = "Bank", accountId = Account)
+        dao.saveMany(listOf(card, app))
+
+        dao.save(card.copy(accountId = Other))
+        dao.findAll() shouldBe listOf(card.copy(accountId = Other), app)
+
+        dao.delete(PaymentSourceEntity.Card, "1501")
+        dao.findAll() shouldBe listOf(app)
+    }
+
+    @Test
+    fun `a shop is one by its name, spelled the same`() = runTest {
+        val dao = FakeKnownShopDao()
+        val pub = KnownShopEntity("the lion pub", transactionId = UUID.randomUUID(), title = "Pub night")
+        val bar = KnownShopEntity("bar roma", transactionId = UUID.randomUUID())
+        dao.saveMany(listOf(pub, bar))
+
+        dao.save(pub.copy(title = "Darts"))
+        dao.findAll() shouldBe listOf(pub.copy(title = "Darts"), bar)
+        dao.findByName("bar roma") shouldBe bar
+        dao.findByName("Bar Roma") shouldBe null
+    }
+
+    private fun paymentNotification(postTime: Instant) = PaymentNotificationEntity(
+        id = UUID.randomUUID(),
+        packageName = "com.example.bank",
+        appName = "Bank",
+        postTime = postTime,
+        keyMark = 7,
+        textMark = 65_535,
+        outcome = "Added",
+        why = null,
+        way = "Spent",
+        cents = 1_250,
+        currency = "EUR",
+        counterpartCents = null,
+        counterpartCurrency = null,
+        merchant = "Bakery",
+        card = null,
+        transactionId = null,
+        about = null,
+        guessedAccount = null,
+    )
+
     private fun simulationItem(simulationId: UUID, orderNum: Double = 0.0) = SimulationItemEntity(
         simulationId = simulationId,
         title = "Fuel",
@@ -285,6 +360,7 @@ class FakeDaosMatchSqlTest {
 
     private companion object {
         val Account: UUID = UUID.randomUUID()
+        val Other: UUID = UUID.randomUUID()
         val Now: Instant = Instant.parse("2026-11-08T10:00:00Z")
         val Later: Instant = Instant.parse("2026-11-20T10:00:00Z")
     }

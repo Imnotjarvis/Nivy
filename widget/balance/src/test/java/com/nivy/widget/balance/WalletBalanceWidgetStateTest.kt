@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.nivy.base.model.ColorPalette
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
@@ -22,8 +23,9 @@ class WalletBalanceWidgetStateTest {
             expense = 80.5,
             period = "Nov 15 - Dec 14",
             hideAmounts = true,
+            numberFormat = NumberDisplayFormat.COMMA,
             theme = Theme.DARK,
-            palette = ColorPalette.SUNSET,
+            palette = ColorPalette.PINK,
             minimalColors = true,
         )
 
@@ -41,6 +43,15 @@ class WalletBalanceWidgetStateTest {
 
         // then
         kept.shown().theme shouldBe Theme.DARK
+    }
+
+    @Test
+    fun `a widget kept in Sunset, which came down to its accent, is drawn in Pink`() {
+        // given: drawn before the app was updated, and not since
+        val kept = mutablePreferencesOf(stringPreferencesKey(PrefsKey.PALETTE) to "SUNSET")
+
+        // then
+        kept.shown().palette shouldBe ColorPalette.PINK
     }
 
     @Test
@@ -76,6 +87,33 @@ class WalletBalanceWidgetStateTest {
     }
 
     @Test
+    fun `the widget draws in each number format the worker kept`() {
+        for (format in NumberDisplayFormat.entries) {
+            withClue(format) {
+                // given
+                val kept = mutablePreferencesOf()
+
+                // when
+                kept.store(kept.shown().copy(numberFormat = format))
+
+                // then
+                kept.shown().numberFormat shouldBe format
+            }
+        }
+    }
+
+    @Test
+    fun `a widget kept without a number format, or in one there isn't, writes numbers like the phone`() {
+        // given: drawn before the app was updated, and not since; or by a later version of the app
+        val before = mutablePreferencesOf(stringPreferencesKey(PrefsKey.CURRENCY) to "EUR")
+        val unknown = mutablePreferencesOf(NumberFormat to "SPACE")
+
+        // then
+        before.shown().numberFormat shouldBe NumberDisplayFormat.PHONE
+        unknown.shown().numberFormat shouldBe NumberDisplayFormat.PHONE
+    }
+
+    @Test
     fun `until the worker has kept anything, the widget follows the phone in Nivy's colors and hides nothing`() {
         emptyPreferences().shown() shouldBe WalletBalanceWidgetNumbers.Shown(
             appLocked = false,
@@ -85,6 +123,7 @@ class WalletBalanceWidgetStateTest {
             expense = 0.0,
             period = "",
             hideAmounts = false,
+            numberFormat = NumberDisplayFormat.PHONE,
             theme = Theme.AUTO,
             palette = ColorPalette.NIVY,
             minimalColors = false,
@@ -95,5 +134,6 @@ class WalletBalanceWidgetStateTest {
         // By the names on phones, which an update must still find.
         val HideBalance = booleanPreferencesKey("hideBalance")
         val HideIncome = booleanPreferencesKey("hideIncome")
+        val NumberFormat = stringPreferencesKey("numberFormat")
     }
 }

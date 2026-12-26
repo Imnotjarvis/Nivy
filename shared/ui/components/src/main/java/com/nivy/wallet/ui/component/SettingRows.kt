@@ -1,4 +1,4 @@
-package com.nivy.settings
+package com.nivy.wallet.ui.component
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
@@ -17,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -29,38 +28,31 @@ import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.NivySwitch
-import com.nivy.wallet.ui.theme.components.SectionTitle
 
-/**
- * A section's title, on the page above its panel, as a day's date is over its rows: 24 dp under the
- * panel before, or the page's title, at the page text's edge, its panel 12 dp under it.
- */
-@Composable
-internal fun SettingsSectionTitle(text: String) {
-    Spacer(Modifier.height(24.dp))
-    SectionTitle(text = text, modifier = Modifier.padding(horizontal = 24.dp))
-    Spacer(Modifier.height(12.dp))
-}
+// The rows of a panel of settings.
 
 /**
  * A setting that opens something: a dialog to choose it, or a page. Its [value], if it shows one,
- * at the end in the text's color, whole: a name too long for the rest of the row wraps. Without an
- * [onClick] it's only something to know: a tap does nothing, and TalkBack reads it as one text.
+ * at the end in the text's color, whole: a name too long for the rest of the row wraps. When what it
+ * does has [failed], its [description] says so, in the text's color. Without an [onClick] it's only
+ * something to know: a tap does nothing, and TalkBack reads it as one text.
  */
 @Composable
-internal fun SettingRow(
+fun SettingRow(
     @DrawableRes icon: Int,
     name: String,
     piece: PanelPiece,
     modifier: Modifier = Modifier,
     description: String? = null,
     value: String? = null,
+    failed: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     SettingRowLayout(
         icon = icon,
         name = name,
         description = description,
+        failed = failed,
         modifier = modifier
             .panelPiece(piece, MaterialTheme.colorScheme.surfaceVariant)
             .then(
@@ -90,7 +82,7 @@ internal fun SettingRow(
  * [description] says so, in the text's color.
  */
 @Composable
-internal fun SettingSwitchRow(
+fun SettingSwitchRow(
     @DrawableRes icon: Int,
     name: String,
     on: Boolean,
@@ -104,7 +96,7 @@ internal fun SettingSwitchRow(
         icon = icon,
         name = name,
         description = description,
-        descriptionColor = if (failed) MaterialTheme.colorScheme.onSurface else Gray,
+        failed = failed,
         modifier = modifier
             .panelPiece(piece, MaterialTheme.colorScheme.surfaceVariant)
             .toggleable(value = on, role = Role.Switch, onValueChange = onChange),
@@ -116,7 +108,7 @@ internal fun SettingSwitchRow(
 
 /**
  * A row of a settings panel, a piece of it ([PanelPiece]): its icon, in the text's color, then its
- * name and, 4 dp under it, what it does, in grey unless [descriptionColor] is another, then [end].
+ * name and, 4 dp under it, what it does, in grey unless it has [failed], then [end].
  * 56 dp tall at least; with more lines, as tall as they need.
  */
 @Composable
@@ -124,8 +116,8 @@ private fun SettingRowLayout(
     @DrawableRes icon: Int,
     name: String,
     description: String?,
+    failed: Boolean,
     modifier: Modifier = Modifier,
-    descriptionColor: Color = Gray,
     end: @Composable RowScope.() -> Unit,
 ) {
     Row(
@@ -154,7 +146,7 @@ private fun SettingRowLayout(
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        color = descriptionColor,
+                        color = if (failed) MaterialTheme.colorScheme.onSurface else Gray,
                         fontWeight = FontWeight.Normal,
                     ),
                 )

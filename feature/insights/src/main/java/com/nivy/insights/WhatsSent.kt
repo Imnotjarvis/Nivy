@@ -32,7 +32,6 @@ import com.nivy.domain.usecase.insights.Planned
 import com.nivy.domain.usecase.insights.SalarySplit
 import com.nivy.domain.usecase.insights.Shifts
 import com.nivy.domain.usecase.insights.SoFar
-import com.nivy.domain.usecase.insights.monthsText
 import com.nivy.insights.answer.writtenCount
 import com.nivy.insights.answer.writtenShare
 import com.nivy.ui.R
@@ -45,6 +44,7 @@ import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.formatDecimals
 import com.nivy.wallet.utils.unbroken
 import java.time.LocalDate
 
@@ -507,7 +507,7 @@ private fun balanceGroup(balance: Balance, currency: String): SentGroup = SentGr
         balance.runway?.let {
             SentRow(
                 title = stringResource(R.string.month_money_lasts),
-                value = stringResource(R.string.insights_months, monthsText(it.months)),
+                value = stringResource(R.string.insights_months, it.months.formatDecimals(1)),
             )
         },
     ),

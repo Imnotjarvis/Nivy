@@ -108,6 +108,9 @@ class EditTransactionViewModel @Inject constructor(
     private var deleted = false
     private var editMode = false
 
+    // The notification a new transaction is the payment of, if it's one's.
+    private var paymentNotificationId: UUID? = null
+
     private var title: String? = null
 
     private val reading = EditorReading(viewModelScope)
@@ -131,6 +134,7 @@ class EditTransactionViewModel @Inject constructor(
 
     fun start(screen: EditTransactionScreen) = reading.read {
         editMode = screen.initialTransactionId != null
+        paymentNotificationId = screen.paymentNotificationId
 
         val tagList = async { transactionTags.getAllTags() }
 
@@ -534,7 +538,9 @@ class EditTransactionViewModel @Inject constructor(
             )
 
             val draft = loadedTransaction()
-            transactionSaving.save(draft, linkTags = { tags.onSaved(draft.id) }) { backgroundProcessingStarted = it }
+            transactionSaving.save(draft, paymentNotificationId, linkTags = { tags.onSaved(draft.id) }) {
+                backgroundProcessingStarted = it
+            }
         }
 
         if (byButton) saveHaptics.ended(saved)
