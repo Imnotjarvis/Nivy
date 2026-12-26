@@ -1,5 +1,6 @@
 package com.nivy.paymentreader
 
+import com.nivy.paymentreader.MoneyWay.Received
 import com.nivy.paymentreader.MoneyWay.Spent
 import com.nivy.paymentreader.NotPayment.Code
 import com.nivy.paymentreader.NotPayment.Declined
@@ -263,6 +264,186 @@ class NotPaymentTest {
         bank("Bank", "Pagamento di 2,00 € presso EDICOLA DOMANI") to money(Spent, 200, "EDICOLA DOMANI"),
         bank("Bank", "Acquisto di 2,00 € presso WIN FOR LIFE") to money(Spent, 200, "WIN FOR LIFE"),
         bank("Bank", "Acquisto presso OFF LIMIT di 12,50 €") to money(Spent, 1250, "OFF LIMIT"),
+    )
+
+    @Test
+    fun `a payment still to be made isn't one, whatever verb or title says it`() = expect(
+        bank("Bank", "Your payment of €9.99 to Netflix will be taken on 15 January") to Reading.Ignored(NotYet),
+        bank("Bank", "A payment of €9.99 to Netflix will be made on 15 January") to Reading.Ignored(NotYet),
+        bank("Bank", "A payment of €9.99 to Netflix will automatically be collected") to Reading.Ignored(NotYet),
+        bank("Bank", "Payment of €9.99 to Netflix, which will be taken on 15 January") to Reading.Ignored(NotYet),
+        bank("Bank", "Netflix", "Your €9.99 payment will be taken on 15 Jan") to Reading.Ignored(NotYet),
+        bank("Bank", "Your payment of €20.00 with card ••1234 will be collected on 15 January")
+            to Reading.Ignored(NotYet),
+        bank("Bank", "We'll take your payment of €20.00 to Zalando on 15 January") to Reading.Ignored(NotYet),
+        bank("Bank", "Payment of €9.99 to Netflix due 15 January") to Reading.Ignored(NotYet),
+        bank("Bank", "Payment of €9.99 to Netflix, due January 15, 2027") to Reading.Ignored(NotYet),
+        bank("Bank", "€45.00 payment to ENEL due by the 15th") to Reading.Ignored(NotYet),
+        bank("Bank", "Il pagamento di 9,99 € a Netflix verrà effettuato il 15/01") to Reading.Ignored(NotYet),
+        bank("Bank", "Il pagamento di 9,99 € a Netflix sarà eseguito il 15/01/2027") to Reading.Ignored(NotYet),
+        bank("Bank", "Il 15/01 verrà effettuato il pagamento di 45,00 € a ENEL ENERGIA") to Reading.Ignored(NotYet),
+        bank("Bank", "Il pagamento di 45,00 € a ENEL: verrà effettuato il 15/01") to Reading.Ignored(NotYet),
+        bank("Bank", "PAGAMENTO DI EUR 45,00 A ENEL VERRA' EFFETTUATO IL 15/01") to Reading.Ignored(NotYet),
+        bank("Bank", "La rata di 120,00 € verrà pagata il 15/01") to Reading.Ignored(NotYet),
+        bank("Bank", "Effettueremo il pagamento di 45,00 € a ENEL il 15/01") to Reading.Ignored(NotYet),
+        bank("Bank", "Hai un pagamento di 45,00 € a ENEL in programma il 15/01") to Reading.Ignored(NotYet),
+        bank("Bank", "Pagamento di 45,00 € a ENEL, in programma il 15/01") to Reading.Ignored(NotYet),
+        bank("Bank", "You'll be charged €9.99 for Netflix on 15 January") to Reading.Ignored(NotYet),
+        bank("Bank", "Your card ••1234 will automatically be charged €9.99 on 15 January") to Reading.Ignored(NotYet),
+        bank("Bank", "€9.99 payment to Netflix due to be taken on 15 January") to Reading.Ignored(NotYet),
+        bank("Bank", "Il pagamento di 9,99 € a Netflix verrà automaticamente addebitato il 15/01")
+            to Reading.Ignored(NotYet),
+        bank("Bank", "Il pagamento di 9,99 € a Netflix sta per essere addebitato") to Reading.Ignored(NotYet),
+        bank("Bank", "Il pagamento di 9,99 € a Netflix avverrà il 15/01") to Reading.Ignored(NotYet),
+        // What was made is something else, or the shop's name, or it wasn't.
+        bank("Bank", "Your card bill of €450.00 for purchases made in December will be taken on 15 January")
+            to Reading.Ignored(NotYet),
+        bank("Bank", "L'addebito di 45,00 € per l'acquisto effettuato il 24/12 verrà eseguito il 15/01")
+            to Reading.Ignored(NotYet),
+        bank("Bank", "L'addebito di 450,00 € per gli acquisti effettuati con la carta *1234 è previsto il 15/01")
+            to Reading.Ignored(NotYet),
+        bank("Bank", "A payment of €9.99 to Netflix has been set up and will be taken on 15 January")
+            to Reading.Ignored(NotYet),
+        bank("Bank", "Payment of €9.99 to MADE.COM will be taken on 15 January") to Reading.Ignored(NotYet),
+        bank("Bank", "Not yet paid: €45.00 to ENEL due 15 January") to Reading.Ignored(NotYet),
+        bank("Bank", "€45.00 to be paid to ENEL, due 15 January") to Reading.Ignored(NotYet),
+        // The amount's own sentence doesn't say that it's a payment: the other one does, and when.
+        bank("Bank", "Pagamento in programma", "45,00 € a ENEL il 15/01") to Reading.Ignored(NotYet),
+        bank("Bank", "Prossimo pagamento", "45,00 € a ENEL il 15/01") to Reading.Ignored(NotYet),
+        bank("Bank", "Next payment", "€9.99 to Netflix on 15 January") to Reading.Ignored(NotYet),
+        bank("Bank", "Netflix €9.99", "Your payment will be taken on 15 January") to Reading.Ignored(NotYet),
+    )
+
+    @Test
+    fun `a payment that was made is one, also beside the words of one to come`() = expect(
+        bank("Bank", "Payment of €12.50 at Lidl was approved and will be taken from your account on 15 January")
+            to money(Spent, 1250, "Lidl"),
+        bank("Bank", "Payment of €12.50 at Lidl approved and will be collected within 2 days")
+            to money(Spent, 1250, "Lidl"),
+        bank("Bank", "Your payment of €250.00 to Barclaycard has been received and will be processed within 2 days")
+            to money(Spent, 25_000, "Barclaycard"),
+        bank("Bank", "Il pagamento di 12,50 € presso CONAD è stato autorizzato e verrà elaborato entro 2 giorni")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD autorizzato, verrà eseguito entro 2 giorni")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "We've taken your payment of €20.00 to Klarna due on 15 January") to money(Spent, 2000, "Klarna"),
+        bank("Bank", "You made a payment of €45.00 to ENEL due 15 January") to money(Spent, 4500, "ENEL"),
+        bank("Bank", "Paid: €45.00 to ENEL, due 15 January") to money(Spent, 4500, "ENEL"),
+        bank("Bank", "Your payment of €45.00 to ENEL, due 15 January, was made") to money(Spent, 4500, "ENEL"),
+        bank("Bank", "Payment successful: €45.00 to ENEL due 15 January") to money(Spent, 4500, "ENEL"),
+        bank("Bank", "Abbiamo eseguito il pagamento di 45,00 € a ENEL in programma oggi")
+            to money(Spent, 4500, "ENEL"),
+        bank("Bank", "Il pagamento in programma di 45,00 € a ENEL è andato a buon fine") to money(Spent, 4500, "ENEL"),
+        bank("Bank", "Pagamento in programma eseguito", "45,00 € a ENEL") to money(Spent, 4500, "ENEL"),
+        bank("Bank", "Payment made", "€45.00 to ENEL due 15 January") to money(Spent, 4500, "ENEL"),
+        // A bank's own name.
+        bank("Tomorrow", "Payment of €12.50 at Lidl") to money(Spent, 1250, "Lidl"),
+    )
+
+    @Test
+    fun `what's to come after a payment, or beside it, leaves it one`() = expect(
+        bank("Bank", "Your payment of €9.99 to Netflix was made") to money(Spent, 999, "Netflix"),
+        bank("Bank", "Card payment of €9.99 to Netflix. Your next payment will be taken on 15 January")
+            to money(Spent, 999, "Netflix"),
+        bank("Bank", "Payment of €12.50 at Lidl. Your points will be collected within 2 days")
+            to money(Spent, 1250, "Lidl"),
+        bank("Bank", "Payment of €12.50 at Lidl will be on your next statement") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "Lidl €12.50", "Card payment ••1234. Your next payment will be made on 15 January")
+            to money(Spent, 1250, "Lidl", card = "1234"),
+        wallet("7-Eleven", "€5.00 with Visa ••1234\nYour next payment earns points")
+            to money(Spent, 500, "7-Eleven", card = "1234"),
+        wallet("7-Eleven", "€5.00 with Visa\nTomorrow you'll see this payment in your statement")
+            to money(Spent, 500, "7-Eleven"),
+        revolut("Netflix", "-€9.99\nNext payment: 15 January") to money(Spent, 999, "Netflix"),
+        bank("Bank", "Payment of €12.50 at Lidl. You'll be charged on 15 February with your statement")
+            to money(Spent, 1250, "Lidl"),
+        bank("Bank", "Your payment of €9.99 to Netflix due on 15 January has been taken")
+            to money(Spent, 999, "Netflix"),
+        bank("Bank", "Il pagamento di 45,00 € a ENEL in programma oggi è stato effettuato")
+            to money(Spent, 4500, "ENEL"),
+        // What the card pays later.
+        bank("Bank", "Pagamento di 12,50 € presso CONAD con carta *1234. L'addebito verrà effettuato il 15/02")
+            to money(Spent, 1250, "CONAD", card = "1234"),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD, verrà effettuato l'addebito il 15/02")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD verrà contabilizzato entro 2 giorni")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Pagamento di 9,99 € a Netflix (il prossimo verrà effettuato il 15/01)")
+            to money(Spent, 999, "Netflix"),
+        // Two, in Italian, and a name.
+        bank("Bank", "Pagamento di 20,00 € per due caffè presso BAR ROMA") to money(Spent, 2000, "BAR ROMA"),
+        bank("Bank", "Pagamento di 20,00 € presso TEATRO DUE 15/01") to money(Spent, 2000, "TEATRO DUE"),
+        bank("Bank", "Pagamento di 20,00 € presso DUE BY NIGHT") to money(Spent, 2000, "DUE BY NIGHT"),
+        bank("Bank", "Pagamento di 20,00 € a Maria Sara Rossi") to money(Spent, 2000, "Maria Sara Rossi"),
+    )
+
+    @Test
+    fun `what was spent over a month or a day, or beside something else, isn't a payment`() = expect(
+        bank("Bank", "You spent €1,250.00 in November") to Reading.Ignored(Summary),
+        bank("Bank", "In November 2026 you spent €1,250.00") to Reading.Ignored(Summary),
+        bank("Bank", "You paid €320.00 in November") to Reading.Ignored(Summary),
+        bank("Bank", "A novembre hai speso 1.250,00 €") to Reading.Ignored(Summary),
+        bank("Bank", "Nel mese di novembre hai speso 1.250,00 €") to Reading.Ignored(Summary),
+        bank("Bank", "Hai speso 1.250,00 € a novembre, il 10% in più rispetto a ottobre") to Reading.Ignored(Summary),
+        bank("Bank", "Oggi hai speso 50,00 €") to Reading.Ignored(Summary),
+        bank("Bank", "Oggi hai speso 50,00 €. Tocca per vedere i pagamenti") to Reading.Ignored(Summary),
+        bank("Bank", "You've spent €50.00 today") to Reading.Ignored(Summary),
+        bank("Bank", "You've spent €50.00 today at 3 shops") to Reading.Ignored(Summary),
+        bank("Bank", "Hai speso 50,00 € oggi con 3 pagamenti") to Reading.Ignored(Summary),
+        bank("Bank", "You spent €50.00 yesterday") to Reading.Ignored(Summary),
+        bank("Bank", "Hai speso 200 € in più rispetto a ottobre") to Reading.Ignored(Summary),
+        bank("Bank", "Hai speso 50,00 €. Sono 20 € in più rispetto a ieri") to Reading.Ignored(Summary),
+        bank("Bank", "You spent €200 less than in October") to Reading.Ignored(Summary),
+        bank("Bank", "You spent €1,250.00, up 10% compared to October") to Reading.Ignored(Summary),
+        bank("Bank", "Hai speso 80 € su 100 €") to Reading.Ignored(Summary),
+        // The title is a category, a greeting or what it is.
+        bank("Bank", "Groceries", "You've spent €80 of €100") to Reading.Ignored(Summary),
+        bank("Bank", "Groceries", "You spent €300.00 in November") to Reading.Ignored(Summary),
+        bank("Bank", "Ottimo lavoro!", "Hai speso 1.250,00 € a novembre") to Reading.Ignored(Summary),
+        bank("Bank", "Your November report", "You spent €1,250.00") to Reading.Ignored(Summary),
+        bank("Bank", "Riepilogo novembre", "Hai speso 1.250,00 €") to Reading.Ignored(Summary),
+    )
+
+    @Test
+    fun `a payment that says today or a month is one, by its shop, its card or its time`() = expect(
+        bank("Bank", "Oggi hai speso 12,50 € da Lidl") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "Hai speso 12,50 € da Lidl oggi") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "You spent €12.50 at Lidl today") to money(Spent, 1250, "Lidl"),
+        revolut("Lidl", "Hai speso 12,50 € oggi") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "You spent €12.50 today with card ••1234") to money(Spent, 1250, merchant = null, card = "1234"),
+        bank("Bank", "Hai speso 12,50 € con Visa oggi") to money(Spent, 1250, merchant = null),
+        bank("Bank", "Hai speso 12,50 € oggi alle 14:25") to money(Spent, 1250, merchant = null),
+        bank("Bank", "You spent €12.50 today at 2.25 pm") to money(Spent, 1250, merchant = null),
+        bank("Bank", "Alle 14:25 di oggi hai speso 12,50 €") to money(Spent, 1250, merchant = null),
+        bank("Bank", "You spent €12.50 at 14:25 today") to money(Spent, 1250, merchant = null),
+        bank("Bank", "You spent €12.50 today using Apple Pay") to money(Spent, 1250, merchant = null),
+        bank("Bank", "Hai speso 12,50 € oggi con la tua carta") to money(Spent, 1250, merchant = null),
+        revolut("Caffè ☕ Roma", "Hai speso 3,00 € oggi") to money(Spent, 300, "Caffè Roma"),
+        bank("Bank", "Your payment of €12.50 was made today") to money(Spent, 1250, merchant = null),
+        bank("Bank", "Hai speso 12,50 € il 24 novembre") to money(Spent, 1250, merchant = null),
+        bank("Bank", "You paid €12.50 at Lidl on 3 November") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "Hai pagato la rata di novembre: 120,00 €") to money(Spent, 12_000, merchant = null),
+        bank("Bank", "You paid €320.00 to Booking for your stay in November") to money(Spent, 32_000, "Booking"),
+        bank("Bank", "Hai pagato 50,00 €. La prossima rata è a novembre") to money(Spent, 5000, merchant = null),
+        bank("Bank", "Mare Hotel", "You paid €200.00 for your stay in May") to money(Spent, 20_000, "Mare Hotel"),
+        bank("Bank", "Hai ricevuto 800,00 € per l'affitto da novembre") to money(Received, 80_000, merchant = null),
+        // With a total after it.
+        bank("Bank", "Hai speso 12,50 € da Lidl. Oggi hai speso 50,00 €") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "Hai speso 12,50 € da Lidl, 5 € in più rispetto a ottobre") to money(Spent, 1250, "Lidl"),
+        revolut("Lidl", "You spent €12.50\nYou've spent €80 of €100 on groceries") to money(Spent, 1250, "Lidl"),
+        revolut("Lidl", "Hai speso 12,50 €\nA novembre hai speso 230 €") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "ENEL", "Pagamento di 45,00 € effettuato. 5 € in più rispetto a ottobre")
+            to money(Spent, 4500, "ENEL"),
+        bank("Bank", "Payment of €12.50 at Lidl. If it wasn't you, you may report it") to money(Spent, 1250, "Lidl"),
+        // A part of what's owed, and what's off the price.
+        bank("Bank", "You paid €20.00 of €60.00 to Zalando") to money(Spent, 2000, "Zalando"),
+        bank("Bank", "You spent €12.50 less €2.00 cashback at Lidl") to money(Spent, 1250, "Lidl"),
+        // A month's name is a shop's too, and a person's.
+        bank("Bank", "Hai pagato 30,00 € presso MAGGIO") to money(Spent, 3000, "MAGGIO"),
+        bank("Bank", "Hai pagato 30,00 € a Maggio") to money(Spent, 3000, "Maggio"),
+        bank("Bank", "You paid €30.00 to April") to money(Spent, 3000, "April"),
+        revolut("Caffè Novembre", "Hai speso 3,00 €") to money(Spent, 300, "Caffè Novembre"),
+        bank("Bank", "Hai speso 12,50 € presso USA TODAY") to money(Spent, 1250, "USA TODAY"),
     )
 
     @Test

@@ -119,13 +119,6 @@ class PaymentNotificationWordingsTest {
         bank("Bank", "Pagamento di 12,50 € presso SCOPRI VIAGGI") to money(Spent, 1250, "SCOPRI VIAGGI"),
     )
 
-    private fun samsung(title: String?, text: String) = NotificationText(
-        packageName = PaymentNotificationReader.SamsungWallet,
-        appName = "Samsung Wallet",
-        title = title,
-        text = text,
-    )
-
     private fun bank(title: String?, text: String) = NotificationText(
         packageName = "test.bank",
         appName = "Bank",

@@ -28,11 +28,17 @@ internal val SentenceEnd = Regex(
 // dots or in a date or a time: "*1234*12,50 EUR", "24/12/2026-12,50 EUR".
 private const val NotWhole = """(?!(?<=[•*]|\d[/:-])\d+(?!\d|[.,]\d))"""
 private const val Number = """(?<![\d.,'’])$NotWhole\d{1,9}(?:[.,'’]\d{3})*(?:[.,]\d{1,2})?(?!\d)"""
-private const val Symbol = """€|US\$|\$|£|¥"""
+
+// The signs that say which country's money it is. A "$" or a "¥" alone can be of several.
+internal val CountrySigns = mapOf(
+    "US$" to "USD", "CA$" to "CAD", "C$" to "CAD", "AU$" to "AUD", "A$" to "AUD", "NZ$" to "NZD", "S$" to "SGD",
+    "HK$" to "HKD", "NT$" to "TWD", "MX$" to "MXN", "R$" to "BRL", "CN¥" to "CNY", "JP¥" to "JPY",
+)
+private val Symbol = """(?<!\p{L})(?:${CountrySigns.keys.joinToString("|", transform = Regex::escape)})|€|\$|£|¥"""
 private val Codes = listOf(
     "USD", "GBP", "CHF", "JPY", "CNY", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "RON",
     "BGN", "TRY", "AUD", "CAD", "NZD", "MXN", "BRL", "ARS", "COP", "CLP", "PEN", "INR", "AED",
-    "SAR", "ZAR", "THB", "SGD", "HKD", "KRW", "ILS", "EGP", "MAD", "RUB", "UAH", "ISK",
+    "SAR", "ZAR", "THB", "SGD", "HKD", "TWD", "KRW", "ILS", "EGP", "MAD", "RUB", "UAH", "ISK",
     "(?i:eur(?:os?)?)",
 ).joinToString("|")
 private val Currency = """(?:$Symbol|(?:$Codes)(?![A-Za-z]))"""
@@ -44,7 +50,8 @@ private val NumberOfElse =
 
 // AmountPattern's groups: a currency, as a symbol or a code, then the number; or the number,
 // then its currency as a symbol or a code. Codes are in capitals, as apps write them, but euro's.
-// Both are on one line: a title like "MARKET 1234" isn't the number of the "$3.89" under it.
+// Both are on one line: a title like "MARKET 1234" isn't the number of the "$3.89" under it. Nor is
+// a card's of what's after it: "card 1234 HK$50".
 internal const val SymbolBefore = 1
 internal const val CodeBefore = 2
 internal const val NumberAfterCurrency = 3
@@ -52,9 +59,13 @@ internal const val NumberBeforeCurrency = 4
 internal const val SymbolAfter = 5
 internal const val CodeAfter = 6
 internal val AmountPattern = Regex(
-    """(?:($Symbol)|\b($Codes)(?![A-Za-z])):? ?($Number)|""" +
-        """(?!$NumberOfElse)($Number) ?(?:($Symbol)|($Codes)\b)""",
+    """(?:($Symbol)|\b($Codes)(?![A-Za-z])(?: ?\$)?):? ?($Number)|""" +
+        """(?!$NumberOfElse)($Number) ?(?:($Symbol)(?!(?<=\p{L}[\$¥])\d)|($Codes)\b)""",
 )
+
+// The code after an amount, which says what its sign doesn't: "$20.00 CAD". In "$64.10 HKD 500.00" it's the
+// next one's.
+internal val CodeAfterSign = Regex(""" ?($Codes)\b(?! ?\d)""")
 internal val Decimals = Regex("""[.,](\d{1,2})$""")
 
 // New Balance is a shop, by its capitals: "new balance" isn't.
@@ -167,6 +178,12 @@ internal val CodeWord = signs(CodeWords)
 private const val Months =
     "gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic|jan|may|jun|jul|aug|sep|oct|dec"
 
+private const val ItalianMonths =
+    "gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre"
+private const val EnglishMonths =
+    "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|" +
+        "oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
+
 // What a card's digits or a year are after.
 private const val CardOrMonth =
     """(?i:carta|card|visa|mastercard|bancomat|termina(?:nte)? con|ending(?: in| with)?|(?:$Months)\p{L}{0,7})"""
@@ -219,11 +236,12 @@ internal val NotMoneySigns = linkedMapOf(
     ),
     NotPayment.Summary to signs(
         "(?:quest[ao]|scors[ao]|ultim[ao]|quell[ao]) (?:settimana|mese|anno)", "(?:settimana|mese|anno) scors[ao]",
-        "ultimi \\d+ (?:giorni|mesi)", "riepilogo (?:settimanale|mensile|di|delle)",
+        "ultimi \\d+ (?:giorni|mesi)", "riepilogo (?:settimanale|mensile|di|delle|$ItalianMonths)",
         "estratto conto (?:è|di|mensile|disponibile)", "in totale", "finora", "budget",
         "\\d+ ?% (?:del (?:tuo )?limite|of your (?:\\S+ )?limit)",
         "(?:this|last) (?:week|month|year)", "last \\d+ days", "so far", "in total",
-        "(?:weekly|monthly) (?:summary|report|recap)", "statement (?:is|of)",
+        // Not "You may report it".
+        "(?:weekly|monthly|(?!may report)(?:$EnglishMonths)) (?:summary|report|recap)", "statement (?:is|of)",
     ),
     NotPayment.Offer to signs(
         "termini e condizioni", "offerta", "promozione", "promo", "gratis", "spesa minima",
@@ -251,6 +269,19 @@ internal val CardBlocked = Regex(
     RegexOption.IGNORE_CASE,
 )
 
+// "Due" is two in Italian: "per due", "il due gennaio 2027", "RISTORANTE DUE BY NIGHT".
+private const val DueDate =
+    """(?<!\b(?:il|per) )(?-i:due) (?:on|by|today|tomorrow|in \d+|""" +
+        """(?:the )?\d{1,2}(?:st|nd|rd|th|[/.-]\d+| (?:$Months)\w*)|(?:$Months)\w* \d{1,2}(?!\d|[:.]\d))"""
+
+// A payment still to be made, by what's said of it: "verrà effettuato", "will be taken", "due 15 January".
+private const val ToCome =
+    """(?:(?:(?:verr|sar)(?:à|a['’]?)|verranno|saranno) (?:\w+mente )?""" +
+        """(?:addebitat|prelevat|effettuat|eseguit|pagat|saldat|incassat|processat|elaborat)[oaie]|""" +
+        """avverr(?:à|a['’]?)|""" +
+        """(?:(?:will|\w+['’]ll) (?:\w+ly )?|(?:about|due|going) to )be (?:\w+ly )?""" +
+        """(?:charged|debited|taken|made|paid|collected|processed|deducted|withdrawn)|in programma|$DueDate)"""
+
 // These tell a reason only in the amount's own sentence, the shop's name aside, and when nothing says
 // that the payment was made: after one, a bank can add "Scopri i vantaggi".
 internal val OfferOfAmount = signs(
@@ -260,11 +291,6 @@ internal val OfferOfAmount = signs(
 
 /** And these only up to [AnotherMatter]. */
 internal val AmountSigns = linkedMapOf(
-    NotPayment.NotYet to signs(
-        "domani", "(?<!come )previst[oa]", "prossim[oa] (?:addebito|pagamento|rinnovo)", "stiamo per",
-        "da (?:effettuare|saldare)", "con scadenza", "pianificat[oa]", "tra \\d+ giorni", "ti chiede",
-        "tomorrow", "next(?: \\S+)? (?:payment|charge|bill)", "(?:will|\\w+['’]ll) charge", "coming up",
-    ),
     NotPayment.LowBalance to signs("saldo (?:inferiore|basso)", "low balance", "balance is low"),
     NotPayment.Offer to signs(
         "in regalo", "rateizza(?:re|bile)?", "dilaziona",
@@ -274,9 +300,61 @@ internal val AmountSigns = linkedMapOf(
     ),
 )
 
+// A payment after this one, or a title over what's to be paid.
+private const val Next = """(?:prossim[oa] (?:addebito|pagamento|rinnovo)|next(?: \S+)? (?:payment|charge|bill))"""
+internal val NextPayment = signs(Next)
+
+private const val Purchases =
+    "acquist[oi]|operazion[ei]|spese|pagamenti|movimenti|purchases?|transactions?|payments"
+
+/** That it's still to be made, up to [AnotherMatter] too, unless [WasMade] says that it was. */
+internal val Later = signs(
+    "domani", "(?<!come )previst[oa]", "st(?:iamo|a|anno) per",
+    "da (?:effettuare|saldare)", "con scadenza", "pianificat[oa]", "tra \\d+ giorni", "ti chiede",
+    "(?:effettue|esegui|incasse|preleve)r(?:emo|[àa])",
+    "tomorrow", "coming up",
+    "(?:will|\\w+['’]ll) (?:charge|(?:collect|make|take) (?:a|the|this|your)\\s+(?:\\S+\\s+)?payment)", Next, ToCome,
+)
+
+// That it was made, beside the words of one to come: "due today was made", "was approved and will be taken". Not
+// "to be paid" or "not yet paid", nor what a card's bill is for: "for purchases made in December".
+internal val WasMade = signs(
+    "(?<!(?:\\b(?:be|to|not|yet|already|non|ancora|già|va|essere|$Purchases)|(?:\\bnot|n['’]t) been) )" +
+        "(?:(?:addebitat|prelevat|effettuat|eseguit|pagat|saldat|incassat|completat|riuscit)[oaie]|" +
+        "charged|debited|taken|made|paid|collected|completed?|successful)",
+    "andat[oa] a buon fine",
+    "(?<!non )è stat[oa] (?:autorizzat|approvat)[oa]",
+    "received your payment",
+    "(?:was|(?<!not |n['’]t )been) (?:approved|authori[sz]ed|processed|received|sent)",
+    "(?:autorizzat[oa]|approvat[oa]|approved|authori[sz]ed)(?:,| e| and)",
+)
+
 // Where the sentence of a payment goes on to something else: "a Netflix, prossimo rinnovo il 15/01",
-// "presso UNIEURO - Rateizza". ", previsto il 15/01" is still about it.
-internal val AnotherMatter = Regex("""(?:[,:(]| [-–·|] )(?! ?(?:previst[oa]|domani|tomorrow)\b)""")
+// "presso UNIEURO - Rateizza". ", previsto il 15/01", ", verrà effettuato il 15/01" and ", was made" are still
+// about it, but ", verrà effettuato l'addebito" isn't.
+internal val AnotherMatter = Regex(
+    """(?:[,:(]| [-–·|] )(?! ?(?:previst[oa]|domani|tomorrow|è stat[oa]|was|has been|""" +
+        """(?i:(?:che |which )?$ToCome(?! l['’]addebito)))\b)""",
+)
+
+// What was spent over a month or a day. A payment says its day, "il 24 novembre", or its time, "alle 14:25 di oggi".
+internal val WholeMonth = signs(
+    "(?:a|ad|da|in|nel) (?:$ItalianMonths)",
+    "nel mese di",
+    "(?:in|during|since) (?:$EnglishMonths)",
+)
+internal val WholeDay = signs("oggi", "ieri", "today", "yesterday")
+internal val TimeOfDay = signs("(?:alle|ore) \\d+", "\\d+:\\d\\d", "\\d+ ?[ap]m")
+internal val SpentWord = signs("spes[oi]", "spent")
+
+// What sets it against another month or day; and, right after the amount, against anything: "200 € in più",
+// "€80 of €100".
+internal val Compared = signs("rispetto a\\w*", "compared (?:to|with)", "(?:more|less) than (?:in|usual|yesterday)")
+internal val SetAgainst = Regex(
+    """\s*(?:in (?:più|meno)(?!\w)|(?:more|less) (?=.*\bthan\b)|""" +
+        """(?:su|di|dei|(?:out )?of) (?:your )?(?=${AmountPattern.pattern}))""",
+    RegexOption.IGNORE_CASE,
+)
 
 // ---- Which way the money went
 
@@ -316,7 +394,7 @@ internal val ShopLeadIn = leadIns("presso", "c/o", "at", "@", "(?:a|in) favore d
 
 // The other words before a shop, or a person, by which way the money went.
 internal val LeadIns: Map<MoneyWay, Regex> = mapOf(
-    MoneyWay.Spent to leadIns("da", "a", "su", "per(?= (?-i:\\p{Lu}))", "to", "by"),
+    MoneyWay.Spent to leadIns("da", "(?<!rispetto )a", "su", "per(?= (?-i:\\p{Lu}))", "(?<!compared )to", "by"),
     MoneyWay.Received to leadIns("da", "from", "by"),
     MoneyWay.Sent to leadIns("a", "to"),
     MoneyWay.Cash to leadIns("da"),
@@ -333,7 +411,7 @@ private const val NotNames =
     """(?:(?:il|la|un|una|tuo|tua|your|the|my)\s+)*(?:conto|c/c|carta(?! e )|card|account|app|mezzo|""" +
         """favore|parte|rate|distanza|te|buon fine|debito|credito|remoto|partire|oggi|domicilio|""" +
         """smartphone|telefono|dispositivo|phone|device|you|me|spesa|acquisto|operazione|ordine|importo|""" +
-        """totale|\d)\b"""
+        """totale|(?-i:$ItalianMonths)|\d)\b"""
 
 // A dash or a dot, or a comma and a capital, right after the amount; or a name in capitals.
 internal val AfterAmount = Regex("""\s*(?:[-–·•|]\s+|,\s+(?=\p{Lu}))""")
@@ -355,6 +433,9 @@ private const val Means =
     """(?:(?:la|il|un|tua|tuo|your|the|a)\s+)*(?:[•*]|carta|card|conto|c/c|account|google|apple|samsung|visa|""" +
         """mastercard|maestro|amex|bancomat|pagobancomat|debit|credit|addebito|app|pos|wallet)"""
 
+/** What it was paid with, anywhere: "You spent €12.50 today using Apple Pay". */
+internal val PaidBy = Regex("""\s(?:con|with|using|tramite)\s+$Means""", RegexOption.IGNORE_CASE)
+
 // An account's number: its country, two digits, maybe the bank in letters, then digits.
 private const val Iban = """\b(?-i:[A-Z]{2}\d{2} ?(?:[A-Z]{1,4} ?)?\d[\d ]{6,})"""
 
@@ -374,7 +455,10 @@ internal val MerchantStop = Regex(
         """\s(?:per|for)\s+(?-i:[a-z€])""",
         """\s(?:è|e'|e’|is|was|has been)\s""",
         """\s(?-i:ricevut[oa]|rimborsat[oa]|previst[oa]|eseguit[oa]|autorizzat[oa]|andat[oa] a buon fine)\b""",
-        """\s(?-i:da effettuare|da saldare|con scadenza|domani|received|refunded|approved|can be|tomorrow)\b""",
+        """\s(?-i:da effettuare|da saldare|con scadenza|oggi|domani)\b""",
+        """\s(?-i:received|refunded|approved|can be|today|tomorrow)\b""",
+        """\s$ToCome(?!\w)""",
+        """\s(?:will be|verrà|sarà|verranno|saranno|sta(?:nno)? per)\s""",
         """\s(?:saldo|$BalanceWord|disponibil\w*|importo|causale)\b""",
         """\s(?:con|with)\s+(?:(?:il|la|un|una|the|a)\s+)?""" +
             """(?:messaggio|motivo|nota|descrizione|causale|message|note)\b""",

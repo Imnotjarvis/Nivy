@@ -407,6 +407,49 @@ class PaymentNotificationReaderTest {
     }
 
     @Test
+    fun `a sign that says its country is in that country's currency`() {
+        listOf(
+            "HK$500.00" to "HKD", "CA$500.00" to "CAD", "C$500.00" to "CAD", "A$500.00" to "AUD", "AU$500.00" to "AUD",
+            "NZ$500.00" to "NZD", "S$500.00" to "SGD", "MX$500.00" to "MXN", "R$ 500,00" to "BRL", "NT$500" to "TWD",
+            "CN¥500" to "CNY", "JP¥500" to "JPY", "US$500.00" to "USD", "500,00 HK$" to "HKD", "500,00CA$" to "CAD",
+            // A code beside it says so too.
+            "$500.00 CAD" to "CAD", "500,00 $ USD" to "USD", "CAD$500.00" to "CAD", "AUD $500.00" to "AUD",
+            "¥500 JPY" to "JPY", "$500.00 TWD" to "TWD", "TWD 500.00" to "TWD",
+            // Alone it doesn't, nor does a word before it.
+            "$500.00" to "$", "¥500" to "¥", "VISA$500.00" to "$",
+        ).map { (amount, currency) ->
+            bank("Bank", "You paid $amount at Apple") to money(Spent, 50_000, "Apple", currency)
+        }.let { expect(*it.toTypedArray()) }
+        expect(
+            wallet("7-Eleven", "HK$50.00 with Visa ••1234") to money(Spent, 5000, "7-Eleven", "HKD", card = "1234"),
+            bank("Bank", "Lidl -CA$12.50", "Card payment") to money(Spent, 1250, "Lidl", "CAD"),
+            // The number before it is a shop's or a card's, though this one has no decimals.
+            samsung("Prova Visa Card", "MARKET 284 HK$50") to money(Spent, 5000, "MARKET 284", "HKD"),
+            bank("Bank", "You paid with card 1234 HK$50 at Apple") to money(Spent, 5000, "Apple", "HKD", card = "1234"),
+            // The code is the next amount's.
+            bank("Bank", "You paid $64.10 HKD 500.00 at Apple") to money(Spent, 6410, "Apple", "$"),
+        )
+    }
+
+    @Test
+    fun `another country's dollars aren't the account's, but for what the bank makes of them`() {
+        fun counted(text: String, account: String) =
+            (PaymentNotificationReader.read(bank("Bank", text)) as Reading.Money).inCurrency(account)
+                .let { Counted(it.cents, it.currency) }
+
+        counted("You paid HK$500.00 at Apple", "USD") shouldBe Counted(50_000, "HKD")
+        counted("You paid HK$500.00 at Apple", "HKD") shouldBe Counted(50_000, "HKD")
+        counted("You paid US$20.00 at Apple", "CAD") shouldBe Counted(2000, "USD")
+        counted("You paid $20.00 USD at Apple", "CAD") shouldBe Counted(2000, "USD")
+        counted("You paid CN¥30.00 at Luckin", "JPY") shouldBe Counted(3000, "CNY")
+        counted("You paid $20.00 at Apple", "CAD") shouldBe Counted(2000, "CAD")
+        counted("You paid $120 at 7-Eleven", "TWD") shouldBe Counted(12_000, "TWD")
+        counted("You paid HK$500.00 ($64.10) at Apple", "USD") shouldBe Counted(6410, "USD")
+        counted("You paid $20.00 CAD ($14.60 USD) at Apple", "USD") shouldBe Counted(1460, "USD")
+        counted("You paid $64.10 (HK$500.00) at Apple", "USD") shouldBe Counted(6410, "USD")
+    }
+
+    @Test
     fun `an amount with a sign that several currencies share is the same in any of them`() {
         Counted(5000, "$").isSameAs(Counted(5000, "USD")) shouldBe true
         Counted(5000, "CAD").isSameAs(Counted(5000, "$")) shouldBe true
