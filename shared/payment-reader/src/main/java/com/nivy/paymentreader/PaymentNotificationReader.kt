@@ -55,7 +55,7 @@ sealed interface Reading {
 
 // The currencies written with a symbol that several share.
 private val SymbolCurrencies = mapOf(
-    "$" to setOf("USD", "CAD", "AUD", "NZD", "SGD", "HKD", "MXN", "ARS", "COP", "CLP"),
+    "$" to setOf("USD", "CAD", "AUD", "NZD", "SGD", "HKD", "TWD", "MXN", "ARS", "COP", "CLP"),
     "¥" to setOf("JPY", "CNY"),
 )
 
@@ -70,8 +70,8 @@ private fun String.canBe(currency: String) = this == currency || currency in Sym
 /**
  * One reader for every app's payment notifications, in Italian and English: the amount next to
  * its currency, which way the money went, the shop or the person, and the card's last digits; or
- * why the notification isn't a payment. Codes, holds, declines, reminders and offers carry amounts
- * too, so they're told apart by their words. A sentence is read by itself where it can be: what a
+ * why the notification isn't a payment. Codes, holds, declines, reminders, totals and offers carry
+ * amounts too, so they're told apart by their words. A sentence is read by itself where it can be: what a
  * bank adds after it (the balance, "see the receipt", "not you?") says nothing about the payment.
  * Only the wallets need rules of their own: their payments have no verb.
  */
@@ -97,7 +97,9 @@ object PaymentNotificationReader {
             .joinToString("\n")
         val amount = amountIn(all) ?: return Reading.Ignored(withoutAmount(all))
         val money = money(notification, title, all, amount)
-        return notMoney(all, amount, shop = money.merchant)?.let(Reading::Ignored) ?: money
+        val why = notMoney(all, amount, shop = money.merchant)
+            ?: NotPayment.Summary.takeIf { isTotal(all, amount, money) }
+        return why?.let(Reading::Ignored) ?: money
     }
 
     /**
@@ -204,14 +206,54 @@ object PaymentNotificationReader {
         val before = all.substring(sentence.first, amount.start).without(shop)
         val after = all.substring(amount.end, sentence.last + 1)
         val shopAfter = shop != null && shop in after
+        val matter = AnotherMatter.split(after.without(shop)).first()
+        // One about a payment can say when: "Prossimo pagamento", or "Payment made".
+        val title = all.take(sentence.first).substringBefore('\n').without(shop).takeIf(::tellsOfPayment).orEmpty()
         return when {
             // A name that runs on can have the code in it: "AMAZON inserisci il codice 482913".
             ToConfirm.containsMatchIn(all) || CodeAfterWord.containsMatchIn(all) -> NotPayment.Code
             !shopAfter && ToLimit.containsMatchIn(before) -> NotPayment.Other
             OfferOfAmount.containsMatchIn(before + after.without(shop)) -> NotPayment.Offer
-            else -> AmountSigns.firstIn(before + AnotherMatter.split(after.without(shop)).first())
+            isLater("$title\n$before$matter") || isLaterBelow(all, amount, shop) -> NotPayment.NotYet
+            else -> AmountSigns.firstIn(before + matter)
         }
     }
+
+    private fun isLater(text: String): Boolean =
+        Later.containsMatchIn(text) && !WasMade.containsMatchIn(Later.replace(text, " "))
+
+    // Under an amount that nothing says is a payment, "Netflix €9.99", the text can say it, and when: "Your payment
+    // will be taken on 15 January". "Your next payment" is another one.
+    private fun isLaterBelow(all: String, amount: Amount, shop: String?): Boolean {
+        val end = sentenceAround(all, amount).last + 1
+        if (tellsOfPayment(all.take(end)) || PaidWith.matchesAt(all, amount.end)) return false
+        val telling = SentenceEnd.split(all.drop(end)).firstOrNull(::tellsOfPayment)?.without(shop).orEmpty()
+        return isLater(telling) && !NextPayment.containsMatchIn(telling)
+    }
+
+    private fun tellsOfPayment(text: String) = wayIn(text) != null || namesCard(text)
+
+    // Whether the amount is what was spent over a month or a day, or is set against another. A payment can say
+    // "today" too, but with a shop, a card, what it was paid with or its time. The title of what was spent in a
+    // month can be any words, "Well done!", so there the shop has to be in the amount's sentence.
+    private fun isTotal(all: String, amount: Amount, money: Reading.Money): Boolean {
+        val sentence = sentenceAround(all, amount)
+        val own = all.substring(sentence)
+        val spent = SpentWord.containsMatchIn(own)
+        return when {
+            spent && SetAgainst.matchesAt(all, amount.end) -> true
+            money.way !in MaybeSpent || money.card != null || own.names(money.merchant) -> false
+            !spent && money.merchant != null -> false
+            WholeMonth.containsMatchIn(own) -> true
+            Compared.containsMatchIn(withoutTotals(all, amount, money.merchant)) -> true
+            all.take(sentence.last + 1).names(money.merchant) || PaidBy.containsMatchIn(own) -> false
+            else -> spent && WholeDay.containsMatchIn(own) && !TimeOfDay.containsMatchIn(own)
+        }
+    }
+
+    private val MaybeSpent = setOf(null, MoneyWay.Spent)
+
+    private fun String.names(shop: String?) = shop != null && shop in plain(this)
 
     private fun <T> Map<T, Regex>.firstIn(text: String): T? =
         entries.firstOrNull { it.value.containsMatchIn(text) }?.key
@@ -248,7 +290,12 @@ object PaymentNotificationReader {
             .map { groups[it] }
             .first { it.isNotEmpty() }
         val number = groups[NumberAfterCurrency].ifEmpty { groups[NumberBeforeCurrency] }
-        cents(number)?.let { Amount(it, currencyCode(sign), match.range.first, match.range.last + 1) }
+        val end = match.range.last + 1
+        val currency = currencyCode(sign)
+        val code = CodeAfterSign.matchAt(all, end)?.takeIf { currency.canBe(it.groupValues[1]) }
+        cents(number)?.let {
+            Amount(it, code?.groupValues?.get(1) ?: currency, match.range.first, code?.range?.last?.plus(1) ?: end)
+        }
     }.toList()
 
     // The words right before an amount: of its sentence, and past the amount [before] it, with what
@@ -269,9 +316,8 @@ object PaymentNotificationReader {
 
     private fun currencyCode(sign: String): String = when {
         sign == "€" || sign.startsWith("eur", ignoreCase = true) -> "EUR"
-        sign == "US$" -> "USD"
         sign == "£" -> "GBP"
-        else -> sign
+        else -> CountrySigns[sign] ?: sign
     }
 
     // The same payment in another currency, right after it: "50 $ (47,10 €)".
@@ -363,14 +409,18 @@ object PaymentNotificationReader {
     // A name with nothing about money in it, or it's a heading: "Movimento carta".
     private fun nameIn(text: String): String? =
         clean(text)?.takeUnless { name ->
-            wayIn(name) != null || Heading.containsMatchIn(name) || CardPatterns.any { it.containsMatchIn(name) }
+            wayIn(name) != null || Heading.containsMatchIn(name) || namesCard(name)
         }
 
-    // On one line, without emoji and symbols, trailing punctuation or runs of spaces; null when no
-    // word is left.
-    private fun clean(text: String): String? = text
+    private fun namesCard(text: String) = CardPatterns.any { it.containsMatchIn(text) }
+
+    // On one line, without emoji and symbols or runs of spaces.
+    private fun plain(text: String): String = text
         .filterNot { it.isSurrogate() || it == VariationSelector || Character.getType(it) == SymbolType }
         .replace(SpacesAndLines, " ")
+
+    // That, without trailing punctuation; null when no word is left.
+    private fun clean(text: String): String? = plain(text)
         .trim()
         .trimEnd('.', ',', ';', ':', '-', '–')
         .trim()
