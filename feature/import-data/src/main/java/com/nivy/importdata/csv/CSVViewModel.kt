@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.IOException
+import java.nio.charset.Charset
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
@@ -42,6 +43,15 @@ private const val MinColumns = 3
 
 // Read as UTF-8, a UTF-16 file has one beside each comma, in any language.
 private const val EmptyCharacter = '\u0000'
+
+// What stands for a byte that UTF-8 can't read; and that same character, written in UTF-8, as Windows reads it.
+private const val Unreadable = '\uFFFD'
+private const val UnreadableInWindows = "\u00EF\u00BF\u00BD"
+
+private const val LastAscii = '\u007F'
+
+// The encoding of Windows in Western Europe, which reads all the letters of ISO-8859-1 too.
+private val Windows = Charset.forName("windows-1252")
 
 private const val Percent = 100
 
@@ -364,12 +374,25 @@ class CSVViewModel @Inject constructor(
             if (csv == null) toaster.show(R.string.csv_file_not_read)
         }
 
-    // The file's text, in UTF-8, or in UTF-16, as Nivy's own export and some spreadsheets write it. Read
-    // as UTF-8, that one doesn't fail: its first line, the columns' names, tells it.
+    // The file's text, in UTF-8, in UTF-16, as Nivy's own export and some spreadsheets write it, or in
+    // Windows' encoding, as Excel and many banks do. Read as UTF-8, neither of those fails: UTF-16 is told by
+    // the first line, the columns' names, and Windows' by the letters that can't be read.
     private fun readText(uri: Uri): String? {
         val text = fileReader.read(uri, Charsets.UTF_8).getOrNull() ?: return null
-        val isUtf16 = EmptyCharacter in text.substringBefore('\n')
-        return if (isUtf16) fileReader.read(uri, Charsets.UTF_16).getOrNull() else text
+        return when {
+            EmptyCharacter in text.substringBefore('\n') -> fileReader.read(uri, Charsets.UTF_16).getOrNull()
+            Unreadable in text -> fileReader.read(uri, Windows).getOrNull()?.takeIf { isWindows(it, text) } ?: text
+            else -> text
+        }
+    }
+
+    // Whether the file is in Windows' encoding, from its text read so and in UTF-8: UTF-8 can't read most of
+    // what's outside ASCII. A file in UTF-8 with a letter cut in half, or that holds the character for one that
+    // couldn't be read, still is in UTF-8.
+    private fun isWindows(inWindows: String, inUtf8: String): Boolean {
+        val written = inWindows.split(UnreadableInWindows).size - 1
+        val unreadable = inUtf8.count { it == Unreadable } - written
+        return unreadable > inUtf8.count { it > LastAscii && it != Unreadable }
     }
 
     // The rows of the file's [text], split by commas, or by semicolons where those split it better.

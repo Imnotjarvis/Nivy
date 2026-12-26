@@ -218,6 +218,26 @@ class CSVImporterV2Test {
         }
 
     @Test
+    fun `a file whose amounts tell the type brings those below zero in as expenses, however they're written`() =
+        runTest {
+            // given
+            val amounts = listOf("-12.50 EUR", "\u221212,50", "(12.50)", "12.50-", "12.50 EUR")
+            val rows = amounts.map { listOf("5.10.2026", it, it, "Bank") }
+
+            // when
+            val result = import(
+                file = listOf(listOf("Date", "Type", "Amount", "Account")) + rows,
+                toAmount = "To Amount",
+                words = TrnTypeMetadata(income = "", expense = "", transfer = null),
+            )
+
+            // then
+            result.failedRows shouldBe emptyList()
+            saved.filterIsInstance<Expense>().map { it.value.amount.value } shouldBe List(4) { 12.5 }
+            saved.filterIsInstance<Income>().map { it.value.amount.value } shouldBe listOf(12.5)
+        }
+
+    @Test
     fun `a file of Nivy's own comes back whole, its transfers too`() = runTest {
         // given: a transfer has 0.00 under Amount there, and what left in a column of its own
         val transactions = listOf(
@@ -421,7 +441,11 @@ class CSVImporterV2Test {
     private suspend fun import(vararg rows: List<String>) = import(listOf(Header) + rows, toAmount = "To Amount")
 
     /** Imports a [file] whose first row is its header, each field from the column of its name. */
-    private suspend fun import(file: List<List<String>>, toAmount: String): ImportResult {
+    private suspend fun import(
+        file: List<List<String>>,
+        toAmount: String,
+        words: TrnTypeMetadata = TrnTypeMetadata("Income", "Expense", "Transfer"),
+    ): ImportResult {
         fun <M> column(name: String, metadata: M): ColumnMapping<M> {
             val index = file.first().indexOf(name)
             return ColumnMapping(name = name, index = if (index == -1) NoColumn else index, metadata = metadata)
@@ -431,7 +455,7 @@ class CSVImporterV2Test {
             importantFields = ImportantFields(
                 amount = column("Amount", metadata = 1),
                 amountStatus = Ok,
-                type = column("Type", metadata = TrnTypeMetadata("Income", "Expense", "Transfer")),
+                type = column("Type", metadata = words),
                 typeStatus = Ok,
                 date = column("Date", metadata = DateMetadata.DateFirst),
                 dateStatus = Ok,
