@@ -53,6 +53,8 @@ class WhatsSentLayoutTest {
                     ThreeSliders,
                     "Last month by the same day",
                     "Of 1,577.42\u00A0EUR, over in 3 of 4 finished months",
+                    InNumbers,
+                    InPastYears,
                 )
             }
         }
@@ -107,9 +109,13 @@ class WhatsSentLayoutTest {
         const val ThreeSliders =
             "Shopping a month at 200.00\u00A0EUR, Groceries a month at 150.00\u00A0EUR, Eating out at 80.00\u00A0EUR"
 
+        // The longest periods a question is asked over: days with their year, in two of the date formats.
+        const val InNumbers = "25/11/2026 - 24/12/2026"
+        const val InPastYears = "Nov 25, 2025 - Dec 24, 2025"
+
         // The last question went with three sliders of the answer before.
-        val chat: List<SavedTurn> = runBlocking { sampleChat(3) }.let { chat ->
-            chat.dropLast(1) + chat.last().copy(
+        val chat: List<SavedTurn> = runBlocking { sampleChat(3) }.let { (first, second, last) ->
+            listOf(first.copy(period = InNumbers), second.copy(period = InPastYears)) + last.copy(
                 set = listOf(
                     SavedSet("shopping", "Shopping a month", 200.0),
                     SavedSet("groceries", "Groceries a month", 150.0),

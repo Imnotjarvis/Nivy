@@ -139,6 +139,26 @@ class InfoRowLayoutTest {
     }
 
     @Test
+    fun `a value with no room on a line goes on onto more under a name that wraps, at the row's end`() {
+        val days = "Nov 25, 2025 - Dec 24, 2025"
+        listOf(1f to 1, 2f to 2).forEach { (textSize, lines) ->
+            val (alone, inBlock) = listOf(Modifier, Modifier.height(IntrinsicSize.Min)).map { height ->
+                // when
+                draw(textSize) { Column(height) { InfoRow(title = "Overview", value = days, wrapsTitle = true) } }
+
+                // then
+                lines(days) shouldBe lines
+                text(days).top shouldBe (text("Overview").bottom + 4f plusOrMinus Pixel)
+                text(days).right shouldBe (row().width - 8f plusOrMinus Pixel)
+                endsOfLines(days).forEach { it shouldBe (endsOfLines(days).first() plusOrMinus Pixel) }
+                nothingIsCut()
+                row().height
+            }
+            inBlock shouldBe (alone plusOrMinus Pixel)
+        }
+    }
+
+    @Test
     fun `a date before the name is whole, in larger text and with its year`() {
         listOf(1f to "Jan 5, 2027", 1.3f to "Nov 14").forEach { (textSize, date) ->
             // when
@@ -231,6 +251,13 @@ class InfoRowLayoutTest {
     }
 
     private fun lines(words: String) = texts.getValue(node(words).id).lineCount
+
+    // Where the last letter of each line of a text ends.
+    private fun endsOfLines(words: String): List<Float> = texts.getValue(node(words).id).let { laid ->
+        List(laid.lineCount) { line ->
+            laid.getBoundingBox(laid.getLineEnd(line, visibleEnd = true) - 1).right / PxPerDp.toFloat()
+        }
+    }
 
     private fun node(words: String) = nodes.single { node ->
         node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == words }
