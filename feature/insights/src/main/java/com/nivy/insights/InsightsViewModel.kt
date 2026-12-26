@@ -141,9 +141,8 @@ class InsightsViewModel @Inject constructor(
 
     private suspend fun payloadOf(chosen: TimePeriod, setup: Setup): InsightsPayload {
         val range = chosen.toRange(setup.startDayOfMonth, timeConverter, timeProvider)
-        val now = timeProvider.utcNow()
         // All time runs to a day ahead, to take in what's dated later today: its totals end now.
-        val to = if (range.from == null && range.to?.isAfter(now) == true) now else range.to
+        val to = if (chosen.isAllTime) timeProvider.utcNow() else range.to
         val days = payloadUseCase.period(from = range.from, to = to)
         return payloadUseCase.payload(days, InsightsGrouping.of(days.days), setup.startDayOfMonth, setup.currency)
     }

@@ -4,6 +4,8 @@ import androidx.compose.runtime.withCompositionLocals
 import app.cash.paparazzi.Paparazzi
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.ui.testing.wordsOn
+import com.nivy.ui.time.LocalTimeConverter
+import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.FromToTimeRange
@@ -45,6 +47,19 @@ class PeriodNameTest {
             to = Instant.parse("2026-11-20T23:59:59Z"),
         )
         name(TimePeriod(fromToRange = range)) shouldBe "Sep 5 - Nov 20"
+    }
+
+    @Test
+    fun `all time goes by its name, and up to a day picked by that day`() {
+        val lastDay = FromToTimeRange(from = null, to = Instant.parse("2026-11-20T23:59:59.999999999Z"))
+
+        name(TimePeriod.allTime(November15)) shouldBe "All time"
+        inSentence(TimePeriod.allTime(November15)) shouldBe "all time"
+        name(TimePeriod(fromToRange = lastDay)) shouldBe "To Nov 20"
+    }
+
+    private fun inSentence(period: TimePeriod): String = wordsOn(November15, paparazzi.context) {
+        period.toDisplayLong(1, November15, LocalTimeConverter.current, LocalTimeFormatter.current)
     }
 
     private fun name(period: TimePeriod, startDay: Int = 1): String = wordsOn(November15, paparazzi.context) {

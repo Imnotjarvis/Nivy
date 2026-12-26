@@ -234,7 +234,7 @@ class BudgetRangeUseCaseTest {
         firstPaid = Instant.parse("2026-09-10T08:00:00Z")
 
         // when
-        val range = useCase.range(TimePeriod(fromToRange = FromToTimeRange(null, null)))
+        val range = useCase.range(TimePeriod.allTime(FixedTime))
 
         // then: 21 of September's 30 days, October, and all of November, running on the 15th
         range.parts.map { it.first to it.last } shouldBe listOf(
@@ -247,14 +247,15 @@ class BudgetRangeUseCaseTest {
         range.parts.map { it.whole } shouldBe listOf(false, true, false)
         range.parts.map { it.running } shouldBe listOf(false, false, true)
         range.parts.map { it.over } shouldBe listOf(true, true, false)
-        useCase.bounded(TimePeriod(fromToRange = FromToTimeRange(null, null)), startDayOfMonth = 1) shouldBe
+        range.parts.map { it.cut } shouldBe listOf(true, false, false)
+        useCase.bounded(TimePeriod.allTime(FixedTime), startDayOfMonth = 1) shouldBe
             FromToTimeRange(start("2026-09-10"), end("2026-11-30"))
     }
 
     @Test(timeout = 10_000)
     fun `all time without a transaction is today to the running month's end`() = runTest {
         // when
-        val range = useCase.range(TimePeriod(fromToRange = FromToTimeRange(null, null)))
+        val range = useCase.range(TimePeriod.allTime(FixedTime))
 
         // then
         range.parts.map { it.first to it.last } shouldBe listOf(day("2026-11-15") to day("2026-11-30"))
@@ -298,6 +299,8 @@ class BudgetRangeUseCaseTest {
     fun `a range with its own last day keeps it`() = runTest {
         useCase.bounded(TimePeriod(fromToRange = FromToTimeRange(start("2026-10-01"), end("2026-11-10"))), 1) shouldBe
             FromToTimeRange(start("2026-10-01"), end("2026-11-10"))
+        useCase.bounded(TimePeriod(fromToRange = FromToTimeRange(null, end("2026-11-20"))), 1).to shouldBe
+            end("2026-11-20")
     }
 
     @Test

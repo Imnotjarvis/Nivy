@@ -178,13 +178,13 @@ private fun NothingInPeriod(type: TransactionType, period: TimePeriod, modifier:
     )
 }
 
-// What goes after "in": a month's name, or "the last 3 months". Dates, as all time and the months that
-// start on another day than the 1st have, don't, and the month's bar already says them.
+// What goes after "in": a month's name, "the last 3 months" or "all time". Dates, as a range and the
+// months that start on another day than the 1st have, don't, and the month's bar already says them.
 @Composable
 @ReadOnlyComposable
 private fun periodName(period: TimePeriod): String {
     val startDay = LocalPeriodState.current.startDayOfMonth
-    val named = if (period.month != null) startDay == 1 else period.lastNRange != null
+    val named = if (period.month != null) startDay == 1 else period.lastNRange != null || period.isAllTime
     if (!named) return stringResource(R.string.piechart_this_period)
     return period.toDisplayLong(
         startDateOfMonth = startDay,

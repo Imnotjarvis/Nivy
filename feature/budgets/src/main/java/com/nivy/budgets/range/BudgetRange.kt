@@ -26,7 +26,10 @@ data class BudgetRange(
     val months: ImmutableList<RangePart> = parts,
     /** What its months left out of the statistics, added up: each month's [MonthSplit.leftOut]. */
     val leftOut: LeftOut = LeftOut(),
-)
+) {
+    /** Whether its running month waits for its income. */
+    val awaitsIncome: Boolean get() = months.any { it.started && it.awaitsIncome }
+}
 
 /**
  * A month of the range, or a year of it: what of it lies in the range, from [first] to [last].
@@ -55,9 +58,18 @@ data class RangePart(
     val spent: Double,
     val running: Boolean = false,
     val cut: Boolean = false,
+    /**
+     * Its spending money while a month of it waits for its income, its salary, as far as it's known: for
+     * that month what it has spent so far, so that nothing of it is left or over only because its income
+     * isn't in yet; for a year, its months' added up. Null while none of them waits.
+     */
+    val freeBeforeIncome: Double? = null,
 ) {
     /** The part's spending money: the salary less the other buckets. */
-    val free: Double get() = salary - bills - investments - setAside
+    val free: Double get() = freeBeforeIncome ?: (salary - bills - investments - setAside)
+
+    /** Whether a month of it waits for its income, as that month's own page says. */
+    val awaitsIncome: Boolean get() = freeBeforeIncome != null
 
     /** What's left of it: below zero once more was spent than was free. */
     val left: Double get() = free - spent

@@ -108,9 +108,10 @@ internal fun ColumnScope.RangeSections(
 
 /**
  * The spending money over the range: what the finished parts, the whole ones, kept of it, or what's
- * left of all of it while none is whole; a bar a part of what it spent, a tick where what it had
- * ends. The legend names what the bars draw, and under them their looks besides filled. Its finding,
- * how many of the whole parts stayed within it, has the ones that went over named under it.
+ * left of all of it while none is whole, or that nothing has come in yet while all of it waits for its
+ * income; a bar a part of what it spent, a tick where what it had ends. The legend names what the bars
+ * draw, and under them their looks besides filled. Its finding, how many of the whole parts stayed
+ * within it, has the ones that went over named under it.
  */
 @Composable
 private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: PartLabels) {
@@ -149,15 +150,16 @@ private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: Par
         Spacer(Modifier.height(4.dp))
         LegendText(
             modifier = Modifier.padding(horizontal = 8.dp),
-            text = if (kept != null) {
-                pluralStringResource(
+            text = when {
+                kept != null -> pluralStringResource(
                     if (years) R.plurals.buckets_of_finished_years else R.plurals.buckets_of_finished_months,
                     kept.parts,
                     keptAmount(kept.of, currency),
                     kept.parts,
                 )
-            } else {
-                stringResource(R.string.buckets_of, keptAmount(freeOverall(range), currency))
+                range.awaitsIncome && range.months.all { it.awaitsIncome } ->
+                    stringResource(R.string.buckets_no_income_yet)
+                else -> stringResource(R.string.buckets_of, keptAmount(freeOverall(range), currency))
             },
         )
         Spacer(Modifier.height(20.dp))

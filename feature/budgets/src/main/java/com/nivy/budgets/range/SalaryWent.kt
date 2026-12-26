@@ -47,11 +47,17 @@ internal data class SalaryBucket(val bucket: Bucket, val amount: Double, val aMo
 /**
  * The row of what no bucket took and wasn't spent: its [amount], below zero once more was spent than
  * there was, what of it the parts [notOver] yet have, and its share of the salary in [tenths] of a
- * percent, as [NotSpent] has them.
+ * percent, as [NotSpent] has them. While the running month [awaitsIncome], no row counts it beside the
+ * months whose salary is known.
  */
 @Serializable
 @Immutable
-internal data class SalaryLeft(val amount: Double, val notOver: NotOver?, val tenths: Int?)
+internal data class SalaryLeft(
+    val amount: Double,
+    val notOver: NotOver?,
+    val tenths: Int?,
+    val awaitsIncome: Boolean = false,
+)
 
 /**
  * What the statistics left out of a salary's buckets, as [LeftOut] has it: the [income] too while the
@@ -80,7 +86,7 @@ internal fun salaryWent(range: BudgetRange, salaryFromIncome: Boolean): SalaryWe
     return SalaryWent(
         bars = range.parts.map { SalaryBar(it.salary, it.salaryStack()) },
         buckets = bucketTotals(range).map { SalaryBucket(it.bucket, it.amount, it.aMonth, it.tenths) },
-        notSpent = SalaryLeft(notSpent.amount, notSpent.notOver, notSpent.tenths),
+        notSpent = SalaryLeft(notSpent.amount, notSpent.notOver, notSpent.tenths, range.awaitsIncome),
         leftOut = SalaryLeftOut(
             income = if (salaryFromIncome) leftOut.income else 0.0,
             bills = leftOut.bills,

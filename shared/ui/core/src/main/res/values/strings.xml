@@ -878,6 +878,8 @@
     <string name="add_date">Add date</string>
     <string name="or_in_the_last">or in the last</string>
     <string name="all_time">All time</string>
+    <!-- After "in", as in "Nothing spent in all time" -->
+    <string name="all_time_in_a_sentence">all time</string>
     <string name="start_day_of_month">Start day of the month</string>
     <string name="start_day_calendar_months">Months are calendar months</string>
     <string name="start_day_from_to">Months run from the %1$s to the %2$s</string>

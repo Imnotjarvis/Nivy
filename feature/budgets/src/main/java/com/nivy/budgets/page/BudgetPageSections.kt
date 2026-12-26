@@ -165,12 +165,12 @@ internal fun Shares(
 }
 
 /**
- * What the page calls the [content]'s period in words: a month as its bar does; any other by the first
- * and last days it has, so that all time and the last N say which days they are too.
+ * What the page calls the [content]'s period in words: a month or all time as its bar does; any other by
+ * the first and last days it has, so that the last N say which days they are too.
  */
 @Composable
 @ReadOnlyComposable
-internal fun periodName(content: BudgetPageContent): String = if (content.period.month != null) {
+internal fun periodName(content: BudgetPageContent): String = if (content.period.run { month != null || isAllTime }) {
     content.period.toDisplayLong(
         startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
         timeProvider = LocalTimeProvider.current,

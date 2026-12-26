@@ -113,9 +113,9 @@ internal val PaidFromTwo = EarlierFood + listOf(
 /** The month [month] of 2026. */
 internal fun month(month: Int) = TimePeriod(month = Month.fromMonthValue(month), year = 2026)
 
-/** The dates from [from] to [to], both included: null leaves an end open. */
-internal fun dates(from: String?, to: String?) = TimePeriod(
-    fromToRange = FromToTimeRange(from = from?.let(::startOf), to = to?.let(::endOf)),
+/** The dates from [from] to [to], both included. */
+internal fun dates(from: String, to: String) = TimePeriod(
+    fromToRange = FromToTimeRange(from = startOf(from), to = endOf(to)),
 )
 
 internal fun startOf(date: String): Instant = LocalDate.parse(date).atStartOfDay().toInstant(ZoneOffset.UTC)
