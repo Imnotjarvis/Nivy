@@ -3,6 +3,7 @@ package com.nivy.navigation
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -76,7 +77,9 @@ class KeptPagesTest : PageTapTest() {
         if (!locked) {
             LocalRetainedValuesStoreProvider(kept) {
                 NavigationRoot(navigation) { screen ->
-                    BoxWithConstraints { if (screen == SettingsScreen) CountingPage() }
+                    BoxWithConstraints {
+                        if (screen == SettingsScreen) CountingPage(Modifier.size(maxWidth, maxHeight))
+                    }
                 }
             }
         }
@@ -84,9 +87,9 @@ class KeptPagesTest : PageTapTest() {
 
     /** Reads how many times it was tapped. */
     @Composable
-    private fun CountingPage() {
+    private fun CountingPage(modifier: Modifier = Modifier) {
         val taps = retain { Taps() }
-        BasicText(text = "${taps.count}", modifier = Modifier.clickable { taps.count++ })
+        BasicText(text = "${taps.count}", modifier = modifier.clickable { taps.count++ })
     }
 
     private class Taps {
