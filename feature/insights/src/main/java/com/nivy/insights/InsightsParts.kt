@@ -69,11 +69,11 @@ internal fun InsightsFailure.words(): Pair<Int, Int> = when (this) {
  */
 internal fun String.withinWords(): String {
     val first = takeWhile(Char::isLetter)
-    val isName = getOrNull(1)?.isUpperCase() == true || first in CalendarNames || first.removeSuffix("s") in CalendarNames
-    return if (isName) this else replaceFirstChar { it.lowercase() }
+    val isDate = first in CalendarNames || first.removeSuffix("s") in CalendarNames
+    return if (isDate || getOrNull(1)?.isUpperCase() == true) this else replaceFirstChar { it.lowercase() }
 }
 
-// The months and the weekdays as an answer writes them, in English: "November", "Nov", "Saturday" and "Sat".
+// The months and the weekdays as an answer writes them, in English: "November" and "Nov", "Saturday" and "Sat".
 private val CalendarNames: Set<String> = listOf(TextStyle.FULL, TextStyle.SHORT).flatMap { style ->
     Month.entries.map { it.getDisplayName(style, Locale.ENGLISH) } +
         DayOfWeek.entries.map { it.getDisplayName(style, Locale.ENGLISH) }
