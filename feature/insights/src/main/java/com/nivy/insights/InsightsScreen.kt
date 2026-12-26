@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,6 +57,7 @@ fun BoxWithConstraintsScope.InsightsScreen(foot: PageFoot) {
         onEvent = viewModel::onEvent,
         foot = foot,
         scroll = viewModel.scroll,
+        splitStops = viewModel.splitStops,
     )
 }
 
@@ -72,15 +74,17 @@ internal fun BoxWithConstraintsScope.InsightsUi(
     bottomInset: Dp = keyboardHeight() + uncoveredNavigationBar(),
     foot: PageFoot = remember { PageFoot() },
     scroll: ScrollState = rememberScrollState(AtLastQuestion),
+    splitStops: SplitStops = remember { mutableStateMapOf() },
 ) {
-    InsightsPage(state, lent, onEvent, bottomInset, foot, scroll)
+    InsightsPage(state, lent, onEvent, bottomInset, foot, scroll, splitStops)
     InsightsSheets(state, onEvent)
 }
 
 /**
  * Insights, as a chat: the header, which stays, with Clear once something was asked and a question mark that
- * says what's sent; what was asked and answered ([Conversation]), scrolled by [scroll]; and at the [foot] the
- * box the next question is typed in ([QuestionBox]). While an answer is on its way nothing else can be sent.
+ * says what's sent; what was asked and answered ([Conversation]), scrolled by [scroll], the sliders of its salary
+ * splits on their [splitStops]; and at the [foot] the box the next question is typed in ([QuestionBox]). While an
+ * answer is on its way nothing else can be sent.
  */
 @Composable
 internal fun InsightsPage(
@@ -90,6 +94,7 @@ internal fun InsightsPage(
     bottomInset: Dp,
     foot: PageFoot = remember { PageFoot() },
     scroll: ScrollState = rememberScrollState(AtLastQuestion),
+    splitStops: SplitStops = remember { mutableStateMapOf() },
 ) {
     val nav = navigation()
     val focus = LocalFocusManager.current
@@ -132,9 +137,8 @@ internal fun InsightsPage(
             // Taken as true until the totals are put together: most who ask have a split.
             hasSplit = state.payload?.let { it.split != null } ?: true,
             lent = lent,
-            onSuggestion = { onEvent(InsightsEvent.ChangeQuestion(it)) },
-            onSet = onEvent,
-            onEarlier = { onEvent(InsightsEvent.ShowEarlier) },
+            splitStops = splitStops,
+            onEvent = onEvent,
             onOpen = { nav.navigateTo(it.asFigure(expenses, converter)) },
             scroll = scroll,
         )

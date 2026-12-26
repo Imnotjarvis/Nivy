@@ -65,13 +65,15 @@ import kotlin.math.roundToInt
  * The answer's [panels], in its order, each 16 dp under the one above. One of a kind a screen lends
  * is drawn by the screen's own, of those [lent], from what the answer kept of it. A kind this version
  * doesn't draw, or a panel without what its kind draws, is skipped. The amounts written here are in
- * the [currency]. Each panel is drawn inside [around], with which the page brings it in.
+ * the [currency], and a salary split's slider is on its [splitStop]. Each panel is drawn inside
+ * [around], with which the page brings it in.
  */
 @Composable
 internal fun AnswerPanels(
     panels: List<SavedPanel>,
     currency: String,
     lent: LentPanels,
+    splitStop: SplitStop = rememberSplitStop(),
     around: @Composable (panel: @Composable () -> Unit) -> Unit = { it() },
 ) {
     panels.forEach { panel ->
@@ -84,7 +86,7 @@ internal fun AnswerPanels(
             }
         } else if (kind != null && drawn(kind, panel)) {
             Spacer(Modifier.height(16.dp))
-            around { KindPanel(kind, panel, currency) }
+            around { KindPanel(kind, panel, currency, splitStop) }
         }
     }
 }
@@ -114,7 +116,7 @@ private fun overBuckets(panel: SavedPanel, series: Int): Boolean =
 
 // The panel of [kind] the answer [kept], as it's shown now.
 @Composable
-private fun KindPanel(kind: PanelKind, kept: SavedPanel, currency: String) {
+private fun KindPanel(kind: PanelKind, kept: SavedPanel, currency: String, splitStop: SplitStop) {
     val panel = kept.asShown(currency)
     when (kind) {
         PanelKind.Finding -> ChartPanel(title = panel.title, legend = {}) { Finding(panel, top = 0.dp) }
@@ -131,7 +133,7 @@ private fun KindPanel(kind: PanelKind, kept: SavedPanel, currency: String) {
         PanelKind.Split -> panel.split?.let { split ->
             val rate = panel.rate
             if (split.asked != null && rate != null) {
-                SplitSliderPanel(split, rate, currency)
+                SplitSliderPanel(split, rate, currency, splitStop)
             } else {
                 SplitPanel(panel, split.now.asShown(currency))
             }

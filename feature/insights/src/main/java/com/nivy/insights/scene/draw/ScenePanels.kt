@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.data.insights.SavedLink
 import com.nivy.insights.AnswerPanels
 import com.nivy.insights.LentPanels
+import com.nivy.insights.SplitStop
 import com.nivy.insights.scene.Scene
 import com.nivy.insights.scene.ScenePanel
 import com.nivy.insights.scene.ScenePart
@@ -35,7 +36,8 @@ import com.nivy.wallet.ui.component.PanelNote
  *
  * They hold nothing of the answer: a slider moved to another stop, or another view chosen, hands [onSet] the place
  * of its scene among its turn's, its path in the scene's data and what it's set to, and what follows it shows once
- * that comes back in the scene. A link's tap hands [onOpen] what it opens. Each panel is drawn inside [around],
+ * that comes back in the scene. A salary split's slider sets nothing of it: [splitStopOf] a panel, by its scene and
+ * its id, is where that one is. A link's tap hands [onOpen] what it opens. Each panel is drawn inside [around],
  * with which the page brings it in.
  */
 @Composable
@@ -43,6 +45,7 @@ internal fun ScenePanels(
     scene: Scene,
     currency: String,
     lent: LentPanels,
+    splitStopOf: (scene: Int, panel: String) -> SplitStop,
     onSet: (scene: Int, path: String, value: Double) -> Unit,
     onOpen: (SavedLink) -> Unit,
     around: @Composable (panel: @Composable () -> Unit) -> Unit = { it() },
@@ -50,7 +53,8 @@ internal fun ScenePanels(
     scene.panels.forEach { panel ->
         key(panel.scene, panel.id) {
             when (panel) {
-                is ScenePanel.Nivys -> AnswerPanels(listOf(panel.panel), currency, lent, around)
+                is ScenePanel.Nivys ->
+                    AnswerPanels(listOf(panel.panel), currency, lent, splitStopOf(panel.scene, panel.id), around)
                 is ScenePanel.OfParts -> {
                     Spacer(Modifier.height(16.dp))
                     around {

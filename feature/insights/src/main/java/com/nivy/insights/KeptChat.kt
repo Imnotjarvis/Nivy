@@ -19,13 +19,15 @@ import javax.inject.Singleton
 
 /**
  * What Insights' page has of a chat: the turns [before] the last question, their answers whole, what it
- * [shows] of that one, the [question] in its box, and what the chat [cost].
+ * [shows] of that one, the [question] in its box, what the chat [cost], and where the sliders of its salary
+ * splits were left ([splitStops]), which only the page has.
  */
 data class ChatOnPage(
     val before: List<SavedTurn>,
     val shows: InsightsShows,
     val question: String,
     val cost: Double?,
+    val splitStops: Map<SplitPlace, Int> = emptyMap(),
 )
 
 /** What the phone keeps of this chat: its turns whose answers are whole; null without any. */

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
@@ -83,6 +84,9 @@ class InsightsViewModel @Inject constructor(
 
     /** How far the page is scrolled: at its last question as it opens, and where it was left as it's back. */
     internal val scroll = ScrollState(AtLastQuestion)
+
+    /** Where the sliders of the chat's salary splits are: gone as the chat is cleared, and back with its Undo. */
+    internal val splitStops: SplitStops = mutableStateMapOf()
 
     // The base currency and the day months start on, read once the page starts.
     private val setup = CompletableDeferred<Setup>()
@@ -284,6 +288,7 @@ class InsightsViewModel @Inject constructor(
         kept.clear(was.copy(shows = was.shows.cutOff(), question = was.question.ifBlank { was.shows.goneFromBox() }))
         before = emptyList()
         earlier = 0
+        splitStops.clear()
         shows = InsightsShows.NothingAsked
         cost = null
     }
@@ -293,12 +298,13 @@ class InsightsViewModel @Inject constructor(
         if (shows.asked) return
         before = was.before
         earlier = earlierThanShown()
+        splitStops.putAll(was.splitStops)
         shows = was.shows
         cost = was.cost
         if (question.isBlank()) question = was.question
     }
 
-    private fun onPage() = ChatOnPage(before, shows, question, cost)
+    private fun onPage() = ChatOnPage(before, shows, question, cost, splitStops.toMap())
 
     // The payload of a period, and what says which totals it has ([totalsId]).
     private class ToSend(val payload: InsightsPayload, val totals: String)

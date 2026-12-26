@@ -12,6 +12,7 @@ import com.nivy.data.insights.SavedLink
 import com.nivy.data.insights.SavedTurn
 import com.nivy.insights.InsightsSample
 import com.nivy.insights.lentBy
+import com.nivy.insights.rememberSplitStop
 import com.nivy.insights.scene.andAsked
 import com.nivy.insights.scene.answered
 import com.nivy.insights.scene.children
@@ -182,6 +183,7 @@ internal fun DrawnPanels(
     onSet: (scene: Int, path: String, value: Double) -> Unit = { _, _, _ -> },
     onOpen: (SavedLink) -> Unit = {},
 ) {
+    val splitStop = rememberSplitStop()
     NivyPreview(theme = theme, timeProvider = FixedTimeProvider(InsightsSample.Now)) {
         Column(
             Modifier
@@ -193,6 +195,7 @@ internal fun DrawnPanels(
                     scene = sceneOf(chat.last(), chat).asShown(givenBy(chat.last(), chat)),
                     currency = InsightsSample.Payload.currency,
                     lent = lentBy(),
+                    splitStopOf = { _, _ -> splitStop },
                     onSet = onSet,
                     onOpen = onOpen,
                 )

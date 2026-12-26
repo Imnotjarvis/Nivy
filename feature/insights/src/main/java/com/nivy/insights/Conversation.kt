@@ -96,13 +96,13 @@ private val FadeHeight = 24.dp
 
 /**
  * The chat, each question with its answer: those [before] the last one, then what the page [shows] of that,
- * which with nothing asked is the greeting, a tap on one of whose questions hands it to [onSuggestion], one of
- * them on the salary's split if it [hasSplit]. The last one takes all the room there is, or more, so that a
- * question sent from this page ([sentHere]) comes to its top, those before it scrolled away, and the answer is
- * written in the room under it. A chat the page opens with, or gets back, is there from its first frame, unless
- * [scroll] says where the page was left. The oldest turns, so many as are [earlier], are left off the page until
- * it's scrolled to its top, which [onEarlier] hears: those it brings come over what's read, which stays where it
- * is. What's set in an answer goes to [onSet], and a link's tap to [onOpen].
+ * which with nothing asked is the greeting, one of whose questions is on the salary's split if it [hasSplit]. The
+ * last one takes all the room there is, or more, so that a question sent from this page ([sentHere]) comes to its
+ * top, those before it scrolled away, and the answer is written in the room under it. A chat the page opens with, or
+ * gets back, is there from its first frame, unless [scroll] says where the page was left. The oldest turns, so many
+ * as are [earlier], are left off the page until it's scrolled to its top: those that brings come over what's read,
+ * which stays where it is. [onEvent] hears of that, of a question tapped in the greeting and of what's set in an
+ * answer, but for the salary splits' sliders, whose stops are in [splitStops]. A link's tap goes to [onOpen].
  */
 @Composable
 internal fun Conversation(
@@ -112,9 +112,8 @@ internal fun Conversation(
     sentHere: Boolean,
     hasSplit: Boolean,
     lent: LentPanels,
-    onSuggestion: (String) -> Unit,
-    onSet: (InsightsEvent.SetInAnswer) -> Unit,
-    onEarlier: () -> Unit,
+    splitStops: SplitStops,
+    onEvent: (InsightsEvent) -> Unit,
     onOpen: (SavedLink) -> Unit,
     scroll: ScrollState,
     modifier: Modifier = Modifier,
@@ -131,13 +130,13 @@ internal fun Conversation(
             scroll.animateScrollTo(place.top, appearTween())
         }
     }
-    val currentOnEarlier by rememberUpdatedState(onEarlier)
+    val currentOnEvent by rememberUpdatedState(onEvent)
     LaunchedEffect(scroll, earlier) {
         if (earlier > 0) {
             // Once those that came last are laid out, which takes the page off its top.
             withFrameNanos {}
             snapshotFlow { scroll.value }.first { it == 0 }
-            currentOnEarlier()
+            currentOnEvent(InsightsEvent.ShowEarlier)
         }
     }
     BoxWithConstraints(
@@ -150,7 +149,7 @@ internal fun Conversation(
                     .fillMaxSize()
                     .verticalScroll(greeting),
             ) {
-                Greeting(hasSplit, onSuggestion, whole)
+                Greeting(hasSplit, onSuggestion = { onEvent(InsightsEvent.ChangeQuestion(it)) }, whole)
             }
         } else if (shows != InsightsShows.Opening) {
             Column(
@@ -174,7 +173,8 @@ internal fun Conversation(
                             isLast = isLast,
                             sentHere = sentHere,
                             lent = lent,
-                            onSet = onSet,
+                            splitStops = splitStops,
+                            onSet = onEvent,
                             onOpen = onOpen,
                         )
                     }
@@ -344,11 +344,11 @@ private fun Suggestion(question: String, onClick: () -> Unit) {
 /**
  * A question and as much of its answer as there is, by its [progress], as it's [shown], but for its amounts
  * while the app hides them: the question in its bubble, the answer's words on the page, its first sentence, the
- * answer itself, in bold, then its panels, those a screen lends drawn by [lent], and under them Nivy's mark with
- * the model that gave it, or what it's doing. Sent from this page ([sentHere]), each part comes in as it's
- * there, and so does what's still to be written once the page is back from under another. The [first one][isFirst]
- * is under the header, any other where the page fades out over it once it's scrolled to. Only under the
- * [last one][isLast], with others over it, it says that it goes on from them.
+ * answer itself, in bold, then its panels, those a screen lends drawn by [lent] and the salary splits' sliders on
+ * their [splitStops], and under them Nivy's mark with the model that gave it, or what it's doing. Sent from this
+ * page ([sentHere]), each part comes in as it's there, and so does what's still to be written once the page is back
+ * from under another. The [first one][isFirst] is under the header, any other where the page fades out over it once
+ * it's scrolled to. Only under the [last one][isLast], with others over it, it says that it goes on from them.
  */
 @Composable
 private fun Exchange(
@@ -358,6 +358,7 @@ private fun Exchange(
     isLast: Boolean,
     sentHere: Boolean,
     lent: LentPanels,
+    splitStops: SplitStops,
     onSet: (InsightsEvent.SetInAnswer) -> Unit,
     onOpen: (SavedLink) -> Unit,
     modifier: Modifier = Modifier,
@@ -381,6 +382,7 @@ private fun Exchange(
             scene = scene,
             currency = shown.given.currency,
             lent = lent,
+            splitStopOf = { at, panel -> SplitStop(splitStops, SplitPlace(turn.askedAt, at, panel)) },
             onSet = { at, path, value -> onSet(InsightsEvent.SetInAnswer(turn.askedAt, at, path, value)) },
             onOpen = onOpen,
             around = { panel -> ComingIn(moves) { panel() } },

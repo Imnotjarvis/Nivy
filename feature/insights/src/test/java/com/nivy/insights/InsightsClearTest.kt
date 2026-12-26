@@ -58,6 +58,19 @@ class InsightsClearTest : InsightsPageTest() {
     }
 
     @Test
+    fun `where a salary split's slider is goes with the chat, and is back with its Undo, but isn't kept`() {
+        // given
+        kept.value = SavedChat(chat)
+        val place = SplitPlace(chat.last().askedAt, scene = 0, panel = "n1")
+        viewModel.splitStops[place] = 3
+
+        // then
+        test(InsightsEvent.Clear) { viewModel.splitStops[place] shouldBe null }
+        test(then = ::undo) { viewModel.splitStops[place] shouldBe 3 }
+        kept.value shouldBe SavedChat(chat)
+    }
+
+    @Test
     fun `cleared while an answer is on its way, nothing more of it comes, on the page or in the chat kept`() {
         // given
         kept.value = SavedChat(chat)

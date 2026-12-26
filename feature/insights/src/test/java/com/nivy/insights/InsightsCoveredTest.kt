@@ -152,6 +152,29 @@ class InsightsCoveredTest : InsightsTapTest() {
     }
 
     @Test
+    fun `a salary split's slider is where it was left on coming back, and that of the same split asked before too`() {
+        // given: the same question twice, each split on the 40% it asked
+        val splits = listOf(2L, 3L).map { at ->
+            InsightsSample.Answer.run { copy(askedAt = at, scenes = scenes.map { it.copy(answers = at) }) }
+        }
+        kept.value = SavedChat(chat.take(1) + splits)
+
+        // when: the last one's is moved to its second stop
+        play(
+            { shares() shouldBe listOf("40%", "40%") },
+            slide("Share of the salary set aside", 1f),
+            { shares() shouldBe listOf("40%", "5%") },
+            tap(Link),
+            { covered() },
+            { navigation.back() },
+        )
+
+        // then: it's the page's alone, not kept with the chat
+        shares() shouldBe listOf("40%", "5%")
+        saves.shouldBeEmpty()
+    }
+
+    @Test
     fun `an answer that broke off, or never came, is there on coming back with its question to try again`() {
         mapOf(
             replyAt("chat/2-why-more").substringBefore("""{"id":"s2"""") to
@@ -240,6 +263,10 @@ class InsightsCoveredTest : InsightsTapTest() {
         words shouldNotContain SampleQuestions[1]
         saves.shouldBeEmpty()
     }
+
+    // The shares the salary splits on the page are at, in turn.
+    private fun shares(): List<String> =
+        words.filter { it.endsWith(" set aside") }.map { it.removeSuffix(" set aside") }
 
     // The link's page is over Insights, which isn't there under it.
     private fun covered() {

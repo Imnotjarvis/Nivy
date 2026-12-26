@@ -104,6 +104,11 @@ abstract class PageTapTest {
     /** Taps the last that has no words of its own and reads as [name], as an arrow or an icon does. */
     protected fun tapNamed(name: String): () -> Unit = { named(name).tap() }
 
+    /** Moves the last slider that reads as [name] to [value]. */
+    protected fun slide(name: String, value: Float): () -> Unit = {
+        checkNotNull(named(name).config[SemanticsActions.SetProgress].action)(value)
+    }
+
     /** Holds down the last that has no words of its own and reads as [name]. */
     protected fun holdNamed(name: String): () -> Unit = { named(name).hold() }
 
