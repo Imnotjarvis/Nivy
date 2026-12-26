@@ -276,6 +276,39 @@ class EditPlannedViewModelTest {
     }
 
     @Test
+    fun `a new plan's page drawn anew, as once the app is unlocked, has what was filled in, and another's nothing`() {
+        // given
+        val screen = EditPlannedScreen(plannedPaymentRuleId = null, type = TransactionType.EXPENSE)
+        viewModel.start(screen)
+        listOf(
+            EditPlannedScreenEvent.OnAmountChanged(45.0),
+            EditPlannedScreenEvent.OnTitleChanged("Gym"),
+            EditPlannedScreenEvent.OnCategoryChanged(rent),
+            monthly,
+        ).forEach(viewModel::onEvent)
+
+        // when
+        runComposeTest(present = { viewModel.uiState() }, actions = { viewModel.start(screen) }) {
+            // then
+            amount shouldBe 45.0
+            initialTitle shouldBe "Gym"
+            category shouldBe rent
+            startDate shouldBe firstOfDecember
+            loaded shouldBe true
+        }
+
+        // when: another one, whose screen reads the same
+        runComposeTest(present = { viewModel.uiState() }, actions = { viewModel.start(screen.copy()) }) {
+            // then
+            amount shouldBe 0.0
+            initialTitle shouldBe null
+            category shouldBe null
+            startDate shouldBe null
+            loaded shouldBe true
+        }
+    }
+
+    @Test
     fun `the categories used most are the plan's type's`() {
         // when
         newPlan()

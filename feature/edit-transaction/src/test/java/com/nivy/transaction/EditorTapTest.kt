@@ -6,6 +6,8 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.retain.LocalRetainedValuesStoreProvider
+import androidx.compose.runtime.retain.retainManagedRetainedValuesStore
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.nivy.base.model.TransactionType
@@ -37,6 +39,8 @@ abstract class EditorTapTest : PageTapTest() {
 
     private val back = TestBack()
 
+    private var locked by mutableStateOf(false)
+
     /** Opens the page on [state], on a new transaction with [screen], and does [steps] in turn. */
     internal fun open(
         state: EditTransactionViewState,
@@ -52,8 +56,13 @@ abstract class EditorTapTest : PageTapTest() {
                 LocalContext provides PickingActivity(LocalContext.current),
             ) {
                 OnPhone {
-                    NavigationRoot(navigation) {
-                        Editor(state = this@EditorTapTest.state, screen = screen, onEvent = ::onEvent)
+                    val kept = retainManagedRetainedValuesStore()
+                    if (!locked) {
+                        LocalRetainedValuesStoreProvider(kept) {
+                            NavigationRoot(navigation) {
+                                Editor(state = this@EditorTapTest.state, screen = screen, onEvent = ::onEvent)
+                            }
+                        }
                     }
                 }
             }
@@ -62,6 +71,9 @@ abstract class EditorTapTest : PageTapTest() {
 
     /** Presses the phone's Back. */
     protected fun pressBack(): () -> Unit = back::letGo
+
+    /** Locks the app over the page, which leaves the screen, or unlocks it. */
+    protected fun lock(lock: Boolean): () -> Unit = { locked = lock }
 
     // What the view model makes of an event, for the page to show it.
     private fun onEvent(event: EditTransactionViewEvent) {

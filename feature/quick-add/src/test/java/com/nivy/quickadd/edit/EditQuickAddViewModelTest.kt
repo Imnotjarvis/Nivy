@@ -207,6 +207,36 @@ class EditQuickAddViewModelTest {
     }
 
     @Test
+    fun `a new one's page drawn anew, as once the app is unlocked, has what was filled in, and another's nothing`() {
+        // given
+        val screen = EditQuickAddScreen(quickAddId = null, type = TransactionType.EXPENSE)
+        viewModel.start(screen)
+        listOf(
+            EditQuickAddEvent.OnAmountChanged(1.5),
+            EditQuickAddEvent.OnTitleChanged("Espresso"),
+            EditQuickAddEvent.OnCategoryChanged(transport),
+        ).forEach(viewModel::onEvent)
+
+        // when
+        runComposeTest(present = { viewModel.uiState() }, actions = { viewModel.start(screen) }) {
+            // then
+            amount shouldBe 1.5
+            initialTitle shouldBe "Espresso"
+            category shouldBe transport
+            loaded shouldBe true
+        }
+
+        // when: another one, whose screen reads the same
+        runComposeTest(present = { viewModel.uiState() }, actions = { viewModel.start(screen.copy()) }) {
+            // then
+            amount shouldBe 0.0
+            initialTitle shouldBe null
+            category shouldBe null
+            loaded shouldBe true
+        }
+    }
+
+    @Test
     fun `the categories used most are the quick add's type's`() {
         // when
         newQuickAdd()

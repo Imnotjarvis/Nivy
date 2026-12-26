@@ -4,6 +4,8 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.retain.LocalRetainedValuesStoreProvider
+import androidx.compose.runtime.retain.retainManagedRetainedValuesStore
 import androidx.compose.runtime.setValue
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.MainScreen
@@ -29,6 +31,8 @@ abstract class PlanTapTest : PageTapTest() {
 
     private val back = TestBack()
 
+    private var locked by mutableStateOf(false)
+
     /** Opens the page on [state], on a new plan with [screen], and does [steps] in turn. */
     internal fun open(
         state: EditPlannedScreenState,
@@ -41,8 +45,13 @@ abstract class PlanTapTest : PageTapTest() {
         tapThrough(*steps) {
             CompositionLocalProvider(LocalOnBackPressedDispatcherOwner provides back) {
                 OnPhone {
-                    NavigationRoot(navigation) {
-                        Editor(state = this@PlanTapTest.state, screen = screen, onEvent = ::onEvent)
+                    val kept = retainManagedRetainedValuesStore()
+                    if (!locked) {
+                        LocalRetainedValuesStoreProvider(kept) {
+                            NavigationRoot(navigation) {
+                                Editor(state = this@PlanTapTest.state, screen = screen, onEvent = ::onEvent)
+                            }
+                        }
                     }
                 }
             }
@@ -51,6 +60,9 @@ abstract class PlanTapTest : PageTapTest() {
 
     /** Presses the phone's Back. */
     protected fun pressBack(): () -> Unit = back::letGo
+
+    /** Locks the app over the page, which leaves the screen, or unlocks it. */
+    protected fun lock(lock: Boolean): () -> Unit = { locked = lock }
 
     // What the view model makes of an event, for the page to show it.
     private fun onEvent(event: EditPlannedScreenEvent) {

@@ -8,13 +8,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.navigation.EditQuickAddScreen
@@ -32,6 +31,7 @@ import com.nivy.wallet.ui.edit.core.Title
 import com.nivy.wallet.ui.edit.core.ToAccountRow
 import com.nivy.wallet.ui.edit.core.Toolbar
 import com.nivy.wallet.ui.edit.core.rememberAmountTyping
+import com.nivy.wallet.ui.edit.core.typedTitle
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import kotlinx.collections.immutable.persistentListOf
 
@@ -55,13 +55,11 @@ internal fun BoxWithConstraintsScope.UI(
 ) {
     val isNew = screen.quickAddId == null
     val quickAdd = if (state.loaded) state else screen.unread()
-    var titleTextFieldValue by remember(quickAdd.initialTitle) {
-        mutableStateOf(TextFieldValue(quickAdd.initialTitle.orEmpty()))
-    }
+    var titleTextFieldValue by retain(quickAdd.initialTitle) { typedTitle(quickAdd.initialTitle) }
     val titleFocus = remember { FocusRequester() }
     val open = remember { OpenDialogs() }
 
-    val steps = remember { NewItemSteps() }
+    val steps = retain { NewItemSteps() }
     val lacks = { step: NewItemStep -> quickAdd.lacks(step, opened = screen, title = titleTextFieldValue.text) }
     val typing = rememberAmountTyping(
         amount = quickAdd.amount,
@@ -82,7 +80,7 @@ internal fun BoxWithConstraintsScope.UI(
         }
     }
     LaunchedEffect(state.loaded) {
-        if (state.loaded) ask(steps.next(lacks))
+        if (state.loaded) ask(steps.first(lacks))
     }
 
     EditorPage(

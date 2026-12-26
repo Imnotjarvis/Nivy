@@ -721,8 +721,9 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         val lunch = lunch()
         open(lunch)
 
-        // when: the title's field says its text once more as the editor closes
+        // when: the title's field says its text once more as the editor closes, after a change still on its way
         viewModel.onEvent(EditTransactionViewEvent.Delete)
+        viewModel.onEvent(EditTransactionViewEvent.OnLeftOutChanged(true))
         viewModel.onEvent(EditTransactionViewEvent.OnTitleChanged("Lunch"))
 
         // then

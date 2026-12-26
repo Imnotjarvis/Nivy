@@ -10,10 +10,18 @@ enum class NewItemStep { Type, Amount, Category, Schedule, Title }
  */
 class NewItemSteps {
     private val done = mutableSetOf<NewItemStep>()
+    private var opened = false
 
     /** What's asked for next, of what the item [lacks]; null when that's nothing. */
     fun next(lacks: (NewItemStep) -> Boolean): NewItemStep? =
         NewItemStep.entries.firstOrNull { it !in done && lacks(it) }
+
+    /** What's asked for as the item opens, that one time: its page can be drawn anew while it's open. */
+    fun first(lacks: (NewItemStep) -> Boolean): NewItemStep? {
+        if (opened) return null
+        opened = true
+        return next(lacks)
+    }
 
     /**
      * What's asked for once [step] is done. After the type, it's the amount or nothing: the type can be

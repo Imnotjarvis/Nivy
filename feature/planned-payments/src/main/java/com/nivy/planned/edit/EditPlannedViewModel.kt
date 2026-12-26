@@ -163,7 +163,7 @@ class EditPlannedViewModel @Inject constructor(
         }
     }
 
-    fun start(screen: EditPlannedScreen) = reading.read {
+    fun start(screen: EditPlannedScreen) = reading.read(screen, showAgain = { initialTitle = title }) {
         editMode = screen.plannedPaymentRuleId != null
         repeatedTransaction = screen.repeatedTransactionId?.let(::TransactionId)
 
