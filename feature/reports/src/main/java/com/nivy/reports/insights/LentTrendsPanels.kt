@@ -70,9 +70,9 @@ internal fun LentNetWorth(shown: NetWorthShown) {
         Spacer(Modifier.height(12.dp))
         val end = shown.ahead.lastOrNull()
         if (end == null) {
-            val first = shown.worth.first()
-            val phrase = rangePhrase(shown.range, months.first())
-            PanelNote(netWorthChange(first, shown.worth.last() - first, currency, phrase).amountsUnbroken(currency))
+            val phrase = rangePhrase(shown.range, months.first(), shown.since?.period())
+            val change = shown.worth.last() - shown.start
+            PanelNote(netWorthChange(shown.start, change, currency, phrase).amountsUnbroken(currency))
         } else {
             PanelNote(
                 stringResource(
@@ -91,19 +91,19 @@ internal fun LentNetWorth(shown: NetWorthShown) {
 }
 
 /**
- * The net worth's [change] since the [first] of a range's months, the range said by its [phrase]: how
- * much, and of how much, when it started above nothing.
+ * The net worth's [change] from what it was at the [start], over the months its [phrase] says: how much,
+ * and of how much, when it started above nothing.
  */
 @Composable
 @ReadOnlyComposable
-private fun netWorthChange(first: Double, change: Double, currency: String, phrase: String): String =
-    if (first > 0) {
+private fun netWorthChange(start: Double, change: Double, currency: String, phrase: String): String =
+    if (start > 0) {
         stringResource(
             R.string.trends_change,
             signed(change, currency),
             currency,
             phrase,
-            signedPercent(change / first)
+            signedPercent(change / start)
         )
     } else {
         stringResource(R.string.trends_change_amount, signed(change, currency), currency, phrase)

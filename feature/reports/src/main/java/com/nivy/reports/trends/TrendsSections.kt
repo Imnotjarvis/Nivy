@@ -269,15 +269,19 @@ internal fun ahead(last: TimePeriod, count: Int): List<TimePeriod> {
     return (1..count).map { month.incrementMonthPeriod(it.toLong(), year) }
 }
 
-/** The [range] as a change over it says it, its [first] month named where it has no length of its own. */
+/**
+ * The [range] as a change over it says it, its [first] month named where it has no length of its own;
+ * or the month the change is counted [since], a later one, when there is ([changeSince]).
+ */
 @Composable
 @ReadOnlyComposable
-internal fun rangePhrase(range: TrendsRange, first: TimePeriod): String = when (range) {
-    TrendsRange.ThreeMonths -> stringResource(R.string.trends_in_three_months)
-    TrendsRange.SixMonths -> stringResource(R.string.trends_in_six_months)
-    TrendsRange.Year -> stringResource(R.string.trends_in_a_year)
-    TrendsRange.All -> stringResource(R.string.trends_since, monthYear(first))
-}
+internal fun rangePhrase(range: TrendsRange, first: TimePeriod, since: TimePeriod?): String =
+    when (range.takeIf { since == null }) {
+        TrendsRange.ThreeMonths -> stringResource(R.string.trends_in_three_months)
+        TrendsRange.SixMonths -> stringResource(R.string.trends_in_six_months)
+        TrendsRange.Year -> stringResource(R.string.trends_in_a_year)
+        TrendsRange.All, null -> stringResource(R.string.trends_since, monthYear(since ?: first))
+    }
 
 @Composable
 @ReadOnlyComposable

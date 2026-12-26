@@ -424,9 +424,9 @@ internal fun FinancingTiles(
 
 /** The note under the simulator's page, a definition a line, 4 dp apart: the [footnoteLines]. */
 @Composable
-internal fun Footnote(incomeRepeats: Boolean, datedAhead: Boolean) {
+internal fun Footnote(incomeRepeats: Boolean, usualPay: Boolean, datedAhead: Boolean) {
     Column(Modifier.padding(horizontal = 24.dp)) {
-        footnoteLines(incomeRepeats, datedAhead).forEachIndexed { index, line ->
+        footnoteLines(incomeRepeats, usualPay, datedAhead).forEachIndexed { index, line ->
             if (index > 0) Spacer(Modifier.height(4.dp))
             Text(text = line, style = MaterialTheme.typography.labelSmall.copy(color = Gray))
         }
@@ -434,16 +434,25 @@ internal fun Footnote(incomeRepeats: Boolean, datedAhead: Boolean) {
 }
 
 /**
- * Where the simulator's numbers come from, the money in only what's planned when an income repeats
- * among the planned payments, [incomeRepeats], and the spending, card purchases charged later in it
- * when anything paid is dated ahead, [datedAhead]; then what the pressure's levels mean, here as
- * beside the money pressure's headline they would need a line of their own.
+ * Where the simulator's numbers come from: the money in, what's planned when an income repeats among
+ * the planned payments, [incomeRepeats], with the median month too where the [usualPay] counts beside
+ * it; and the spending, card purchases charged later in it when anything paid is dated ahead,
+ * [datedAhead]. Then what the pressure's levels mean, here as beside the money pressure's headline they
+ * would need a line of their own.
  */
 @Composable
 @ReadOnlyComposable
-internal fun footnoteLines(incomeRepeats: Boolean, datedAhead: Boolean = false): List<String> = listOf(
+internal fun footnoteLines(
+    incomeRepeats: Boolean,
+    usualPay: Boolean = false,
+    datedAhead: Boolean = false,
+): List<String> = listOf(
     stringResource(
-        if (incomeRepeats) R.string.simulator_footnote_money_in else R.string.simulator_footnote_money_in_median
+        when {
+            !incomeRepeats -> R.string.simulator_footnote_money_in_median
+            usualPay -> R.string.simulator_footnote_money_in_both
+            else -> R.string.simulator_footnote_money_in
+        }
     ),
     stringResource(
         if (datedAhead) R.string.simulator_footnote_spending_charged else R.string.simulator_footnote_spending

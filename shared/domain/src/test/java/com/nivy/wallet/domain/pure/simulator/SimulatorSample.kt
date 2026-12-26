@@ -31,6 +31,9 @@ internal object SimulatorSample {
         PlannedMonth(income = if (it.monthValue == 12) 3_960.0 else 1_980.0, expenses = 760.0)
     }
 
+    /** That pay, as it repeats among the planned payments. */
+    val PayRepeats = listOf(RepeatingIncome(from = YearMonth.of(2026, 12), aMonth = 1_980.0))
+
     /** 4,900 down on a 15,900 car, 60 payments at 6.45%, with its costs. */
     val Car = Financing(
         price = 15_900.0,

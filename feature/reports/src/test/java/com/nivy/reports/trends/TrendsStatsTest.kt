@@ -95,6 +95,28 @@ class TrendsStatsTest {
     }
 
     @Test
+    fun `what falls to nothing falls by all of it, never by more`() {
+        // The line that best fits these ends below nothing.
+        trendChange(List(3) { 500.0 } + List(8) { 0.0 }) shouldBe -1.0
+        trendChange(List(3) { 500.0 } + List(8) { 150.0 })!! shouldBe (-0.875 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `a change is counted from the first full month, else from the first finished one the app was in use`() {
+        // given August to November, the app in use from a day on
+        val spans = listOf(month(8, complete = true), month(9, complete = true), October, November)
+        fun since(inUse: LocalDate) =
+            changeSince(spans.map { monthTrend(it, emptyList(), 0.0, 15.0, Today, trackedSince = inUse) })
+
+        // then: September, and with none full, October
+        since(LocalDate.of(2026, 8, 20)) shouldBe spans[1].period
+        since(LocalDate.of(2026, 10, 5)) shouldBe October.period
+        // from the first one, it's the whole range's; and with nothing finished, there's no month to count from
+        since(LongAgo).shouldBeNull()
+        since(LocalDate.of(2026, 11, 3)).shouldBeNull()
+    }
+
+    @Test
     fun `accounts are stacked largest first, debts as nothing, the rest together`() {
         val series = accountSeries(
             listOf(

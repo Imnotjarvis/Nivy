@@ -60,6 +60,20 @@ class TrendsShownTest {
     }
 
     @Test
+    fun `the net worth's change is counted from the first full month, where the range starts before it`() {
+        // given September to November, with September not a full month
+        val months = LentSample.ThreeMonths.months.mapIndexed { index, month -> month.copy(full = index == 1) }
+        val shown = netWorthShown(LentSample.ThreeMonths.copy(months = months.toImmutableList()), "EUR")
+
+        // then
+        shown?.since shouldBe YearMonth.of(2026, 10)
+        shown?.start shouldBe 2_130.4
+        // and one full from its first month from that
+        netWorthShown(LentSample.ThreeMonths, "EUR")?.start shouldBe 1_850.0
+        shouldThrow<IllegalArgumentException> { shown?.copy(since = YearMonth.of(2026, 12)) }
+    }
+
+    @Test
     fun `a month alone, or months with nothing in them, have no net worth to show`() {
         netWorthShown(LentSample.Empty.copy(months = LentSample.months(November, 2_412.75)), "EUR").shouldBeNull()
         netWorthShown(LentSample.Empty.copy(months = LentSample.months(November, 0.0, 0.0, 0.0)), "EUR").shouldBeNull()

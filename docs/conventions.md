@@ -134,6 +134,17 @@ One that looks smaller than those around it gives way to another drawing, as
   month before and in what's due too: from Expenses those in the balance, from a budget the
   budget's own, however few of them paid. The page that opens it hands them over
   (`TransactionsScreen.accountIdFilterList`), or none where it counts every account, as Categories.
+- **The usual pay in What if:** the repeating planned incomes that have started by a month take the
+  place of the past's median money in, for good, once together they bring three quarters of it or
+  more in an ordinary month (two salaries that make up the pay, a raise, pay every two or four
+  weeks), and with less (a side job, a rent received, a yearly income) both count, each payment once
+  (`usualMonths`). Until the second of two such salaries starts, the first takes its own part's
+  place; and beside a planned income, what a repeating plan brought before it ended isn't usual pay,
+  so a lower pay planned after another comes in alone. The rest of the running month goes by it too,
+  and so do Trends' What if and an answer's.
+- **What a simulation comes to:** how much more or less there is without it, by a month, is what its
+  items pay and bring until then (`withoutRow`), never the distance to the likely end, which moves
+  with each day's draws.
 - **Many amounts in the base currency:** `BaseCurrencyRates`, which reads each currency's rate
   once and leaves out what has no rate, as above.
 - **Spending stats:** which purchases a habit tile counts, what's fixed, and which days are
@@ -611,6 +622,10 @@ One that looks smaller than those around it gives way to another drawing, as
   title says it ("Over the year"), but its first month short ("Since Sep 2025"), so that both changes
   fit a 360 dp phone. In larger text, or with amounts too wide for that, the second goes under the
   first: nothing is cut or made smaller.
+- **A change over a range,** in a sentence, is said by the range's length ("in a year") only when
+  its first month is a full one. Else it's counted from the first full month, or with none yet from
+  the first finished one the app was used in, and says so, as over All ("since October 2026";
+  `changeSince`).
 - **Left out:** what the salary's split leaves out of the statistics, on the month's Salary split
   and the range's Where the salary went, is a row each under the buckets (`LeftOutRows`): a grey
   name, as it's context, that wraps rather than being cut, and the amount at the end, as in

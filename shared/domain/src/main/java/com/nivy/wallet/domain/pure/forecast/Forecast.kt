@@ -245,10 +245,10 @@ sealed interface Shift {
 }
 
 /**
- * How [values], a month each, shifted, when they moved by [atLeast] and a fifth or more: the step
- * to a new level or the steady drift that fits them best, as the Bayesian information criterion
- * weighs a fit against its parts. Null when a single level fits about as well, or with fewer than
- * 6 months.
+ * How [values], what each month spent, shifted, when they moved by [atLeast] and a fifth or more: the
+ * step to a new level or the steady drift that fits them best, as the Bayesian information criterion
+ * weighs a fit against its parts. A drift that comes to nothing before the last month ends at nothing,
+ * never below. Null when a single level fits about as well, or with fewer than 6 months.
  */
 fun shift(values: List<Double>, atLeast: Double): Shift? {
     val n = values.size
@@ -264,7 +264,7 @@ fun shift(values: List<Double>, atLeast: Double): Shift? {
         score(squaredError(left) + squaredError(right), StepParts)
     val (slope, start) = line(values)
     val fitted = values.indices.map { start + slope * it }
-    val drift = Shift.Drift(slope, start, fitted.last()) to
+    val drift = Shift.Drift(slope, start, fitted.last().coerceAtLeast(0.0)) to
         score(values.indices.sumOf { (values[it] - fitted[it]).pow(2) }, DriftParts)
     val (best, bestScore) = listOf(step, drift).minBy { it.second }
     val change = abs(best.after - best.before)

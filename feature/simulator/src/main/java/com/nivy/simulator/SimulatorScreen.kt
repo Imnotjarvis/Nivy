@@ -228,6 +228,7 @@ private fun SimulatorContent(
                 Spacer(Modifier.height(24.dp))
                 Footnote(
                     incomeRepeats = state.ahead?.incomeRepeats == true,
+                    usualPay = state.ahead?.usualPay == true,
                     datedAhead = state.ahead?.datedAhead == true,
                 )
             }

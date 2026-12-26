@@ -1226,6 +1226,7 @@
     <string name="simulator_banks_third">Banks allow %1$s</string>
     <string name="simulator_footnote_money_in">Money in is your planned income</string>
     <string name="simulator_footnote_money_in_median">Money in is your median month of the last\u00A012</string>
+    <string name="simulator_footnote_money_in_both">Money in is your planned income and median month of the last\u00A012</string>
     <string name="simulator_footnote_spending">Spending is your planned payments and median month of the last\u00A012</string>
     <string name="simulator_footnote_spending_charged">Spending is your planned payments, card purchases charged later and median month of the last\u00A012</string>
     <string name="simulator_footnote_pressure">Pressure is the share of income going out: low\u00A0up\u00A0to\u00A0%1$s, moderate\u00A0up\u00A0to\u00A0%2$s, high\u00A0above</string>

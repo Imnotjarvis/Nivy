@@ -58,7 +58,7 @@ internal fun LentWhatIfSavings(shown: WhatIfSavingsShown) {
     ) {
         SavingsChart(shown.with, shown.without, lowest)
         AxisLabels(monthAxis(months))
-        val without = withoutRow(shown.with.last().likely, shown.without.last(), months.last(), currency)
+        val without = withoutRow(shown.without.last(), shown.change * months.size, months.last(), currency)
         SavingsNotes(
             lowest = lowestText(shown.with[lowest].likely, shown.lowestIn, currency).amountsUnbroken(currency),
             rows = listOf(
