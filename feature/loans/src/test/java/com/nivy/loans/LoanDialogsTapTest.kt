@@ -8,17 +8,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.nivy.base.model.LoanType
+import com.nivy.data.model.Loan
 import com.nivy.loans.loandetails.LoanRecordModal
 import com.nivy.loans.loandetails.LoanRecordModalData
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.domain.logic.model.CreateLoanData
+import io.kotest.assertions.assertSoftly
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDateTime
 
 /**
  * The date picked for a new loan, and for a new payment, stays until its dialog's gone, though the page
- * goes back to now as it closes.
+ * goes back to now as it closes. A loan being edited keeps its own, and one that has none keeps none.
  */
 class LoanDialogsTapTest : PageTapTest() {
     private var time by mutableStateOf(October1)
@@ -34,6 +38,10 @@ class LoanDialogsTapTest : PageTapTest() {
         )
     )
 
+    /** The loans the dialog saved: new ones, then edited ones. */
+    private val created = mutableListOf<CreateLoanData>()
+    private val edited = mutableListOf<Loan>()
+
     /** What the dialog read as the test took a [look]. */
     private var seen = emptyList<String>()
     private val look = { seen = words }
@@ -41,7 +49,7 @@ class LoanDialogsTapTest : PageTapTest() {
     @Test
     fun `a new loan keeps its date as its dialog closes`() {
         // when
-        on({ NewLoan() }, look, closeSheet())
+        on({ LoanDialog() }, look, closeSheet())
 
         // then
         lastOf("New loan") shouldBe seen
@@ -56,14 +64,68 @@ class LoanDialogsTapTest : PageTapTest() {
         lastOf("New payment") shouldBe seen
     }
 
+    @Test
+    fun `a new loan is saved with the page's date`() {
+        // given: it starts at its amount
+        loan = loan?.copy(autoOpenAmountModal = true)
+
+        // when
+        on({ LoanDialog() }, *keys("50"), tap("Enter"), type("Car", field = 0), tap("Add"))
+
+        // then
+        created.map { it.dateTime } shouldBe listOf(LocalDateTime.of(2026, 10, 1, 9, 30))
+    }
+
+    @Test
+    fun `a loan without a date reads No date, and is still without one once saved`() {
+        // given
+        val undated = LoanSamples.Car.copy(dateTime = null)
+        loan = edit(undated)
+
+        // when
+        on({ LoanDialog() }, look, tap("Save"))
+
+        // then
+        assertSoftly {
+            dateRow() shouldBe listOf("No date")
+            edited shouldBe listOf(undated)
+        }
+    }
+
+    @Test
+    fun `a day picked for a loan without a date shows with its time, and is saved`() {
+        // given
+        val undated = LoanSamples.Car.copy(dateTime = null)
+        val dated = undated.copy(dateTime = LocalDateTime.of(2026, 11, 20, 12, 0))
+        loan = edit(undated)
+
+        // when: the page puts the day picked in the loan
+        on({ LoanDialog() }, { loan = loan?.copy(loan = dated) }, look, tap("Save"))
+
+        // then
+        dateRow() shouldBe listOf("Fri, Nov 20", "12:00 PM")
+        edited shouldBe listOf(dated)
+    }
+
+    // What the row of the loan's date reads, between the checkbox and the color.
+    private fun dateRow() = seen.dropWhile { it != "Also add it to Bank's transactions" }.drop(1)
+        .takeWhile { it != "Color" }
+
+    private fun edit(loan: Loan) = LoanModalData(
+        loan = loan,
+        baseCurrency = "EUR",
+        selectedAccount = LoanSamples.Bank,
+        autoFocusKeyboard = false,
+    )
+
     @Composable
-    private fun BoxWithConstraintsScope.NewLoan() = LoanModal(
+    private fun BoxWithConstraintsScope.LoanDialog() = LoanModal(
         modal = loan,
         dateTime = time,
         onSetDate = {},
         onSetTime = {},
-        onCreateLoan = {},
-        onEditLoan = { _, _ -> },
+        onCreateLoan = { created += it },
+        onEditLoan = { loan, _ -> edited += loan },
         accounts = LoanSamples.Accounts,
         dismiss = {
             loan = null

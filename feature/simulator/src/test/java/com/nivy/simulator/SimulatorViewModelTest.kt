@@ -373,6 +373,27 @@ class SimulatorViewModelTest {
     }
 
     @Test
+    fun `a simulation deleted, then brought back after another change, shows again`() {
+        // given: the second of two
+        val second = SimulatorSample.Car.copy(id = SimulationId(UUID.randomUUID()), orderNum = 5.0)
+        simulations += second
+
+        runComposeTest(
+            present = { viewModel.uiState() },
+            // when: exchange rates come meanwhile
+            actions = {
+                viewModel.start(SimulatorScreen(simulationId = second.id.value))
+                viewModel.onEvent(SimulatorEvent.Delete)
+                viewModel.reload()
+                undo()
+            },
+        ) {
+            // then
+            simulation shouldBe second
+        }
+    }
+
+    @Test
     fun `an item deleted and brought back is there again, the simulation and the month shown the same`() =
         runComposeTest(
             present = { viewModel.uiState() },

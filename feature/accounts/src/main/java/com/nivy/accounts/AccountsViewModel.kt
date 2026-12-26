@@ -62,7 +62,7 @@ class AccountsViewModel @Inject constructor(
             dataObserver.writeEvents.collectLatest { event ->
                 when (event) {
                     DataWriteEvent.AccountsChanged, DataWriteEvent.AllDataChange,
-                    DataWriteEvent.TransactionsChanged -> onStart()
+                    DataWriteEvent.TransactionsChanged, DataWriteEvent.ExchangeRatesChanged -> onStart()
                     DataWriteEvent.PaymentNotificationsChanged -> Unit
                 }
             }

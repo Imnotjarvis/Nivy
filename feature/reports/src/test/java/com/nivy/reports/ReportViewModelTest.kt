@@ -2,6 +2,10 @@ package com.nivy.reports
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withCompositionLocals
 import arrow.core.Some
 import arrow.core.left
 import com.nivy.base.SaveHaptics
@@ -20,6 +24,7 @@ import com.nivy.data.model.Category
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.PositiveValue
+import com.nivy.data.model.Tag
 import com.nivy.data.model.TagAssociation
 import com.nivy.data.model.TagId
 import com.nivy.data.model.Transaction
@@ -43,6 +48,7 @@ import com.nivy.domain.usecase.csv.ExportCsvUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
@@ -208,6 +214,42 @@ class ReportViewModelTest {
             coVerify(exactly = 1) { tagRepository.findByText("wo") }
         } finally {
             Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `the tags stay those searched for as the page is read again under their search`() {
+        // given
+        val work = tag("Work")
+        coEvery { tagRepository.findAll() } returns listOf(work, tag("Holiday"))
+        coEvery { tagRepository.findByText("wo") } returns listOf(work)
+        var changes by mutableIntStateOf(0)
+
+        runComposeTest(
+            present = { withCompositionLocals(LocalOutsideChanges provides changes) { viewModel.uiState() } },
+            // when
+            actions = {
+                viewModel.onEvent(ReportScreenEvent.OnTagSearch("wo"))
+                changes++
+            },
+        ) {
+            // then
+            allTags shouldBe listOf(work)
+        }
+    }
+
+    @Test
+    fun `the tags are all there as the page opens again, though it was left with their search open`() {
+        // given
+        val all = listOf(tag("Work"), tag("Holiday"))
+        coEvery { tagRepository.findAll() } returns all
+        coEvery { tagRepository.findByText("wo") } returns all.take(1)
+        viewModel.runTest(events = listOf(ReportScreenEvent.OnTagSearch("wo"))) {}
+
+        // when
+        viewModel.runTest {
+            // then
+            allTags shouldBe all
         }
     }
 
@@ -575,5 +617,11 @@ class ReportViewModelTest {
         )
 
         fun category(name: String) = previewCategory(name)
+
+        fun tag(name: String) = Tag(
+            id = TagId(UUID.randomUUID()),
+            name = NotBlankTrimmedString.unsafe(name),
+            creationTimestamp = Instant.EPOCH,
+        )
     }
 }

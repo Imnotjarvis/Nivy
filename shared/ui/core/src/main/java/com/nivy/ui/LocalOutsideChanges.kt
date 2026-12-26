@@ -9,8 +9,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
  * How many times what the pages show has changed from outside them since the app opened, as Undo
- * does, or another day by the time the app is back on screen. A page that loads as it opens, in a
- * LaunchedEffect, takes it as its key: it loads again after each. It's static so that all of a page
+ * and a download of exchange rates do, or another day by the time the app is back on screen. A page
+ * that loads as it opens, in a LaunchedEffect, takes it as its key: it loads again after each, and
+ * keeps what's typed or picked on it, and where it's scrolled to. It's static so that all of a page
  * is drawn again too, for what it says of today: the day before's "Today" loads the same.
  */
 val LocalOutsideChanges = staticCompositionLocalOf { 0 }

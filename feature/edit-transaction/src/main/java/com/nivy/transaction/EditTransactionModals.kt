@@ -21,9 +21,8 @@ import com.nivy.wallet.ui.theme.modal.ProgressModal
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.ui.theme.modal.edit.DescriptionModal
 import com.nivy.wallet.ui.theme.modal.edit.RateHeader
+import com.nivy.wallet.utils.MaxRateDecimals
 import java.util.UUID
-
-private const val ExchangeRateDecimals = 12
 
 /** Which of the editor's modals is open, and what the open one was opened with. */
 @Stable
@@ -137,7 +136,7 @@ internal fun BoxWithConstraintsScope.EditTransactionModals(
         initialAmount = state.customExchangeRateState.exchangeRate,
         dismiss = { open.exchangeRate = false },
         // A rate needs more decimals than an amount (1.0853, 0.0067), as on the exchange-rates screen.
-        decimalCountMax = ExchangeRateDecimals,
+        decimalCountMax = MaxRateDecimals,
         onAmountChanged = {
             onEvent(EditTransactionViewEvent.UpdateExchangeRate(it))
         }

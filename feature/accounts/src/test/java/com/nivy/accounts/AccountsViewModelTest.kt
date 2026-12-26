@@ -143,16 +143,38 @@ class AccountsViewModelTest {
         coVerify(exactly = 2) { accountDataUseCase.accountsData(any(), any(), any(), any()) }
     }
 
-    private fun List<Account>.data(): ImmutableList<AccountData> = map {
-        AccountData(
-            account = it,
-            balance = 0.0,
-            balanceBaseCurrency = null,
-            monthlyExpenses = 0.0,
-            monthlyIncome = 0.0,
-            creditCards = persistentListOf(),
-        )
-    }.toImmutableList()
+    fun `exchange rates downloaded while the tab shows count its accounts in other currencies`() {
+        // given: 100 euros, and 1,000 dollars that have no rate
+        val dollars = cash.copy(asset = AssetCode.unsafe("USD"))
+        var rate: Double? = null
+        coEvery { accountDataUseCase.accountsData(any(), any(), any(), any()) } answers {
+            listOf(bank.with(balance = 100.0), dollars.with(balance = 1_000.0, inBase = rate?.let { 1_000.0 * it }))
+                .toImmutableList()
+        }
+
+        runComposeTest(
+            present = { viewModel.uiState() },
+            // when
+            actions = {
+                rate = 0.5
+                writeEvents.tryEmit(DataWriteEvent.ExchangeRatesChanged)
+            },
+        ) {
+            // then
+            totalBalanceWithExcluded shouldBe "600.0"
+        }
+    }
+
+    private fun List<Account>.data(): ImmutableList<AccountData> = map { it.with(balance = 0.0) }.toImmutableList()
+
+    private fun Account.with(balance: Double, inBase: Double? = null) = AccountData(
+        account = this,
+        balance = balance,
+        balanceBaseCurrency = inBase,
+        monthlyExpenses = 0.0,
+        monthlyIncome = 0.0,
+        creditCards = persistentListOf(),
+    )
 
     private companion object {
         fun account(name: String, orderNum: Double) = Account(

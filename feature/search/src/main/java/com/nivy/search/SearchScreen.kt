@@ -81,8 +81,8 @@ internal fun SearchUi(
             }
         )
 
-        LaunchedEffect(uiState.transactions) {
-            // scroll to top when transactions are changed
+        LaunchedEffect(uiState.searchQuery) {
+            // Another search's results show from their top; the same one's, read again, where they are.
             listState.animateScrollToItem(index = 0, scrollOffset = 0)
         }
 

@@ -215,7 +215,8 @@ class SimulatorViewModel @Inject constructor(
     fun reload() {
         viewModelScope.launch {
             val back = simulationRepository.findAll().find { it.id == deleted }
-            deleted = null
+            // Undo can still bring it back after another change.
+            if (back != null) deleted = null
             show(back?.id ?: simulation?.id)
             readAhead()
         }

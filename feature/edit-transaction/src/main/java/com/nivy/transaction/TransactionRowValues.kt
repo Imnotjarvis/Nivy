@@ -1,20 +1,19 @@
 package com.nivy.transaction
 
 import com.nivy.base.model.TransactionType
-import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.ui.theme.modal.workedOutAmount
-import com.nivy.wallet.utils.formatDecimals
+import com.nivy.wallet.utils.rateText
 import com.nivy.wallet.utils.unbroken
 
 /**
- * A transfer's rate between two currencies, "1 EUR = 1.08 USD", in as many decimals as the other
- * currency has; "?" while there's none. On two lines, the second is "= 1.08 USD". Null when the
+ * A transfer's rate between two currencies, "1 EUR = 1.08 USD", to 5 significant digits as Exchange
+ * rates writes one; "?" while there's none. On two lines, the second is "= 1.08 USD". Null when the
  * transfer has one currency, or isn't one.
  */
 internal fun EditTransactionViewState.rateLabel(): String? {
     if (!isBetweenCurrencies) return null
     val to = customExchangeRateState.toCurrencyCode ?: currency
-    val rate = customExchangeRateState.exchangeRate?.formatDecimals(NivyCurrency.getDecimalPlaces(to)) ?: "?"
+    val rate = customExchangeRateState.exchangeRate?.let { rateText(it, byHand = false) } ?: "?"
     return "1 $currency".unbroken() + " " + "= $rate $to".unbroken()
 }
 

@@ -2,7 +2,6 @@ package com.nivy.reports
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -46,7 +45,7 @@ import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.ui.ComposeViewModel
-import com.nivy.ui.LocalOutsideChanges
+import com.nivy.ui.PageLoadEffect
 import com.nivy.ui.R
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.domain.data.TransactionHistoryItem
@@ -127,6 +126,8 @@ class ReportViewModel @Inject constructor(
     private var chosenFilter: ReportFilter? = null
     private var filterJob: Job? = null
 
+    // What's typed in the search of the tags, and its search.
+    private var tagQuery = ""
     private var tagSearchJob: Job? = null
     private val tagSearchDebounceTimeInMills: Long = 500
 
@@ -137,7 +138,9 @@ class ReportViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): ReportScreenState {
-        LaunchedEffect(LocalOutsideChanges.current) {
+        PageLoadEffect { opening ->
+            // The tags' search opens empty, so their list starts whole.
+            if (opening) tagQuery = ""
             start()
         }
 
@@ -196,17 +199,21 @@ class ReportViewModel @Inject constructor(
     // Each keystroke replaces the search still waiting: only what was typed last is searched, once
     // typing pauses.
     private fun onTagSearch(query: String) {
+        tagQuery = query
         tagSearchJob?.cancel()
         tagSearchJob = viewModelScope.launch(dispatchers.io) {
             delay(tagSearchDebounceTimeInMills)
-            allTags = NotBlankTrimmedString.from(query.lowercase())
-                .fold(
-                    ifRight = { tagRepository.findByText(text = it.value) },
-                    ifLeft = { tagRepository.findAll() },
-                )
-                .toImmutableList()
+            allTags = searchedTags()
         }
     }
+
+    // The tags the search finds: all of them while nothing is typed in it.
+    private suspend fun searchedTags(): ImmutableList<Tag> = NotBlankTrimmedString.from(tagQuery.lowercase())
+        .fold(
+            ifRight = { tagRepository.findByText(text = it.value) },
+            ifLeft = { tagRepository.findAll() },
+        )
+        .toImmutableList()
 
     private fun start() {
         viewModelScope.launch {
@@ -214,7 +221,7 @@ class ReportViewModel @Inject constructor(
             accounts = accountRepository.findAll().toImmutableList()
             categories =
                 (listOf(unSpecifiedCategory) + categoryRepository.findAll()).toImmutableList()
-            allTags = tagRepository.findAll().toImmutableList()
+            allTags = searchedTags()
             // Data may have changed since the report was last shown.
             chosenFilter?.let(::chooseFilter)
         }
