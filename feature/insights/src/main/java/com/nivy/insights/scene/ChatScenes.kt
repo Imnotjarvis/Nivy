@@ -16,7 +16,7 @@ internal fun sceneOf(turn: SavedTurn, chat: List<SavedTurn>): Scene {
     val totals = turn.totals ?: return Scene(emptyList(), emptyList())
     val asked = chat.takeWhile { it.askedAt != turn.askedAt } + turn
     val words = SceneWords(KeptTotals(totals), asked.typedNumbers(), advice = turn.question != null)
-    return SceneReader(turn.scenes, words, totals.currency, turn.set).read().scene
+    return SceneReader(turn.scenes, words, turn.set).read().scene
 }
 
 /** Where this scene's sliders are, which goes with the next question: each once, in the page's order. */

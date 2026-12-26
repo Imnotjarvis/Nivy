@@ -156,6 +156,27 @@ class SceneReaderTest {
     }
 
     @Test
+    fun `an amount of nobody's isn't kept, and one that a slider of an earlier answer sets counts`() = runTest {
+        // given
+        val nobodys = answered(emptyList(), set = """"rest":812.34,"typed":300""")
+        val said = "With shopping at {set.shopping}, rent is {c.1.avg}"
+        val again = nobodys.replace("a1", "a4").replace(""""rest":812.34,"typed":300""", """"shopping":135""")
+            .replace(RentSaid, said) + "\n" + setTo("a3", """"shopping":135""")
+
+        // when
+        val turn = readingOf(asked("Is 300 enough?")).read(nobodys, over = true).turn.shouldNotBeNull()
+        val chat = sampleChat(3)
+        val after = chat.andAsked("What if I halve it?", again)
+
+        // then
+        turn.scenes.single().run { listOf(start, data) } shouldBe List(2) { mapOf("set/typed" to 300.0) }
+        after.scene.sentences shouldBe listOf("With shopping at 135.00\u00A0EUR, rent is 750.00\u00A0EUR")
+        after.scene.first<ScenePart.Slider>().value.value shouldBe 135.0
+        // and until that slider is known to change, there's nothing to say
+        readingOf(asked("What if I halve it?", chat), chat).read(again, over = false).turn.shouldBeNull()
+    }
+
+    @Test
     fun `at most 4 panels are shown, the first that are whole`() = runTest {
         val ids = (1..6).map { "p$it" }
         val panels = ids.map { panel(it, if (it == "p2") "x9" else "x1") }

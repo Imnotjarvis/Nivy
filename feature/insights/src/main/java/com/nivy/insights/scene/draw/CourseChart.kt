@@ -227,10 +227,16 @@ private fun said(course: Course, lines: CourseLines, last: String, currency: Str
         stringResource(R.string.insights_line_comes_to, lines.nowName.orEmpty(), shownAmount(it.last(), currency), last)
     },
     course.once?.let {
-        val month = monthYear(course.first.plusMonths(it.month - 1L))
-        stringResource(R.string.insights_once_in, it.label, shownAmount(it.amount, currency), month)
+        val amount = shownAmount(it.amount, currency)
+        when (it.month) {
+            0 -> stringResource(R.string.insights_now_amount, "${it.label}: $amount")
+            else -> stringResource(R.string.insights_once_in, it.label, amount, monthYear(course.monthOf(it)))
+        }
     },
 ).joinToString(". ")
+
+// The month something happens in, of those ahead.
+private fun Course.monthOf(once: Course.Once): YearMonth = first.plusMonths(once.month - 1L)
 
 private val LinesHeight = 184.dp
 

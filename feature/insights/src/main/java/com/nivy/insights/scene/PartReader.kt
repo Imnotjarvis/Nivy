@@ -3,7 +3,6 @@ package com.nivy.insights.scene
 import com.nivy.data.insights.SavedScene
 import com.nivy.data.insights.SavedValue
 import com.nivy.insights.answer.leftOut
-import com.nivy.insights.answer.savedAmount
 import com.nivy.insights.scene.ScenePart.Bridge
 import com.nivy.insights.scene.ScenePart.Choice
 import com.nivy.insights.scene.ScenePart.Compare
@@ -13,7 +12,6 @@ import com.nivy.insights.scene.ScenePart.Flow
 import com.nivy.insights.scene.ScenePart.Hundred
 import com.nivy.insights.scene.ScenePart.Slider
 import kotlinx.serialization.json.JsonObject
-import java.time.YearMonth
 import kotlin.math.abs
 
 /**
@@ -26,7 +24,6 @@ internal class PartReader(
     private val scene: SavedScene,
     private val parts: SceneParts,
     private val words: SceneWords.Written,
-    private val currency: String,
 ) {
     /** What the [part] with a place in a panel shows; null for a slider that has nowhere to go, which leaves no gap. */
     fun read(part: JsonObject): ScenePart? = when (part.component) {
@@ -37,7 +34,7 @@ internal class PartReader(
 
     // The parts a choice can show too: figures, or a chart.
     private fun chart(part: JsonObject): ScenePart = when (part.component) {
-        "Figures" -> figures(part)
+        FiguresPart -> figures(part)
         "Flow" -> flow(part)
         "Bridge" -> bridge(part)
         "Course" -> course(part)
@@ -58,8 +55,9 @@ internal class PartReader(
     private fun flow(part: JsonObject): Flow {
         val whole = part.objectOrNone("whole") ?: leftOut()
         val value = amount(whole, "value", above = 0.0)
-        val branches = part.objects("parts", 2..MaxStreams).map { stream ->
-            Branch(name(stream), amount(stream, "value", least = 0.0), words.words(stream.string("from")), tone(stream))
+        val streams = part.objects("parts", 2..MaxStreams)
+        val branches = streams.map { stream ->
+            Branch(name(stream), oneOf(streams.size, stream), words.words(stream.string("from")), tone(stream))
         }
         val named = branches.groupBy { it.label }
         if (branches.any { (named[it.from]?.size ?: 1) > 1 }) leftOut()
@@ -99,27 +97,28 @@ internal class PartReader(
 
     private fun course(part: JsonObject): Course {
         val months = (part.number("months")?.toInt() ?: MonthsInYear).coerceIn(MonthsAhead)
-        val first = YearMonth.from(words.today).plusMonths(1)
+        // The month that's running is now, where the lines start.
+        val now = words.month
         fun line(name: String) = part.objectOrNone(name)?.let { Course.Line(name(it), amount(it, "eachMonth").value) }
-        val now = line("now")
+        val asNow = line("now")
         val tried = line("tried")
-        if (now == null && tried == null) leftOut()
+        if (asNow == null && tried == null) leftOut()
         val once = part.objectOrNone("once")?.let { once ->
             val month = once.string("month")?.trim()
-            val index = (1..months).firstOrNull { first.plusMonths(it - 1L).toString() == month } ?: leftOut()
+            val index = (0..months).firstOrNull { now.plusMonths(it.toLong()).toString() == month } ?: leftOut()
             // The way it goes is said in a word, never by a sign, which models write now and then.
             val amount = abs(amount(once, "amount").value)
             Course.Once(name(once), index, if (once.string("way") == "gain") amount else 0.0 - amount)
         }
-        return Course(words.words(part.string("adds")) ?: leftOut(), first, months, now, tried, once)
+        val adds = words.words(part.string("adds")) ?: leftOut()
+        return Course(adds, first = now.plusMonths(1), months, asNow, tried, once)
     }
 
     private fun hundred(part: JsonObject): Hundred {
         val whole = amount(part, "whole", above = 0.0)
-        val items = part.objects("parts", 2..MaxOfHundred).map { item ->
-            Hundred.Item(name(item), amount(item, "value", least = 0.0), tone(item))
-        }
-        if (items.sumOf { it.value.value } > whole.value + HalfACent) leftOut()
+        val parts = part.objects("parts", 2..MaxOfHundred)
+        val items = parts.map { Hundred.Item(name(it), oneOf(parts.size, it), tone(it)) }
+        if (items.sumOf { it.value.value } > whole.value + roundingOf(items.size)) leftOut()
         return Hundred(whole, items)
     }
 
@@ -130,18 +129,21 @@ internal class PartReader(
         }
         if (rows.none { it.was > 0 || it.now > 0 }) leftOut()
         return Compare(
-            before = words.words(part.string("before")) ?: leftOut(),
-            after = words.words(part.string("after")) ?: leftOut(),
+            before = time(part.string("before")),
+            after = time(part.string("after")),
             rows = rows,
         )
     }
+
+    // What a time is called, never an amount, which models put there now and then.
+    private fun time(text: String?): String = words.words(text)?.takeIf { words.value(text) == null } ?: leftOut()
 
     // Where it may stop was worked out when the answer was read; without that there's no slider.
     private fun slider(part: JsonObject): Slider? {
         val path = part.path ?: return null
         val stops = scene.stops[path] ?: return null
         val amount = scene.data[path] ?: return null
-        return words.words(part.string("label"))?.let { Slider(path, it, savedAmount(amount, currency), stops) }
+        return words.words(part.string("label"))?.let { Slider(path, it, words.amountOf(amount), stops) }
     }
 
     // Every view of it is whole, those not shown too, so that a tap never opens on nothing.
@@ -165,6 +167,16 @@ internal class PartReader(
             ?.takeIf { (least == null || it.value >= least) && (above == null || it.value > above) }
             ?: leftOut()
 
+    // One of the [count] parts of an amount, 0 or more: what's left over may come out a cent or so below nothing, where
+    // the others were rounded up, and is nothing then.
+    private fun oneOf(count: Int, part: JsonObject): SavedValue = amount(part, "value").let { value ->
+        when {
+            value.value >= 0 -> value
+            value.value > -roundingOf(count) -> words.amountOf(0.0)
+            else -> leftOut()
+        }
+    }
+
     private fun tone(of: JsonObject): Tone = when (of.string("tone")) {
         "picked" -> Tone.Picked
         "kept" -> Tone.Kept
@@ -172,8 +184,12 @@ internal class PartReader(
     }
 }
 
-// Whether the [parts] of an amount come to the [whole] of it, to the cent.
-private fun addsUp(whole: Double, parts: List<Double>): Boolean = abs(whole - parts.sum()) < HalfACent
+// Whether the [parts] of an amount come to the [whole] of it, but for how they were rounded.
+private fun addsUp(whole: Double, parts: List<Double>): Boolean = abs(whole - parts.sum()) < roundingOf(parts.size)
+
+// How far from an amount so many [parts] of it may come to, each of them and the amount rounded to the cent on its own,
+// as averages are.
+private fun roundingOf(parts: Int): Double = HalfACent * (parts + 1)
 
 private const val MaxFigures = 3
 private const val MaxStreams = 9
@@ -185,5 +201,5 @@ private const val MaxViews = 3
 private const val MonthsInYear = 12
 private val MonthsAhead = 3..24
 
-// Amounts are to the cent: two of them are the same when they're less than this apart.
+// The most an amount moves as it's rounded.
 private const val HalfACent = 0.005

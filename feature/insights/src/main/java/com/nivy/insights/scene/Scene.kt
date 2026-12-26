@@ -106,7 +106,10 @@ internal sealed interface ScenePart {
         /** What adds up [eachMonth], an amount, above or below zero. */
         data class Line(val label: String, val eachMonth: Double)
 
-        /** Something that happens once, in the [month], from 1 on: its [amount], below zero for a cost. */
+        /**
+         * Something that happens once, in the [month], from 1 on, or 0 for now, in the month still running: its
+         * [amount], below zero for a cost.
+         */
         data class Once(val label: String, val month: Int, val amount: Double)
     }
 

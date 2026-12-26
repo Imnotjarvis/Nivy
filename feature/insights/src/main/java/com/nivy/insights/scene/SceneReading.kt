@@ -9,6 +9,7 @@ import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.insights.LentPanels
 import com.nivy.insights.answer.PanelSlots
 import com.nivy.insights.answer.SentTotals
+import com.nivy.insights.answer.TypedNumbers
 import com.nivy.insights.answer.readPanel
 import com.nivy.wallet.ui.insights.ReadyPanel
 import kotlinx.serialization.json.JsonObject
@@ -87,16 +88,17 @@ internal class SceneReading(
             before.sceneNow(turn.askedAt)?.changedBy(reply.partsOf(surface, own), reply.dataOf(surface, own))
         }
         val parts = SceneParts(answer.parts)
-        val turn = turnOf(answer, if (over) changed else emptyList())
+        val turn = turnOf(answer, if (over) changed else emptyList(), over)
         return Read(turn, wrote = parts.sentences.isNotEmpty(), whole = parts.whole && changed.all { it.changeCame() })
     }
 
-    // The turn with its own scene, the [answer], and the earlier ones it [changed]; null until a sentence passes.
-    private suspend fun turnOf(answer: SavedScene, changed: List<SavedScene>): SavedTurn? {
+    // The turn with its own scene, the [answer], and the earlier ones it [changed]; null until a sentence passes. Which
+    // of the amounts it set don't count is known once the reply is [over], with every slider there.
+    private suspend fun turnOf(answer: SavedScene, changed: List<SavedScene>, over: Boolean): SavedTurn? {
         val used = NotedTotals(totals)
         val words = SceneWords(used, typed, advice = asked.question != null)
-        fun reading(scenes: List<SavedScene>) = SceneReader(scenes, words, sent.currency, asked.set)
-        val all = listOf(answer) + changed
+        fun reading(scenes: List<SavedScene>) = SceneReader(scenes, words, asked.set)
+        val all = (listOf(answer) + changed).let { if (over) it.countingOnly(typed) else it }
         if (reading(all).read().scene.sentences.isEmpty()) return null
 
         val stops = SliderStops(::reading)
@@ -158,6 +160,15 @@ private fun SavedScene.changedBy(parts: Map<String, JsonObject>, data: Map<Strin
         .filter { (id, setAnew) -> setAnew || id in parts }.map { (id, _) -> id }
     if (changed.isEmpty()) return null
     return copy(parts = all.values.toList(), changed = changed, start = start + anew, data = this.data + anew)
+}
+
+// These scenes of a turn with no amount set but those that count, by what the person [typed].
+private fun List<SavedScene>.countingOnly(typed: TypedNumbers): List<SavedScene> {
+    val amounts = SetAmounts(this, typed)
+    fun counting(data: Map<String, Double>) = data.filter { (path, amount) ->
+        !path.startsWith(SetPath) || amounts.counts(path.removePrefix(SetPath), amount)
+    }
+    return map { it.copy(start = counting(it.start), data = counting(it.data)) }
 }
 
 // Whether every part the ones changed hold has come.

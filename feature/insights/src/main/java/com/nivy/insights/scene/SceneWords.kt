@@ -9,21 +9,24 @@ import com.nivy.insights.answer.PlaceholderWriter
 import com.nivy.insights.answer.Sentence
 import com.nivy.insights.answer.Totals
 import com.nivy.insights.answer.TypedNumbers
+import com.nivy.insights.answer.belowZero
 import com.nivy.insights.answer.line
 import com.nivy.insights.answer.placeholderIn
+import com.nivy.insights.answer.savedAmount
 import com.nivy.insights.answer.shown
 import com.nivy.insights.answer.toSaved
+import com.nivy.wallet.domain.pure.data.monthOf
 import java.math.BigDecimal
+import java.time.YearMonth
 
 /**
- * Writes the words and the numbers of an answer's scenes: as an answer's always were ([PlaceholderWriter]),
- * from the [totals] and the numbers the person [typed], and with them from where the scenes' sliders are,
- * which {set.shopping} stands for. A sentence may hold [advice] only where the person asked something, a panel
- * never.
+ * Writes the words and the numbers of an answer's scenes, by a [PlaceholderWriter]: from the [totals] and the
+ * numbers the person [typed], and with them from where the scenes' sliders are, which {set.shopping} stands for.
+ * A sentence may hold [advice] only where the person asked something, a panel never.
  */
 internal class SceneWords(
     private val totals: Totals,
-    private val typed: TypedNumbers,
+    val typed: TypedNumbers,
     private val advice: Boolean,
 ) {
     // What was written without a slider in it, which stays the same wherever they are.
@@ -38,8 +41,8 @@ internal class SceneWords(
     inner class Written(set: (String) -> Double?) {
         private val writer = PlaceholderWriter(IdsOf(totals, set), typed)
 
-        /** The day the totals were sent. */
-        val today get() = totals.today
+        /** The month that was running as the totals were sent, by the day the person's months start on. */
+        val month: YearMonth get() = monthOf(totals.today, totals.monthStartDay)
 
         /** A [sentence] of the answer as the page shows it; null when it doesn't pass. */
         fun sentence(sentence: Sentence): String? =
@@ -49,12 +52,19 @@ internal class SceneWords(
         fun words(text: String?): String? =
             text?.takeIf { it.isNotBlank() }?.let { words.once(it, it) { words -> line(words, writer) } }
 
+        /** Whether each formula in a panel's words comes out below zero, in order; none for words that don't pass. */
+        fun signsIn(text: String?): List<Boolean> =
+            text?.takeIf { words(it) != null }?.let { belowZero(it, writer) }.orEmpty()
+
         /** The value [text] stands for, one placeholder and nothing else; null when it can't be worked out. */
         fun value(text: String?): SavedValue? =
             text?.let { values.once(it, it) { value -> placeholderIn(value)?.let(writer::valueOf) } }
 
         /** As [value], an amount alone. */
         fun amount(text: String?): SavedValue? = value(text)?.takeIf { it.measure == SavedMeasure.Amount }
+
+        /** An [amount] of the totals' currency, as it's written. */
+        fun amountOf(amount: Double): SavedValue = savedAmount(amount, totals.currency)
 
         /** Whether [text] is one figure of the income series, money that came in: {income.2026-11}. */
         fun isIncome(text: String?): Boolean =

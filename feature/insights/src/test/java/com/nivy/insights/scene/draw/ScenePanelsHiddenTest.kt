@@ -52,6 +52,17 @@ class ScenePanelsHiddenTest : HiddenAmountsTest() {
     }
 
     @Test
+    fun `what happens now is said to, and its amount is hidden`() {
+        // when
+        val left = amountsLeftOn { DrawnPanels(listOf(boughtNow())) }
+
+        // then
+        left shouldBe emptySet()
+        said shouldContain "With the laptop: ****\u00A0EUR by December 2027. As now: ****\u00A0EUR by December 2027. " +
+            "Laptop: -****\u00A0EUR now"
+    }
+
+    @Test
     fun `figures, a course and a flow of seven digits hide theirs`() {
         amountsLeftOn(mayStay = setOf("100 EUR")) { DrawnPanels(listOf(longAndLarge())) } shouldBe emptySet()
         said shouldContain "Under 1 of every 100\u00A0EUR"

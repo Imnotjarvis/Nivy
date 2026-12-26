@@ -18,16 +18,16 @@ internal class CourseLines(
     /** How much more it comes to by the last month than with nothing changed, or less, below zero. */
     val more: Double? = asNow?.let { main.last() - it.last() }
 
-    /** The lowest either line goes: they start at 0, so never above it. */
-    val low: Double = (main + asNow.orEmpty()).min()
+    /** The lowest either line goes, or 0 where both stay above it, as where something comes in now. */
+    val low: Double = minOf(0.0, (main + asNow.orEmpty()).min())
 
-    /** The highest either line goes, and over the lowest also where both stay at 0. */
-    val high: Double = (main + asNow.orEmpty()).max().let { if (it > low) it else low + 1 }
+    /** The highest either line goes, or 0, and over the lowest also where both stay at 0. */
+    val high: Double = maxOf(0.0, (main + asNow.orEmpty()).max()).let { if (it > low) it else low + 1 }
 }
 
 /**
  * The lines of this course: what's tried against things as now; with no trial, what happens once against things
- * without it; and with neither, things as now alone.
+ * without it; and with neither, things as now alone. What happens now is where its line starts.
  */
 internal fun Course.lines(): CourseLines {
     fun addedUp(line: Course.Line, once: Course.Once? = null): List<Double> = List(months + 1) { month ->

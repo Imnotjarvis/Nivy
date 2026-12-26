@@ -42,6 +42,19 @@ internal fun bike(): List<SavedTurn> = runBlocking {
     emptyList<SavedTurn>().andAsked("How long to save 2,400 for a bike at 200 a month?", replyAt("replies/bike"))
 }
 
+/** An answer with a course of what's bought now, in the month still running, against things as now. */
+internal fun boughtNow(): List<SavedTurn> = runBlocking {
+    val course = part(
+        "k1",
+        "Course",
+        """"adds":"Saved","months":12,"now":{"label":"As now","eachMonth":"{saved.avg}"},""" +
+            """"tried":{"label":"With the laptop","eachMonth":"{saved.avg}"},""" +
+            """"once":{"label":"Laptop","month":"2026-12","amount":"{calc:1500}"}""",
+    )
+    val panel = part("p1", "Panel", """"title":"A laptop now",${children("k1")}""")
+    emptyList<SavedTurn>().andAsked("Can I afford a 1,500 laptop?", answered(listOf("p1"), panel, course))
+}
+
 /** An answer with one of Nivy's own panels over a flow with a legend, a finding and a note. */
 internal fun yearInParts(): List<SavedTurn> = runBlocking {
     emptyList<SavedTurn>().andAsked("How did this year go?", replyAt("replies/year-in-parts"))
