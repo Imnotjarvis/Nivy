@@ -20,6 +20,7 @@ import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
 import com.nivy.data.model.TransactionMetadata
+import com.nivy.data.model.getTransactionType
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.AssociationId
 import com.nivy.data.model.primitive.ColorInt
@@ -212,10 +213,13 @@ abstract class EditTransactionViewModelFixture {
         accountId = account.id.value,
     )
 
-    protected fun open(transaction: Expense) {
+    protected fun open(transaction: Transaction) {
         coEvery { transactionRepo.findById(transaction.id) } returns transaction
         viewModel.start(
-            EditTransactionScreen(initialTransactionId = transaction.id.value, type = TransactionType.EXPENSE)
+            EditTransactionScreen(
+                initialTransactionId = transaction.id.value,
+                type = transaction.getTransactionType(),
+            )
         )
     }
 

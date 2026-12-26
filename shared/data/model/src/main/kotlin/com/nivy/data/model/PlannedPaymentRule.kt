@@ -24,7 +24,8 @@ value class PlannedPaymentRuleId(override val value: UUID) : UniqueId
  * @property creditCard the card an expense or a transfer is paid with; null when it's paid from [account].
  * @property automatic added on its due date when the app opens, without a Pay or Get tap.
  * @property plannedUntil the last of its dates a payment was planned for. One gone from up to then was
- * paid, skipped, deleted or moved to another day, and isn't planned again. Null for a one-time payment.
+ * paid, skipped, deleted or moved to another day, and isn't planned again. Null for a one-time payment
+ * still to pay.
  */
 data class PlannedPaymentRule(
     override val id: PlannedPaymentRuleId,

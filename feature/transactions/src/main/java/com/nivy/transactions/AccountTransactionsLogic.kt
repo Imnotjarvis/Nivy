@@ -9,6 +9,7 @@ import com.nivy.domain.usecase.transaction.TransactionAmountsUseCase
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.domain.pure.transaction.filterOverdue
 import com.nivy.wallet.domain.pure.transaction.filterUpcoming
+import com.nivy.wallet.utils.nivyMinTime
 import javax.inject.Inject
 
 /** Due transactions of one account, with totals in the base currency as the screen labels them. */
@@ -27,12 +28,13 @@ class AccountTransactionsLogic @Inject constructor(
         endDate = range.to()
     ).filterUpcoming(timeProvider)
 
+    /** All that's overdue on the [account], of the months before the [range] too, as Home lists it. */
     suspend fun overdue(
         account: Account,
         range: FromToTimeRange
     ): List<Transaction> = transactionRepository.findAllDueToBetweenByAccount(
         accountId = account.id,
-        startDate = range.from(),
+        startDate = nivyMinTime(),
         endDate = range.overdueTo(timeProvider)
     ).filterOverdue(timeProvider)
 

@@ -98,11 +98,13 @@ internal class RateCard(private val transferExchangeRate: TransferExchangeRate) 
 
     /**
      * The card [transaction] from [account] to [toAccount] opens with: at the rate of its two
-     * amounts, or at the market's while it has none.
+     * amounts, or at the market's while it has none. One still to pay is at the market's too, as it's
+     * paid at the day's rate (`DueTransactionsUseCase`), or without one at the rate it was planned at.
      */
     suspend fun show(transaction: TransactionDraft, account: Account?, toAccount: Account?, currency: String) {
-        state = displayedExchangeRateState(transaction, account, toAccount, currency)
-        if (state.showCard && state.exchangeRate == null) {
+        val own = displayedExchangeRateState(transaction, account, toAccount, currency)
+        state = own
+        if (own.showCard && (own.exchangeRate == null || transaction.dueDate != null)) {
             update(
                 from = account,
                 to = toAccount,
@@ -110,6 +112,7 @@ internal class RateCard(private val transferExchangeRate: TransferExchangeRate) 
                 exchangeRate = null,
                 resetRate = true,
             )
+            if (state.exchangeRate == null && own.exchangeRate != null) state = own
         }
     }
 

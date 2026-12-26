@@ -5,6 +5,7 @@ import com.nivy.base.model.AccountType
 import com.nivy.base.model.IntervalType
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.TestTimeConverter
+import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
@@ -107,6 +108,15 @@ class EditPlannedViewModelTest {
         coEvery { generate(any(), any()) } answers { firstArg<PlannedPaymentRule>().copy(plannedUntil = LastPlanned) }
     }
     private val transactionRepository = mockk<TransactionRepository>(relaxUnitFun = true)
+
+    // Its block runs as it is.
+    private var inTransaction = false
+    private val databaseTransaction = object : DatabaseTransaction(mockk(), mockk()) {
+        override suspend fun <R> run(block: suspend () -> R): R {
+            inTransaction = true
+            return block().also { inTransaction = false }
+        }
+    }
     private val nav = mockk<Navigation>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
@@ -134,6 +144,7 @@ class EditPlannedViewModelTest {
             categoryCreator = mockk(relaxed = true),
             accountCreator = mockk(relaxed = true),
             transactionRepository = transactionRepository,
+            databaseTransaction = databaseTransaction,
             timeConverter = TestTimeConverter(),
             creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(visaCard) },
             shownBalancesUseCase = mockk<ShownBalancesUseCase> {
@@ -300,6 +311,24 @@ class EditPlannedViewModelTest {
             generator.generate(rule, previous = null)
             nav.back()
         }
+    }
+
+    @Test
+    fun `a plan and its payments change in one database transaction`() {
+        // given: whether each write is made within one
+        val writes = mutableListOf<Boolean>()
+        coEvery { ruleRepository.save(any()) } answers { writes += inTransaction }
+        coEvery { generator.generate(any(), any()) } answers {
+            writes += inTransaction
+            firstArg()
+        }
+        openGym()
+
+        // when
+        viewModel.onEvent(EditPlannedScreenEvent.OnAmountChanged(45.0))
+
+        // then
+        writes shouldBe listOf(true, true)
     }
 
     @Test
