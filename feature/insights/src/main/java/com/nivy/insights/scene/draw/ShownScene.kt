@@ -60,7 +60,7 @@ internal fun Scene.asShown(given: GivenAmounts): Scene =
     if (AmountPrivacy.hidden) Scene(sentences.map(given::shown), panels.map { it.hidden(given) }) else this
 
 private fun ScenePanel.hidden(given: GivenAmounts): ScenePanel = when (this) {
-    // What it shows but its words is hidden by what draws it, as an answer's of today.
+    // What it shows but its words is hidden by what draws it, [AnswerPanels].
     is ScenePanel.Nivys -> copy(panel = panel.reworded(given::shown))
     is ScenePanel.OfParts -> copy(
         title = given.shown(title),

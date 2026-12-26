@@ -29,9 +29,9 @@ import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 
 /**
- * The panels of a [scene], as it's shown ([asShown]), each 16 dp under what's above it: Nivy's own as an answer's
- * of today, those a screen lends drawn by the [lent], and the model's part by part, in the app's own look. What's
- * written here is in the [currency].
+ * The panels of a [scene], as it's shown ([asShown]), each 16 dp under what's above it: Nivy's own as
+ * [AnswerPanels] draws them, those a screen lends by the [lent], and the model's part by part, in the app's own
+ * look. What's written here is in the [currency].
  *
  * They hold nothing of the answer: a slider moved to another stop, or another view chosen, hands [onSet] the place
  * of its scene among its turn's, its path in the scene's data and what it's set to, and what follows it shows once
