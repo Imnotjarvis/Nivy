@@ -124,7 +124,7 @@ class FigureTransactionsUseCaseTest {
     }
 
     @Test
-    fun `the fixed costs are the bills paid and those still due in the range, soonest first`() = runTest {
+    fun `the fixed costs are the bills of the balance's accounts, paid and still due, soonest first`() = runTest {
         // given
         val bank = home.account("Bank")
         val rent = bill(bank, 550.0, on = Nov3)
@@ -132,6 +132,7 @@ class FigureTransactionsUseCaseTest {
         val phone = bill(bank, 25.0, on = Instant.parse("2026-11-20T09:00:00Z"), paid = false)
         val overdue = bill(bank, 15.0, on = Nov3, paid = false)
         bill(bank, 35.0, on = Instant.parse("2026-12-02T09:00:00Z"), paid = false)
+        bill(home.account("Savings box", included = false), 200.0, on = Nov25, paid = false)
         home.expense(bank, 12.0)
 
         // when

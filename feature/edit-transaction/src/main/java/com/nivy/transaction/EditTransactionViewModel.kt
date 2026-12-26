@@ -357,6 +357,7 @@ class EditTransactionViewModel @Inject constructor(
         val newDateTimeUtc = with(timeConverter) { newDateTime.toUTC() }
         loadedTransaction = loadedTransaction().copy(
             dateTime = newDateTimeUtc,
+            chargedAt = null,
         )
         dateTime = newDateTimeUtc
 

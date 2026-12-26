@@ -419,18 +419,17 @@ fun setAsideAt(
 }
 
 /**
- * What's planned from tomorrow to the month's last day, [until], as Balance counts what's planned
- * by then: the payments out and in, each how many and their total.
+ * What's planned from tomorrow to the month's last day, [until], of every account: the payments out
+ * and in, each how many and their total.
  */
 data class Planned(val until: String, val outCount: Int, val outTotal: Double, val inCount: Int, val inTotal: Double)
 
 /**
  * The balance of the accounts in it from today to the month's last day, [until], written, as the
  * Balance screen's month counts each day ahead: the balance at the day's end, which holds what's
- * already paid but charged on a later day, with the planned payments of every account that count by
- * then, those overdue this month too. Nothing else that's still to be spent counts. [end] is the
- * balance on the month's last day, and [lowest] the lowest it goes after today, when that's below
- * today's.
+ * already paid but charged on a later day, with what's planned in those accounts and counts by then,
+ * overdue this month too. Nothing else that's still to be spent counts. [end] is the balance on the
+ * month's last day, and [lowest] the lowest it goes after today, when that's below today's.
  */
 data class BalanceAhead(val until: String, val end: Double, val lowest: LowestBalance?)
 

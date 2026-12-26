@@ -229,6 +229,28 @@ internal class HomeNumbers {
         )
     }
 
+    /** A planned transfer, due on [due] and not paid, to pay with [card]. */
+    suspend fun plannedTransfer(
+        from: Account,
+        to: Account,
+        amount: Double,
+        due: Instant,
+        toAmount: Double = amount,
+        card: CreditCard? = null,
+    ) {
+        transactionDao.save(
+            TransactionEntity(
+                accountId = from.id.value,
+                type = TransactionType.TRANSFER,
+                amount = amount,
+                toAccountId = to.id.value,
+                toAmount = toAmount,
+                dueDate = due,
+                creditCardId = card?.id?.value,
+            )
+        )
+    }
+
     /** Saves the transaction, and returns its id. */
     private suspend fun save(
         account: Account,

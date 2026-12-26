@@ -354,8 +354,8 @@ class InsightsPayloadUseCase @Inject constructor(
     }
 
     /**
-     * What's planned from tomorrow to this month's last day, as Balance counts what's planned by
-     * then; none when nothing is.
+     * What's planned from tomorrow to this month's last day, of every account, each payment by the
+     * day it counts on; none when nothing is.
      */
     private suspend fun Context.planned(): Planned? {
         val until = thisMonth().monthLast
@@ -397,17 +397,16 @@ class InsightsPayloadUseCase @Inject constructor(
 
     /**
      * Each of the [days] ahead's balance at its end, as the Balance screen's month counts a day
-     * ahead: the wallet then, which holds what's paid but charged on a later day, with every planned
-     * payment still due that counts from the [month]'s first day to then, those overdue too, income up
-     * and expenses down.
+     * ahead: the wallet then, which holds what's paid but charged on a later day, with what the planned
+     * payments still due that count from the [month]'s first day to then, those overdue too, move it by.
      */
     private suspend fun Context.balancesAhead(days: List<LocalDate>, month: PeriodMonth): List<Double> {
         if (days.isEmpty()) return emptyList()
-        val due = countedDueUseCase.due(startOf(month.monthFirst), endOf(month.monthLast))
-            .map { it.time to rates.signed(it) }
+        val from = startOf(month.monthFirst)
+        val due = countedDueUseCase.balanceMoves(from, endOf(month.monthLast), inBalance, rates)
         val ends = days.map { endOf(it) }
         return walletBalanceUseCase.balances(baseCurrency, ends).zip(ends) { wallet, end ->
-            wallet + due.filter { (time, _) -> !time.isAfter(end) }.sumOf { (_, amount) -> amount }
+            wallet + due.filter { !it.time.isAfter(end) }.sumOf { it.amount }
         }
     }
 

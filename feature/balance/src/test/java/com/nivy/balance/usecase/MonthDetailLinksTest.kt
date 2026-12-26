@@ -72,6 +72,7 @@ class MonthDetailLinksTest {
         expense(day = 9, amount = 20.0, title = "Lidl", bought = at(day = 7)),
         expense(day = 6, amount = 300.0, title = "Loan back", loan = true),
         expense(day = 4, amount = 99.0, title = "Kept apart", account = Hidden),
+        expense(day = 22, amount = 75.0, title = "Its fee", account = Hidden, bill = true, paid = false),
         expense(day = 7, amount = 900.0, title = "Sofa", category = Shopping, leftOut = true),
         expense(day = 1, amount = 400.0, title = "Rent", bill = true),
         expense(day = 2, amount = 15.0, title = "Parking permit", bill = true, paid = false),

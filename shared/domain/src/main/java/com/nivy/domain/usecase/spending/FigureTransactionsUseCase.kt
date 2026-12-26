@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.data.model.AccountId
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.copy
 import com.nivy.data.model.primitive.AssetCode
@@ -54,7 +55,8 @@ class FigureTransactionsUseCase @Inject constructor(
             val inBalance = accounts.filter { it.includeInBalance }.map { it.id }.toSet()
             val paid = transactionRepository.paidBetween(figure.range.from, minOf(figure.range.to, now), inBalance)
                 .counted()
-            val planned = if (figure.kind == FigureKind.Fixed) dueIn(figure.range).counted() else emptyList()
+            val due = if (figure.kind == FigureKind.Fixed) dueIn(figure.range, inBalance, rates) else emptyList()
+            val planned = due.counted()
             FigureTransactions(
                 paid = paid.map { it.first },
                 planned = planned.map { it.second }.sortedBy { it.day },
@@ -64,15 +66,20 @@ class FigureTransactionsUseCase @Inject constructor(
         }
 
     // What the Balance page counts as fixed before it's paid: what counts in the [range], from the running month's
-    // start, each on its due day, as its page has it, and not on the day a card charges it.
-    private suspend fun dueIn(range: ClosedTimeRange): List<Transaction> {
+    // start, of the accounts [inBalance], each on its due day, as its page has it, and not on the day a card
+    // charges it.
+    private suspend fun dueIn(
+        range: ClosedTimeRange,
+        inBalance: Set<AccountId>,
+        rates: BaseCurrencyRates,
+    ): List<Transaction> {
         val today = timeProvider.localDateNow()
         val month = periodMonths(today, today, appPreferences.startDayOfMonth()).single()
         val startOfToday = with(timeConverter) { today.atStartOfDay().toUTC() }
-        return countedDueUseCase
-            .dueBy(range.to, monthStart = month.range(timeConverter).from, startOfToday = startOfToday)
+        val monthStart = month.range(timeConverter).from
+        return countedDueUseCase.balanceMovesBy(range.to, monthStart, startOfToday, inBalance, rates)
             .filter { !it.time.isBefore(range.from) }
-            .map { it.copy(time = it.metadata.purchaseDateTime ?: it.time) }
+            .map { (payment) -> payment.copy(time = payment.metadata.purchaseDateTime ?: payment.time) }
     }
 }
 

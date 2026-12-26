@@ -33,6 +33,9 @@ internal data class TransactionDraft(
     val loanRecordId: UUID? = null,
     val chargeShift: Int = 0,
     val creditCardId: UUID? = null,
+    // A transfer whose credit card was removed, which shows when it was made too: the day the card
+    // charges it, when its money leaves its account, until the person changes its date.
+    val chargedAt: Instant? = null,
     // Left out of the statistics: kept as it was, so that saving the transaction again keeps it so.
     val leftOut: Boolean = false,
     val id: UUID = UUID.randomUUID(),
@@ -56,12 +59,14 @@ internal fun Transaction.toDraft(): TransactionDraft = TransactionDraft(
     loanRecordId = metadata.loanRecordId,
     chargeShift = metadata.chargeShift,
     creditCardId = metadata.creditCard?.value,
+    chargedAt = time.takeIf { settled && metadata.purchaseDateTime != null && metadata.creditCard == null },
     leftOut = metadata.leftOut,
     id = id.value,
 )
 
 /** The transaction to save, or null while the draft isn't a valid one. */
 internal suspend fun TransactionDraft.toDomain(mapper: TransactionMapper): Transaction? {
+    val charged = chargedAt?.takeIf { creditCardId == null && type != TransactionType.INCOME }
     val entity = TransactionEntity(
         accountId = accountId,
         type = type,
@@ -70,13 +75,14 @@ internal suspend fun TransactionDraft.toDomain(mapper: TransactionMapper): Trans
         toAmount = toAmount,
         title = title,
         description = description,
-        dateTime = dateTime,
+        dateTime = charged ?: dateTime,
         categoryId = categoryId,
         dueDate = dueDate,
         recurringRuleId = recurringRuleId,
         paidForDateTime = paidFor,
         loanId = loanId,
         loanRecordId = loanRecordId,
+        purchaseDateTime = dateTime.takeIf { charged != null },
         chargeShift = chargeShift,
         creditCardId = creditCardId,
         leftOut = leftOut,

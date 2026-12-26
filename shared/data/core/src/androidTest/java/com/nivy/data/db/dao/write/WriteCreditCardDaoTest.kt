@@ -66,6 +66,37 @@ class WriteCreditCardDaoTest {
     }
 
     @Test
+    fun deletingACardKeepsWhenATransferPaidWithItWasMadeSoBothBalancesStay() = runBlocking {
+        val bank = AccountEntity(name = "Bank", currency = "EUR", color = 0)
+        val cash = AccountEntity(name = "Cash", currency = "EUR", color = 0)
+        val visa = card(bank, "Visa")
+        val transfer = TransactionEntity(
+            accountId = bank.id,
+            type = TransactionType.TRANSFER,
+            amount = 120.0,
+            toAccountId = cash.id,
+            toAmount = 120.0,
+            dateTime = Instant.parse("2027-01-15T12:00:00Z"),
+            purchaseDateTime = Instant.parse("2026-12-20T12:00:00Z"),
+            chargeShift = 1,
+            creditCardId = visa.id,
+        )
+        db.writeAccountDao.saveMany(listOf(bank, cash))
+        db.writeCreditCardDao.saveMany(listOf(visa))
+        db.writeTransactionDao.save(transfer)
+
+        db.writeCreditCardDao.deleteById(visa.id)
+
+        assertEquals(transfer.copy(creditCardId = null, chargeShift = 0), db.transactionDao.findById(transfer.id))
+        // Made on December 20th and charged on January 15th.
+        val between = Instant.parse("2026-12-26T12:00:00Z")
+        val charged = Instant.parse("2027-01-15T12:00:00Z")
+        assertEquals(120.0, balance(cash, by = between), 0.0)
+        assertEquals(0.0, balance(bank, by = between), 0.0)
+        assertEquals(-120.0, balance(bank, by = charged), 0.0)
+    }
+
+    @Test
     fun deletingACardKeepsItsQuickAddsPaidFromTheAccount() = runBlocking {
         val account = AccountEntity(name = "Bank", currency = "EUR", color = 0)
         val visa = card(account, "Visa")
@@ -117,6 +148,9 @@ class WriteCreditCardDaoTest {
         assertEquals(listOf(amex), db.creditCardDao.findAll())
         assertEquals(setOf(bank.copy(creditCardId = null), other), db.paymentSourceDao.findAll().toSet())
     }
+
+    private suspend fun balance(account: AccountEntity, by: Instant): Double =
+        db.transactionDao.balance(account.id, Instant.EPOCH, by)
 
     private fun card(account: AccountEntity, name: String) = CreditCardEntity(
         accountId = account.id,

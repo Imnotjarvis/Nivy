@@ -1,7 +1,6 @@
 package com.nivy.simulator.usecase
 
 import androidx.compose.runtime.Immutable
-import com.nivy.base.model.TransactionType
 import com.nivy.base.model.incrementDate
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
@@ -10,22 +9,23 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Income
 import com.nivy.data.model.PlannedPaymentRule
+import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.Transaction
+import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.Transfer
-import com.nivy.data.model.getFromAccount
-import com.nivy.data.model.getFromValue
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.TransactionRepository
-import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.CountedDueUseCase
+import com.nivy.domain.usecase.planned.DueMove
 import com.nivy.domain.usecase.planned.isPlannedAfter
 import com.nivy.domain.usecase.spending.balanceMoves
 import com.nivy.domain.usecase.spending.paidBetween
 import com.nivy.domain.usecase.spending.toFlow
+import com.nivy.domain.usecase.transaction.newTransaction
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
@@ -75,7 +75,6 @@ class SimulatorUseCase @Inject constructor(
     private val accountRepository: AccountRepository,
     private val plannedPaymentRuleRepository: PlannedPaymentRuleRepository,
     private val countedDueUseCase: CountedDueUseCase,
-    private val creditCardChargeUseCase: CreditCardChargeUseCase,
     private val walletBalanceUseCase: WalletBalanceUseCase,
     private val exchangeUseCase: ExchangeUseCase,
     private val timeProvider: TimeProvider,
@@ -104,13 +103,14 @@ class SimulatorUseCase @Inject constructor(
             val (thisMonth, thisRange) = month(0)
             val ahead = (1..MonthsAheadCounted).map(::month)
 
-            val accounts = accountRepository.findAll().filter { it.includeInBalance }.associateBy { it.id }
+            val everyAccount = accountRepository.findAll()
+            val accounts = everyAccount.filter { it.includeInBalance }.associateBy { it.id }
             val since = pastRanges.firstOrNull()?.second?.from() ?: thisRange.from()
             val (flows, charged) = asFlows(transactionRepository.paidBetween(since, now, accounts.keys), rates)
             val pastDays = pastRanges.map { (month, range) -> month to range.days(timeConverter) }
             val past = pastMonths(flows, pastDays, charged)
             val months = listOf(thisMonth to thisRange) + ahead
-            val planned = planned(months, accounts, rates)
+            val planned = planned(months, everyAccount, rates)
             val known = paidAhead(months, now, accounts, rates)
 
             val savings = walletBalanceUseCase.balance(baseCurrency.code).toDouble()
@@ -180,61 +180,77 @@ class SimulatorUseCase @Inject constructor(
     /**
      * What planned payments bring and pay in each of the [months], the current one first: the unpaid
      * ones planned so far that count in it, overdue ones of the current month too, and past the last
-     * one each recurring rule has planned, the ones it would plan next, a card's on the day it charges
-     * them; and whether an income repeats among them, one a recurring rule plans. Transfers stay
-     * within the wallet.
+     * one each recurring rule has planned, the ones it would plan next, all as they move the balance,
+     * [accounts] being every one; and whether an income repeats among them, one a recurring rule plans.
      */
     private suspend fun planned(
         months: List<Pair<YearMonth, FromToTimeRange>>,
-        accounts: Map<AccountId, Account>,
+        accounts: List<Account>,
         rates: BaseCurrencyRates,
     ): Planned {
         val end = months.last().second.to()
+        val byId = accounts.associateBy { it.id }
+        val inBalance = accounts.filter { it.includeInBalance }.map { it.id }.toSet()
         val rules = plannedPaymentRuleRepository.findAllByOneTime(oneTime = false)
-            .filter { it.type != TransactionType.TRANSFER }
         val recurring = rules.map { it.id.value }.toSet()
-        val due = countedDueUseCase.due(months.first().second.from(), end)
-            .filter { it !is Transfer && it.getFromAccount() in accounts }
-            .map {
-                Due(
-                    time = it.time,
-                    income = it is Income,
-                    amount = rates.inBase(it.getFromValue()),
-                    repeats = it.metadata.recurringRuleId in recurring,
-                )
-            }
+        val due = countedDueUseCase.balanceMoves(months.first().second.from(), end, inBalance, rates)
         val zone = timeProvider.getZoneId()
         val next = rules.flatMap { rule ->
-            val account = accounts[rule.account] ?: return@flatMap emptyList()
+            // Nothing more is planned to or from an account that's gone.
+            val account = byId[rule.account].takeIf { rule.toAccount == null || rule.toAccount in byId }
+                ?: return@flatMap emptyList()
             // Neither remembered nor left in a payment: every one so far was skipped, and there's
             // nothing to follow.
             val latest = rule.plannedUntil
                 ?: transactionRepository.findAllByRecurringRuleId(rule.id.value)
                     .maxOfOrNull { it.metadata.paidForDateTime ?: it.time }
                 ?: return@flatMap emptyList()
-            val amount = rates.inBase(rule.amount.value, account.asset)
-            val income = rule.type == TransactionType.INCOME
-            val dueDays = occurrences(rule, after = latest, until = end, zone = zone)
-            creditCardChargeUseCase.chargeTimes(dueDays, card = rule.creditCard.takeIf { !income })
-                .map { Due(it, income = income, amount = amount, repeats = true) }
+            occurrences(rule, after = latest, until = end, zone = zone)
+                .map { rule.payment(due = it, value = PositiveValue(rule.amount, account.asset)) }
         }
-        val inMonths = (due + next)
-            .mapNotNull { payment -> months.firstOrNull { it.second.includes(payment.time) }?.first?.to(payment) }
+        val inMonths = (due + countedDueUseCase.balanceMoves(next, inBalance, rates))
+            .mapNotNull { move -> months.firstOrNull { it.second.includes(move.time) }?.first?.to(move) }
         return Planned(
-            months = inMonths.groupBy({ it.first }, { it.second }).mapValues { (_, inMonth) ->
-                PlannedMonth(
-                    income = inMonth.filter { it.income }.sumOf { it.amount },
-                    expenses = inMonth.filterNot { it.income }.sumOf { it.amount },
-                )
+            months = inMonths.groupBy({ it.first }, { it.second }).mapValues { (_, moves) -> plannedMonth(moves) },
+            incomeRepeats = inMonths.any { (_, move) ->
+                move.payment is Income && move.payment.metadata.recurringRuleId in recurring
             },
-            incomeRepeats = inMonths.any { (_, payment) -> payment.income && payment.repeats },
+        )
+    }
+
+    // The payment this rule plans for [due], of [value], which is also what a transfer brings.
+    private fun PlannedPaymentRule.payment(due: Instant, value: PositiveValue): Transaction = newTransaction(
+        type = type,
+        account = account,
+        value = value,
+        title = title,
+        category = category,
+        time = due,
+        settled = false,
+        metadata = TransactionMetadata(
+            recurringRuleId = id.value,
+            paidForDateTime = null,
+            loanRecordId = null,
+            purchaseDateTime = null,
+            creditCard = creditCard,
+        ),
+        toAccount = toAccount,
+        toValue = value,
+    )
+
+    // What a month's planned payments bring and pay. Its transfers, which only move money into the balance or
+    // out of it, are what they come to: money in, or out.
+    private fun plannedMonth(moves: List<DueMove>): PlannedMonth {
+        val (transfers, others) = moves.partition { it.payment is Transfer }
+        val (incomes, expenses) = others.partition { it.payment is Income }
+        val moved = transfers.sumOf { it.amount }
+        return PlannedMonth(
+            income = incomes.sumOf { it.amount } + maxOf(0.0, moved),
+            expenses = maxOf(0.0, -moved) - expenses.sumOf { it.amount },
         )
     }
 
     private fun Instant.localDate(): LocalDate = with(timeConverter) { toLocalDate() }
-
-    // A planned payment: when it counts, what it brings in or pays, and whether a recurring rule plans it.
-    private class Due(val time: Instant, val income: Boolean, val amount: Double, val repeats: Boolean)
 
     // What planned payments bring and pay in each month, and whether an income repeats among them.
     private class Planned(val months: Map<YearMonth, PlannedMonth>, val incomeRepeats: Boolean)

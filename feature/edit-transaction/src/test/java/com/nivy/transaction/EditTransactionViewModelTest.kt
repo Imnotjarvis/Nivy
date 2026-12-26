@@ -24,6 +24,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
+import io.mockk.every
 import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
@@ -656,6 +657,62 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         transfer.metadata.creditCard shouldBe visa.id
         transfer.metadata.purchaseDateTime shouldBe FixedTime.utcNow()
         transfer.time shouldBe Instant.parse("2026-12-15T12:00:00Z")
+    }
+
+    @Test
+    fun `an edited transfer whose card was removed still arrives when it was made and leaves when charged`() {
+        val transfer = onRemovedCard()
+
+        viewModel.onEvent(EditTransactionViewEvent.OnTitleChanged("Holidays"))
+
+        saved() shouldBe transfer.copy(title = NotBlankTrimmedString.unsafe("Holidays"))
+    }
+
+    @Test
+    fun `a transfer whose card was removed leaves and arrives on the date it's moved to`() {
+        val transfer = onRemovedCard()
+        every { dateTimePicker.pickDate(any<Instant>(), any()) } answers {
+            secondArg<(LocalDate) -> Unit>()(LocalDate.of(2026, 11, 12))
+        }
+
+        viewModel.onEvent(EditTransactionViewEvent.OnChangeDate)
+
+        saved() shouldBe transfer.copy(
+            time = Instant.parse("2026-11-12T12:00:00Z"),
+            metadata = transfer.metadata.copy(purchaseDateTime = null),
+        )
+    }
+
+    @Test
+    fun `a duplicate of a transfer whose card was removed is made now, on both its accounts`() {
+        onRemovedCard()
+
+        viewModel.onEvent(EditTransactionViewEvent.Duplicate)
+
+        saved().time shouldBe FixedTime.utcNow()
+        saved().metadata.purchaseDateTime shouldBe null
+    }
+
+    // The editor, opened on a transfer made on November 10th with a card that's gone, charged on the 15th of
+    // December.
+    private fun onRemovedCard(): Transfer {
+        val lunch = lunch()
+        val transfer = Transfer(
+            id = lunch.id,
+            title = null,
+            description = null,
+            category = null,
+            time = Instant.parse("2026-12-15T12:00:00Z"),
+            settled = true,
+            metadata = lunch.metadata.copy(purchaseDateTime = Instant.parse("2026-11-10T12:00:00Z")),
+            fromAccount = bank.id,
+            fromValue = lunch.value,
+            toAccount = wallet.id,
+            toValue = lunch.value,
+        )
+        coEvery { transactionRepo.findById(transfer.id) } returns transfer
+        viewModel.start(EditTransactionScreen(initialTransactionId = lunch.id.value, type = TransactionType.TRANSFER))
+        return transfer
     }
 
     @Test

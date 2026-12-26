@@ -39,6 +39,7 @@ import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.CountedDueUseCase
+import com.nivy.domain.usecase.planned.DueMove
 import com.nivy.domain.usecase.spending.leftOutFlow
 import com.nivy.domain.usecase.spending.toFlow
 import com.nivy.domain.usecase.split.Carried
@@ -136,17 +137,23 @@ class MonthDetailUseCase @Inject constructor(
                 )
             }
 
-            // What's due and counts from the current month's start, overdue too, as the balance after
-            // planned payments has it.
+            // What's due in the accounts in the balance and counts from the current month's start, overdue
+            // too, as the balance after planned payments has it.
             val currentStart = TimePeriod.currentMonth(startDayOfMonth, timeProvider)
                 .toRange(startDayOfMonth, timeConverter, timeProvider).from()
             val startOfToday = with(timeConverter) { timeProvider.localDateNow().atStartOfDay().toUTC() }
-            val due = countedDueUseCase.dueBy(range.to(), monthStart = currentStart, startOfToday = startOfToday)
-            val signedDue = due.map { it.time to rates.signed(it) }
-            val (before, balances) = balances(range.from(), points, baseCurrency, now, signedDue)
+            val dueMoves = countedDueUseCase.balanceMovesBy(
+                to = range.to(),
+                monthStart = currentStart,
+                startOfToday = startOfToday,
+                accounts = inBalance.map { it.id }.toSet(),
+                rates = rates,
+            )
+            val (before, balances) = balances(range.from(), points, baseCurrency, now, dueMoves)
 
+            val due = dueMoves.map { it.payment }.filterIsInstance<Expense>()
             val dueInPeriod = due.filter { range.includes(it.time) }
-            // Coming up lists what's due in the period from today on, by its due day.
+            // Coming up lists what's due in the period from today on, of every account, by its due day.
             val ahead = transactionRepository.findAllDueToBetween(maxOf(range.from(), startOfToday), range.to())
                 .filter { !it.settled }.sortedBy { it.time }
             val previous = month.previous()
@@ -186,8 +193,7 @@ class MonthDetailUseCase @Inject constructor(
                 comingUp = ahead.take(ComingUpListed).map { month.upcoming(it) }.toImmutableList(),
                 moreComingUp = (ahead.size - ComingUpListed).coerceAtLeast(0),
                 spentByPoint = points.spent(spends).toImmutableList(),
-                plannedDays = due.filterIsInstance<Expense>()
-                    .map { it.time.localDate() }
+                plannedDays = due.map { it.time.localDate() }
                     .filter { day -> today != null && day.isAfter(today) && day in days }
                     .toImmutableSet(),
                 pace = previous?.let { (month, previousSpends, previousDays) ->
@@ -234,20 +240,20 @@ class MonthDetailUseCase @Inject constructor(
     /**
      * The balance just before the period, which starts at [from], and each of the [points]' at its
      * closing day's end: the wallet's for those begun by today, to now at most; for those ahead, with
-     * what's due and counts by then, [signedDue], added.
+     * what's due by then, [dueMoves], added.
      */
     private suspend fun balances(
         from: Instant,
         points: Points,
         baseCurrency: String,
         now: Instant,
-        signedDue: List<Pair<Instant, Double>>,
+        dueMoves: List<DueMove>,
     ): Pair<Double, List<Double>> {
         val ends = points.closing.map(::endOf)
         val begun = ends.take(points.actual).map { minOf(it, now) }
         val ahead = ends.drop(points.actual)
         val wallet = walletBalanceUseCase.balances(baseCurrency, listOf(from.minusMillis(1)) + begun + ahead)
-        val due = begun.map { 0.0 } + ahead.map { end -> signedDue.filter { it.first <= end }.sumOf { it.second } }
+        val due = begun.map { 0.0 } + ahead.map { end -> dueMoves.filter { it.time <= end }.sumOf { it.amount } }
         return wallet.first() to wallet.drop(1).zip(due, Double::plus)
     }
 

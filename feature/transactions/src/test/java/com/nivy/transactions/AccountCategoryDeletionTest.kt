@@ -7,6 +7,7 @@ import com.nivy.data.model.AccountId
 import com.nivy.data.model.Budget
 import com.nivy.data.model.BudgetId
 import com.nivy.data.model.CategoryId
+import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.PositiveValue
@@ -32,6 +33,7 @@ import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.navigation.Navigation
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -245,6 +247,28 @@ class AccountCategoryDeletionTest {
                 transactionRepository.deleteAllByAccountId(oldBank.id)
             }
         }
+
+    @Test
+    fun `a transfer paid with its card stays an income of the day it was made, not the day it's charged`() = runTest {
+        // given: made on the 3rd, charged in December
+        val made = transfer(oldBank, 20.0, revolut, 24.0)
+        val card = CreditCardId(UUID.randomUUID())
+        transactions = listOf(
+            made.copy(
+                time = Instant.parse("2026-12-15T10:00:00Z"),
+                metadata = Metadata.copy(purchaseDateTime = made.time, chargeShift = 1, creditCard = card),
+            )
+        )
+
+        // when
+        deletion.deleteAccount(oldBank.id.value)
+
+        // then
+        val kept = saved.single()
+        kept.shouldBeInstanceOf<Income>()
+        kept.time shouldBe made.time
+        kept.metadata shouldBe Metadata
+    }
 
     @Test
     fun `a planned transfer to come with it goes, as its planned payment does`() = runTest {

@@ -146,6 +146,7 @@ class TransactionSaving @Inject constructor(
             .copy(
                 id = id,
                 dateTime = timeProvider.utcNow(),
+                chargedAt = null,
                 // Not another payment of the planned rule, nor part of the loan.
                 dueDate = null,
                 recurringRuleId = null,

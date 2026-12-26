@@ -77,6 +77,34 @@ class KeepTransfersWithDeletedAccountsMigrationTest {
     }
 
     @Test
+    fun `one paid with a deleted account's card becomes an income of the day it was made`() = runTest {
+        // given
+        accountDao.saveMany(listOf(revolut))
+        val made = transfer(from = deleted, sent = 20.0, to = revolut.id, received = 24.0)
+        transactionDao.save(
+            made.copy(
+                dateTime = Instant.parse("2026-12-15T10:00:00Z"),
+                purchaseDateTime = made.dateTime,
+                chargeShift = 1,
+                creditCardId = UUID.randomUUID(),
+            )
+        )
+
+        // when
+        migration.migrate()
+
+        // then
+        transactionDao.findAll().single() shouldBe made.copy(
+            type = TransactionType.INCOME,
+            accountId = revolut.id,
+            amount = 24.0,
+            toAccountId = null,
+            toAmount = null,
+            description = "Transfer from a deleted account",
+        )
+    }
+
+    @Test
     fun `everything else stays as it is`() = runTest {
         // given
         accountDao.saveMany(listOf(revolut, cash))

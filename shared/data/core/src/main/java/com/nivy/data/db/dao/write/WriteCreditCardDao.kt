@@ -14,8 +14,9 @@ interface WriteCreditCardDao {
 
     /**
      * Deletes the card. What was bought with it stays on the date it was charged, as a plain
-     * expense; its planned payments, its quick adds and the apps and cards that paid with it stay,
-     * paid from the account.
+     * expense, and so does a transfer, which keeps when it was made, as the account it went to has
+     * the money from then; its planned payments, its quick adds and the apps and cards that paid
+     * with it stay, paid from the account.
      */
     @Transaction
     suspend fun deleteById(id: UUID) {
@@ -34,7 +35,8 @@ interface WriteCreditCardDao {
     }
 
     @Query(
-        "UPDATE transactions SET creditCardId = NULL, purchaseDateTime = NULL, chargeShift = 0 " +
+        "UPDATE transactions SET creditCardId = NULL, chargeShift = 0, " +
+            "purchaseDateTime = CASE WHEN type = 'TRANSFER' THEN purchaseDateTime END " +
             "WHERE creditCardId = :id"
     )
     suspend fun unlinkTransactions(id: UUID)
