@@ -2,6 +2,7 @@ package com.nivy.onboarding.viewmodel
 
 import arrow.core.right
 import com.nivy.base.TestDispatchersProvider
+import com.nivy.base.Toaster
 import com.nivy.base.model.Theme
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
@@ -26,8 +27,10 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -47,13 +50,16 @@ class OnboardingViewModelTest {
     private val starterData = mockk<StarterData>(relaxed = true) {
         every { accountSuggestions(any()) } returns persistentListOf()
         every { categorySuggestions() } returns persistentListOf()
+        coEvery { preloadAccounts() } returns emptyList()
     }
     private val deleteAllData = mockk<DeleteAllDataUseCase>(relaxed = true)
     private val syncExchangeRates = mockk<SyncExchangeRatesUseCase> {
         coEvery { sync(any()) } returns Unit.right()
     }
 
-    private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase>(relaxed = true)
+    private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase> {
+        coEvery { changeBaseCurrency(any(), any()) } returns true
+    }
 
     private val viewModel = OnboardingViewModel(
         nav = nav,
@@ -69,6 +75,7 @@ class OnboardingViewModelTest {
         starterData = starterData,
         deleteAllDataUseCase = deleteAllData,
         dispatchers = TestDispatchersProvider,
+        toaster = mockk<Toaster>(relaxed = true),
     )
 
     @Before
@@ -233,6 +240,47 @@ class OnboardingViewModelTest {
 
         // then: as Settings does
         coVerify(exactly = 1) { baseCurrencyAmounts.changeBaseCurrency(to = AssetCode.unsafe("USD")) }
+    }
+
+    @Test
+    fun `the currency tapped again while its rates download is changed once, and then onboarding ends`() {
+        // given
+        val downloaded = CompletableDeferred<Boolean>()
+        coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } coAnswers { downloaded.await() }
+        viewModel.importFinished(success = true)
+
+        // when
+        repeat(2) { viewModel.onEvent(OnboardingEvent.SetBaseCurrency(Usd)) }
+
+        // then
+        step shouldBe OnboardingState.CURRENCY
+
+        // when
+        downloaded.complete(true)
+
+        // then
+        coVerify(exactly = 1) { baseCurrencyAmounts.changeBaseCurrency(any(), any()) }
+        coVerify(exactly = 1) { appPreferences.setOnboardingCompleted(true) }
+    }
+
+    @Test
+    fun `back while the rates download stops the change, and discards the restored wallet`() {
+        // given
+        var stopped = false
+        coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } coAnswers {
+            suspendCancellableCoroutine { it.invokeOnCancellation { stopped = true } }
+        }
+        coEvery { deleteAllData() } answers { stopped shouldBe true }
+        viewModel.importFinished(success = true)
+        viewModel.onEvent(OnboardingEvent.SetBaseCurrency(Usd))
+
+        // when
+        viewModel.onBack()
+
+        // then
+        step shouldBe OnboardingState.WELCOME
+        coVerify(exactly = 1) { deleteAllData() }
+        coVerify(exactly = 0) { appPreferences.setOnboardingCompleted(any()) }
     }
 
     @Test

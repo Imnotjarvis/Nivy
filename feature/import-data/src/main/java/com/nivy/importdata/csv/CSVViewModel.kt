@@ -348,7 +348,7 @@ class CSVViewModel @Inject constructor(
                 handleFinishImport(event)
             }
 
-            CSVEvent.Left -> handleLeft()
+            is CSVEvent.Left -> handleLeft(event)
         }
     }
 
@@ -453,9 +453,10 @@ class CSVViewModel @Inject constructor(
 
     private fun handleFinishImport(event: CSVEvent.FinishImport) {
         if (event.launchedFromOnboarding) {
-            val importSuccess = (uiState as? UIState.Result)?.importResult?.succeeded ?: false
+            val result = (uiState as? UIState.Result)?.importResult
             event.onboardingViewModel.importFinished(
-                success = importSuccess
+                success = result?.succeeded ?: false,
+                currencyStated = result?.currencyStated.orEmpty(),
             )
             nav.back()
         }
@@ -465,8 +466,13 @@ class CSVViewModel @Inject constructor(
     }
 
     // The view model outlives its page: a result left there would show again the next time it's opened.
-    private fun handleLeft() {
-        if (uiState is UIState.Result) resetState()
+    // Onboarding goes on as without an import, but for the currency of the accounts it made.
+    private fun handleLeft(event: CSVEvent.Left) {
+        val result = (uiState as? UIState.Result)?.importResult ?: return
+        if (event.launchedFromOnboarding) {
+            event.onboardingViewModel.importFinished(success = false, currencyStated = result.currencyStated)
+        }
+        resetState()
     }
 
     private fun resetState() {

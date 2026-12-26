@@ -359,6 +359,8 @@ class BackupDataUseCase @Inject constructor(
             // Backups from before deleting an account kept its transfers still carry the ones
             // left behind: they're kept as the database keeps them.
             keepTransfersOfDeletedAccounts(accountDao, transactionDao, transactionWriter)
+            // Ivy Wallet deleted a category alone, and its backups still name it where it was used.
+            categoryWriter.uncategorizeMissing()
             onProgress(ImportProgress.EVERYTHING_SAVED)
         }
     }
@@ -435,26 +437,31 @@ class BackupDataUseCase @Inject constructor(
      * Pairs each account and category in the backup with the existing one of the same name, so
      * that the backup's rows, and every transaction pointing at them, land on the existing row
      * instead of adding a duplicate. A name that occurs more than once on either side is left
-     * alone: those are distinct rows, whether in the backup or in the wallet. Accounts pair only
-     * in the same currency.
+     * alone: those are distinct rows, whether in the backup or in the wallet. So is one of a row
+     * that both sides have by its id: that's the row it lands on, however either was renamed.
+     * Accounts pair only in the same currency.
      *
      * Returns (id in the backup, id it is replaced with).
      */
     private suspend fun getReplacementPairs(
         completeData: NivyCompleteData
     ): List<Pair<UUID, UUID>> = withContext(dispatchersProvider.io) {
-        val existingAccounts = accountDao.findAll().uniqueBy { it.name }
-        val existingCategories = categoryDao.findAll().uniqueBy { it.name }
+        val existingAccounts = accountDao.findAll()
+        val existingCategories = categoryDao.findAll()
+        val existingIds = (existingAccounts.map { it.id } + existingCategories.map { it.id }).toSet()
+        val backupIds = (completeData.accounts.map { it.id } + completeData.categories.map { it.id }).toSet()
 
+        val accountsByName = existingAccounts.uniqueBy { it.name }
         val accounts = completeData.accounts.uniqueBy { it.name }.values.mapNotNull { backup ->
-            existingAccounts[backup.name]
-                ?.takeIf { it.id != backup.id && it.currency == backup.currency }
-                ?.let { backup.id to it.id }
+            accountsByName[backup.name]?.takeIf { it.currency == backup.currency }?.let { backup.id to it.id }
         }
+        val categoriesByName = existingCategories.uniqueBy { it.name }
         val categories = completeData.categories.uniqueBy { it.name }.values.mapNotNull { backup ->
-            existingCategories[backup.name]?.takeIf { it.id != backup.id }?.let { backup.id to it.id }
+            categoriesByName[backup.name]?.let { backup.id to it.id }
         }
-        accounts + categories
+        (accounts + categories).filter { (backupId, existingId) ->
+            backupId !in existingIds && existingId !in backupIds
+        }
     }
 
     /** The rows whose key no other row shares, by that key. */

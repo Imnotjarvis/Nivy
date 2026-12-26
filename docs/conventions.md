@@ -80,6 +80,12 @@ One that looks smaller than those around it gives way to another drawing, as
 - **An amount with no currency of its own** is in the base currency: a budget's, the salary, what's
   set aside, and a loan's or its record's without an account. `BaseCurrencyAmountsUseCase` converts
   them when that currency changes, and a loan's when its account is deleted; a new one goes there.
+  With no rate kept for a change of currency it downloads them first; with none to be had the
+  numbers stay as they are, and a message says so.
+- **An account nobody chose a currency for** at the first start, a starter one or one of a CSV file
+  that doesn't say, takes the base currency chosen on the next page, and again if it's changed
+  there, until the account is edited (`OnboardingViewModel`). Its amounts stay: it's a correction,
+  not a conversion.
 - **The day a planned payment counts on:** its due day, however late it's paid, by a tap or by
   itself, so that it counts in the month it was planned for; paid before then, the day it's paid.
   With a credit card, it's the day the card charges that purchase

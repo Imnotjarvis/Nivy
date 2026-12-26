@@ -10,6 +10,7 @@ import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.TransactionType
 import com.nivy.data.backup.ImportResult
 import com.nivy.data.file.FileSystem
+import com.nivy.data.model.AccountId
 import com.nivy.domain.usecase.csv.ReadCsvUseCase
 import com.nivy.importdata.csv.domain.CSVImporterV2
 import com.nivy.navigation.Navigation
@@ -27,6 +28,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
@@ -36,6 +38,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.IOException
 import java.time.LocalDateTime
+import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CSVViewModelTest {
@@ -53,12 +56,15 @@ class CSVViewModelTest {
             }
         }
     }
+    private val onboarding = mockk<OnboardingViewModel>(relaxed = true)
+    private val bank = AccountId(UUID.randomUUID())
     private val imported = ImportResult(
         rowsFound = 2,
         transactionsImported = 2,
         accountsImported = 1,
         categoriesImported = 0,
         failedRows = persistentListOf(),
+        currencyStated = persistentMapOf(bank to false),
     )
     private val importedFields = slot<ImportantFields>()
     private val csvImporter = mockk<CSVImporterV2> {
@@ -95,6 +101,9 @@ class CSVViewModelTest {
         actions = { events.forEach(viewModel::onEvent) },
         verify = verify,
     )
+
+    private fun left(fromOnboarding: Boolean) =
+        CSVEvent.Left(launchedFromOnboarding = fromOnboarding, onboardingViewModel = onboarding)
 
     /** The file, with the four columns an import needs mapped. */
     private val pickedAndMapped
@@ -334,9 +343,8 @@ class CSVViewModelTest {
     }
 
     @Test
-    fun `finishing an import started from onboarding tells it whether anything came in, and leaves both screens`() {
+    fun `finishing an import started from onboarding tells it what came in, and leaves both screens`() {
         // given
-        val onboarding = mockk<OnboardingViewModel>(relaxed = true)
         csv(pickedAndMapped + CSVEvent.Continue)
 
         // when
@@ -345,7 +353,7 @@ class CSVViewModelTest {
             uiState shouldBe UIState.Idle
             csv shouldBe null
         }
-        verify(exactly = 1) { onboarding.importFinished(success = true) }
+        verify(exactly = 1) { onboarding.importFinished(success = true, currencyStated = mapOf(bank to false)) }
         verify(exactly = 2) { nav.back() }
     }
 
@@ -354,27 +362,25 @@ class CSVViewModelTest {
         // given 1 of 10 rows imported: the result page says it failed
         coEvery { csvImporter.import(any(), any(), any(), any(), any()) } returns
             imported.copy(rowsFound = 10, transactionsImported = 1)
-        val onboarding = mockk<OnboardingViewModel>(relaxed = true)
         csv(pickedAndMapped + CSVEvent.Continue)
 
         // when
         csv(CSVEvent.FinishImport(launchedFromOnboarding = true, onboardingViewModel = onboarding))
 
         // then
-        verify(exactly = 1) { onboarding.importFinished(success = false) }
+        verify(exactly = 1) { onboarding.importFinished(success = false, currencyStated = mapOf(bank to false)) }
     }
 
     @Test
     fun `finishing an import started from the settings leaves the import screen only`() {
         // given
-        val onboarding = mockk<OnboardingViewModel>(relaxed = true)
         csv(pickedAndMapped + CSVEvent.Continue)
 
         // when
         csv(CSVEvent.FinishImport(launchedFromOnboarding = false, onboardingViewModel = onboarding))
 
         // then
-        verify(exactly = 0) { onboarding.importFinished(any()) }
+        verify(exactly = 0) { onboarding.importFinished(any(), any()) }
         verify(exactly = 1) { nav.back() }
     }
 
@@ -384,12 +390,25 @@ class CSVViewModelTest {
         csv(pickedAndMapped + CSVEvent.Continue) { uiState shouldBe UIState.Result(imported) }
 
         // when
-        csv(CSVEvent.Left) {
+        csv(left(fromOnboarding = false)) {
             // then
             uiState shouldBe UIState.Idle
             csv shouldBe null
             fields() shouldBe emptyList()
         }
+        verify(exactly = 0) { onboarding.importFinished(any(), any()) }
+    }
+
+    @Test
+    fun `onboarding hears of the accounts of a result left without finishing, once`() {
+        // given
+        csv(pickedAndMapped + CSVEvent.Continue)
+
+        // when
+        csv(left(fromOnboarding = true), left(fromOnboarding = true))
+
+        // then
+        verify(exactly = 1) { onboarding.importFinished(success = false, currencyStated = mapOf(bank to false)) }
     }
 
     @Test
@@ -399,10 +418,11 @@ class CSVViewModelTest {
         csv(pickedAndMapped) { before = this }
 
         // when
-        csv(CSVEvent.Left) {
+        csv(left(fromOnboarding = true)) {
             // then
             this shouldBe before
         }
+        verify(exactly = 0) { onboarding.importFinished(any(), any()) }
     }
 
     private companion object {

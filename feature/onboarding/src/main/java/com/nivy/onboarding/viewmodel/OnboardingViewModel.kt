@@ -7,8 +7,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
+import com.nivy.base.Toaster
 import com.nivy.base.model.Theme
 import com.nivy.base.threading.DispatchersProvider
+import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
@@ -28,6 +30,7 @@ import com.nivy.onboarding.OnboardingEvent
 import com.nivy.onboarding.OnboardingState
 import com.nivy.onboarding.StarterData
 import com.nivy.ui.ComposeViewModel
+import com.nivy.ui.R
 import com.nivy.wallet.data.model.AccountBalance
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.domain.logic.AccountCreator
@@ -39,6 +42,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -68,6 +74,7 @@ class OnboardingViewModel @Inject constructor(
     private val starterData: StarterData,
     private val deleteAllDataUseCase: DeleteAllDataUseCase,
     private val dispatchers: DispatchersProvider,
+    private val toaster: Toaster,
 ) : ComposeViewModel<OnboardingDetailState, OnboardingEvent>() {
 
     private val _state = mutableStateOf(OnboardingState.SPLASH)
@@ -83,6 +90,13 @@ class OnboardingViewModel @Inject constructor(
     // then finishes onboarding, and going back from it discards the import.
     private var restoredFromImport = false
     private var systemDarkMode = false
+
+    // The accounts whose currency nobody chose: the starter ones, and those a CSV file gave none. They
+    // were made in the base currency, and follow it each time it's chosen, until they're edited.
+    private var followingBase = emptySet<AccountId>()
+
+    // The change of base currency, which can have the rates to download first.
+    private var currencyChange: Job? = null
 
     @Composable
     override fun uiState() = OnboardingDetailState(
@@ -142,10 +156,12 @@ class OnboardingViewModel @Inject constructor(
 
     private fun discardImport() {
         viewModelScope.launch {
+            currencyChange?.cancelAndJoin()
             deleteAllDataUseCase()
             nav.resetBackStack()
             nav.navigateTo(OnboardingScreen)
             restoredFromImport = false
+            followingBase = emptySet()
             start(systemDarkMode)
             _state.value = OnboardingState.WELCOME
         }
@@ -158,9 +174,12 @@ class OnboardingViewModel @Inject constructor(
                 OnboardingEvent.StartImport -> nav.navigateTo(ImportScreen(launchedFromOnboarding = true))
                 OnboardingEvent.StartFresh -> _state.value = OnboardingState.CURRENCY
                 is OnboardingEvent.SetBaseCurrency -> setBaseCurrency(event.baseCurrency)
-                is OnboardingEvent.CreateAccount -> accountCreator.createAccount(event.data) { loadAccounts() }
+                is OnboardingEvent.CreateAccount -> createAccount(event.data)
                 is OnboardingEvent.EditAccount ->
-                    accountCreator.editAccount(event.account, event.newBalance, creditCards = null) { loadAccounts() }
+                    accountCreator.editAccount(event.account, event.newBalance, creditCards = null) {
+                        followingBase -= event.account.id
+                        loadAccounts()
+                    }
                 OnboardingEvent.OnAddAccountsDone -> showCategories()
                 OnboardingEvent.OnAddAccountsSkip -> skipAccounts()
                 is OnboardingEvent.CreateCategory -> categoryCreator.createCategory(event.data) { loadCategories() }
@@ -176,7 +195,14 @@ class OnboardingViewModel @Inject constructor(
         _state.value = OnboardingState.CURRENCY
     }
 
-    fun importFinished(success: Boolean) {
+    /**
+     * [currencyStated] is what a CSV file says of its accounts' currencies (ImportResult): null for a
+     * backup or Cashew's file, which give every account its own.
+     */
+    fun importFinished(success: Boolean, currencyStated: Map<AccountId, Boolean>? = null) {
+        followingBase = currencyStated?.let { stated ->
+            followingBase + stated.filterValues { !it }.keys - stated.filterValues { it }.keys
+        }.orEmpty()
         if (!success) return
         restoredFromImport = true
         viewModelScope.launch {
@@ -187,8 +213,17 @@ class OnboardingViewModel @Inject constructor(
     }
 
     private suspend fun setBaseCurrency(chosen: NivyCurrency) {
+        // Tapped again while the rates download, it's the change already under way.
+        if (currencyChange?.isActive == true) return
         // What a restored wallet holds in its own currency, as its budgets, is converted.
-        baseCurrencyAmountsUseCase.changeBaseCurrency(to = AssetCode.unsafe(chosen.code))
+        val change = viewModelScope.async {
+            baseCurrencyAmountsUseCase.changeBaseCurrency(
+                to = AssetCode.unsafe(chosen.code),
+                following = followingBase,
+            )
+        }
+        currencyChange = change
+        if (!change.await()) toaster.show(R.string.msg_exchange_rates_not_downloaded)
         currency = chosen
         if (restoredFromImport) {
             finish()
@@ -205,10 +240,21 @@ class OnboardingViewModel @Inject constructor(
         }.toImmutableList()
     }
 
+    private suspend fun createAccount(data: CreateAccountData) {
+        val before = accounts.map { it.account.id }.toSet()
+        accountCreator.createAccount(data) {
+            loadAccounts()
+            // One of the suggestions, tapped: nobody chose its currency.
+            if (data in accountSuggestions) followingBase += accounts.map { it.account.id } - before
+        }
+    }
+
     private suspend fun skipAccounts() {
         showCategories()
         // Skipping again after going back must not add Cash and Bank a second time.
-        if (accountRepository.findAll().isEmpty()) starterData.preloadAccounts()
+        if (accountRepository.findAll().isEmpty()) {
+            followingBase += starterData.preloadAccounts().map { it.id }
+        }
     }
 
     private suspend fun showCategories() {
@@ -240,5 +286,6 @@ class OnboardingViewModel @Inject constructor(
         // Ready for a next time, after all the data is deleted.
         _state.value = OnboardingState.SPLASH
         restoredFromImport = false
+        followingBase = emptySet()
     }
 }

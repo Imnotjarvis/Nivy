@@ -31,7 +31,6 @@ import kotlinx.serialization.json.Json
  */
 internal fun BackupTestSetup.newBackupDataUseCase(
     accountDao: FakeAccountDao = FakeAccountDao(),
-    categoryDao: FakeCategoryDao = FakeCategoryDao(),
     transactionDao: FakeTransactionDao = FakeTransactionDao(),
     plannedPaymentDao: FakePlannedPaymentDao = FakePlannedPaymentDao(),
     budgetDao: FakeBudgetDao = FakeBudgetDao(),
@@ -44,6 +43,7 @@ internal fun BackupTestSetup.newBackupDataUseCase(
     accountValueDao: FakeAccountValueDao = FakeAccountValueDao(),
     exchangeRatesDao: FakeExchangeRatesDao = FakeExchangeRatesDao(),
     quickAddDao: FakeQuickAddDao = FakeQuickAddDao(),
+    categoryDao: FakeCategoryDao = FakeCategoryDao(transactionDao, plannedPaymentDao, quickAddDao),
     simulationDao: FakeSimulationDao = FakeSimulationDao(),
     paymentSourceDao: FakePaymentSourceDao = FakePaymentSourceDao(),
     knownShopDao: FakeKnownShopDao = FakeKnownShopDao(),

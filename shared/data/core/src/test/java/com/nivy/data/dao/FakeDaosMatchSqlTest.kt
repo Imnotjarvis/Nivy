@@ -4,6 +4,7 @@ import com.nivy.base.model.IntervalType
 import com.nivy.base.model.LoanType
 import com.nivy.base.model.TransactionType
 import com.nivy.data.db.dao.fake.FakeBudgetDao
+import com.nivy.data.db.dao.fake.FakeCategoryDao
 import com.nivy.data.db.dao.fake.FakeKnownShopDao
 import com.nivy.data.db.dao.fake.FakeLoanDao
 import com.nivy.data.db.dao.fake.FakeLoanRecordDao
@@ -16,6 +17,7 @@ import com.nivy.data.db.dao.fake.FakeTagAssociationDao
 import com.nivy.data.db.dao.fake.FakeTagDao
 import com.nivy.data.db.dao.fake.FakeTransactionDao
 import com.nivy.data.db.entity.BudgetEntity
+import com.nivy.data.db.entity.CategoryEntity
 import com.nivy.data.db.entity.KnownShopEntity
 import com.nivy.data.db.entity.LoanEntity
 import com.nivy.data.db.entity.LoanRecordEntity
@@ -184,6 +186,33 @@ class FakeDaosMatchSqlTest {
         links.deleteLinksOfDeletedTransactions()
 
         links.findAll() shouldBe listOf(toKept)
+    }
+
+    @Test
+    fun `a category deleted, or not there, is taken off what names it, and no other is`() = runTest {
+        val transactions = FakeTransactionDao()
+        val rules = FakePlannedPaymentDao()
+        val quickAdds = FakeQuickAddDao()
+        val categories = FakeCategoryDao(transactions, rules, quickAdds)
+        val food = CategoryEntity(name = "Food", color = 0)
+        val pets = CategoryEntity(name = "Pets", color = 0)
+        categories.saveMany(listOf(food, pets))
+        val transaction = transaction()
+        val rule = rule(Account)
+        val quickAdd = quickAdd(Account)
+        suspend fun categoriesOnceNamed(id: UUID, taken: suspend () -> Unit): List<UUID?> {
+            transactions.save(transaction.copy(categoryId = id))
+            rules.save(rule.copy(categoryId = id))
+            quickAdds.save(quickAdd.copy(categoryId = id))
+            taken()
+            return transactions.findAll().map { it.categoryId } + rules.findAll().map { it.categoryId } +
+                quickAdds.findAll().map { it.categoryId }
+        }
+
+        categoriesOnceNamed(food.id) { categories.uncategorizeMissing() } shouldBe List(3) { food.id }
+        categoriesOnceNamed(UUID.randomUUID()) { categories.uncategorizeMissing() } shouldBe List(3) { null }
+        categoriesOnceNamed(food.id) { categories.deleteById(pets.id) } shouldBe List(3) { food.id }
+        categoriesOnceNamed(food.id) { categories.deleteById(food.id) } shouldBe List(3) { null }
     }
 
     @Test

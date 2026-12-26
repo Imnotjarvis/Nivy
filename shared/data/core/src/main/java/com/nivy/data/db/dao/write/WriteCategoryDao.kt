@@ -33,6 +33,26 @@ interface WriteCategoryDao {
     @Query("UPDATE quick_adds SET categoryId = NULL WHERE categoryId = :id")
     suspend fun uncategorizeQuickAdds(id: UUID)
 
+    /**
+     * Leaves the transactions, planned payments and quick adds that name a category that isn't there
+     * without one, as [deleteById] does with a deleted one's.
+     */
+    @Transaction
+    suspend fun uncategorizeMissing() {
+        uncategorizeTransactionsOfMissing()
+        uncategorizePlannedPaymentRulesOfMissing()
+        uncategorizeQuickAddsOfMissing()
+    }
+
+    @Query("UPDATE transactions SET categoryId = NULL WHERE categoryId NOT IN (SELECT id FROM categories)")
+    suspend fun uncategorizeTransactionsOfMissing()
+
+    @Query("UPDATE planned_payment_rules SET categoryId = NULL WHERE categoryId NOT IN (SELECT id FROM categories)")
+    suspend fun uncategorizePlannedPaymentRulesOfMissing()
+
+    @Query("UPDATE quick_adds SET categoryId = NULL WHERE categoryId NOT IN (SELECT id FROM categories)")
+    suspend fun uncategorizeQuickAddsOfMissing()
+
     @Query("DELETE FROM categories WHERE id = :id")
     suspend fun deleteCategoryRow(id: UUID)
 

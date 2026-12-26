@@ -1,9 +1,12 @@
 package com.nivy.domain.usecase.exchange
 
+import arrow.core.left
+import arrow.core.right
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.LoanRecordType
 import com.nivy.base.model.LoanType
+import com.nivy.base.model.Theme
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.fake.FakeBudgetDao
 import com.nivy.data.db.dao.fake.FakeLoanDao
@@ -22,6 +25,7 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CurrencyRepository
@@ -33,11 +37,18 @@ import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
 import java.util.UUID
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class BaseCurrencyAmountsUseCaseTest {
     private val bank = account("Bank", Eur)
     private val dollars = account("Dollars", Usd)
@@ -62,19 +73,35 @@ class BaseCurrencyAmountsUseCaseTest {
     // The amount of the first budget as the base currency is switched, and whether it's all within
     // the database transaction.
     private var inTransaction = false
+    private val savedAccountsInTransaction = mutableListOf<Boolean>()
     private val switchedWith = mutableListOf<Pair<Double?, Boolean>>()
     private val appPreferences = mockk<AppPreferences> {
+        coEvery { salary() } returns 0.0
+        coEvery { settings() } returns AppSettings(Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0)
         coEvery { setBaseCurrency(any(), any()) } coAnswers {
             switchedWith += budgetRepository.findAll().firstOrNull()?.amount?.value to inTransaction
         }
     }
 
+    // Offline, unless a test says what a download brings.
+    private val syncExchangeRates = mockk<SyncExchangeRatesUseCase> {
+        coEvery { sync(any()) } returns "No connection".left()
+    }
+
+    private val accounts = mutableListOf(bank, dollars, oldDollars, pounds)
+
     private val useCase = BaseCurrencyAmountsUseCase(
         currencyRepository = currencyRepository,
         exchangeUseCase = ExchangeUseCase(exchangeRatesRepository, currencyRepository),
+        syncExchangeRatesUseCase = syncExchangeRates,
         appPreferences = appPreferences,
         accountRepository = mockk<AccountRepository> {
-            coEvery { findAll() } returns listOf(bank, dollars, oldDollars, pounds)
+            coEvery { findAll() } answers { accounts.toList() }
+            coEvery { saveMany(any()) } answers {
+                val saved = firstArg<List<Account>>()
+                accounts.replaceAll { account -> saved.find { it.id == account.id } ?: account }
+                savedAccountsInTransaction += inTransaction
+            }
         },
         budgetRepository = budgetRepository,
         loanRepository = loanRepository,
@@ -92,9 +119,10 @@ class BaseCurrencyAmountsUseCaseTest {
         budgetRepository.saveMany(listOf(budget("Food", 100.0), budget("Trips", 40.0)))
 
         // when
-        useCase.changeBaseCurrency(to = Usd)
+        val converted = useCase.changeBaseCurrency(to = Usd)
 
         // then
+        converted shouldBe true
         budgetRepository.findAll().map { it.name.value to it.amount.value } shouldBe
             listOf("Food" to 200.0, "Trips" to 80.0)
         coVerify(exactly = 1) { appPreferences.setBaseCurrency("USD", rate = 2.0) }
@@ -170,12 +198,116 @@ class BaseCurrencyAmountsUseCaseTest {
         loan("Lent", 1_000.0, account = null)
 
         // when
-        useCase.changeBaseCurrency(to = AssetCode.unsafe("BGN"))
+        val converted = useCase.changeBaseCurrency(to = Bgn)
 
         // then
+        converted shouldBe false
         budgetRepository.findAll().single().amount.value shouldBe 100.0
         loans() shouldBe mapOf("Lent" to 1_000.0 to emptyList())
         coVerify(exactly = 1) { appPreferences.setBaseCurrency("BGN", rate = 1.0) }
+    }
+
+    @Test
+    fun `a rate the phone doesn't have is downloaded for the old currency, and converts the amounts`() = runTest {
+        // given: 1 EUR = 1.95583 BGN, once downloaded
+        coEvery { syncExchangeRates.sync(Eur) } coAnswers {
+            coEvery { exchangeRatesRepository.findRate(Eur, Bgn) } returns rate(Bgn, 1.95583)
+            Unit.right()
+        }
+        budgetRepository.save(budget("Food", 100.0))
+
+        // when
+        val converted = useCase.changeBaseCurrency(to = Bgn)
+
+        // then
+        converted shouldBe true
+        budgetRepository.findAll().single().amount.value shouldBe 195.583
+        coVerify(exactly = 1) { appPreferences.setBaseCurrency("BGN", rate = 1.95583) }
+    }
+
+    @Test
+    fun `a rate that takes too long to download isn't waited for`() = runTest {
+        // given
+        coEvery { syncExchangeRates.sync(Eur) } coAnswers { awaitCancellation() }
+        budgetRepository.save(budget("Food", 100.0))
+
+        // when
+        val converted = useCase.changeBaseCurrency(to = Bgn)
+
+        // then
+        converted shouldBe false
+        budgetRepository.findAll().single().amount.value shouldBe 100.0
+        coVerify(exactly = 1) { appPreferences.setBaseCurrency("BGN", rate = 1.0) }
+    }
+
+    @Test
+    fun `a currency chosen while another's rate downloads takes its turn, and converts from that one`() = runTest {
+        // given: 1 EUR = 4 BGN, once downloaded, and 1 BGN = 0.5 USD
+        var base = Eur
+        coEvery { currencyRepository.getBaseCurrency() } answers { base }
+        coEvery { appPreferences.setBaseCurrency(any(), any()) } answers { base = AssetCode.unsafe(firstArg()) }
+        val downloaded = CompletableDeferred<Unit>()
+        coEvery { syncExchangeRates.sync(Eur) } coAnswers {
+            downloaded.await()
+            coEvery { exchangeRatesRepository.findRate(Eur, Bgn) } returns rate(Bgn, 4.0)
+            Unit.right()
+        }
+        coEvery { exchangeRatesRepository.findRate(Bgn, Usd) } returns rate(Usd, 0.5)
+        budgetRepository.save(budget("Food", 100.0))
+
+        // when
+        val changes = listOf(Bgn, Usd).map { async { useCase.changeBaseCurrency(to = it) } }
+        runCurrent()
+        downloaded.complete(Unit)
+
+        // then
+        changes.awaitAll() shouldBe listOf(true, true)
+        base shouldBe Usd
+        budgetRepository.findAll().single().amount.value shouldBe 200.0
+    }
+
+    @Test
+    fun `a salary or an amount set aside is reason enough to download the rate`() = runTest {
+        // given
+        coEvery { appPreferences.salary() } returns 2_000.0
+
+        // then
+        useCase.changeBaseCurrency(to = Bgn) shouldBe false
+
+        // given
+        coEvery { appPreferences.salary() } returns 0.0
+        coEvery { appPreferences.settings() } returns
+            AppSettings(Theme.AUTO, baseCurrency = "EUR", bufferAmount = 300.0)
+
+        // then
+        useCase.changeBaseCurrency(to = Bgn) shouldBe false
+    }
+
+    @Test
+    fun `a wallet with nothing in the base currency changes it without a rate`() = runTest {
+        // when
+        val converted = useCase.changeBaseCurrency(to = Bgn)
+
+        // then
+        converted shouldBe true
+        coVerify(exactly = 0) { syncExchangeRates.sync(any()) }
+        coVerify(exactly = 1) { appPreferences.setBaseCurrency("BGN", rate = 1.0) }
+    }
+
+    @Test
+    fun `the accounts following the base currency take the new one with it, and the others keep theirs`() = runTest {
+        // when
+        useCase.changeBaseCurrency(to = Usd, following = setOf(bank.id))
+
+        // then
+        accounts shouldBe listOf(bank.copy(asset = Usd), dollars, oldDollars, pounds)
+        savedAccountsInTransaction shouldBe listOf(true)
+
+        // when
+        useCase.changeBaseCurrency(to = Gbp)
+
+        // then
+        accounts shouldBe listOf(bank.copy(asset = Usd), dollars, oldDollars, pounds)
     }
 
     @Test
@@ -260,5 +392,6 @@ class BaseCurrencyAmountsUseCaseTest {
         val Eur = AssetCode.unsafe("EUR")
         val Usd = AssetCode.unsafe("USD")
         val Gbp = AssetCode.unsafe("GBP")
+        val Bgn = AssetCode.unsafe("BGN")
     }
 }

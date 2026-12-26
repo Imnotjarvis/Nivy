@@ -175,6 +175,37 @@ class CSVImporterV2Test {
     }
 
     @Test
+    fun `the accounts made say whether the file gave their currency, and those there before stay unsaid`() = runTest {
+        // given: Wallet's comes with its second row, Travel's is none that's known, and Dollars is there in USD
+        val header = listOf("Date", "Type", "Amount", "Account", "Currency", "To Account", "Receive Currency")
+        val file = listOf(
+            header,
+            listOf("2026-10-05", "Expense", "10", "Cash", "", "", ""),
+            listOf("2026-10-05", "Expense", "10", "Wallet", "", "", ""),
+            listOf("2026-10-06", "Expense", "10", "Wallet", "EUR", "", ""),
+            listOf("2026-10-06", "Expense", "10", "Travel", "money", "", ""),
+            listOf("2026-10-07", "Transfer", "10", "Bank", "", "Brokerage", "EUR"),
+            listOf("2026-10-07", "Transfer", "10", "Savings", "", "Pension", ""),
+            listOf("2026-10-08", "Expense", "10", "Dollars", "USD", "", ""),
+            listOf("2026-10-08", "Expense", "10", "Savings", "GBP", "", ""),
+        )
+
+        // when
+        val result = import(file, toAmount = "To Amount")
+
+        // then
+        result.failedRows shouldBe emptyList()
+        result.currencyStated.mapKeys { (id, _) -> accounts.single { it.id == id }.name.value } shouldBe mapOf(
+            "Cash" to false,
+            "Wallet" to true,
+            "Travel" to false,
+            "Brokerage" to true,
+            "Pension" to false,
+            "Dollars" to true,
+        )
+    }
+
+    @Test
     fun `a file written as Cashew writes it imports, dates to the millisecond and three decimals after a point`() =
         runTest {
             val result = import(
