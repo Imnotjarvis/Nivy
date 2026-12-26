@@ -80,6 +80,7 @@ import com.nivy.insights.scene.draw.asShown
 import com.nivy.insights.scene.draw.givenBy
 import com.nivy.insights.scene.sceneOf
 import com.nivy.ui.R
+import com.nivy.wallet.utils.AppNumberFormat
 import kotlinx.coroutines.flow.first
 import java.time.Instant
 import kotlin.math.ceil
@@ -190,11 +191,12 @@ internal fun Conversation(
 private class ShownTurn(val turn: SavedTurn, val scene: Scene, val given: GivenAmounts)
 
 // What the page shows of a [turn] that comes after those [before] it: worked out again only as it changes itself,
-// as when one of its sliders moves, since of those before it only what was asked counts, and what went with that.
+// as when one of its sliders moves, since of those before it only what was asked counts, and what went with that;
+// and as another number format is chosen, which its numbers are written in.
 @Composable
 private fun rememberShown(turn: SavedTurn, before: List<SavedTurn>): ShownTurn {
     val asked = before.map { it.question to it.set }
-    return remember(turn, asked) {
+    return remember(turn, asked, AppNumberFormat.chosen) {
         val chat = before + turn
         ShownTurn(turn, sceneOf(turn, chat), givenBy(turn, chat))
     }
