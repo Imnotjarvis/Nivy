@@ -144,14 +144,15 @@ private fun Transfer.asExpense(note: String): Transaction = Expense(
     account = fromAccount,
 )
 
+// It came in the day the transfer was made, not the one a card of the deleted account charges it on.
 private fun Transfer.asIncome(note: String): Transaction = Income(
     id = id,
     title = title,
     description = description.withNote(note),
     category = category,
-    time = time,
+    time = metadata.purchaseDateTime ?: time,
     settled = settled,
-    metadata = metadata,
+    metadata = metadata.copy(purchaseDateTime = null, chargeShift = 0, creditCard = null),
     value = toValue,
     account = toAccount,
 )

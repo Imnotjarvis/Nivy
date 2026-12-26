@@ -207,6 +207,41 @@ class MonthDetailUseCaseTest {
     }
 
     @Test
+    fun `what's planned on an account out of the balance never moves it, and coming up still has it`() = runTest {
+        // given
+        val without = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+        transactions += expense(20, 200.0, "Kept apart", account = Hidden, paid = false, recurring = true)
+
+        // when
+        val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+
+        // then
+        detail.balances shouldBe without.balances
+        detail.lowest shouldBe without.lowest
+        detail.outlook shouldBe without.outlook
+        detail.habits!!.fixed shouldBe without.habits!!.fixed
+        detail.plannedDays shouldBe without.plannedDays
+        detail.comingUp.map { it.title } shouldBe listOf("Gym", "Refund", "Kept apart", "Card bill")
+    }
+
+    @Test
+    fun `a planned transfer out of the balance lowers it from its day, one within it doesn't`() = runTest {
+        // given
+        val without = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+        transactions += transfer(day = 28, from = Bank, to = Hidden, amount = 300.0, paid = false)
+        transactions += transfer(day = 12, from = Bank, to = Card, amount = 50.0, paid = false)
+
+        // when
+        val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+
+        // then
+        detail.balances.take(27) shouldBe without.balances.take(27)
+        detail.balances.drop(27).forEach { it shouldBe (10_149.70 plusOrMinus Cent) }
+        detail.lowest!!.day shouldBe LocalDate.of(2026, 11, 28)
+        detail.habits!!.fixed shouldBe without.habits!!.fixed
+    }
+
+    @Test
     fun `coming up is what's due from today, the soonest first, and the overdue isn't`() = runTest {
         // when
         val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
@@ -802,13 +837,13 @@ class MonthDetailUseCaseTest {
             account = Bank.id,
         )
 
-        fun transfer(day: Int, from: Account, to: Account, amount: Double) = Transfer(
+        fun transfer(day: Int, from: Account, to: Account, amount: Double, paid: Boolean = true) = Transfer(
             id = TransactionId(UUID.randomUUID()),
             title = null,
             description = null,
             category = null,
             time = at(day, 9),
-            settled = true,
+            settled = paid,
             metadata = Metadata,
             fromAccount = from.id,
             fromValue = PositiveValue(PositiveDouble.unsafe(amount), from.asset),

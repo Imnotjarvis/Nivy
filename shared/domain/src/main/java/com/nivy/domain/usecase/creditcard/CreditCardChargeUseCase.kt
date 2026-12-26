@@ -2,12 +2,10 @@ package com.nivy.domain.usecase.creditcard
 
 import com.nivy.base.time.TimeConverter
 import com.nivy.data.model.CreditCard
-import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.copy
 import com.nivy.data.repository.CreditCardRepository
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -45,23 +43,16 @@ class CreditCardChargeUseCase @Inject constructor(
         }
     }
 
-    /** When [card] charges each of the [purchases], made at these times: then, without a card or once it's gone. */
-    suspend fun chargeTimes(purchases: List<Instant>, card: CreditCardId?): List<Instant> {
-        val charging = card?.let { creditCardRepository.findById(it) } ?: return purchases
-        return purchases.map { charging.chargeTime(it) }
-    }
-
     private fun Transaction.chargedBy(card: CreditCard): Transaction {
         if (this is Income) return this
         val purchase = metadata.purchaseDateTime ?: time
         return copy(
-            time = card.chargeTime(purchase, metadata.chargeShift),
+            time = with(timeConverter) {
+                card.chargeDateTime(purchase.toLocalDateTime(), metadata.chargeShift).toUTC()
+            },
             metadata = metadata.copy(purchaseDateTime = purchase),
         )
     }
-
-    private fun CreditCard.chargeTime(purchase: Instant, shift: Int = 0): Instant =
-        with(timeConverter) { chargeDateTime(purchase.toLocalDateTime(), shift).toUTC() }
 }
 
 /**

@@ -127,6 +127,18 @@ class SimulatorUseCaseTest {
     private val salaryPlanned = listOf(
         income(bank, 2_000.0, "2026-12-01T09:00:00Z", settled = false, rule = salary.id.value),
     )
+
+    // 300 moved to the savings every month on the 20th, planned so far for November: its rule.
+    private val saving = rent.copy(
+        id = PlannedPaymentRuleId(UUID(3L, 5L)),
+        type = TransactionType.TRANSFER,
+        toAccount = savings.id,
+        amount = PositiveDouble.unsafe(300.0),
+        startDate = Instant.parse("2026-11-20T10:00:00Z"),
+    )
+    private val savingPlanned = listOf(
+        transfer(bank, savings, 300.0, "2026-11-20T10:00:00Z", settled = false, rule = saving.id.value),
+    )
     private var rules = listOf(rent)
     private var dueSalaries = emptyList<Transaction>()
 
@@ -149,6 +161,7 @@ class SimulatorUseCaseTest {
             (due + dueSalaries).filter { it.time in from..to }
         }
         coEvery { findAllByRecurringRuleId(rent.id.value) } returns rentPlanned
+        coEvery { findAllByRecurringRuleId(saving.id.value) } answers { savingPlanned }
         coEvery { findAllByRecurringRuleId(salary.id.value) } answers { dueSalaries }
         coEvery { balanceChanges(any(), any()) } answers { changes(firstArg(), secondArg()) }
     }
@@ -170,7 +183,6 @@ class SimulatorUseCaseTest {
                 coEvery { findAllByOneTime(oneTime = false) } answers { rules }
             },
             countedDueUseCase = CountedDueUseCase(transactionRepository, creditCardChargeUseCase),
-            creditCardChargeUseCase = creditCardChargeUseCase,
             walletBalanceUseCase = mockk<WalletBalanceUseCase> {
                 coEvery { balance(any(), any()) } answers { BigDecimal.valueOf(wallet ?: walletNow()) }
             },
@@ -240,6 +252,68 @@ class SimulatorUseCaseTest {
         // then: December's in January, and so on; January's bonus as before
         months.map { it.planned } shouldBe listOf(0.0) + List(59) { 500.0 }
         months.map { it.plannedIncome } shouldBe listOf(0.0, 1_000.0) + List(58) { 0.0 }
+    }
+
+    @Test
+    fun `a planned transfer to an account out of the balance is spent, planned so far or not yet`() = runTest {
+        // given
+        val without = monthsAhead()
+        rules = listOf(rent, saving)
+        due = due + savingPlanned
+
+        // when
+        val ahead = monthsAhead()
+
+        // then: November's 300 before it closes, and each month's with the rent
+        ahead.start shouldBe without.start - 300.0
+        ahead.months.shouldNotBeNull().map { it.planned } shouldBe List(60) { 800.0 }
+        // and the pay, no planned payment of its own, still comes in as in the past
+        ahead.months.shouldNotBeNull().map { it.moneyIn } shouldBe without.months.shouldNotBeNull().map { it.moneyIn }
+    }
+
+    @Test
+    fun `a planned transfer on a card is spent in the month the card charges it`() = runTest {
+        // given: due on the 20th, charged on the 20th of the next month
+        rules = listOf(rent, saving.copy(creditCard = bankCard.id))
+        due = due + savingPlanned.map { it.copy(metadata = it.metadata.copy(creditCard = bankCard.id)) }
+
+        // when
+        val ahead = monthsAhead()
+
+        // then
+        ahead.start shouldBe 4_600.0
+        ahead.months.shouldNotBeNull().map { it.planned } shouldBe List(60) { 800.0 }
+    }
+
+    @Test
+    fun `a planned transfer from an account out of the balance comes in, with the usual pay`() = runTest {
+        // given: 300 back from the savings each month
+        val without = monthsAhead().months.shouldNotBeNull()
+        rules = listOf(
+            rent,
+            saving.copy(account = savings.id, toAccount = bank.id, plannedUntil = saving.startDate),
+        )
+
+        // when
+        val months = monthsAhead().months.shouldNotBeNull()
+
+        // then
+        months.map { it.planned } shouldBe without.map { it.planned }
+        months.map { it.moneyIn } shouldBe without.map { it.moneyIn + 300.0 }
+    }
+
+    @Test
+    fun `a planned transfer between accounts in the balance is neither spent nor money in`() = runTest {
+        // given: one to come, and one overdue since October that the card charges on November 20th
+        accounts = listOf(bank, savings, pocket)
+        val without = monthsAhead()
+        rules = listOf(rent, saving.copy(toAccount = pocket.id, plannedUntil = saving.startDate))
+        val overdue = transfer(bank, pocket, 40.0, "2026-10-25T10:00:00Z", settled = false)
+        due = due + transfer(bank, pocket, 300.0, "2026-11-20T10:00:00Z", settled = false, rule = saving.id.value) +
+            overdue.copy(metadata = overdue.metadata.copy(creditCard = bankCard.id))
+
+        // then
+        monthsAhead() shouldBe without
     }
 
     @Test
@@ -558,14 +632,21 @@ class SimulatorUseCaseTest {
             account = account.id,
         )
 
-    private fun transfer(from: Account, to: Account, amount: Double, time: String): Transaction = Transfer(
+    private fun transfer(
+        from: Account,
+        to: Account,
+        amount: Double,
+        time: String,
+        settled: Boolean = true,
+        rule: UUID? = null,
+    ): Transaction = Transfer(
         id = TransactionId(UUID.randomUUID()),
         title = null,
         description = null,
         category = null,
         time = Instant.parse(time),
-        settled = true,
-        metadata = metadata(null),
+        settled = settled,
+        metadata = metadata(rule),
         fromAccount = from.id,
         fromValue = eur(amount),
         toAccount = to.id,

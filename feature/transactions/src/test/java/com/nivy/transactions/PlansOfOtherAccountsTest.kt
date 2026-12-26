@@ -102,7 +102,7 @@ class PlansOfOtherAccountsTest {
         plannedPaymentRuleRepository = rules,
         tagRepository = tags,
         currencyRepository = mockk(),
-        transactionAmountsUseCase = mockk(),
+        accountRepository = mockk(),
         plannedPaymentsGenerator = generator,
         creditCardChargeUseCase = mockk(),
         countedDueUseCase = mockk(),

@@ -7,11 +7,14 @@ import com.nivy.base.Toaster
 import com.nivy.base.model.AccountType
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.CreditCard
+import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.repository.AccountRepository
 import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase
+import com.nivy.domain.usecase.creditcard.AccountCardsUseCase
 import com.nivy.domain.UserWrites
 import com.nivy.ui.R
 import com.nivy.wallet.domain.logic.model.CreateAccountData
@@ -19,6 +22,7 @@ import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
@@ -38,10 +42,11 @@ class AccountCreatorTest {
         coEvery { save(any()) } throws SQLiteException("disk I/O error")
     }
     private val adjustBalance = mockk<AdjustAccountBalanceUseCase>(relaxed = true)
+    private val accountCards = mockk<AccountCardsUseCase>(relaxUnitFun = true)
     private val creator = AccountCreator(
         adjustAccountBalanceUseCase = adjustBalance,
         accountRepository = accountRepository,
-        creditCardRepository = mockk(relaxed = true),
+        accountCardsUseCase = accountCards,
         userWrites = UserWrites(toaster, saveHaptics),
     )
 
@@ -116,5 +121,28 @@ class AccountCreatorTest {
 
         coVerify(exactly = 1) { adjustBalance.adjust(any(), any(), any()) }
         coVerify { adjustBalance.adjust(account = bank, newBalance = 80.0) }
+    }
+
+    @Test
+    fun `an account edit saves its cards before a new balance, which then holds as typed`() = runTest {
+        // given
+        coEvery { accountRepository.save(any()) } returns Unit
+        val card = CreditCard(
+            id = CreditCardId(UUID.randomUUID()),
+            account = bank.id,
+            name = NotBlankTrimmedString.unsafe("Visa"),
+            chargeDay = 20,
+            statementClosingDay = null,
+            creditLimit = null,
+        )
+
+        // when
+        creator.editAccount(bank, newBalance = 80.0, creditCards = listOf(card)) {}
+
+        // then
+        coVerifyOrder {
+            accountCards.save(bank.id, listOf(card))
+            adjustBalance.adjust(account = bank, newBalance = 80.0)
+        }
     }
 }

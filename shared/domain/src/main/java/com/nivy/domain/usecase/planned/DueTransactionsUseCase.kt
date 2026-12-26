@@ -11,6 +11,7 @@ import com.nivy.data.model.Transfer
 import com.nivy.data.model.copy
 import com.nivy.data.model.primitive.AssociationId
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.TagRepository
@@ -18,8 +19,8 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UndoOffers
 import com.nivy.domain.Undoable
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
+import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.domain.usecase.transaction.TransactionAmountsUseCase
 import com.nivy.wallet.utils.atEndOfDay
 import java.time.Instant
 import javax.inject.Inject
@@ -33,7 +34,7 @@ class DueTransactionsUseCase @Inject constructor(
     private val plannedPaymentRuleRepository: PlannedPaymentRuleRepository,
     private val tagRepository: TagRepository,
     private val currencyRepository: CurrencyRepository,
-    private val transactionAmountsUseCase: TransactionAmountsUseCase,
+    private val accountRepository: AccountRepository,
     private val plannedPaymentsGenerator: PlannedPaymentsGenerator,
     private val creditCardChargeUseCase: CreditCardChargeUseCase,
     private val countedDueUseCase: CountedDueUseCase,
@@ -44,9 +45,12 @@ class DueTransactionsUseCase @Inject constructor(
     private val databaseTransaction: DatabaseTransaction,
     private val undoOffers: UndoOffers,
 ) {
-    /** Income minus expenses of the planned payments that count from [from] to [to], in the base currency. */
-    suspend fun dueBalance(from: Instant, to: Instant): Double =
-        transactionAmountsUseCase.balance(countedDueUseCase.due(from, to), currencyRepository.getBaseCurrency())
+    /** What the planned payments that count from [from] to [to] bring to the balance, in the base currency. */
+    suspend fun dueBalance(from: Instant, to: Instant): Double {
+        val inBalance = accountRepository.findAll().filter { it.includeInBalance }.map { it.id }.toSet()
+        val rates = BaseCurrencyRates(exchangeUseCase, currencyRepository.getBaseCurrency())
+        return countedDueUseCase.balanceMoves(from, to, inBalance, rates).sumOf { it.amount }
+    }
 
     /**
      * Pays a due [transaction], as [settle] does, and offers to take it back.

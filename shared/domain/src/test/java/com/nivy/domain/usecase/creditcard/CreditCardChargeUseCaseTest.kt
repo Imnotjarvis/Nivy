@@ -220,19 +220,6 @@ class CreditCardChargeUseCaseTest {
         dated shouldBe listOf(onCard, moved, onNone).map { useCase.dated(it.copy(settled = true)).unpaid() }
     }
 
-    @Test
-    fun `purchases are charged at their charge times, and at once without a card or once it's gone`() = runTest {
-        val card = card(chargeDay = 15)
-        val gone = CreditCardId(UUID.randomUUID())
-        coEvery { creditCardRepository.findById(card.id) } returns card
-        coEvery { creditCardRepository.findById(gone) } returns null
-        val purchases = listOf("2026-10-03", "2026-11-20").map(::at)
-
-        useCase.chargeTimes(purchases, card.id) shouldBe listOf("2026-11-15", "2026-12-15").map(::at)
-        useCase.chargeTimes(purchases, card = null) shouldBe purchases
-        useCase.chargeTimes(purchases, gone) shouldBe purchases
-    }
-
     private fun Transaction.unpaid(): Transaction = copy(settled = false)
 
     private fun at(day: String): Instant = Instant.parse("${day}T18:30:00Z")

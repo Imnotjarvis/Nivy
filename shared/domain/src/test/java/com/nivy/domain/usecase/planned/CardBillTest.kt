@@ -19,7 +19,6 @@ import com.nivy.domain.usecase.HomeNumbers.Companion.Today
 import com.nivy.domain.usecase.HomeNumbers.Companion.timeConverter
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
-import com.nivy.domain.usecase.transaction.TransactionAmountsUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.split.Bills
@@ -52,7 +51,7 @@ class CardBillTest {
         ),
         tagRepository = home.tags,
         currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } returns AssetCode.EUR },
-        transactionAmountsUseCase = TransactionAmountsUseCase(home.exchange),
+        accountRepository = home.accounts,
         plannedPaymentsGenerator = mockk(),
         creditCardChargeUseCase = CreditCardChargeUseCase(home.creditCards, timeConverter),
         countedDueUseCase = home.countedDue,
@@ -118,6 +117,50 @@ class CardBillTest {
         // then
         listOf(octoberPaid, bothPaid) shouldBe listOf(950.0, 950.0)
     }
+
+    @Test
+    fun `the balance after planned payments stays the same once a transfer out of it is paid`() = runTest {
+        // given: 1,000 in the bank, 300 to put aside on the 15th and, with a card that charges it on the 5th of
+        // the month after, 40 last month and 70 this one
+        val bank = home.account("Bank")
+        val savings = home.account("Savings", included = false)
+        val card = home.card(bank, chargeDay = 5)
+        home.income(bank, 1_000.0)
+        home.plannedTransfer(bank, savings, 40.0, due = October15, card = card)
+        home.plannedTransfer(bank, savings, 300.0, due = November15)
+        home.plannedTransfer(bank, savings, 70.0, due = November15.plusSeconds(1), card = card)
+        // and what's planned on the savings themselves, which the balance never has
+        home.planned(savings, EXPENSE, 200.0, due = November15.plusSeconds(2))
+        val before = afterPlannedPayments()
+
+        // when they're paid, one by one
+        val paid = listOf(October15, November15, November15.plusSeconds(1), November15.plusSeconds(2)).map {
+            pay(it)
+            afterPlannedPayments()
+        }
+
+        // then
+        before shouldBe 660.0
+        paid shouldBe List(4) { 660.0 }
+    }
+
+    @Test
+    fun `a transfer within the balance, overdue since last month on a card, leaves it the same, paid or not`() =
+        runTest {
+            // given: 1,000 in the bank, and 40 to cash due in October, charged on November 5th
+            val bank = home.account("Bank")
+            home.income(bank, 1_000.0)
+            val card = home.card(bank, chargeDay = 5)
+            home.plannedTransfer(bank, home.account("Cash"), 40.0, due = October15, card = card)
+            val before = afterPlannedPayments()
+
+            // when
+            pay(October15)
+
+            // then
+            before shouldBe 1_000.0
+            afterPlannedPayments() shouldBe 1_000.0
+        }
 
     private suspend fun bankWithBills(): Account {
         val bank = home.account("Bank")

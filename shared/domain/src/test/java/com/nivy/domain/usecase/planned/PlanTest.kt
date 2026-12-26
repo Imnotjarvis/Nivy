@@ -67,7 +67,7 @@ abstract class PlanTest {
         plannedPaymentRuleRepository = rules,
         tagRepository = home.tags,
         currencyRepository = mockk(),
-        transactionAmountsUseCase = mockk(),
+        accountRepository = home.accounts,
         plannedPaymentsGenerator = generator,
         creditCardChargeUseCase = mockk<CreditCardChargeUseCase> { coEvery { dated(any()) } answers { firstArg() } },
         countedDueUseCase = home.countedDue,

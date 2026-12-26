@@ -65,7 +65,8 @@ data class TransactionMetadata(
     val loanId: UUID? = null,
     // This refers to the loan record id that is linked with a transaction
     val loanRecordId: UUID?,
-    // When a credit card expense was bought; its time is then the date the card charges it.
+    // When a credit card expense was bought; its time is then the date the card charges it. A transfer
+    // keeps it once its card is removed, as the account it went to has the money from then.
     val purchaseDateTime: Instant?,
     // The months the user moved a credit card expense's charge from its usual date: + later, - earlier.
     val chargeShift: Int = 0,

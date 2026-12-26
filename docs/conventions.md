@@ -116,6 +116,20 @@ One that looks smaller than those around it gives way to another drawing, as
   times, as Balance's month and Trends draw, `AccountBalanceUseCase.balances` adds up what moved
   them, read once (`TransactionDao.balanceChanges`): both queries count by the same SQL, and their
   copy in `FakeTransactionDao` passes the same `BalanceCases` as they do.
+- **What's planned in the balance:** what `CountedDueUseCase.balanceMoves` says it moves the balance
+  by, as the balance counts it once it's paid: the incomes and expenses of the accounts in it, and
+  the transfers that leave them for another account, at what's sent, or reach them from one, at what
+  arrives. A transfer on a card leaves on the day the card charges it and arrives on its due day;
+  one due before the month and charged in it arrives as the month starts, so that between two
+  accounts in the balance it comes to nothing. Balance's after planned payments, its month's days
+  ahead, outlook and Fixed, the page Fixed opens, Insights' balance ahead and the simulator all ask
+  there; Coming up lists every account's.
+- **What a card has charged:** a card's new charge or closing day leaves it on its day, and dates
+  again only what the card is still to charge, as those days have it, a day gone by too, in the
+  card's own database transaction (`AccountCardsUseCase`). A purchase edited after that is dated by
+  the card's days as they are then. A card removed leaves what it paid on the day it's charged, and
+  a transfer keeps when it was made too, from when the account it went to has the money
+  (`WriteCreditCardDao`), until the person changes its date.
 - **A category's page opened from a total:** it counts the accounts that total counts, in the
   month before and in what's due too: from Expenses those in the balance, from a budget the
   budget's own, however few of them paid. The page that opens it hands them over

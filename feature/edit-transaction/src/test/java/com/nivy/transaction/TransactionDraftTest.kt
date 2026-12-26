@@ -104,8 +104,15 @@ class TransactionDraftTest {
         )
         val expense = expense(bank, 30.0, time = Instant.parse("2026-11-15T12:00:00Z"))
         val cardExpense = expense.copy(metadata = Metadata.copy(creditCard = CreditCardId(UUID.randomUUID())))
+        // Its card was removed: it still arrives when it was made, and leaves on the day it's charged.
+        val onRemovedCard = transfer.copy(
+            time = Instant.parse("2026-12-05T12:00:00Z"),
+            metadata = Metadata.copy(purchaseDateTime = transfer.time),
+        )
 
         transfer.toDraft().toDomain(mapper) shouldBe transfer
+        onRemovedCard.toDraft().dateTime shouldBe transfer.time
+        onRemovedCard.toDraft().toDomain(mapper) shouldBe onRemovedCard
         expense.toDraft().toDomain(mapper) shouldBe expense
         cardExpense.toDraft().toDomain(mapper) shouldBe cardExpense
     }

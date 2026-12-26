@@ -45,6 +45,7 @@ import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.R
+import com.nivy.ui.time.impl.DateTimePicker
 import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.SmartTitleSuggestionsLogic
 import io.mockk.coEvery
@@ -117,6 +118,7 @@ abstract class EditTransactionViewModelFixture {
         coEvery { convert(any<PositiveValue>(), Eur) } answers { firstArg<PositiveValue>().to(Eur, 0.5) }
     }
     protected val accountCreator = mockk<AccountCreator>(relaxed = true)
+    protected val dateTimePicker = mockk<DateTimePicker>(relaxed = true)
     protected val appPreferences = mockk<AppPreferences>(relaxed = true) {
         coEvery { lastSelectedAccountId() } returns null
     }
@@ -185,7 +187,7 @@ abstract class EditTransactionViewModelFixture {
             timeConverter = timeConverter,
             timeProvider = FixedTime,
             transactionDateTimePicker = TransactionDateTimePicker(
-                dateTimePicker = mockk(relaxed = true),
+                dateTimePicker = dateTimePicker,
                 timeConverter = timeConverter,
                 timeProvider = FixedTime,
             ),
