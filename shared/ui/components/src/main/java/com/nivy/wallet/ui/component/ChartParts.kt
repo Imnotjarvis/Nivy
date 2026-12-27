@@ -29,8 +29,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.design.system.colors.Gray
 import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.utils.AppNumberFormat
 import com.nivy.wallet.utils.formatDecimals
 import java.time.LocalDate
 import kotlin.math.ceil
@@ -380,8 +382,9 @@ fun tenthsOfWhole(shares: List<Double>): List<Int> {
     return tenths
 }
 
-/** Tenths of a percent as a percentage, to its tenth: 333 is 33.3%, 200 is 20.0%. */
-fun percentTenths(tenths: Int): String = "${(tenths / Ten).formatDecimals(1)}%"
+/** Tenths of a percent as a percentage, to its tenth, in [format]: 333 is 33.3%, 200 is 20.0%. */
+fun percentTenths(tenths: Int, format: NumberDisplayFormat = AppNumberFormat.chosen): String =
+    "${(tenths / Ten).formatDecimals(1, format)}%"
 
 private const val SlotMiddle = 0.5f
 private const val Hundred = 100

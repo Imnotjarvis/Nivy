@@ -50,14 +50,17 @@ sealed interface Undoable {
 
     /** What an investment account was worth on a day deleted, in its [currency]. */
     data class DeletedAccountValue(val value: AccountValue, val currency: AssetCode) : Undoable
+
+    /** Insights' chat cleared, its questions and their answers. */
+    data object ClearedChat : Undoable
 }
 
 /** What was [done], while it can still be taken back. */
 class UndoOffer internal constructor(val done: Undoable, internal val takeBack: suspend () -> Unit)
 
 /**
- * The one thing that can be taken back now, whichever page did it: the use cases offer what they
- * did, and the root shows it with Undo over the page on screen. The latest replaces the other.
+ * The one thing that can be taken back now, whichever page did it: what does it offers it here, and
+ * the root shows it with Undo over the page on screen. The latest replaces the other.
  */
 @Singleton
 class UndoOffers @Inject constructor(private val dataObserver: DataObserver) {

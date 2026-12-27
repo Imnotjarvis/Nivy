@@ -16,8 +16,8 @@ internal enum class Measure {
     Count,
 
     /**
-     * A number the person typed in the question: it scales a value, or is added to or taken from
-     * one as the same kind of value, as 150 more on groceries is an amount.
+     * A number the person typed in the chat: it scales a value, or is added to or taken from one as the
+     * same kind of value, as 150 more on groceries is an amount.
      */
     Typed,
 

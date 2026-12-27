@@ -1,98 +1,117 @@
 package com.nivy.navigation
 
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.retain.LocalRetainedValuesStoreProvider
-import androidx.compose.runtime.retain.retain
-import androidx.compose.runtime.retain.retainManagedRetainedValuesStore
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import com.nivy.ui.testing.PageTapTest
-import com.nivy.ui.testing.TestBack
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.kotest.matchers.types.shouldNotBeSameInstanceAs
 import org.junit.Test
 
-/** What a page retains, while the pages aren't on screen and once it's left. */
-class KeptPagesTest : PageTapTest() {
-    private val navigation = Navigation()
-    private var locked by mutableStateOf(false)
-    private var activityIsThere by mutableStateOf(true)
+/** The view models of pages that keep them while covered, and when they're cleared. */
+class KeptPagesTest {
+    private val activity = ViewModelStore()
+    private val kept = ViewModelProvider.create(activity, viewModelFactory { initializer { KeptPages() } })[
+        KeptPages::class,
+    ]
 
     @Test
-    fun `it's kept while the app is locked, as often as that is`() {
+    fun `a page that's covered has the same view model as it's back`() {
+        // given
+        val model = open(Insights)
+
         // when
-        open(tap("0"), lock, unlock, tap("1"), lock, unlock)
+        kept.goes(Insights, open = listOf(Home, Insights, Over))
 
         // then
-        words shouldBe listOf("2")
+        model.cleared shouldBe false
+        open(Insights) shouldBeSameInstanceAs model
     }
 
     @Test
-    fun `it's kept as Android recreates the activity, locked or not`() {
-        // when
-        open(tap("0"), destroy, create, tap("1"), lock, destroy, create, unlock)
+    fun `a page going back keeps its view model until it's off the screen`() {
+        // given
+        val model = open(Insights)
+
+        // when: Back, and it's still sinking
+        kept.clearLeft(open = listOf(Home))
 
         // then
-        words shouldBe listOf("2")
+        model.cleared shouldBe false
+
+        // when
+        kept.goes(Insights, open = listOf(Home))
+
+        // then
+        model.cleared shouldBe true
+        open(Insights) shouldNotBeSameInstanceAs model
     }
 
     @Test
-    fun `it goes with the page, and the same one opened again starts anew`() {
-        // when
-        open(tap("0"), lock, unlock, { navigation.back() }, { navigation.navigateTo(SettingsScreen) })
+    fun `a page left while another covers it is cleared at once`() {
+        // given
+        val model = open(Insights)
+        kept.goes(Insights, open = listOf(Home, Insights, Over))
+
+        // when: straight home
+        kept.clearLeft(open = listOf(Home))
 
         // then
-        words shouldBe listOf("0")
+        model.cleared shouldBe true
     }
 
-    private val lock = { locked = true }
-    private val unlock = { locked = false }
-    private val destroy = { activityIsThere = false }
-    private val create = { activityIsThere = true }
+    @Test
+    fun `the same screen open twice has a view model in each place, each cleared by itself`() {
+        // given
+        val again = Insights.copy(depth = 3)
+        val first = open(Insights)
+        kept.goes(Insights, open = listOf(Home, Insights, Over))
+        val second = open(again)
+        second shouldNotBeSameInstanceAs first
 
-    private fun open(vararg steps: () -> Unit) {
-        navigation.navigateTo(MainScreen)
-        navigation.navigateTo(SettingsScreen)
-        tapThrough(*steps) {
-            CompositionLocalProvider(LocalOnBackPressedDispatcherOwner provides TestBack()) {
-                // What's kept of the activity's own as Android recreates it.
-                val ofActivity = retainManagedRetainedValuesStore()
-                if (activityIsThere) LocalRetainedValuesStoreProvider(ofActivity) { Pages() }
-            }
+        // when
+        kept.goes(again, open = listOf(Home, Insights, Over))
+
+        // then
+        second.cleared shouldBe true
+        first.cleared shouldBe false
+    }
+
+    @Test
+    fun `all of them go with the activity`() {
+        // given
+        val shown = open(Insights)
+        val covered = open(Over)
+        kept.goes(Over, open = listOf(Home, Over, Insights))
+
+        // when
+        activity.clear()
+
+        // then
+        shown.cleared shouldBe true
+        covered.cleared shouldBe true
+    }
+
+    // [page] comes onto the screen, and asks for its view model.
+    private fun open(page: Page): Model {
+        kept.comes(page)
+        return ViewModelProvider.create(kept.storeOf(page), viewModelFactory { initializer { Model() } })[Model::class]
+    }
+
+    private class Model : ViewModel() {
+        var cleared = false
+            private set
+
+        override fun onCleared() {
+            cleared = true
         }
     }
 
-    /** The pages as the activity has them, each in a box like its theme's, which draws it once it's measured. */
-    @Composable
-    private fun Pages() {
-        val kept = retainManagedRetainedValuesStore()
-        if (!locked) {
-            LocalRetainedValuesStoreProvider(kept) {
-                NavigationRoot(navigation) { screen ->
-                    BoxWithConstraints {
-                        if (screen == SettingsScreen) CountingPage(Modifier.size(maxWidth, maxHeight))
-                    }
-                }
-            }
-        }
-    }
-
-    /** Reads how many times it was tapped. */
-    @Composable
-    private fun CountingPage(modifier: Modifier = Modifier) {
-        val taps = retain { Taps() }
-        BasicText(text = "${taps.count}", modifier = modifier.clickable { taps.count++ })
-    }
-
-    private class Taps {
-        var count by mutableIntStateOf(0)
+    private companion object {
+        val Home = Page(MainScreen, depth = 0)
+        val Insights = Page(InsightsScreen, depth = 1)
+        val Over = Page(PaymentAppsScreen, depth = 2)
     }
 }

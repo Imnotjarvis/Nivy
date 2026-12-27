@@ -103,6 +103,8 @@
     <string name="undo_deleted_loan_payment">Deleted the payment of %1$s, %2$s</string>
     <!-- "Deleted the value of Nov 1, 10,250.00 EUR": what an investment was worth that day -->
     <string name="undo_deleted_value">Deleted the value of %1$s, %2$s</string>
+    <!-- Insights' chat -->
+    <string name="undo_cleared_chat">Chat cleared</string>
     <string name="no_quick_adds">No quick adds</string>
     <string name="no_quick_adds_description">Add one for what you enter often\nOne tap in the + menu adds it</string>
     <string name="pay">Pay</string>
@@ -1412,6 +1414,10 @@
     <string name="insights_unit_year">year</string>
     <string name="insights_whats_sent">What\'s sent</string>
     <string name="insights_question_hint">Ask, or send for an overview</string>
+    <string name="insights_follow_up_hint">Ask a follow-up</string>
+    <!-- Over what it has cost so far, by the arrow that sends: "0.003 USD"; and over its questions in What's
+         sent -->
+    <string name="insights_this_chat">This chat</string>
     <string name="insights_get">Get insights</string>
     <string name="insights_try_again">Try again</string>
     <string name="insights_greeting">Ask about your money</string>
@@ -1442,7 +1448,10 @@
     <string name="insights_period_and_total">%1$s, a\u00A0total\u00A0a\u00A0%2$s</string>
     <string name="insights_asked">%1$s at %2$s</string>
     <string name="insights_on_openrouter">%1$s on OpenRouter</string>
-    <string name="insights_on_its_own">Each question is asked on its own</string>
+    <string name="insights_goes_on">Goes on from what\'s asked above</string>
+    <!-- Where a slider of the answer before was as a question was asked, by its label: "Shopping a month at
+         120.00 EUR" -->
+    <string name="insights_set_at">%1$s at %2$s</string>
     <string name="insights_overview">Overview</string>
     <string name="insights_writing">%1$s is still writing</string>
     <string name="insights_stopped">The answer stopped partway</string>
@@ -1450,6 +1459,13 @@
     <string name="insights_sent_line">%1$s, a total a %2$s, in %3$s</string>
     <string name="insights_sent_hidden">Amounts are hidden here, and sent as they are</string>
     <string name="insights_sent_nothing_named">No titles, notes or tags, and no account or loan names</string>
+    <!-- The chat's questions that go with the next one. One asked over other totals, as of another period,
+         goes with the sentences of its answer, without its panels -->
+    <string name="insights_chat_sent">Earlier questions go too, each with its answer</string>
+    <string name="insights_chat_sent_in_words">Over other totals, only the words of the answer go</string>
+    <string name="insights_over_other_totals">Over other totals</string>
+    <string name="insights_sliders_sent">Sliders</string>
+    <string name="insights_sliders_sent_line">Where they are in the last answer</string>
     <string name="insights_spending_by">Spending by %1$s</string>
     <string name="insights_income_by">Income by %1$s</string>
     <string name="insights_not_finished">Not finished yet</string>
@@ -1587,7 +1603,34 @@
     <string name="insights_what_if_less">Spending %1$s less a month</string>
     <!-- How much it can cost is of one purchase: "One purchase, December 2026" -->
     <string name="insights_one_purchase">One purchase, %1$s</string>
-    <!-- Settings' Insights: the OpenRouter key and the model it asks -->
+    <!-- An answer's panel of what took an amount from one month's to the next's: "Steps start from
+         October, 1,729.56 EUR". The first is a few words of the answer's: a month's name most of the time, or
+         a range of days, "Oct 25 - Nov 24", where months start on another day than the 1st. -->
+    <string name="insights_steps_start_from">Steps start from %1$s, %2$s</string>
+    <!-- What adds up over the months ahead: "Saved by December 2027", over the amount, then under it how
+         much more or less that is than with nothing changed -->
+    <string name="insights_adds_up_by">%1$s by %2$s</string>
+    <string name="insights_more_than_no_change">%1$s more than with no change</string>
+    <string name="insights_less_than_no_change">%1$s less than with no change</string>
+    <string name="insights_same_as_no_change">The same as with no change</string>
+    <!-- The same chart for TalkBack: "As now: 8,123.28 EUR by December 2027. Trip: -1,200.00 EUR in March
+         2027" -->
+    <string name="insights_line_comes_to">%1$s: %2$s by %3$s</string>
+    <string name="insights_once_in">%1$s: %2$s in %3$s</string>
+    <!-- How many of each hundred of an amount went on something: "37 of every 100 EUR", the currency's code
+         last -->
+    <string name="insights_of_every_hundred">%1$d of every 100\u00A0%2$s</string>
+    <string name="insights_under_one_of_hundred">Under 1 of every 100\u00A0%1$s</string>
+    <!-- How amounts moved between two times, the second one's name in the legend: "More in November" -->
+    <string name="insights_more_in">More in %1$s</string>
+    <string name="insights_less_in">Less in %1$s</string>
+    <string name="insights_the_same">The same</string>
+    <!-- Its bars for TalkBack: "October 281.00 EUR, November 425.00 EUR" -->
+    <string name="insights_was_and_is">%1$s %2$s, %3$s %4$s</string>
+    <!-- Where an amount went, for TalkBack: "Income 2,400.00 EUR splits into Spent 2,042.66 EUR, Saved
+         357.34 EUR" -->
+    <string name="insights_flow_splits">%1$s splits into %2$s</string>
+    <!-- Settings' Insights: the OpenRouter key, the model it asks and what the key was charged -->
     <string name="insights_openrouter_key">OpenRouter key</string>
     <string name="insights_key_description">Insights shows in quick access once it\'s added</string>
     <string name="insights_key_added">Added</string>
@@ -1600,6 +1643,8 @@
     <string name="insights_key_not_kept">The key couldn\'t be kept on this phone</string>
     <string name="insights_model">Model</string>
     <string name="insights_model_hint">An OpenRouter model id</string>
+    <string name="insights_spent_month">Spent this month</string>
+    <string name="insights_spent_month_description">All this key was charged, as OpenRouter counts it</string>
 
     <!-- Content descriptions for icon-only controls, read by screen readers. -->
     <string name="back">Back</string>

@@ -210,7 +210,7 @@ class RootActivity : ComponentActivity(), RootScreen {
                                 timeFormatter = timeFormatter,
                             ) {
                                 CompositionLocalProvider(LocalOutsideChanges provides undoViewModel.outsideChanges) {
-                                    NivyNavGraph(screen) {
+                                    NivyNavGraph(screen) { foot ->
                                         UndoMessage(
                                             // On the page on screen only: one it slides over, or that
                                             // it uncovers, has none.
@@ -218,6 +218,7 @@ class RootActivity : ComponentActivity(), RootScreen {
                                                 .takeIf { screen == navigation.currentScreen },
                                             categories = undoViewModel.categories,
                                             onUndo = undoViewModel::undo,
+                                            foot = foot,
                                         )
                                     }
                                 }

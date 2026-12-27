@@ -3,23 +3,33 @@ package com.nivy.insights
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import com.nivy.base.time.impl.FixedTimeProvider
-import com.nivy.data.insights.InsightsSettings
-import com.nivy.data.insights.SavedAnswer
+import com.nivy.data.insights.AnswerRole
 import com.nivy.data.insights.SavedPanel
+import com.nivy.data.insights.SavedTurn
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.insights.answer.ModelsKinds
-import com.nivy.insights.answer.answerWith
 import com.nivy.insights.answer.item
+import com.nivy.insights.answer.nivys
 import com.nivy.insights.answer.offeredKinds
 import com.nivy.insights.answer.panel
 import com.nivy.insights.answer.readPanels
+import com.nivy.insights.answer.replyOf
+import com.nivy.insights.answer.sentence
+import com.nivy.insights.answer.turnOf
+import com.nivy.insights.scene.SampleQuestions
+import com.nivy.insights.scene.andAsked
+import com.nivy.insights.scene.moved
+import com.nivy.insights.scene.replyAt
+import com.nivy.insights.scene.sampleChat
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import org.junit.Test
 
@@ -41,6 +51,13 @@ class InsightsHiddenTest : HiddenAmountsTest() {
 
         leftOf(InsightsSample.MonthsAnswer) shouldBe emptySet()
         said shouldContain "avg ****\u00A0EUR"
+    }
+
+    @Test
+    fun `a panel of every kind the model fills hides its amounts, also the ones past those a page draws`() {
+        listOf(InsightsSample.Answer, InsightsSample.SpendingAnswer, InsightsSample.MonthsAnswer).forEach { answer ->
+            amountsLeftOn { Alone(answer.nivys) } shouldBe emptySet()
+        }
     }
 
     @Test
@@ -88,19 +105,12 @@ class InsightsHiddenTest : HiddenAmountsTest() {
     @Test
     fun `the answers here have a panel of every kind the model fills`() {
         val answers = listOf(InsightsSample.Answer, InsightsSample.SpendingAnswer, InsightsSample.MonthsAnswer)
-        answers.flatMap { it.panels }.map { it.kind }.toSet() shouldBe ModelsKinds.map { it.key }.toSet()
-    }
-
-    @Test
-    fun `an answer from before answers had a currency hides its amounts too`() {
-        listOf(InsightsSample.Answer, InsightsSample.SpendingAnswer, InsightsSample.MonthsAnswer).forEach { answer ->
-            leftOf(answer.copy(currency = "")) shouldBe emptySet()
-        }
+        answers.flatMap { it.nivys }.map { it.kind }.toSet() shouldBe ModelsKinds.map { it.key }.toSet()
     }
 
     @Test
     fun `an answer still being written hides its amounts`() {
-        val soFar = InsightsSample.Answer.copy(panels = emptyList())
+        val soFar = InsightsSample.answerSoFar(sentences = 3)
         amountsLeftOn { Page(InsightsShows.Answer(soFar, AnswerProgress.Writing)) } shouldBe emptySet()
         said shouldContain "Groceries and shopping take ****\u00A0EUR a month on average"
     }
@@ -126,12 +136,17 @@ class InsightsHiddenTest : HiddenAmountsTest() {
 
     @Test
     fun `a question hides its amounts over its answer, also where that repeats them, and not as it's typed`() {
-        // given
-        val answer = InsightsSample.Answer.copy(
-            question = "How long until I've saved 5,000 EUR, 40% of it by March?",
-            lines = listOf("Saving 5,000 takes 7.9 months", "A 5k EUR goal leaves 5,450.00\u00A0EUR"),
-            panels = InsightsSample.Answer.panels.map { it.copy(finding = "5,000 is 12.4% more") },
-        )
+        // given: the page writes 5,450.00 itself, and the model the rest
+        val answer = turnOf(
+            replyOf(
+                sentences = listOf(
+                    sentence("Saving 5,000 takes {calcCount:5000/saved.avg} months", AnswerRole.Answer),
+                    sentence("A 5k EUR goal leaves {calc:balance.now-3000}"),
+                ),
+                panels = listOf(panel("finding", finding = "5,000 is {calcPct:5000/income.total} of your income")),
+            ),
+            question = "How long until I've saved 5,000 EUR, 40% of it by March, and spent 3,000?",
+        ).shouldNotBeNull()
 
         // when
         val left = amountsLeftOn { Page(InsightsShows.Answer(answer), question = "And 4,000 EUR?") }
@@ -139,12 +154,40 @@ class InsightsHiddenTest : HiddenAmountsTest() {
         // then
         left shouldBe emptySet()
         said shouldContainAll listOf(
-            "How long until I've saved **** EUR, 40% of it by March?",
+            "How long until I've saved **** EUR, 40% of it by March, and spent ****?",
             "Saving **** takes 7.9 months",
             "A **** EUR goal leaves ****\u00A0EUR",
-            "**** is 12.4% more",
+            "**** is 36.1% of your income",
         )
         words shouldContain "And 4,000 EUR?"
+    }
+
+    @Test
+    fun `a chat hides what was typed in it, where its sliders were and what it cost, and so does What's sent`() {
+        // given: a cap of 200 moved to 120, then a trip of 1,200 asked about
+        val chat = runBlocking {
+            sampleChat(3).moved("shopping", 120.0).andAsked(SampleQuestions[3], replyAt("chat/4-a-trip-at-120"))
+        }
+
+        // when
+        val left = amountsLeftOn { Chat(chat, cost = 0.003) }
+
+        // then
+        left shouldBe emptySet()
+        said shouldContainAll listOf(
+            "What if I keep shopping at **** a month?",
+            "And with a **** trip in March?",
+            "Last 12 months, shopping a month at ****\u00A0EUR",
+            "This chat\n****\u00A0USD",
+        )
+
+        // and so does what's sent of it
+        amountsLeftOn { Chat(chat, showingSent = true) } shouldBe emptySet()
+        said shouldContainAll listOf(
+            SentAsTheyAre,
+            "What if I keep shopping at **** a month?",
+            "Shopping a month at ****\u00A0EUR",
+        )
     }
 
     @Test
@@ -168,7 +211,7 @@ class InsightsHiddenTest : HiddenAmountsTest() {
     }
 
     // The amounts that can still be read on the page with [answer].
-    private fun leftOf(answer: SavedAnswer): Set<String> = amountsLeftOn { Page(InsightsShows.Answer(answer)) }
+    private fun leftOf(answer: SavedTurn): Set<String> = amountsLeftOn { Page(InsightsShows.Answer(answer)) }
 
     @Composable
     private fun Page(
@@ -177,14 +220,10 @@ class InsightsHiddenTest : HiddenAmountsTest() {
         sent: InsightsPayload? = null,
     ) = NivyPreview(timeProvider = Time) {
         InsightsUi(
-            state = InsightsState(
-                period = InsightsViewModel.DefaultPeriod,
-                payload = sent ?: InsightsSample.Payload,
-                question = question,
-                before = emptyList(),
+            state = pageState(
                 shows = shows,
-                model = InsightsSettings.DefaultModel,
-                choosePeriod = null,
+                question = question,
+                payload = sent ?: InsightsSample.Payload,
                 showingSent = sent != null,
             ),
             lent = lentBy(),
@@ -192,9 +231,15 @@ class InsightsHiddenTest : HiddenAmountsTest() {
         )
     }
 
+    @Composable
+    private fun Chat(chat: List<SavedTurn>, cost: Double? = null, showingSent: Boolean = false) =
+        NivyPreview(timeProvider = Time) {
+            InsightsUi(chatState(chat, cost = cost, showingSent = showingSent), lent = lentBy(), onEvent = {})
+        }
+
     // The panels a model writes, [json], as an answer over [payload] keeps them.
     private fun read(vararg json: JsonObject, payload: InsightsPayload = InsightsSample.Payload): List<SavedPanel> {
-        val panels = readPanels(answerWith(*json), payload, question = null, offeredKinds(payload))
+        val panels = readPanels(json.toList(), payload, question = null, offeredKinds(payload))
         panels.size shouldBe json.size
         return panels
     }

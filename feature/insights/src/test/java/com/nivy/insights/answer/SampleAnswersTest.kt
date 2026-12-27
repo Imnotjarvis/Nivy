@@ -32,7 +32,7 @@ class SampleAnswersTest {
         // investments and the 960.00, 440.00. Groceries and shopping over August to November take 321.55
         // and 270.44 a month, 591.99, which is 151.99 more; and 1,400.00 less them, 808.01, is 33.7% of
         // the salary.
-        InsightsSample.Answer.lines shouldBe listOf(
+        InsightsSample.Answer.sentences shouldBe listOf(
             "You'd be 151.99\u00A0EUR a month short for groceries and shopping",
             "Setting aside 960.00\u00A0EUR leaves 440.00\u00A0EUR of spending money a month",
             "Groceries and shopping take 591.99\u00A0EUR a month on average",
@@ -49,7 +49,7 @@ class SampleAnswersTest {
         val answer = InsightsSample.Answer
 
         // then
-        answer.panels shouldBe listOf(
+        answer.nivys shouldBe listOf(
             SavedPanel(
                 kind = "split",
                 title = "",
@@ -84,7 +84,7 @@ class SampleAnswersTest {
                 against = eur(960.0, "960.00"),
             ),
         )
-        answer.currency shouldBe "EUR"
+        answer.totals?.currency shouldBe "EUR"
     }
 
     @Test
@@ -95,13 +95,13 @@ class SampleAnswersTest {
         val answer = InsightsSample.SpendingAnswer
 
         // then
-        answer.lines shouldBe listOf(
+        answer.sentences shouldBe listOf(
             "All of November's 313.10\u00A0EUR rise was spending by choice",
             "Shopping made up 46.0% of it, up 144.00\u00A0EUR from October",
             "You made 62 purchases by choice, 59 the month before",
             "Fixed spending stayed at 810.00\u00A0EUR",
         )
-        answer.currency shouldBe "EUR"
+        answer.totals?.currency shouldBe "EUR"
     }
 
     @Test
@@ -109,7 +109,7 @@ class SampleAnswersTest {
         // By hand: spending over August to November, 1,882.32, 1,652.57, 1,729.56 and 2,042.66, is
         // 1,826.78 a month; in November rent 750.00, shopping 425.00 and groceries 332.50, of
         // 2,042.66, shopping 20.8%.
-        val panels = InsightsSample.SpendingAnswer.panels
+        val panels = InsightsSample.SpendingAnswer.nivys
 
         // then
         panels.take(3) shouldBe listOf(
@@ -155,7 +155,7 @@ class SampleAnswersTest {
         // 16.50, each line over August to November. In November groceries came to 332.50 of 300.00,
         // and all spending to 2,042.66 of 1,800.00; groceries went over in 3 of the 4 finished
         // months.
-        val panels = InsightsSample.SpendingAnswer.panels
+        val panels = InsightsSample.SpendingAnswer.nivys
 
         // then
         panels.drop(3) shouldBe listOf(
@@ -203,12 +203,12 @@ class SampleAnswersTest {
         val answer = InsightsSample.MonthsAnswer
 
         // then
-        answer.lines shouldBe listOf(
+        answer.sentences shouldBe listOf(
             "You saved 28.4% of your income since July",
             "13,850.00\u00A0EUR came in and 9,920.67\u00A0EUR was spent",
             "Spending came to 1,826.78\u00A0EUR a month over the 4 finished months",
         )
-        answer.currency shouldBe "EUR"
+        answer.totals?.currency shouldBe "EUR"
     }
 
     @Test
@@ -216,7 +216,7 @@ class SampleAnswersTest {
         // By hand: 2,650.00 less 1,652.57 in September, 997.43, 37.6% of it, the most; 2,400.00 less
         // 2,042.66 in November, 357.34, 14.9% of it, the least. Over August to November 635.72 was
         // saved a month, 25.8% of 2,462.50.
-        val panels = InsightsSample.MonthsAnswer.panels
+        val panels = InsightsSample.MonthsAnswer.nivys
 
         // then
         panels.take(3) shouldBe listOf(
@@ -269,7 +269,7 @@ class SampleAnswersTest {
         // 212.90 of it, and December, still running, all of it. Added up, 1,600.00 came in by the end of
         // July, 4,000.00 by August's, with 2,400.00 more, and 13,850.00 by December, when 9,920.67 had
         // gone out, 3,929.33 less.
-        val panels = InsightsSample.MonthsAnswer.panels
+        val panels = InsightsSample.MonthsAnswer.nivys
 
         // then
         panels.drop(3) shouldBe listOf(

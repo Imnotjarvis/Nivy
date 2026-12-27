@@ -1,0 +1,5 @@
+{"version":"v0.9","createSurface":{"surfaceId":"a3","catalogId":"nivy/insights/1"}}
+{"version":"v0.9","updateDataModel":{"surfaceId":"a3","path":"/set","value":{"cut":100}}}
+{"version":"v0.9","updateComponents":{"surfaceId":"a3","components":[{"id":"root","component":"Answer","children":["s1","s2"]},{"id":"s1","component":"Sentence","role":"answer","text":"Cutting groceries by {set.cut} a month would raise your average saving to {calc:saved.avg+set.cut}"},{"id":"s2","component":"Sentence","role":"reason","text":"Average groceries would be {calc:c.2.avg-set.cut}, {calc:budget.1.amount-(c.2.avg-set.cut)} below your {budget.1.amount} monthly budget"}]}}
+{"version":"v0.9","updateDataModel":{"surfaceId":"a2","path":"/set","value":{"cut":100}}}
+{"version":"v0.9","updateComponents":{"surfaceId":"a2","components":[{"id":"p1","component":"Panel","title":"Saving with smaller groceries","children":["c1","sl1"]}]}}

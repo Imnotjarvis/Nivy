@@ -24,6 +24,7 @@ import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.ui.component.transaction.label
 import com.nivy.wallet.ui.theme.components.BottomBarMessage
+import com.nivy.wallet.ui.theme.components.PageFoot
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.unbroken
 import kotlinx.collections.immutable.ImmutableList
@@ -31,7 +32,8 @@ import java.time.Instant
 
 /**
  * What was just [done], with Undo, over the page while it can be taken back; null hides it. A
- * transaction goes by its title, or else its category's name, found in [categories].
+ * transaction goes by its title, or else its category's name, found in [categories]. It stands over what the
+ * page has at its [foot], if it has something there.
  */
 @Composable
 fun BoxWithConstraintsScope.UndoMessage(
@@ -39,6 +41,7 @@ fun BoxWithConstraintsScope.UndoMessage(
     categories: ImmutableList<Category>,
     onUndo: () -> Unit,
     modifier: Modifier = Modifier,
+    foot: PageFoot? = null,
 ) {
     val text = done?.text(categories)
     // Always there, hidden while there's nothing to take back, so that it fades in; it reads as
@@ -51,6 +54,7 @@ fun BoxWithConstraintsScope.UndoMessage(
         text = shown.orEmpty(),
         action = stringResource(R.string.undo),
         onAction = onUndo,
+        foot = foot,
     )
 }
 
@@ -96,6 +100,7 @@ private fun Undoable.text(categories: List<Category>): String = when (this) {
         value.time.day(),
         amountAndCode(value.total, currency.code),
     )
+    Undoable.ClearedChat -> stringResource(R.string.undo_cleared_chat)
 }
 
 // The verb of the button that paid it, and, when it counts on another day than today, that day.

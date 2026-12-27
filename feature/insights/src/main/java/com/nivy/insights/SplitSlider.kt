@@ -5,11 +5,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -39,21 +35,26 @@ import kotlin.math.roundToInt
  * other shares, starting at the one asked: the second bar, the rows and the sentence under them
  * follow it, all in Nivy's words, amounts in [currency], and the phone ticks at each stop. Moving it
  * changes only what the panel shows: it never asks the model, and nothing is written or saved. The
- * stop it's on is kept while the page is, through a rotation too, for this split and share.
+ * stop it's on is the page's to keep, in [splitStop].
  */
 @Composable
-internal fun SplitSliderPanel(split: SavedSplit, rate: Double, currency: String) {
+internal fun SplitSliderPanel(
+    split: SavedSplit,
+    rate: Double,
+    currency: String,
+    splitStop: SplitStop = rememberSplitStop(),
+) {
     val stops = remember(split, rate) { shareStops(asked = rate, today = split.now.todayShare) }
-    var stop by rememberSaveable(split, rate) { mutableIntStateOf(stops.nearest(rate)) }
+    val asked = remember(stops, rate) { stops.nearest(rate) }
     val haptics = LocalHapticFeedback.current
     SplitSliderPanel(
         split = split,
         stops = stops,
-        stop = stop.coerceIn(stops.indices),
+        stop = (splitStop.left ?: asked).coerceIn(stops.indices),
         currency = currency,
         onStop = {
-            if (it != stop) haptics.stopPassed()
-            stop = it
+            if (it != (splitStop.left ?: asked)) haptics.stopPassed()
+            splitStop.moveTo(it)
         },
     )
 }

@@ -90,6 +90,8 @@ class InsightsPayloadUseCaseTest : InsightsPayloadFixture() {
             "c.2" to "Groceries",
             "c.3" to "Unspecified",
         )
+        // each with its own on the phone, which a link opens, and which isn't sent
+        payload.categories.map { it.category?.value } shouldBe listOf(rent, groceries, null)
         payload.lookup("c.2.total") shouldBe FigureValue.Amount(70.0)
         payload.lookup("c.2.2026-11-04") shouldBe FigureValue.Amount(40.0)
         payload.toJson() shouldNotContain rent.toString()

@@ -33,7 +33,7 @@ class BucketPanelsReaderTest {
     }
 
     private fun read(vararg panels: JsonObject, over: InsightsPayload = payload): List<SavedPanel> =
-        readPanels(answerWith(*panels), over, question = null, offered = ModelsKinds)
+        readPanels(panels.toList(), over, question = null, offered = ModelsKinds)
 
     // A panel of [kind] with words that pass, whatever it's of.
     private fun of(kind: String, series: List<String> = emptyList(), highlight: String = "", against: String = "") =
@@ -315,18 +315,22 @@ class BucketPanelsReaderTest {
     }
 
     @Test
-    fun `a slot its kind doesn't use leaves its panel out`() {
+    fun `a slot its kind doesn't use isn't read, whatever is in it`() {
         val track = listOf("budget.1")
         listOf(
-            of("pairedBars", series = listOf("income", "spending")),
-            of("savedBars", series = listOf("saved")),
-            of("savedBars", against = "{saved.avg}"),
-            of("rateLine", series = listOf("savedShare")),
-            of("stackedBars", series = listOf("fixed", "chosen"), against = "{spending.total}"),
-            of("budgetTrack", series = track, highlight = "2026-11"),
-            of("addedUp", series = listOf("income", "spending")),
-            of("addedUp", highlight = "2026-11"),
-        ).forEach { panel -> read(panel, Saved) shouldBe read(Saved) }
+            of("pairedBars") to of("pairedBars", series = listOf("income", "spending")),
+            of("savedBars") to of("savedBars", series = listOf("saved")),
+            of("savedBars") to of("savedBars", against = "{saved.avg}"),
+            of("rateLine") to of("rateLine", series = listOf("savedShare")),
+            of("stackedBars", series = listOf("fixed", "chosen")) to
+                of("stackedBars", series = listOf("fixed", "chosen"), against = "{c.99.total}"),
+            of("budgetTrack", series = track) to of("budgetTrack", series = track, highlight = "2026-11"),
+            of("addedUp") to of("addedUp", series = listOf("income", "spending")),
+            of("addedUp") to of("addedUp", highlight = "November"),
+        ).forEach { (used, filled) ->
+            read(used).size shouldBe 1
+            read(filled) shouldBe read(used)
+        }
     }
 
     @Test

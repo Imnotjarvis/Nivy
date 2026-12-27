@@ -2,7 +2,7 @@ package com.nivy.data.insights
 
 /**
  * A slot of data the model gives for a panel of Insights' answer: references to the payload that was
- * sent, or a month or an amount of the question's. A slot its kind doesn't use is left empty.
+ * sent, or a month or an amount the person typed in the chat. A slot its kind doesn't use is left empty.
  */
 enum class PanelSlot {
     /** Series, by their ids as the payload names them: "spending", "c.3", "budget.1". */
@@ -20,7 +20,7 @@ enum class PanelSlot {
     /** A month, YYYY-MM. */
     Month,
 
-    /** A share as a fraction, 0.4 for 40%, one the question holds. */
+    /** A share as a fraction, 0.4 for 40%, one the person typed in the chat. */
     Rate,
 
     /** What a What if kind tries, one amount: a change in a month's spending, or a purchase's price. */
@@ -42,10 +42,9 @@ enum class PanelFiller {
 
 /**
  * A kind of panel Insights' answer can hold: one of the charts or rows Nivy draws, chosen by the
- * model and drawn by the app. Each has its [key], as the answer and the schema write it, who fills it
- * ([filledBy]), and the [slots] of data the model gives for it; an answer's panels all have the same
- * fields, whatever their kind, so only the kinds offered change the schema. The model's kinds come
- * first, then Nivy's. The app only offers a kind when it has the data for it.
+ * model and drawn by the app. Each has its [key], as an answer writes it, who fills it ([filledBy]),
+ * and the [slots] of data the model gives for it. The model's kinds come first, then Nivy's. The app
+ * only offers a kind when it has the data for it.
  */
 enum class PanelKind(val key: String, val filledBy: PanelFiller, vararg uses: PanelSlot) {
     /** A finding and up to two grey lines, by the shared `PanelNote` and `ContextNote`. */

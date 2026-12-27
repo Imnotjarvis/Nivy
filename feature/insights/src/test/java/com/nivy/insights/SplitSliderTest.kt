@@ -6,7 +6,6 @@ import com.nivy.data.insights.SavedValue
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.setAsideAt
 import com.nivy.insights.answer.ModelsKinds
-import com.nivy.insights.answer.answerWith
 import com.nivy.insights.answer.eur
 import com.nivy.insights.answer.panel
 import com.nivy.insights.answer.readPanels
@@ -197,8 +196,8 @@ class SplitSliderTest {
     // The split a panel at [share] keeps, from a question that names it, against [payload].
     private fun read(payload: InsightsPayload, share: Double): SavedSplit {
         val question = "What if I set aside ${(share * Percent).roundToInt()}% of my salary?"
-        val content = answerWith(panel("split", rate = share))
-        return checkNotNull(readPanels(content, payload, question, ModelsKinds).single().split)
+        val panels = listOf(panel("split", rate = share))
+        return checkNotNull(readPanels(panels, payload, question, ModelsKinds).single().split)
     }
 
     // What a share changes: what's set aside, the spending money and what's left of it.

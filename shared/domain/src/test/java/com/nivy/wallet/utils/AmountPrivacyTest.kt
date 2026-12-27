@@ -86,6 +86,17 @@ class AmountPrivacyTest {
     }
 
     @Test
+    fun `a cost is hidden as any amount is, also one too small to say`() {
+        val costs = listOf(0.0, 0.0002, 0.0028, 0.12, 3.4)
+        costs.map(::costInDollars) shouldBe
+            listOf("0.00", "under\u00A00.001", "0.003", "0.12", "3.40").map { "$it\u00A0USD" }
+
+        AmountPrivacy.hidden = true
+
+        costs.map(::costInDollars) shouldBe List(costs.size) { "****\u00A0USD" }
+    }
+
+    @Test
     fun `a shortened amount doesn't tell its thousands or millions`() {
         val amounts = listOf(123_456.0, -123_456.0, 1_250_000.0, -1_250_000.0)
         amounts.map(::shortenAmount) shouldBe listOf("123.46k", "-123.46k", "1.25m", "-1.25m")

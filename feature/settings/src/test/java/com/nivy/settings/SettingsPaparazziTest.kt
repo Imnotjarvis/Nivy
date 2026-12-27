@@ -53,7 +53,8 @@ class SettingsPaparazziTest(
     @Test
     fun `snapshot the top of settings on a narrow phone`() = settings(phoneAt2x(width = Narrow), lockApp = false)
 
-    // Between Privacy and Notifications, as on the page, a key added: said to be there, never shown.
+    // Between Privacy and Notifications, as on the page, a key added: said to be there, never shown, with what it
+    // was charged this month.
     @Test
     fun `snapshot the Insights section, a key added`() {
         paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x())
@@ -70,6 +71,7 @@ class SettingsPaparazziTest(
                     InsightsSection(
                         keyAdded = true,
                         model = InsightsSettings.DefaultModel,
+                        spent = InsightsSpent.Known(0.12),
                         onChooseKey = {},
                         onChooseModel = {},
                     )

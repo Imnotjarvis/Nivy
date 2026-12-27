@@ -106,6 +106,59 @@ class InfoRowLayoutTest {
     }
 
     @Test
+    fun `a note is on two lines at most, but one that's to be whole takes as many as it needs`() {
+        val note = "Shopping a month at 200.00 EUR, Groceries a month at 150.00 EUR and Eating out at 80.00 EUR"
+        listOf(false to 2, true to 4).forEach { (whole, lines) ->
+            // when
+            draw(textSize = 1f) { InfoRow(title = "Asked", value = "550.00 EUR", note = note, wholeNote = whole) }
+
+            // then: a note on several lines has the row line up at its top
+            lines(note) shouldBe lines
+            text("550.00 EUR").top shouldBe (text("Asked").top plusOrMinus Pixel)
+        }
+        nothingIsCut()
+    }
+
+    @Test
+    fun `a note of one line leaves the row's amount in the middle, also when it's to be whole`() {
+        listOf(false, true).forEach { whole ->
+            // when
+            draw(textSize = 1f) {
+                InfoRow(
+                    title = "Asked",
+                    value = "550.00 EUR",
+                    note = "Last year",
+                    wholeNote = whole,
+                    wrapsTitle = whole,
+                )
+            }
+
+            // then
+            text("550.00 EUR").center.y shouldBe (row().center.y plusOrMinus Pixel)
+        }
+    }
+
+    @Test
+    fun `a value with no room on a line goes on onto more under a name that wraps, at the row's end`() {
+        val days = "Nov 25, 2025 - Dec 24, 2025"
+        listOf(1f to 1, 2f to 2).forEach { (textSize, lines) ->
+            val (alone, inBlock) = listOf(Modifier, Modifier.height(IntrinsicSize.Min)).map { height ->
+                // when
+                draw(textSize) { Column(height) { InfoRow(title = "Overview", value = days, wrapsTitle = true) } }
+
+                // then
+                lines(days) shouldBe lines
+                text(days).top shouldBe (text("Overview").bottom + 4f plusOrMinus Pixel)
+                text(days).right shouldBe (row().width - 8f plusOrMinus Pixel)
+                endsOfLines(days).forEach { it shouldBe (endsOfLines(days).first() plusOrMinus Pixel) }
+                nothingIsCut()
+                row().height
+            }
+            inBlock shouldBe (alone plusOrMinus Pixel)
+        }
+    }
+
+    @Test
     fun `a date before the name is whole, in larger text and with its year`() {
         listOf(1f to "Jan 5, 2027", 1.3f to "Nov 14").forEach { (textSize, date) ->
             // when
@@ -198,6 +251,13 @@ class InfoRowLayoutTest {
     }
 
     private fun lines(words: String) = texts.getValue(node(words).id).lineCount
+
+    // Where the last letter of each line of a text ends.
+    private fun endsOfLines(words: String): List<Float> = texts.getValue(node(words).id).let { laid ->
+        List(laid.lineCount) { line ->
+            laid.getBoundingBox(laid.getLineEnd(line, visibleEnd = true) - 1).right / PxPerDp.toFloat()
+        }
+    }
 
     private fun node(words: String) = nodes.single { node ->
         node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == words }

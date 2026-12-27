@@ -1,6 +1,5 @@
 package com.nivy.insights.answer
 
-import com.nivy.data.insights.PanelSlot
 import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedSeries
 import com.nivy.data.insights.SavedValue
@@ -14,9 +13,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import java.time.YearMonth
-
-/** Most panels an answer shows. */
-internal const val MaxPanels = 10
 
 /**
  * A panel as the model wrote it, its placeholders not written yet. Each of its [fields] is read as
@@ -37,45 +33,27 @@ internal class RawPanel(private val fields: JsonObject) {
     val month: String get() = fields.text("month")
     val rate: Double? get() = fields.number("rate")
     val change: String get() = fields.text("change")
-
-    /** Whether it fills [slot]: a list with something in it, a string with more than spaces, a rate. */
-    fun fills(slot: PanelSlot): Boolean = when (slot) {
-        PanelSlot.Series -> series.isNotEmpty()
-        PanelSlot.Items -> items.isNotEmpty()
-        PanelSlot.Highlight -> highlight.isNotBlank()
-        PanelSlot.Against -> against.isNotBlank()
-        PanelSlot.Month -> month.isNotBlank()
-        PanelSlot.Rate -> rate != null
-        PanelSlot.Change -> change.isNotBlank()
-    }
 }
 
 /** A figure of a panel as the model wrote it: its [label], its [value], a placeholder, and its [note]. */
 internal data class RawItem(val label: String, val value: String, val note: String)
-
-/**
- * The panels of the model's answer, [json], as it wrote them: the first [MaxPanels] of its list of
- * panels, whatever they hold; the rest are left out. None when it has no such list.
- */
-internal fun panelsIn(json: JsonObject): List<JsonElement> =
-    (json["panels"] as? JsonArray).orEmpty().take(MaxPanels)
-
-/** The panel this is, as the model wrote it; [leftOut] when it isn't an object. */
-internal fun JsonElement.rawPanel(): RawPanel = RawPanel(this as? JsonObject ?: leftOut())
 
 /** [read] of the string, trimmed, when there's more than spaces in it; null when there isn't. */
 internal inline fun <T : Any> String.ifFilled(read: (String) -> T): T? =
     trim().takeIf { it.isNotEmpty() }?.let(read)
 
 /**
- * A panel's slots, read against the [payload] that was sent with the [question], never another:
- * words held to a [line]'s rules, values worked out and written as a sentence's are, and series,
- * buckets, months, rates and amounts typed as the payload and the question hold them. Each is null
- * when it doesn't pass.
+ * A panel's slots, read against the [payload] that was sent, never another, and the numbers the person
+ * [typed] in the chat: words held to a [line]'s rules, values worked out and written as a sentence's are,
+ * by the [totals], series, buckets and months as the payload holds them, and rates and amounts as the
+ * person typed them. Each is null when it doesn't pass.
  */
-internal class PanelSlots(private val payload: InsightsPayload, question: String?) {
-    private val writer = PlaceholderWriter(payload, question)
-    private val typed = TypedNumbers(question)
+internal class PanelSlots(
+    private val payload: InsightsPayload,
+    private val typed: TypedNumbers,
+    totals: Totals = SentTotals(payload),
+) {
+    private val writer = PlaceholderWriter(totals, typed)
 
     /**
      * [text], a title, a finding, a note or a label, as the page shows it, by [line]'s rules; null when
@@ -93,8 +71,8 @@ internal class PanelSlots(private val payload: InsightsPayload, question: String
 
     /**
      * The amount [text] gives a panel Nivy fills, what a What if tries or the floor it keeps to: a [value]
-     * that's one, as {calc:250} or {calc:-1200/12} is where the question holds the number. Null for
-     * anything else, as for 12 alone, or for 10 or 0.1 where the question has only "10%", a share.
+     * that's one, as {calc:250} or {calc:-1200/12} is where the person typed the number in the chat. Null
+     * for anything else, as for 12 alone, or for 10 or 0.1 where they typed only "10%", a share.
      */
     fun amount(text: String): SavedValue? = value(text)?.takeIf { it.measure == SavedMeasure.Amount }
 
@@ -131,18 +109,10 @@ internal class PanelSlots(private val payload: InsightsPayload, question: String
         ?.takeUnless { YearMonth.parse(it).isAfter(monthOf(payload.today, payload.monthStartDay)) }
 
     /**
-     * [rate], a share as a fraction, when it's above 0 and 1 at most, and one the question holds, as
-     * typed or as a percent's fraction: 0.4 for "40%" or "40". Null otherwise.
+     * [rate], a share as a fraction, when it's above 0 and 1 at most, and one the person typed in the
+     * chat, as it is or as a percent's fraction: 0.4 for "40%" or "40". Null otherwise.
      */
     fun rate(rate: Double): Double? = rate.takeIf { it > 0 && it <= 1 && Measure.Typed in typed.measuresOf(it) }
-
-    // What's between the braces of [text]'s one placeholder, when nothing but spaces is around it and
-    // [text] is [MaxTyped] long at most, as a sentence is.
-    private fun placeholderIn(text: String): String? = text.takeIf { it.length <= MaxTyped }
-        ?.let(::pieces)
-        ?.filterNot { it is Piece.Words && it.text.isBlank() }
-        ?.let { it.singleOrNull() as? Piece.Placeholder }
-        ?.inside
 
     // A series' name: its category's or its budget's, as the payload has them, or its own id.
     private fun nameOf(id: String): String = payload.categories.firstOrNull { it.id == id }?.name

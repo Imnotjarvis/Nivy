@@ -48,8 +48,11 @@ fun localDecimalSeparator(): String {
 }
 
 // Display Formatting
-/** The number with [digits] decimals and no grouping: for a share or a rate, not an amount. */
-fun Double.formatDecimals(digits: Int): String = rounded(digits, whole = "0", AppNumberFormat.chosen)
+/**
+ * The number with [digits] decimals and no grouping, in [format]: for a share or a rate, not an amount.
+ */
+fun Double.formatDecimals(digits: Int, format: NumberDisplayFormat = AppNumberFormat.chosen): String =
+    rounded(digits, whole = "0", format)
 
 /** The number with [decimals] decimals and its thousands apart: 1,234.5 with one. */
 fun Double.formatGrouped(decimals: Int): String = rounded(decimals, whole = "#,##0", AppNumberFormat.chosen)
@@ -99,6 +102,24 @@ fun amountAndCode(amount: Double, currency: String, shorten: Boolean = false): S
 
 /** [amount] and its code as [amountAndCode] writes them, never on two lines where a text wraps. */
 fun keptAmount(amount: Double, currency: String): String = amountAndCode(amount, currency).unbroken()
+
+/**
+ * What was charged for a model's answers, in US [dollars], most often a part of a cent: with 2 decimals
+ * from 0.10 USD on, with 3 below, "under 0.001 USD" for less than that, and "0.00 USD" for nothing. With
+ * its code, never on two lines, and hidden as any amount is.
+ */
+fun costInDollars(dollars: Double): String = when {
+    AmountPrivacy.hidden || dollars <= 0 || dollars >= WholeCents -> amountAndCode(dollars, Dollar)
+    dollars < LeastCost -> "under ${LeastCost.formatDecimals(CostDecimals)} $Dollar"
+    else -> "${dollars.formatDecimals(CostDecimals)} $Dollar"
+}.unbroken()
+
+private const val Dollar = "USD"
+
+// From here on 3 decimals would round to 0.100; and the least they show.
+private const val WholeCents = 0.0995
+private const val LeastCost = 0.001
+private const val CostDecimals = 3
 
 /** This text kept on one line inside a longer one that wraps: its spaces don't break. */
 fun String.unbroken(): String = replace(' ', NoBreakSpace)

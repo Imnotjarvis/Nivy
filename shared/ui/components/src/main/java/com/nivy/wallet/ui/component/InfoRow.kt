@@ -51,12 +51,12 @@ import com.nivy.wallet.ui.theme.components.NivyIcon
  * A row of a list in a panel: a [dot] of color, or a tick in its place as far as the row is [ticked],
  * whole on a chosen one, or a short [lead], a [title], in [titleColor], over a [note] of
  * up to two lines, or [noteLines] where that's more, a [value], and a [trailing] share or change. A
- * note too long ends in an ellipsis, and so does a title, unless it's a name that [wrapsTitle]: that
- * goes on onto more lines, as a name is never cut, and where one of its words has no room beside the
- * value, the value goes under it. With a note of several lines, or a note or a title that wraps, the
- * row lines up at its top. A row that opens what's behind its amount, [onOpen], has the amount
- * underlined and answers all across it: it's [tall], 48 dp at least, and so is one with nothing to
- * open among those that do.
+ * note too long ends in an ellipsis, unless it's to be [whole][wholeNote], and so does a title,
+ * unless it's a name that [wrapsTitle]: that goes on onto more lines, as a name is never cut, and
+ * where one of its words has no room beside the value, the value goes under it, on as many lines as
+ * it needs. With a note of several lines, or a note or a title that wraps, the row lines up at its
+ * top. A row that opens what's behind its amount, [onOpen], has the amount underlined and answers
+ * all across it: it's [tall], 48 dp at least, and so is one with nothing to open among those that do.
  */
 @Composable
 fun InfoRow(
@@ -65,6 +65,7 @@ fun InfoRow(
     modifier: Modifier = Modifier,
     note: String? = null,
     noteLines: Int = 1,
+    wholeNote: Boolean = false,
     lead: String? = null,
     dot: Color? = null,
     ticked: Float = 0f,
@@ -140,7 +141,7 @@ fun InfoRow(
                     if (note != null) {
                         Text(
                             text = note,
-                            maxLines = maxOf(noteLines, 2),
+                            maxLines = if (wholeNote) Int.MAX_VALUE else maxOf(noteLines, 2),
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelSmall.copy(color = Gray),
                             onTextLayout = { wraps.value = it.lineCount > 1 },
@@ -148,16 +149,7 @@ fun InfoRow(
                     }
                 }
             },
-            value = {
-                Text(
-                    text = value,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = valueColor,
-                        textDecoration = if (onOpen != null) TextDecoration.Underline else null,
-                    ),
-                )
-            },
+            value = { Value(value, valueColor, opens = onOpen != null, wraps = wrapsTitle) },
             trailing = {
                 if (trailing != null) {
                     Text(
@@ -177,6 +169,21 @@ fun InfoRow(
             },
         )
     }
+}
+
+// A row's [value], underlined where a tap [opens] what's behind it: on one line, or, if it [wraps], on as many as it
+// needs, each up to the row's end.
+@Composable
+private fun Value(value: String, color: Color, opens: Boolean, wraps: Boolean) {
+    Text(
+        text = value,
+        maxLines = if (wraps) Int.MAX_VALUE else 1,
+        textAlign = if (wraps) TextAlign.End else null,
+        style = MaterialTheme.typography.bodyMedium.copy(
+            color = color,
+            textDecoration = if (opens) TextDecoration.Underline else null,
+        ),
+    )
 }
 
 // A row's mark: its [dot], giving way to a [tick] of that color as far as the row is [ticked].

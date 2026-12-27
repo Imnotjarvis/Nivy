@@ -1,5 +1,6 @@
 package com.nivy.domain.usecase.insights
 
+import com.nivy.data.model.CategoryId
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.wallet.domain.pure.spending.ListedChanges
 import com.nivy.wallet.domain.pure.spending.Runway
@@ -178,13 +179,15 @@ data class InsightsPayload(
 
 /**
  * A category's spending: its [id] in the payload ("c.1"), its [name], and a total a bucket. Its
- * [color] is for the phone to draw it in, null without a category, and is never sent.
+ * [color], for the phone to draw it in, and which [category] it is, for the phone to open it, are null
+ * for what has none, and are never sent.
  */
 data class CategorySpending(
     val id: String,
     val name: String,
     val values: List<Double>,
     val color: ColorInt? = null,
+    val category: CategoryId? = null,
 )
 
 /**

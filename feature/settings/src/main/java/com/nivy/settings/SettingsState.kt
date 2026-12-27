@@ -28,12 +28,29 @@ data class SettingsState(
     // Whether an OpenRouter key is kept for Insights, and the id of the model it asks.
     val insightsKeyAdded: Boolean = false,
     val insightsModel: String = InsightsSettings.DefaultModel,
+    // What that key was charged this month.
+    val insightsSpent: InsightsSpent = InsightsSpent.NoKey,
     // The weekly backup, while it's on, and when the last backup was saved, by hand or the weekly one.
     val weeklyBackup: WeeklyBackup? = null,
     val lastBackupAt: Instant? = null,
     // Null where the phone can't have it, before Android 11: Settings leaves it out then.
     val paymentsFromNotifications: PaymentsFromNotifications? = null,
 )
+
+/** What Insights' key was charged this month, as far as Settings knows. */
+sealed interface InsightsSpent {
+    /** There's no key, so nothing to say. */
+    data object NoKey : InsightsSpent
+
+    /** OpenRouter hasn't said yet. */
+    data object Asked : InsightsSpent
+
+    /** OpenRouter couldn't be reached, or didn't say. */
+    data object NotKnown : InsightsSpent
+
+    /** All the key was charged, in US [dollars]. */
+    data class Known(val dollars: Double) : InsightsSpent
+}
 
 /** Whether payments are added from notifications. [Stopped]: it's on, but Android no longer lets Nivy read them. */
 enum class PaymentsFromNotifications { Off, On, Stopped }

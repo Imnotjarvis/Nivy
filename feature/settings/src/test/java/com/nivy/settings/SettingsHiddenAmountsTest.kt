@@ -23,6 +23,15 @@ class SettingsHiddenAmountsTest : HiddenAmountsTest() {
     }
 
     @Test
+    fun `nor what Insights' key was charged`() {
+        val state = SampleSettingsState.copy(insightsKeyAdded = true, insightsSpent = InsightsSpent.Known(0.012))
+
+        amountsLeftOn { Page(state) } shouldBe emptySet()
+
+        said shouldContain "****\u00A0USD"
+    }
+
+    @Test
     fun `one switch in Privacy hides every amount and shows them again`() {
         // when
         tapThrough(tap("Hide amounts"), phone = WholePage) { Page() }
@@ -33,17 +42,17 @@ class SettingsHiddenAmountsTest : HiddenAmountsTest() {
         events shouldBe listOf(SettingsEvent.SetHideAmounts(true))
 
         // when
-        tapThrough(tap("Hide amounts"), phone = WholePage) { Page(hideAmounts = true) }
+        tapThrough(tap("Hide amounts"), phone = WholePage) { Page(SampleSettingsState.copy(hideAmounts = true)) }
 
         // then
         events.last() shouldBe SettingsEvent.SetHideAmounts(false)
     }
 
     @Composable
-    private fun Page(hideAmounts: Boolean = false) = NivyPreview {
+    private fun Page(state: SettingsState = SampleSettingsState) = NivyPreview {
         val box = this
         CompositionLocalProvider(LocalContext provides ActivityStandIn(LocalContext.current)) {
-            box.UI(state = SampleSettingsState.copy(hideAmounts = hideAmounts), onEvent = { events += it })
+            box.UI(state = state, onEvent = { events += it })
         }
     }
 

@@ -5,8 +5,8 @@ import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.insights.SavedPanel
 import com.nivy.insights.answer.ModelsKinds
-import com.nivy.insights.answer.answerWith
 import com.nivy.insights.answer.item
+import com.nivy.insights.answer.nivys
 import com.nivy.insights.answer.panel
 import com.nivy.insights.answer.readPanels
 import com.nivy.ui.testing.PageTapTest
@@ -73,7 +73,7 @@ class AnswerPanelsFormatTest : PageTapTest() {
         )
         fun readIn(format: NumberDisplayFormat) = read(format, figures) +
             listOf(InsightsSample.Answer, InsightsSample.SpendingAnswer, InsightsSample.MonthsAnswer)
-                .flatMap { it.panels }
+                .flatMap { it.nivys }
                 .map { it.withoutWords() }
 
         listOf(
@@ -92,7 +92,7 @@ class AnswerPanelsFormatTest : PageTapTest() {
     private fun read(format: NumberDisplayFormat, vararg json: JsonObject): List<SavedPanel> {
         AppNumberFormat.chosen = format
         val payload = InsightsSample.Payload.copy(split = InsightsSample.SplitAfterOver)
-        return readPanels(answerWith(*json), payload, "Can I set aside 40% and save 5000 EUR?", ModelsKinds)
+        return readPanels(json.toList(), payload, "Can I set aside 40% and save 5000 EUR?", ModelsKinds)
     }
 
     private fun SavedPanel.withoutWords() =

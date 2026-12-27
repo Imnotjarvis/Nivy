@@ -2,6 +2,7 @@ package com.nivy
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import com.nivy.balance.BalanceScreen
 import com.nivy.budgets.BudgetTab
 import com.nivy.budgets.page.BudgetPageScreen
@@ -57,33 +58,37 @@ import com.nivy.settings.SettingsScreen
 import com.nivy.transaction.EditTransactionScreen
 import com.nivy.transactions.TransactionsScreen
 import com.nivy.transactions.figure.FigureScreen
+import com.nivy.wallet.ui.theme.components.PageFoot
 
 /**
  * The page of [screen], and over it [undoMessage], what was just done with Undo: on every page but
- * the editors, whose foot holds their own buttons, and the onboarding. The main screen takes it itself.
+ * the editors, whose foot holds their own buttons, and the onboarding. It's given what the page has at its
+ * foot, to stand over. The main screen takes it itself.
  */
 @Composable
 fun BoxWithConstraintsScope.NivyNavGraph(
     screen: Screen?,
-    undoMessage: @Composable BoxWithConstraintsScope.() -> Unit,
+    undoMessage: @Composable BoxWithConstraintsScope.(foot: PageFoot?) -> Unit,
 ) {
     when (screen) {
         is MainScreen -> MainScreen(
             budgetTab = { BudgetTab(it) },
             trendsTab = { TrendsTab(it) },
-            undoMessage = undoMessage,
+            undoMessage = { undoMessage(null) },
         )
         null, is OnboardingScreen, is EditTransactionScreen, is EditPlannedScreen, is EditQuickAddScreen,
         -> Page(screen)
         else -> {
-            Page(screen)
-            undoMessage()
+            val foot = remember { PageFoot() }
+            Page(screen, foot)
+            undoMessage(foot)
         }
     }
 }
 
+// The page of a [screen], with what it has of its own at its [foot], where it has anything.
 @Composable
-private fun BoxWithConstraintsScope.Page(screen: Screen?) {
+private fun BoxWithConstraintsScope.Page(screen: Screen?, foot: PageFoot = remember { PageFoot() }) {
     when (screen) {
         // The main screen takes the message itself, above.
         null, is MainScreen -> Unit
@@ -108,7 +113,7 @@ private fun BoxWithConstraintsScope.Page(screen: Screen?) {
         is SearchScreen -> SearchScreen()
         is CSVScreen -> CSVScreen(screen = screen)
         is SimulatorScreen -> SimulatorScreen(screen = screen)
-        is InsightsScreen -> InsightsScreen()
+        is InsightsScreen -> InsightsScreen(foot = foot)
         is PaymentNotificationsScreen -> PaymentNotificationsScreen()
         is PaymentAppsScreen -> PaymentAppsScreen()
         is PaymentsCaughtScreen -> PaymentsCaughtScreen()

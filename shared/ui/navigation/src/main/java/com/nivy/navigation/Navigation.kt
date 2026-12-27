@@ -27,6 +27,10 @@ class Navigation @Inject constructor() {
   /** The page that's shown. */
   internal val page: Page get() = Page(currentScreen, depth = backStack.size)
 
+  /** Every page that's open: those covered, the first opened first, then the one that's shown. */
+  internal val openPages: List<Page>
+    get() = backStack.mapIndexed { depth, screen -> Page(screen, depth) } + page
+
   /** How many of the shown page's own steps Back would undo first (PageStepBackHandler). */
   internal var pageSteps by mutableIntStateOf(0)
 

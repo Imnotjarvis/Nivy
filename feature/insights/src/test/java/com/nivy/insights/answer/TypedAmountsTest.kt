@@ -127,7 +127,7 @@ class TypedAmountsTest {
 
         inEveryLanguage { language ->
             // when
-            val written = TypedNumbers(question).respelledIn("Yes, 5,000 or 1,234.5 leaves 7 months")
+            val written = TypedNumbers(listOf(question)).respelledIn("Yes, 5,000 or 1,234.5 leaves 7 months")
 
             // then
             withClue("$language: $written") {

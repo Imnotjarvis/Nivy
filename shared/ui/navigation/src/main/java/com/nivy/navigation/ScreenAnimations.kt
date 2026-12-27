@@ -56,7 +56,7 @@ import com.nivy.design.utils.thenIf
 @Composable
 internal fun AnimatedScreens(
     navigation: Navigation,
-    content: @Composable (Screen?) -> Unit,
+    content: @Composable (Page) -> Unit,
 ) {
     val page = navigation.page
     val pages = remember { DeferredTransitionState(page) }
@@ -78,7 +78,7 @@ internal fun AnimatedScreens(
             page = shown,
             showBehind = { pages.defer(it ?: shown) },
         ) {
-            content(shown.screen)
+            content(shown)
         }
     }
 }
