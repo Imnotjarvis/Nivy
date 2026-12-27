@@ -23,7 +23,6 @@ import com.nivy.domain.notification.PaymentReader
 import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.AppNumberFormat
-import com.nivy.wallet.utils.readOnly
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
@@ -35,6 +34,7 @@ import com.nivy.wallet.migrations.MigrationsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,7 +69,7 @@ class RootViewModel @Inject constructor(
     private val lockOn = MutableStateFlow(false)
 
     /** Whether the lock is on, as the settings change it. */
-    val appLockOn = lockOn.readOnly()
+    val appLockOn = lockOn.asStateFlow()
 
     @Volatile
     private var appLockDelay = AppLockDelay.Default
@@ -88,7 +88,7 @@ class RootViewModel @Inject constructor(
     private var started = false
 
     private val _appLocked = MutableStateFlow<Boolean?>(null)
-    val appLocked = _appLocked.readOnly()
+    val appLocked = _appLocked.asStateFlow()
 
     // The phone's own prompt to unlock the app is on screen. It lives here rather than in the
     // activity, which Android may recreate (a theme change) while the prompt is open.
@@ -291,10 +291,6 @@ class RootViewModel @Inject constructor(
     }
 
     // App lock and time away ----------------------------------------------------------------------
-    fun isAppLockEnabled(): Boolean {
-        return lockOn.value
-    }
-
     fun isAppLocked(): Boolean {
         // by default we assume that the app is locked
         return appLocked.value ?: true

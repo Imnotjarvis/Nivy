@@ -82,19 +82,9 @@ class CategoriesViewModel @Inject constructor(
             categoryModalData = categoryModalData.value,
             sortOrder = sortOrder.value,
             sortModalVisible = sortModalVisible.value,
-            compactCategoriesModeEnabled = getCompactCategoriesMode(),
-            showCategorySearchBar = getShowCategorySearchBar()
+            compactCategoriesModeEnabled = features.compactCategoriesMode.asEnabledState(),
+            showCategorySearchBar = features.showCategorySearchBar.asEnabledState()
         )
-    }
-
-    @Composable
-    private fun getCompactCategoriesMode(): Boolean {
-        return features.compactCategoriesMode.asEnabledState()
-    }
-
-    @Composable
-    private fun getShowCategorySearchBar(): Boolean {
-        return features.showCategorySearchBar.asEnabledState()
     }
 
     @Composable

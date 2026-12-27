@@ -2,6 +2,7 @@ package com.nivy.importdata.csvimport
 
 import android.content.Context
 import android.net.Uri
+import com.nivy.base.TestDispatchersProvider
 import com.nivy.data.backup.BackupDataUseCase
 import com.nivy.data.backup.ImportResult
 import com.nivy.domain.RootScreen
@@ -57,8 +58,12 @@ class ImportViewModelTest {
         coEvery { import(backup, any()) } returns fromCashew
     }
 
-    private val viewModel =
-        ImportViewModel(nav = nav, backupDataUseCase = backupDataUseCase, importCashew = importCashew)
+    private val viewModel = ImportViewModel(
+        nav = nav,
+        backupDataUseCase = backupDataUseCase,
+        importCashew = importCashew,
+        dispatchers = TestDispatchersProvider,
+    )
 
     @Before
     fun setUp() {

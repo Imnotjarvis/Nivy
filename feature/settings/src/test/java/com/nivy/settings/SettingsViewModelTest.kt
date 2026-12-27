@@ -3,7 +3,6 @@ package com.nivy.settings
 import android.content.Context
 import android.database.sqlite.SQLiteFullException
 import android.net.Uri
-import androidx.lifecycle.viewModelScope
 import arrow.core.left
 import arrow.core.right
 import com.nivy.base.SaveHaptics
@@ -53,8 +52,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.job
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -185,9 +182,6 @@ class SettingsViewModelTest {
 
     @After
     fun tearDown() {
-        // What an event started on another thread comes back to the main dispatcher: it ends before
-        // the dispatcher goes, or it would fail there after its test, and be reported by a later one.
-        runBlocking { viewModel.viewModelScope.coroutineContext.job.children.forEach { it.join() } }
         Dispatchers.resetMain()
         AmountPrivacy.hidden = false
         AppNumberFormat.chosen = NumberDisplayFormat.Default
@@ -199,7 +193,7 @@ class SettingsViewModelTest {
         viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
 
         // then
-        coVerify(timeout = Timeout) { syncExchangeRates.sync(Usd) }
+        coVerify { syncExchangeRates.sync(Usd) }
         coVerifyOrder {
             baseCurrencyAmounts.changeBaseCurrency(to = Usd)
             saveHaptics.ended(saved = true)
@@ -213,8 +207,8 @@ class SettingsViewModelTest {
 
         viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
 
-        coVerify(timeout = Timeout) { toaster.show(R.string.msg_change_not_saved) }
-        verify(timeout = Timeout, exactly = 1) { saveHaptics.ended(saved = false) }
+        coVerify { toaster.show(R.string.msg_change_not_saved) }
+        verify(exactly = 1) { saveHaptics.ended(saved = false) }
         coVerify(exactly = 0) { syncExchangeRates.sync(any()) }
     }
 
@@ -222,7 +216,7 @@ class SettingsViewModelTest {
     fun `deleting all data starts over, from onboarding`() {
         viewModel.onEvent(SettingsEvent.DeleteAllUserData)
 
-        verify(timeout = Timeout) { nav.navigateTo(OnboardingScreen) }
+        verify { nav.navigateTo(OnboardingScreen) }
     }
 
     @Test
@@ -231,7 +225,7 @@ class SettingsViewModelTest {
 
         viewModel.onEvent(SettingsEvent.DeleteAllUserData)
 
-        coVerify(timeout = Timeout) { toaster.show(R.string.msg_change_not_saved) }
+        coVerify { toaster.show(R.string.msg_change_not_saved) }
         verify(exactly = 0) { nav.navigateTo(any()) }
     }
 
@@ -461,7 +455,7 @@ class SettingsViewModelTest {
 
         viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
 
-        coVerify(timeout = Timeout) { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
+        coVerify { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
     }
 
     @Test
@@ -470,7 +464,7 @@ class SettingsViewModelTest {
 
         viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
 
-        coVerify(timeout = Timeout) { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
+        coVerify { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
         coVerify(exactly = 1) { syncExchangeRates.sync(Usd) }
     }
 
@@ -482,7 +476,7 @@ class SettingsViewModelTest {
 
         viewModel.onEvent(SettingsEvent.ExportToCsv(rootScreen))
 
-        coVerify(timeout = Timeout) { toaster.show(R.string.msg_export_failed) }
+        coVerify { toaster.show(R.string.msg_export_failed) }
         verify(exactly = 0) { rootScreen.shareFile(any(), any()) }
     }
 
@@ -496,7 +490,7 @@ class SettingsViewModelTest {
         viewModel.onEvent(SettingsEvent.BackupData(rootScreen))
 
         // then
-        verify(timeout = Timeout) { rootScreen.shareFile(file, "application/zip") }
+        verify { rootScreen.shareFile(file, "application/zip") }
         coVerifyOrder {
             backupDataUseCase.exportToFile(file)
             backupSettings.savedByHand(at = Now)
@@ -513,7 +507,7 @@ class SettingsViewModelTest {
         viewModel.onEvent(SettingsEvent.BackupData(rootScreen))
 
         // then
-        coVerify(timeout = Timeout) { toaster.show(R.string.msg_export_failed) }
+        coVerify { toaster.show(R.string.msg_export_failed) }
         coVerify(exactly = 0) { backupSettings.savedByHand(any()) }
         verify(exactly = 0) { rootScreen.shareFile(any(), any()) }
     }
@@ -597,8 +591,5 @@ class SettingsViewModelTest {
         val Usd = AssetCode.unsafe("USD")
 
         val Now: Instant = Instant.parse("2026-12-20T12:00:00Z")
-
-        // The currency change runs on the IO dispatcher.
-        const val Timeout = 5_000L
     }
 }

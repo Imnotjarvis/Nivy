@@ -29,18 +29,13 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.ui.testing.runTest
 import com.nivy.ui.time.impl.DateTimePicker
 import com.nivy.wallet.domain.logic.model.CreateLoanData
-import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
 import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkAll
 import io.mockk.verify
-import org.junit.After
-import org.junit.Before
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -101,17 +96,6 @@ class LoanViewModelTest {
         dispatchers = TestDispatchersProvider,
         userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
     )
-
-    @Before
-    fun setUp() {
-        mockkStatic("com.nivy.wallet.utils.MVVMExtKt")
-        coEvery { ioThread<Any?>(any()) } coAnswers { firstArg<suspend () -> Any?>().invoke() }
-    }
-
-    @After
-    fun tearDown() {
-        unmockkAll()
-    }
 
     @Test
     fun `a loan on an archived account is shown in its account's currency, and totalled converted`() {

@@ -13,7 +13,6 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.domain.AppStarter
 import com.nivy.wallet.utils.atEndOfDay
 import com.nivy.ui.R
-import com.nivy.wallet.android.notification.NivyNotificationChannel
 import com.nivy.wallet.android.notification.NotificationService
 import com.nivy.wallet.domain.logic.notification.TransactionReminderScheduler
 import dagger.assisted.Assisted
@@ -54,8 +53,7 @@ class TransactionReminderWorker @AssistedInject constructor(
     }
 
     private fun showReminder() {
-        val notification = notificationService
-            .defaultNivyNotification(channel = NivyNotificationChannel.TRANSACTION_REMINDER)
+        val notification = notificationService.defaultNotification()
             .setContentTitle(applicationContext.applicationInfo.loadLabel(applicationContext.packageManager))
             .setContentText(randomText())
             .setContentIntent(

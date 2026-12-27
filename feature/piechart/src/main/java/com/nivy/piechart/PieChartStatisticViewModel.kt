@@ -17,7 +17,6 @@ import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.monthBefore
 import com.nivy.wallet.ui.component.Breakdown
-import com.nivy.wallet.utils.ioThread
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.domain.usecase.transaction.asTheyAreNow
 import com.nivy.piechart.usecase.PieChartData
@@ -28,6 +27,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @Stable
@@ -127,7 +127,7 @@ class PieChartStatisticViewModel @Inject constructor(
         }
         val baseCurrency = currencyRepository.getBaseCurrency().code
         val startDay = periodState.startDayOfMonth
-        val data = ioThread {
+        val data = withContext(dispatchers.io) {
             pieChartUseCase.pieChart(
                 baseCurrency = baseCurrency,
                 range = period.toRange(startDay, timeConverter, timeProvider),
@@ -161,11 +161,7 @@ class PieChartStatisticViewModel @Inject constructor(
 
     // The month [increment] months from the one selected; a range, the last N or all time has none.
     private fun stepMonths(increment: Long) {
-        val selected = periodState.selected
-        val month = selected.month ?: return
-        val year = selected.year ?: timeProvider.localDateNow().year
-        val stepped = periodState.selectMonth(month, increment, year)
-        loadLatest { load(stepped) }
+        periodState.selectMonth(periodState.selected, increment)?.let { loadLatest { load(it) } }
     }
 
     private suspend fun configureMonthModal(timePeriod: TimePeriod?) {

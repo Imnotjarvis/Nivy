@@ -56,7 +56,7 @@ class WalletNumbersTest {
 
         val times = listOf(Oct20.minusMillis(1), Oct20, Nov30, Nov1, Nov30.minusMillis(1))
         val balances = balance.balances(Euros, times)
-        balances shouldBe times.map { balance.balance(Euros, ClosedTimeRange.to(it)).toDouble() }
+        balances shouldBe times.map { balance.balance(Euros, it).toDouble() }
         balances.zip(listOf(0.0, 1_000.0, 1_060.0, 1_100.0, 1_100.0)) { balance, expected ->
             balance shouldBe (expected plusOrMinus Cent)
         }

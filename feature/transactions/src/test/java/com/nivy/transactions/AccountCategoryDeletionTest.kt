@@ -1,5 +1,6 @@
 package com.nivy.transactions
 
+import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
 import com.nivy.data.model.Account
 import com.nivy.data.db.DatabaseTransaction
@@ -113,6 +114,7 @@ class AccountCategoryDeletionTest {
         dueTransactionsUseCase = dueTransactions,
         transaction = transaction,
         undoOffers = undoOffers,
+        dispatchers = TestDispatchersProvider,
         nav = nav,
     )
 

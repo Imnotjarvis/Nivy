@@ -6,7 +6,6 @@ import com.nivy.data.repository.AccountRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.time.Instant
@@ -18,16 +17,16 @@ class WalletBalanceUseCase @Inject constructor(
     private val exchangeUseCase: ExchangeUseCase,
     private val dispatchers: DispatchersProvider,
 ) {
-    /** The balances of the accounts in the balance, in the [baseCurrency]. */
+    /** The balances of the accounts in the balance [at] a time, or now, in the [baseCurrency]. */
     suspend fun balance(
         baseCurrency: String,
-        range: ClosedTimeRange? = null,
+        at: Instant? = null,
     ): BigDecimal = withContext(dispatchers.io) {
         val rates = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency))
         accountRepository.findAll()
             .filter { it.includeInBalance }
             .sumOf { account ->
-                val balance = accountBalanceUseCase.balance(account = account, range = range).balance
+                val balance = accountBalanceUseCase.balance(account = account, at = at).balance
                 rates.inBase(balance.toDouble(), account.asset)
             }
             .toBigDecimal()

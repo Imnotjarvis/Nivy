@@ -1,5 +1,6 @@
 package com.nivy.transactions
 
+import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Budget
@@ -25,7 +26,7 @@ import com.nivy.domain.UndoOffers
 import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.navigation.Navigation
-import com.nivy.wallet.utils.ioThread
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import javax.inject.Inject
 
@@ -43,6 +44,7 @@ class AccountCategoryDeletion @Inject constructor(
     private val dueTransactionsUseCase: DueTransactionsUseCase,
     private val transaction: DatabaseTransaction,
     private val undoOffers: UndoOffers,
+    private val dispatchers: DispatchersProvider,
     private val nav: Navigation,
 ) {
     /** The budgets that count nothing but this account, or this category: they're deleted with it. */
@@ -50,7 +52,7 @@ class AccountCategoryDeletion @Inject constructor(
         budgetRepository.findAll().filter { it.without(account, category) == null }
 
     suspend fun deleteAccount(accountId: UUID) {
-        ioThread {
+        withContext(dispatchers.io) {
             // One database transaction: a deletion cut short leaves the account as it was, its
             // transfers with other accounts included.
             transaction.run {
@@ -110,7 +112,7 @@ class AccountCategoryDeletion @Inject constructor(
     }
 
     suspend fun deleteCategory(categoryId: UUID) {
-        ioThread {
+        withContext(dispatchers.io) {
             transaction.run {
                 takeOutOfBudgets(category = CategoryId(categoryId))
                 categoryRepository.deleteById(CategoryId(categoryId))

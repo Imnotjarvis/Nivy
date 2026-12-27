@@ -127,6 +127,7 @@ class PlansOfOtherAccountsTest {
         dueTransactionsUseCase = due,
         transaction = inPlace,
         undoOffers = undoOffers,
+        dispatchers = TestDispatchersProvider,
         nav = mockk(relaxed = true),
     )
 

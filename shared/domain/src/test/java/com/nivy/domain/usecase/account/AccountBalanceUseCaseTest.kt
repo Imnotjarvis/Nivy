@@ -21,7 +21,6 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountValueRepository
 import com.nivy.data.repository.TransactionRepository
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -175,9 +174,9 @@ class AccountBalanceUseCaseTest {
     private suspend fun balance(account: Account): AccountBalanceDetails {
         val now = useCase.balance(account)
         useCase.balances(listOf(account), listOf(day(4), Now, day(5))).single() shouldBe listOf(
-            useCase.balance(account, ClosedTimeRange.to(day(4))),
+            useCase.balance(account, day(4)),
             now,
-            useCase.balance(account, ClosedTimeRange.to(day(5))),
+            useCase.balance(account, day(5)),
         )
         return now
     }

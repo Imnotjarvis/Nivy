@@ -2,6 +2,7 @@ package com.nivy.wallet.domain.logic
 
 import androidx.compose.ui.graphics.toArgb
 import arrow.core.raise.either
+import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.CreditCard
@@ -14,8 +15,8 @@ import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase
 import com.nivy.domain.usecase.creditcard.AccountCardsUseCase
 import com.nivy.ui.R
-import com.nivy.wallet.utils.ioThread
 import com.nivy.wallet.domain.logic.model.CreateAccountData
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import javax.inject.Inject
 
@@ -24,6 +25,7 @@ class AccountCreator @Inject constructor(
     private val accountRepository: AccountRepository,
     private val accountCardsUseCase: AccountCardsUseCase,
     private val userWrites: UserWrites,
+    private val dispatchers: DispatchersProvider,
 ) {
 
     suspend fun createAccount(
@@ -71,6 +73,9 @@ class AccountCreator @Inject constructor(
     /** Runs [save] in the background, then [onRefreshUI]; a failure is shown instead. */
     private suspend fun saving(onRefreshUI: suspend () -> Unit, save: suspend () -> Unit) {
         // The dialog has closed: without the message, the account would seem saved.
-        if (userWrites.save(R.string.msg_account_not_saved) { ioThread { save() } }) onRefreshUI()
+        val saved = userWrites.save(R.string.msg_account_not_saved) {
+            withContext(dispatchers.io) { save() }
+        }
+        if (saved) onRefreshUI()
     }
 }

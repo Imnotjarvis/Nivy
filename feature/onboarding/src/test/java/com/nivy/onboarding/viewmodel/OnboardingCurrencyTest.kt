@@ -142,7 +142,6 @@ class OnboardingCurrencyTest {
         categoryRepository = mockk { coEvery { findAll() } returns emptyList() },
         accountCreator = accountCreator,
         accountRepository = accounts,
-        syncExchangeRatesUseCase = syncExchangeRates,
         baseCurrencyAmountsUseCase = BaseCurrencyAmountsUseCase(
             currencyRepository = currencies,
             exchangeUseCase = ExchangeUseCase(rates, currencies),

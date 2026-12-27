@@ -18,17 +18,12 @@ import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewTransaction
-import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkAll
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import org.junit.After
-import org.junit.Before
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDateTime
@@ -38,17 +33,6 @@ import java.util.UUID
 class CategoryPageAccountsTest {
     private var accounts = listOf(Bank, Shared)
     private val stored = listOf(spent(Bank, 100.0), spent(Shared, 50.0))
-
-    @Before
-    fun setUp() {
-        mockkStatic("com.nivy.wallet.utils.MVVMExtKt")
-        coEvery { ioThread<Any?>(any()) } coAnswers { firstArg<suspend () -> Any?>().invoke() }
-    }
-
-    @After
-    fun tearDown() {
-        unmockkAll()
-    }
 
     @Test
     fun `an account left out of the balance isn't in the row, nor on the page it opens`() {

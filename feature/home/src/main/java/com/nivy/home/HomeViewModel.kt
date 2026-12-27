@@ -21,6 +21,7 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
+import com.nivy.domain.usecase.planned.DueTransactionsInfoUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.domain.usecase.split.LeftADayUseCase
@@ -29,8 +30,6 @@ import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
 import com.nivy.home.customerjourney.CustomerJourneyCardModel
 import com.nivy.home.customerjourney.CustomerJourneyCardsProvider
 import com.nivy.home.usecase.HistoryWithDateDividersUseCase
-import com.nivy.home.usecase.OverdueTransactionsUseCase
-import com.nivy.home.usecase.UpcomingTransactionsUseCase
 import com.nivy.navigation.BalanceScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.ComposeViewModel
@@ -74,8 +73,7 @@ class HomeViewModel @Inject constructor(
     private val currencyRepository: CurrencyRepository,
     private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
-    private val upcomingTransactionsUseCase: UpcomingTransactionsUseCase,
-    private val overdueTransactionsUseCase: OverdueTransactionsUseCase,
+    private val dueTransactionsInfoUseCase: DueTransactionsInfoUseCase,
     private val transactionDao: TransactionDao,
     private val startDayOfMonthUseCase: StartDayOfMonthUseCase,
     private val timeProvider: TimeProvider,
@@ -151,15 +149,11 @@ class HomeViewModel @Inject constructor(
             upcoming = upcoming,
             overdue = overdue,
             customerJourneyCards = customerJourneyCards,
-            shouldShowAccountSpecificColorInTransactions = getShouldShowAccountSpecificColorInTransactions(),
+            shouldShowAccountSpecificColorInTransactions =
+                features.showAccountColorsInTransactions.asEnabledState(),
             compactTransactions = features.compactTransactionsMode.asEnabledState(),
             insights = insightsSettings.keyAdded.collectAsState(initial = false).value,
         )
-    }
-
-    @Composable
-    fun getShouldShowAccountSpecificColorInTransactions(): Boolean {
-        return features.showAccountColorsInTransactions.asEnabledState()
     }
 
     override fun onEvent(event: HomeEvent) {
@@ -172,8 +166,8 @@ class HomeViewModel @Inject constructor(
                 is HomeEvent.SkipPlanned -> skipPlanned(event.transaction)
                 is HomeEvent.SkipAllPlanned -> skipAllPlanned(event.transactions)
                 is HomeEvent.SetPeriod -> setPeriod(event.period)
-                HomeEvent.SelectNextMonth -> onSelectNextMonth()
-                HomeEvent.SelectPreviousMonth -> onSelectPreviousMonth()
+                HomeEvent.SelectNextMonth -> stepMonths(1L)
+                HomeEvent.SelectPreviousMonth -> stepMonths(-1L)
                 is HomeEvent.SetUpcomingExpanded -> setUpcomingExpanded(event.expanded)
                 is HomeEvent.SetOverdueExpanded -> setOverdueExpanded(event.expanded)
                 is HomeEvent.DismissCustomerJourneyCard -> dismissCustomerJourneyCard(event.card)
@@ -277,17 +271,17 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun loadDueTrns(baseCurrency: String, timeRange: ClosedTimeRange) {
-        val upcomingResult = upcomingTransactionsUseCase.upcoming(baseCurrency = baseCurrency, range = timeRange)
-        val overdueResult = overdueTransactionsUseCase.overdue(baseCurrency = baseCurrency, toRange = timeRange.to)
+        val upcomingInfo = dueTransactionsInfoUseCase.upcoming(timeRange, baseCurrency)
+        val overdueInfo = dueTransactionsInfoUseCase.overdue(timeRange.to, baseCurrency)
         // Written together: with the other still to be read, a payment moved between them was in both, or gone.
         upcoming = DueSection(
-            trns = upcomingResult.upcomingTrns.toImmutableList(),
-            stats = upcomingResult.upcoming,
+            trns = upcomingInfo.dueTrns.toImmutableList(),
+            stats = upcomingInfo.dueIncomeExpense,
             expanded = upcoming.expanded
         )
         overdue = DueSection(
-            trns = overdueResult.overdueTrns.toImmutableList(),
-            stats = overdueResult.overdue,
+            trns = overdueInfo.dueTrns.toImmutableList(),
+            stats = overdueInfo.dueIncomeExpense,
             expanded = overdue.expanded
         )
     }
@@ -335,22 +329,8 @@ class HomeViewModel @Inject constructor(
         reload()
     }
 
-    private suspend fun onSelectNextMonth() {
-        val month = period.month
-        val year = period.year ?: timeProvider.localDateNow().year
-        val period = month?.let { periodState.selectMonth(it, 1L, year) }
-        if (period != null) {
-            reload(period)
-        }
-    }
-
-    private suspend fun onSelectPreviousMonth() {
-        val month = period.month
-        val year = period.year ?: timeProvider.localDateNow().year
-        val period = month?.let { periodState.selectMonth(it, -1L, year) }
-        if (period != null) {
-            reload(period)
-        }
+    private suspend fun stepMonths(increment: Long) {
+        periodState.selectMonth(period, increment)?.let { reload(it) }
     }
 
     // A period chosen in the dialog is the one the app's screens show from then on.

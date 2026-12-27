@@ -1,5 +1,6 @@
 package com.nivy.wallet.android.notification
 
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import androidx.core.app.NotificationCompat
@@ -13,21 +14,23 @@ import javax.inject.Inject
 private const val LightOnMs = 1000
 private const val LightOffMs = 200
 
+private const val ReminderChannel = "transaction_reminder"
+
+/** The daily reminder's notification, on a channel of its own. */
 class NotificationService @Inject constructor(
     @ApplicationContext
     private val context: Context
 ) {
 
-    fun defaultNivyNotification(channel: NivyNotificationChannel): NivyNotification {
-        val nivyNotification = NivyNotification(context, channel)
+    fun defaultNotification(): NotificationCompat.Builder {
         val color = ContextCompat.getColor(context, R.color.nivy_icon)
-        nivyNotification.setSmallIcon(R.drawable.ic_nivy_mark)
+        return NotificationCompat.Builder(context, ReminderChannel)
+            .setSmallIcon(R.drawable.ic_nivy_mark)
             .setColor(color)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setColorized(true)
             .setLights(color, LightOnMs, LightOffMs)
             .setAutoCancel(true)
-        return nivyNotification
     }
 
     fun showNotification(
@@ -38,14 +41,25 @@ class NotificationService @Inject constructor(
             val notificationManager =
                 context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                     ?: return
-            // Register the channel with the system
-            val channel = (notification as NivyNotification).nivyChannel.create(context)
-
-            notificationManager.createNotificationChannel(channel)
+            notificationManager.createNotificationChannel(reminderChannel())
             notificationManager.notify(notificationId, notification.build())
         } catch (e: SecurityException) {
             // Some devices refuse to post without the notification permission.
             Timber.e(e)
         }
+    }
+
+    // Android makes the channel once: after that, this only keeps its name and description up to
+    // date.
+    private fun reminderChannel() = NotificationChannel(
+        ReminderChannel,
+        "Transaction reminder",
+        NotificationManager.IMPORTANCE_HIGH,
+    ).apply {
+        description = "Reminding you to record your transactions on a daily basis."
+        lightColor = ContextCompat.getColor(context, R.color.nivy_icon)
+        enableLights(true)
+        enableVibration(true)
+        setBypassDnd(false)
     }
 }
