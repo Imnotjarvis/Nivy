@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +81,7 @@ internal fun ofHundred(shares: List<Double>): List<Int> {
 // The accent for the one the answer is about, green for what stayed, and for the others tones of the text's
 // color, those next to each other far apart, as there may be no accent to tell them by.
 @Composable
+@ReadOnlyComposable
 private fun List<Hundred.Item>.colors(): List<Color> {
     val ink = MaterialTheme.colorScheme.onSurface
     val panel = MaterialTheme.colorScheme.surfaceVariant

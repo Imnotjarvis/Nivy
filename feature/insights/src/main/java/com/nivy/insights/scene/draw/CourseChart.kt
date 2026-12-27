@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -222,6 +223,7 @@ private fun Months(first: YearMonth, months: Int) {
 
 // What TalkBack reads of the chart: what each line comes to, and what happens once.
 @Composable
+@ReadOnlyComposable
 private fun said(course: Course, lines: CourseLines, last: String, currency: String): String = listOfNotNull(
     stringResource(R.string.insights_line_comes_to, lines.mainName, shownAmount(lines.main.last(), currency), last),
     lines.asNow?.let {

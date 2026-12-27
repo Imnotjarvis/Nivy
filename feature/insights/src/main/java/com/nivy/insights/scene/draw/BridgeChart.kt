@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -100,13 +101,13 @@ private fun TextMeasurer.fits(steps: List<Step>, currency: String, style: TextSt
 private fun Step.inFull(currency: String): String = signOf(change) + abs(change).formatAlways(currency)
 
 @Composable
+@ReadOnlyComposable
 private fun Step.color(): Color = when {
     picked -> Nivy
     strong -> MaterialTheme.colorScheme.onSurface
     else -> Gray
 }
 
-@Composable
 private fun Step.style(base: TextStyle): TextStyle =
     base.copy(fontWeight = if (picked || strong) FontWeight.ExtraBold else FontWeight.Normal)
 
