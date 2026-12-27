@@ -12,6 +12,7 @@ import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.data.model.PlannedPaymentRuleId
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.copy
+import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.model.primitive.PositiveInt
 import com.nivy.data.preferences.AppPreferences
@@ -62,7 +63,11 @@ abstract class PlanTest {
         tagRepository = home.tags,
     )
     private val undoOffers = UndoOffers(mockk(relaxed = true))
-    private val preferences = mockk<AppPreferences> { coEvery { declinedAutomaticPayments() } returns emptySet() }
+    private var declined = emptySet<String>()
+    private val preferences = mockk<AppPreferences> {
+        coEvery { declinedAutomaticPayments() } answers { declined }
+        coEvery { setDeclinedAutomaticPayments(any()) } answers { declined = firstArg() }
+    }
     private val due = DueTransactionsUseCase(
         transactionRepository = home.transactions,
         plannedPaymentRuleRepository = rules,
@@ -77,6 +82,16 @@ abstract class PlanTest {
         timeProvider = phone,
         timeConverter = HomeNumbers.timeConverter,
         databaseTransaction = databaseTransaction,
+        undoOffers = undoOffers,
+    )
+    private val automaticPayments = AutomaticPaymentsUseCase(
+        plannedPaymentRuleRepository = rules,
+        transactionRepository = home.transactions,
+        dueTransactionsUseCase = due,
+        appPreferences = preferences,
+        dataObserver = mockk(relaxed = true),
+        timeProvider = phone,
+        timeConverter = HomeNumbers.timeConverter,
         undoOffers = undoOffers,
     )
     private val deleteWithUndo = DeleteWithUndoUseCase(
@@ -99,6 +114,10 @@ abstract class PlanTest {
 
     protected suspend fun account(name: String, currency: String = HomeNumbers.Euros): Account =
         home.account(name, currency)
+
+    /** Changes the [account]'s currency, as its dialog does; its transactions keep their amounts. */
+    protected suspend fun correctCurrency(account: Account, currency: String) =
+        home.accounts.save(account.copy(asset = AssetCode.unsafe(currency)))
 
     /** What one euro buys of [currency] from now on. */
     protected suspend fun rate(currency: String, perEuro: Double) = home.rate(currency, perEuro)
@@ -153,13 +172,20 @@ abstract class PlanTest {
     /** When its payments still to pay are due. */
     protected suspend fun PlannedPaymentRule.unpaid(): List<Instant> = payments().map { it.time }
 
+    /** Its payments made, the soonest first. */
+    protected suspend fun PlannedPaymentRule.paid(): List<Transaction> =
+        home.transactions.findAllByRecurringRuleId(id.value).filter { it.settled }.sortedBy { it.time }
+
     /** Its payments still to pay, the soonest first. */
     protected suspend fun PlannedPaymentRule.payments(): List<Transaction> =
         home.transactions.findAllByRecurringRuleId(id.value).filterNot { it.settled }.sortedBy { it.time }
 
     protected suspend fun PlannedPaymentRule.pay(date: String, hour: Int = 12) = pay(payment(date, hour))
 
-    protected suspend fun pay(payment: Transaction) = due.pay(payment)
+    protected suspend fun pay(payment: Transaction, brings: PositiveDouble? = null) = due.pay(payment, brings)
+
+    /** Adds what has come due of the automatic plans, as the app opens. */
+    protected suspend fun opens() = automaticPayments.addDue()
 
     protected suspend fun PlannedPaymentRule.skip(date: String) = due.skip(listOf(payment(date)))
 

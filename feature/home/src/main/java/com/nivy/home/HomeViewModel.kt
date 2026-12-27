@@ -44,6 +44,7 @@ import com.nivy.wallet.data.model.MainTab
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.data.TransactionHistoryItem
+import com.nivy.wallet.domain.logic.pay
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.domain.usecase.StartDayOfMonthUseCase
@@ -313,7 +314,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun payOrGetPlanned(transaction: Transaction) {
-        if (userWrites.save(R.string.msg_change_not_saved) { dueTransactionsUseCase.pay(transaction) }) reload()
+        if (userWrites.pay(transaction, dueTransactionsUseCase)) reload()
     }
 
     private suspend fun skipPlanned(transaction: Transaction) {

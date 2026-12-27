@@ -265,4 +265,141 @@ class ChangedPlanTest : PlanTest() {
         // then
         parking.unpaid().takeLast(3) shouldBe listOf("2027-01-11", "2027-01-12", "2027-01-20").map(::at)
     }
+
+    @Test
+    fun `the same start day picked again brings back no payment made, and loses none still to pay`() = runTest {
+        // given: made in the morning and in the afternoon, a day picked again being at noon; November's is paid ahead
+        listOf(10, 15).forEach { hour ->
+            val gym = plan(from = "2026-10-10", to = "2027-01-15", hour = hour)
+            gym.pay("2026-11-10", hour = hour)
+
+            // when
+            val again = gym.edited { copy(startDate = at("2026-10-10")) }
+
+            // then
+            gym.unpaid() shouldBe listOf("2026-10-10", "2026-12-10", "2027-01-10").map(::at)
+
+            // when: once all but the last are paid
+            gym.pay("2026-10-10")
+            gym.pay("2026-12-10")
+            again.edited { copy(startDate = at("2026-10-10", hour)) }
+
+            // then
+            gym.unpaid() shouldBe listOf(at("2027-01-10", hour))
+        }
+    }
+
+    @Test
+    fun `a daily plan's start day picked again plans every day after the last one paid, once`() = runTest {
+        listOf(0, 10, 23).forEach { hour ->
+            // given
+            val parking = plan(from = "2026-11-01", to = "2026-11-20", every = IntervalType.DAY, hour = hour)
+            parking.pay("2026-11-01", hour = hour)
+            parking.pay("2026-11-02", hour = hour)
+
+            // when
+            parking.edited { copy(startDate = at("2026-11-01")) }
+
+            // then
+            parking.unpaid() shouldBe (3L..20L).map { day -> at("2026-10-31").plusSeconds(day * 86_400) }
+        }
+    }
+
+    @Test
+    fun `payments moved and taken away by an end that comes forward come back once it goes`() = runTest {
+        // given: both on the same days of January, the later one past the next one's own
+        val rent = plan(from = "2026-11-01", to = null)
+        rent.move("2026-12-01", to = "2027-01-03")
+        rent.move("2027-01-01", to = "2027-01-05")
+
+        // when
+        rent.edited { copy(endDate = at("2026-11-30")) }
+
+        // then
+        rent.unpaid() shouldBe listOf(at("2026-11-01"))
+
+        // when
+        rent.edited { copy(endDate = null) }
+
+        // then
+        rent.unpaid().take(4) shouldBe listOf("2026-11-01", "2026-12-01", "2027-01-01", "2027-02-01").map(::at)
+    }
+
+    @Test
+    fun `a course's last payment, moved, comes back as its end goes back, and one skipped before it doesn't`() =
+        runTest {
+            // given
+            val course = plan(from = "2026-10-01", to = "2027-01-15")
+            course.skip("2026-12-01")
+            course.move("2027-01-01", to = "2027-01-10")
+
+            // when
+            course.edited { copy(endDate = at("2026-11-15")) }
+            course.edited { copy(endDate = at("2027-01-15")) }
+
+            // then
+            course.unpaid() shouldBe listOf("2026-10-01", "2026-11-01", "2027-01-01").map(::at)
+        }
+
+    @Test
+    fun `a payment moved before an end that comes forward isn't planned again on its own day`() = runTest {
+        // given: December's is due in November already, and January's in December
+        val rent = plan(from = "2026-11-01", to = null)
+        rent.move("2026-12-01", to = "2026-11-20")
+        rent.move("2027-01-01", to = "2026-12-10")
+
+        // when
+        rent.edited { copy(endDate = at("2026-11-30")) }
+        rent.edited { copy(endDate = null) }
+
+        // then
+        rent.unpaid().take(4) shouldBe listOf("2026-11-01", "2026-11-20", "2027-01-01", "2027-02-01").map(::at)
+    }
+
+    @Test
+    fun `one payment moved near another one's day doesn't keep that one from coming back`() = runTest {
+        // given: October's is due late, nearer to December's own day, and December's is moved too
+        val gym = plan(from = "2026-10-10", to = "2026-12-31")
+        gym.pay("2026-11-10")
+        gym.move("2026-10-10", to = "2026-11-15")
+        gym.move("2026-12-10", to = "2026-12-20")
+
+        // when
+        gym.edited { copy(endDate = at("2026-11-30")) }
+        gym.edited()
+
+        // then
+        gym.unpaid() shouldBe listOf("2026-11-15", "2026-12-10").map(::at)
+    }
+
+    @Test
+    fun `a daily plan's payments moved past its new end come back with the rest, each once`() = runTest {
+        // given: the first two days after the end to come, moved onto a later one's
+        val parking = plan(from = "2026-11-10", to = null, every = IntervalType.DAY)
+        parking.move("2026-11-16", to = "2026-11-20")
+        parking.move("2026-11-17", to = "2026-11-20")
+
+        // when
+        parking.edited { copy(endDate = at("2026-11-15")) }
+        parking.edited { copy(endDate = at("2026-11-25")) }
+
+        // then
+        parking.unpaid() shouldBe (0L..15L).map { day -> at("2026-11-10").plusSeconds(day * 86_400) }
+    }
+
+    @Test
+    fun `a day paid before the start was picked again has no other as the end comes forward and goes back`() = runTest {
+        // given: made in the morning, December's paid ahead, a day picked again being at noon, November's moved
+        val gym = plan(from = "2026-10-10", to = "2027-01-15", hour = 10)
+        gym.pay("2026-12-10", hour = 10)
+        val again = gym.edited { copy(startDate = at("2026-10-10")) }
+        gym.move("2026-11-10", to = "2026-12-09")
+
+        // when
+        again.edited { copy(endDate = at("2026-10-31")) }
+        again.edited()
+
+        // then
+        gym.unpaid() shouldBe listOf("2026-10-10", "2026-11-10", "2027-01-10").map(::at)
+    }
 }

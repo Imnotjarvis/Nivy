@@ -118,7 +118,10 @@ One that looks smaller than those around it gives way to another drawing, as
   of it, so it isn't planned again (`PlannedPaymentsGenerator`). Paid, skipped, deleted from its page,
   or gone with an account it was moved to, one is the same to its plan (`DueTransactionsUseCase`): the
   next is planned after it, and a plan with nothing left to pay, as one paid once, goes. One changed
-  to one time has a payment on its day, unless that day's is paid.
+  to one time has a payment on its day, unless that day's is paid. An end brought forward takes the
+  payments after it away and forgets their dates, so that they come back if it moves on again: one
+  moved to another day is taken for the nearest date with none. A day with a payment made isn't
+  planned again, whatever the hour: a start picked again is at noon.
 - **A planned payment changed by hand:** what was changed on its page stays when its plan is saved,
   and the rest follows the plan: each field is compared with what the plan gave it, the account and
   its card as one (`PlannedPaymentsGenerator`). So a plan and its payments change in one database
@@ -128,7 +131,9 @@ One that looks smaller than those around it gives way to another drawing, as
   the rate of the day it was planned. Paid, from a list or by itself, it brings what the day's rate
   makes of it (`DueTransactionsUseCase`), so its page opens at that rate too (`RateCard`) and saves
   what it shows: paid there, a rate typed since it opened wins. With no rate to be had, the estimate
-  stands.
+  shows but nothing is paid at it, nor copied: it stays due, one that adds itself waits, and a tap
+  says that it needs a rate (`UserWrites.pay`), which its page takes. Between accounts by now in one
+  currency, one still to pay brings what leaves (`TransactionMapper`).
 - **A payment read from a notification:** it's added once, whatever tells of it: the same
   notification again, a wallet's and the bank's, one entered by hand or a planned one. The rules are
   `NotificationDecisions` (`shared:domain`), and what they keep out is listed with why, to be added by

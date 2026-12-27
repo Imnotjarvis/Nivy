@@ -28,6 +28,7 @@ import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsInfo
 import com.nivy.domain.usecase.planned.DueTransactionsInfoUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
+import com.nivy.domain.usecase.planned.NoTransferExchangeRate
 import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.domain.usecase.split.LeftADayUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
@@ -245,6 +246,18 @@ class HomeViewModelTest : ComposeViewModelTest() {
 
         coVerify { toaster.show(R.string.msg_change_not_saved) }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
+    }
+
+    @Test
+    fun `a planned transfer without the rate it needs stays due, and the message asks for one`() {
+        coEvery { dueTransactions.pay(any()) } throws
+            NoTransferExchangeRate(from = AssetCode.EUR, to = AssetCode.unsafe("USD"))
+
+        viewModel.runTest(events = listOf(HomeEvent.PayOrGetPlanned(DueRent))) {
+            history shouldBe monthsTransactions
+        }
+
+        coVerify { toaster.show(R.string.msg_enter_exchange_rate) }
     }
 
     @Test

@@ -56,6 +56,7 @@ class RateCardTest {
         // then
         card.state.exchangeRate shouldBe 2.0
         card.state.convertedAmount shouldBe 200.0
+        card.state.needsRateToPay shouldBe false
     }
 
     @Test
@@ -67,9 +68,23 @@ class RateCardTest {
         // when
         card.show(due, account = Bank, toAccount = Dollars, currency = "EUR")
 
-        // then
+        // then: it needs one to be paid
         card.state.exchangeRate shouldBe 1.25
         card.state.convertedAmount shouldBe 125.0
+        card.state.needsRateToPay shouldBe true
+
+        // when: another amount leaves
+        card.update(from = Bank, to = Dollars, amount = { 200.0 }, exchangeRate = null, resetRate = false)
+
+        // then
+        card.state.convertedAmount shouldBe 250.0
+        card.state.needsRateToPay shouldBe true
+
+        // when: a rate is typed, the same as it happens
+        card.update(from = Bank, to = Dollars, amount = { 200.0 }, exchangeRate = 1.25, resetRate = false)
+
+        // then
+        card.state.needsRateToPay shouldBe false
     }
 
     @Test

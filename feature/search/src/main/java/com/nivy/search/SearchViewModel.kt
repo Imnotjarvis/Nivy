@@ -27,6 +27,7 @@ import com.nivy.search.usecase.SearchTransactionsUseCase
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.wallet.data.DueSection
+import com.nivy.wallet.domain.logic.pay
 import com.nivy.wallet.domain.pure.transaction.filterOverdue
 import com.nivy.wallet.domain.pure.transaction.filterUpcoming
 import com.nivy.wallet.utils.getDefaultFIATCurrency
@@ -125,8 +126,7 @@ class SearchViewModel @Inject constructor(
     // Changes to what was found, as the account's page makes them; then the search runs again.
     private fun payOrGet(transaction: Transaction) {
         viewModelScope.launch {
-            val paid = userWrites.save(R.string.msg_change_not_saved) { dueTransactionsUseCase.pay(transaction) }
-            if (paid) searchAnew()
+            if (userWrites.pay(transaction, dueTransactionsUseCase)) searchAnew()
         }
     }
 

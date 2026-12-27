@@ -96,13 +96,16 @@ fun Arb.Companion.transfer(
     id: Option<TransactionId> = None
 ): Arb<Transfer> = arbitrary {
     val fromAccountVal = fromAccount.getOrElse { Arb.accountId().bind() }
+    val settledVal = settled.getOrElse { Arb.boolean().bind() }
+    val fromValueVal = Arb.value(fromAmount, fromAsset).bind()
+    val toValueVal = Arb.value(toAmount, toAsset).bind()
     Transfer(
         id = id.getOrElse { Arb.transactionId().bind() },
         title = Arb.maybe(Arb.notBlankTrimmedString()).bind(),
         description = Arb.maybe(Arb.notBlankTrimmedString()).bind(),
         category = categoryId.getOrElse { Arb.maybe(Arb.categoryId()).bind() },
         time = arbInstant(time),
-        settled = settled.getOrElse { Arb.boolean().bind() },
+        settled = settledVal,
         metadata = TransactionMetadata(
             recurringRuleId = null,
             loanId = null,
@@ -110,12 +113,13 @@ fun Arb.Companion.transfer(
             loanRecordId = null,
             purchaseDateTime = null
         ),
-        fromValue = Arb.value(fromAmount, fromAsset).bind(),
+        fromValue = fromValueVal,
         fromAccount = fromAccountVal,
         toAccount = toAccount.getOrElse {
             Arb.accountId().filter { it != fromAccountVal }.bind()
         },
-        toValue = Arb.value(toAmount, toAsset).bind()
+        // Still to pay between accounts in one currency, it brings what leaves.
+        toValue = if (!settledVal && toValueVal.asset == fromValueVal.asset) fromValueVal else toValueVal
     )
 }
 

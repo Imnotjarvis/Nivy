@@ -5,10 +5,16 @@ import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.primitive.PositiveDouble
+import com.nivy.data.repository.mapper.TransactionMapper
+import com.nivy.ui.R
 import com.nivy.ui.testing.runTest
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.verify
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 /**
@@ -75,16 +81,101 @@ class EditTransactionDueTransferTest : EditTransactionViewModelFixture() {
     }
 
     @Test
-    fun `with no rate to be had, what was planned arrives`() {
+    fun `with no rate to be had, it stays due until one is typed`() {
+        // given
+        coEvery { exchangeUseCase.convert(any(), any()) } returns None
+        opened()
+
+        // when: another amount leaves meanwhile, at the rate it was planned at
+        viewModel.onEvent(EditTransactionViewEvent.OnPayPlannedPayment)
+        viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(10.0))
+        viewModel.onEvent(EditTransactionViewEvent.OnPayPlannedPayment)
+
+        // then
+        coVerify(exactly = 2) { toaster.show(R.string.msg_enter_exchange_rate) }
+        verify(exactly = 2) { saveHaptics.ended(saved = false) }
+        coVerify(exactly = 0) { dueTransactionsUseCase.pay(any(), any()) }
+        saves.map { it.settled to it.arrives() }.distinct() shouldBe listOf(false to 11.0)
+
+        // when
+        viewModel.onEvent(EditTransactionViewEvent.UpdateExchangeRate(1.5))
+        viewModel.onEvent(EditTransactionViewEvent.OnPayPlannedPayment)
+
+        // then
+        saves.last().settled shouldBe true
+        saves.last().arrives() shouldBe 15.0
+    }
+
+    @Test
+    fun `with no rate to be had, a copy waits for one too`() {
         // given
         coEvery { exchangeUseCase.convert(any(), any()) } returns None
         opened()
 
         // when
+        viewModel.onEvent(EditTransactionViewEvent.Duplicate)
+
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_enter_exchange_rate) }
+        verify(exactly = 1) { saveHaptics.ended(saved = false) }
+        verify(exactly = 0) { nav.backOrMain() }
+        saves shouldBe emptyList()
+
+        // when
+        viewModel.onEvent(EditTransactionViewEvent.UpdateExchangeRate(1.5))
+        viewModel.onEvent(EditTransactionViewEvent.Duplicate)
+
+        // then
+        saves.last().settled shouldBe true
+        saves.last().arrives() shouldBe 150.0
+    }
+
+    @Test
+    fun `one already made isn't copied one for one, reset with no rate left`() {
+        // given
+        opened(planned.copy(settled = true))
+        coEvery { exchangeUseCase.convert(any(), any()) } returns None
+
+        // when
+        viewModel.onEvent(EditTransactionViewEvent.UpdateExchangeRate(null))
+        viewModel.onEvent(EditTransactionViewEvent.Duplicate)
+
+        // then
+        verify(exactly = 0) { nav.backOrMain() }
+        saves shouldBe emptyList()
+    }
+
+    @Test
+    fun `with no rate left once it's reset, it stays due`() {
+        // given
+        opened()
+        coEvery { exchangeUseCase.convert(any(), any()) } returns None
+
+        // when
+        viewModel.onEvent(EditTransactionViewEvent.UpdateExchangeRate(null))
         viewModel.onEvent(EditTransactionViewEvent.OnPayPlannedPayment)
 
         // then
-        saves.last().arrives() shouldBe 110.0
+        coVerify { toaster.show(R.string.msg_enter_exchange_rate) }
+        coVerify(exactly = 0) { dueTransactionsUseCase.pay(any(), any()) }
+        saves shouldBe emptyList()
+    }
+
+    @Test
+    fun `between accounts in one currency by now, what leaves arrives, paid or only changed`() {
+        // given: the dollar account is in euros after all, read as the repository does
+        coEvery { accountRepository.findById(dollars.id) } returns dollars.copy(asset = Eur)
+        coEvery { accountRepository.findAll() } returns persistentListOf(bank, dollars.copy(asset = Eur))
+        with(TransactionMapper(accountRepository)) {
+            opened(runBlocking { planned.toEntity().toDomain() }.getOrNull() as Transfer)
+        }
+
+        // when
+        viewModel.onEvent(EditTransactionViewEvent.OnTitleChanged("Savings"))
+        viewModel.onEvent(EditTransactionViewEvent.OnPayPlannedPayment)
+
+        // then
+        saves.map { it.settled to it.arrives() }.distinct() shouldBe listOf(false to 100.0, true to 100.0)
     }
 
     @Test
@@ -136,12 +227,11 @@ class EditTransactionDueTransferTest : EditTransactionViewModelFixture() {
 
     private fun opened(transfer: Transfer = planned) {
         coEvery { transactionRepo.save(capture(saves)) } returns Unit
-        // As Home's Pay does it: at the day's rate, when there's one.
-        coEvery { dueTransactionsUseCase.pay(any()) } coAnswers {
+        coEvery { dueTransactionsUseCase.pay(any(), any()) } coAnswers {
             val due = firstArg<Transfer>()
             due.copy(
                 settled = true,
-                toValue = exchangeUseCase.convert(due.fromValue, Usd).getOrNull() ?: due.toValue,
+                toValue = due.toValue.copy(amount = secondArg()),
                 metadata = due.metadata.copy(paidForDateTime = due.time),
             )
         }

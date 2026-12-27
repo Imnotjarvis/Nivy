@@ -421,9 +421,11 @@ class EditTransactionViewModel @Inject constructor(
 
     private fun onPayPlannedPayment() {
         viewModelScope.launch {
+            if (refusedWithoutRate()) return@launch
+            val brings = if (transactionType == TransactionType.TRANSFER) received() else null
             var paid: TransactionDraft? = null
             val written = userWrites.run(R.string.msg_change_not_saved) {
-                paid = transactionSaving.pay(loadedTransaction())
+                paid = transactionSaving.pay(loadedTransaction(), brings)
             }
             if (!written) saveHaptics.ended(saved = false)
             // Nothing to pay, or it couldn't be: the screen stays as it is.
@@ -435,6 +437,14 @@ class EditTransactionViewModel @Inject constructor(
 
             saveIfEditMode(closeScreen = true, byButton = true)
         }
+    }
+
+    // Whether a transfer can't be made, by paying or copying it, for want of a rate: the message asks for one.
+    private suspend fun refusedWithoutRate(): Boolean {
+        val needsRate = transactionType == TransactionType.TRANSFER &&
+            rateMutex.withLock { rateCard.state.needsRateToPay }
+        if (needsRate) userWrites.refuse(R.string.msg_enter_exchange_rate)
+        return needsRate
     }
 
     private fun delete() {
@@ -457,6 +467,7 @@ class EditTransactionViewModel @Inject constructor(
         // A double tap would add two copies and go back twice.
         if (closingSave?.isActive == true) return
         closingSave = viewModelScope.launch {
+            if (refusedWithoutRate()) return@launch
             val saved = transactionSaving.trySaving {
                 val id = UUID.randomUUID()
                 transactionSaving.saveCopy(loadedTransaction().copy(toAmount = received()), id) { tags.linkTo(id) }

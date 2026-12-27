@@ -9,7 +9,9 @@ import com.nivy.data.model.TagAssociation
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.copy
+import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.AssociationId
+import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CurrencyRepository
@@ -59,25 +61,28 @@ class DueTransactionsUseCase @Inject constructor(
 
     /**
      * Pays a due [transaction], as [settle] does, and offers to take it back.
+     * @param brings what a transfer brings, as its page says; without it, what the day's rate makes of it
      * @return the paid transaction, or null if it was already settled
+     * @throws NoTransferExchangeRate when a transfer needs the day's rate and there's none; it stays due.
      */
-    suspend fun pay(transaction: Transaction): Transaction? {
-        val settled = settle(transaction) ?: return null
+    suspend fun pay(transaction: Transaction, brings: PositiveDouble? = null): Transaction? {
+        val settled = settle(transaction, brings) ?: return null
         undoOffers.offer(Undoable.Paid(settled.paid)) { takeBack(listOf(settled.handled)) }
         return settled.paid
     }
 
     /**
      * Settles a due [transaction] on its due day, late or on time, so that it counts in the month
-     * it was planned for; paid before then, now. A transfer between two currencies moves its amount
-     * at the day's rate, when there's one.
+     * it was planned for; paid before then, now. A transfer brings what it's said to, or its amount at
+     * the day's rate.
      * @return what it became, or null if it was already settled, or skipped, as by a second tap
+     * @throws NoTransferExchangeRate as in [pay]
      */
-    internal suspend fun settle(transaction: Transaction): Settled? {
+    internal suspend fun settle(transaction: Transaction, brings: PositiveDouble? = null): Settled? {
         if (transaction.settled) return null
         val at = minOf(transaction.time, timeProvider.utcNow())
         // Paid with a credit card, it counts when the card charges it.
-        val paid = creditCardChargeUseCase.dated(atTodaysRate(transaction).paidAt(at))
+        val paid = creditCardChargeUseCase.dated(transaction.bringing(brings).paidAt(at))
         // One database transaction: the payment and what it changes in its rule land together.
         val handled = databaseTransaction.run {
             if (stillDue(listOf(transaction)).isEmpty()) return@run null
@@ -175,14 +180,14 @@ class DueTransactionsUseCase @Inject constructor(
         return Handled(transaction, rule, planned = plannedPaymentsGenerator.topUp(rule, handledUpTo))
     }
 
-    private suspend fun atTodaysRate(transaction: Transaction): Transaction =
-        if (transaction is Transfer && transaction.toValue.asset != transaction.fromValue.asset) {
-            exchangeUseCase.convert(transaction.fromValue, to = transaction.toValue.asset).getOrNull()
-                ?.let { transaction.copy(toValue = it) }
-                ?: transaction
-        } else {
-            transaction
-        }
+    // This transaction, a transfer bringing [amount], or what the day's rate makes of what leaves.
+    private suspend fun Transaction.bringing(amount: PositiveDouble?): Transaction = when {
+        this !is Transfer -> this
+        amount != null -> copy(toValue = toValue.copy(amount = amount))
+        else -> exchangeUseCase.convert(fromValue, to = toValue.asset).getOrNull()
+            ?.let { copy(toValue = it) }
+            ?: throw NoTransferExchangeRate(from = fromValue.asset, to = toValue.asset)
+    }
 
     private fun Transaction.paidAt(time: Instant): Transaction {
         val metadata = metadata.copy(paidForDateTime = this.time)
@@ -208,3 +213,7 @@ class DueTransactionsUseCase @Inject constructor(
 
 /** How the preferences name an automatic payment taken back. */
 internal fun Transaction.automaticKey(): String = id.value.toString()
+
+/** A due transfer can't be paid: there's no exchange rate between its accounts' currencies. */
+class NoTransferExchangeRate(from: AssetCode, to: AssetCode) :
+    IllegalStateException("No exchange rate from ${from.code} to ${to.code}")
