@@ -46,6 +46,7 @@ import com.nivy.data.preferences.AppSettings
 import com.nivy.data.preferences.yearMonthOrNull
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -104,6 +105,7 @@ class BackupDataUseCase @Inject constructor(
     private val transactionSources: TransactionSourcesInBackup,
     private val simulationDao: SimulationDao,
     private val simulationWriter: WriteSimulationDao,
+    private val baseCurrency: BaseCurrencyOnRestore,
     private val transaction: DatabaseTransaction,
 ) {
     suspend fun exportToFile(
@@ -234,8 +236,9 @@ class BackupDataUseCase @Inject constructor(
         } finally {
             // Only what this import unzipped goes.
             unzipped.deleteRecursively()
-            // Whatever happened, what's in memory may not match the database any more.
-            dataObserver.post(DataWriteEvent.AllDataChange)
+            // Whatever happened, what's in memory may not match the database any more: also when it's
+            // stopped, as what was being saved then can be in.
+            withContext(NonCancellable) { dataObserver.post(DataWriteEvent.AllDataChange) }
         }
     }
 
@@ -279,8 +282,10 @@ class BackupDataUseCase @Inject constructor(
             .withLegacyCards { json.decodeFromString<LegacyCardAccounts>(text).accounts }
 
         onProgress(ImportProgress.PARSED)
-        insertDataToDb(completeData = completeData, onProgress = onProgress)
-        applySettings(completeData)
+        val converted = baseCurrency.changeTo(completeData) { rate ->
+            insertDataToDb(completeData = completeData, onProgress = onProgress)
+            applySettings(completeData, rate)
+        }
         onProgress(1.0)
 
         return ImportResult(
@@ -288,7 +293,8 @@ class BackupDataUseCase @Inject constructor(
             transactionsImported = completeData.transactions.size,
             accountsImported = completeData.accounts.size,
             categoriesImported = completeData.categories.size,
-            failedRows = persistentListOf()
+            failedRows = persistentListOf(),
+            ratesMissing = !converted,
         )
     }
 
@@ -315,7 +321,8 @@ class BackupDataUseCase @Inject constructor(
      */
     private suspend fun onExistingAccountsAndCategories(jsonString: String): Pair<NivyCompleteData, String> {
         val backup = json.decodeFromString<NivyCompleteData>(jsonString)
-        val pairs = getReplacementPairs(backup)
+        // Without the deleted rows: one's name isn't another's, nor is what was of it the existing one's.
+        val pairs = getReplacementPairs(backup.withoutSoftDeletedRows())
         if (pairs.isEmpty()) return backup to jsonString
         val onExisting = pairs.fold(jsonString) { acc, (backupId, existingId) ->
             acc.replace(backupId.toString(), existingId.toString())
@@ -425,9 +432,16 @@ class BackupDataUseCase @Inject constructor(
     private fun AccountEntity.withCurrency(currency: String?): AccountEntity =
         if (currency == null || hasCurrency()) this else copy(currency = currency)
 
-    /** The settings a backup carries, applied once its data is in. */
-    private suspend fun applySettings(completeData: NivyCompleteData) {
+    /**
+     * The settings a backup carries, applied once its data is in. The wallet's own salary, which stays when the
+     * backup has none, follows the base currency at [rate].
+     */
+    private suspend fun applySettings(completeData: NivyCompleteData, rate: Double) {
+        val backupPrefs = completeData.sharedPrefs
+        SettingsInBackup(appPreferences).restore(backupPrefs)
+        // The base currency after them: with one that can't be saved, the amounts are still in the one before.
         completeData.settings.firstOrNull()?.let {
+            appPreferences.setBaseCurrency(it.currency, rate)
             appPreferences.saveSettings(
                 AppSettings(
                     theme = it.theme,
@@ -437,8 +451,6 @@ class BackupDataUseCase @Inject constructor(
             )
         }
 
-        val backupPrefs = completeData.sharedPrefs
-        SettingsInBackup(appPreferences).restore(backupPrefs)
         // The buckets come with their salary; the amount set aside is the backup's buffer amount,
         // and without a share it was set as that amount. A salary that isn't an amount, or a share
         // that isn't one, as only a file made by hand carries, brings no buckets. A backup made

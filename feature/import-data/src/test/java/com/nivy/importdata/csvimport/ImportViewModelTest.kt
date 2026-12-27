@@ -3,6 +3,7 @@ package com.nivy.importdata.csvimport
 import android.content.Context
 import android.net.Uri
 import com.nivy.base.TestDispatchersProvider
+import com.nivy.base.Toaster
 import com.nivy.data.backup.BackupDataUseCase
 import com.nivy.data.backup.ImportResult
 import com.nivy.domain.RootScreen
@@ -12,6 +13,7 @@ import com.nivy.importdata.usecase.ImportCashewUseCase
 import com.nivy.navigation.ImportScreen
 import com.nivy.navigation.Navigation
 import com.nivy.onboarding.viewmodel.OnboardingViewModel
+import com.nivy.ui.R
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -42,6 +44,7 @@ class ImportViewModelTest {
         coEvery { importBackupFile(backup, any()) } returns restored
     }
     private val nav = mockk<Navigation>(relaxed = true)
+    private val toaster = mockk<Toaster>(relaxed = true)
     private val onboarding = mockk<OnboardingViewModel>(relaxed = true)
 
     // The screen that picks the file: it hands the view model the backup at once.
@@ -63,6 +66,7 @@ class ImportViewModelTest {
         backupDataUseCase = backupDataUseCase,
         importCashew = importCashew,
         dispatchers = TestDispatchersProvider,
+        toaster = toaster,
     )
 
     @Before
@@ -81,6 +85,29 @@ class ImportViewModelTest {
 
         viewModel.importStep shouldBe ImportStep.RESULT
         viewModel.importResult shouldBe restored
+        coVerify(exactly = 0) { toaster.show(any<Int>()) }
+    }
+
+    @Test
+    fun `an import with no rate for the wallet's own amounts says so, as Settings does, beside its result`() {
+        // given
+        coEvery { backupDataUseCase.importBackupFile(backup, any()) } returns restored.copy(ratesMissing = true)
+        coEvery { importCashew.import(backup, any()) } returns
+            fromCashew.copy(result = restored.copy(ratesMissing = true))
+
+        // when
+        viewModel.uploadFile(screen)
+
+        // then
+        viewModel.importStep shouldBe ImportStep.RESULT
+        coVerify(exactly = 1) { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
+
+        // when
+        viewModel.chooseCashew()
+        viewModel.uploadFile(screen)
+
+        // then
+        coVerify(exactly = 2) { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
     }
 
     @Test

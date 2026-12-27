@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nivy.base.Toaster
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.backup.BackupDataUseCase
 import com.nivy.data.backup.ImportResult
@@ -16,6 +17,7 @@ import com.nivy.importdata.usecase.ImportCashewUseCase
 import com.nivy.navigation.ImportScreen
 import com.nivy.navigation.Navigation
 import com.nivy.onboarding.viewmodel.OnboardingViewModel
+import com.nivy.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -37,6 +39,7 @@ class ImportViewModel @Inject internal constructor(
     private val backupDataUseCase: BackupDataUseCase,
     private val importCashew: ImportCashewUseCase,
     private val dispatchers: DispatchersProvider,
+    private val toaster: Toaster,
 ) : ViewModel() {
     var source by mutableStateOf(ImportSource.NIVY)
         private set
@@ -86,6 +89,7 @@ class ImportViewModel @Inject internal constructor(
                     )
                 }
                 importStep = ImportStep.RESULT
+                if (importResult?.ratesMissing == true) toaster.show(R.string.msg_exchange_rates_not_downloaded)
             }
         }
     }

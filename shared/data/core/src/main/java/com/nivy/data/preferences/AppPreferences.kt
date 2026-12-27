@@ -17,12 +17,16 @@ import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.withContext
+import timber.log.Timber
+import java.io.IOException
 import java.time.Instant
 import java.time.YearMonth
 import java.time.format.DateTimeParseException
@@ -177,6 +181,29 @@ class AppPreferences @Inject constructor(
         dataStore.edit { prefs ->
             prefs[BaseCurrency] = code
             listOf(Salary, BufferAmount).forEach { key -> prefs[key]?.let { prefs[key] = it * rate } }
+        }
+    }
+
+    /**
+     * Runs [write], which saves settings along with rows of the database. Cut short, as by a database with no
+     * room for the rows, it leaves the settings as they were before it.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    suspend fun allOrNone(write: suspend () -> Unit) {
+        val before = dataStore.data.first()
+        try {
+            write()
+        } catch (e: Throwable) {
+            withContext(NonCancellable) { putBack(before) }
+            throw e
+        }
+    }
+
+    private suspend fun putBack(settings: Preferences) {
+        try {
+            dataStore.updateData { settings }
+        } catch (e: IOException) {
+            Timber.e(e, "The settings couldn't be put back")
         }
     }
 

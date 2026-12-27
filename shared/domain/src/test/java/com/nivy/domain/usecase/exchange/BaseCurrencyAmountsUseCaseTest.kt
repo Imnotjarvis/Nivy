@@ -33,6 +33,7 @@ import com.nivy.data.repository.ExchangeRatesRepository
 import com.nivy.data.repository.LoanRepository
 import com.nivy.data.repository.mapper.BudgetMapper
 import com.nivy.data.repository.mapper.LoanMapper
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -57,7 +58,8 @@ class BaseCurrencyAmountsUseCaseTest {
     private val pounds = account("Pounds", Gbp)
 
     private val currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } returns Eur }
-    private val exchangeRatesRepository = mockk<ExchangeRatesRepository> {
+    private val exchangeRatesRepository = mockk<ExchangeRatesRepository>(relaxUnitFun = true) {
+        coEvery { findAllManuallyOverridden() } returns emptyList()
         // 1 EUR = 2 USD = 0.5 GBP; there's no rate for BGN
         coEvery { findRate(any(), any()) } returns null
         coEvery { findRate(Eur, Usd) } returns rate(Usd, 2.0)
@@ -79,6 +81,7 @@ class BaseCurrencyAmountsUseCaseTest {
     private val appPreferences = mockk<AppPreferences> {
         coEvery { salary() } returns 0.0
         coEvery { settings() } returns AppSettings(Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0)
+        coEvery { allOrNone(any()) } coAnswers { firstArg<suspend () -> Unit>()() }
         coEvery { setBaseCurrency(any(), any()) } coAnswers {
             switchedWith += budgetRepository.findAll().firstOrNull()?.amount?.value to inTransaction
         }
@@ -94,6 +97,7 @@ class BaseCurrencyAmountsUseCaseTest {
     private val useCase = BaseCurrencyAmountsUseCase(
         currencyRepository = currencyRepository,
         exchangeUseCase = ExchangeUseCase(exchangeRatesRepository, currencyRepository),
+        exchangeRatesRepository = exchangeRatesRepository,
         syncExchangeRatesUseCase = syncExchangeRates,
         appPreferences = appPreferences,
         accountRepository = mockk<AccountRepository> {
@@ -328,6 +332,34 @@ class BaseCurrencyAmountsUseCaseTest {
 
         // then
         accounts shouldBe listOf(bank.copy(asset = Usd), dollars, oldDollars, pounds)
+    }
+
+    @Test
+    fun `an import is saved after what's converted, and before the currency, in one transaction`() = runTest {
+        // given
+        budgetRepository.save(budget("Food", 100.0))
+        val imported = budget("Imported", 30.0)
+
+        // when
+        useCase.changeWithImport(to = Usd) {
+            inTransaction shouldBe true
+            switchedWith shouldBe emptyList()
+            budgetRepository.save(imported)
+        }
+
+        // then
+        budgetRepository.findAll().map { it.name.value to it.amount.value } shouldBe
+            listOf("Food" to 200.0, "Imported" to 30.0)
+        switchedWith shouldBe listOf(200.0 to true)
+    }
+
+    @Test
+    fun `an import that fails leaves the currency as it was`() = runTest {
+        // when
+        shouldThrow<IllegalStateException> { useCase.changeWithImport(to = Usd) { error("database or disk is full") } }
+
+        // then
+        coVerify(exactly = 0) { appPreferences.setBaseCurrency(any(), any()) }
     }
 
     @Test

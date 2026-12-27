@@ -6,6 +6,7 @@ import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.DataObserver
+import com.nivy.data.DataWriteEvent
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.file.FileSystem
 import com.nivy.data.model.Account
@@ -20,7 +21,6 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
-import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.ExchangeRatesRepository
@@ -28,6 +28,7 @@ import com.nivy.data.repository.LoanRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.TagRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
 import com.nivy.domain.usecase.planned.PlannedPaymentsGenerator
 import com.nivy.importdata.cashew.CashewFile
 import com.nivy.importdata.cashew.CashewFileReader
@@ -42,10 +43,16 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Test
 import java.io.File
@@ -54,6 +61,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ImportCashewUseCaseTest {
     private val cache: File = Files.createTempDirectory("cache").toFile()
     private val cashew = CashewFile()
@@ -76,7 +84,19 @@ class ImportCashewUseCaseTest {
     private var databaseFull = false
     private val savedTransactions = mutableListOf<List<Transaction>>()
     private val savedRates = mutableListOf<List<ExchangeRate>>()
-    private val appPreferences = mockk<AppPreferences>(relaxUnitFun = true)
+
+    // The base currencies the wallet took, each once the import is in, and whether there was a rate.
+    private val takenCurrencies = mutableListOf<String>()
+    private var rateMissing = false
+    private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase> {
+        coEvery { changeWithImport(any(), any()) } coAnswers {
+            // Saved whole, as the real one does.
+            withContext(NonCancellable) { secondArg<suspend () -> Unit>()() }
+            takenCurrencies += firstArg<AssetCode>().code
+            !rateMissing
+        }
+    }
+    private val dataObserver = DataObserver()
     private val cashewFile = mockk<CashewFileReader> { every { read(any()) } answers { readCashew(cashew.tables) } }
 
     private val useCase = ImportCashewUseCase(
@@ -164,7 +184,7 @@ class ImportCashewUseCaseTest {
             }
         },
         currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } returns AssetCode.EUR },
-        appPreferences = appPreferences,
+        baseCurrencyAmounts = baseCurrencyAmounts,
         timeProvider = mockk<TimeProvider> {
             every { getZoneId() } returns ZoneOffset.UTC
             every { utcNow() } returns Now
@@ -180,7 +200,7 @@ class ImportCashewUseCaseTest {
                 }
             }
         },
-        dataObserver = mockk<DataObserver>(relaxUnitFun = true),
+        dataObserver = dataObserver,
     )
 
     @After
@@ -353,7 +373,7 @@ class ImportCashewUseCaseTest {
         // then
         imported.result.error shouldBe "database or disk is full"
         // The wallet keeps its currency: nothing came in.
-        coVerify(exactly = 0) { appPreferences.setBaseCurrency(any()) }
+        takenCurrencies.shouldBeEmpty()
     }
 
     @Test
@@ -367,17 +387,59 @@ class ImportCashewUseCaseTest {
         }
 
         // when
-        useCase.import(uri) {}
+        val imported = useCase.import(uri) {}
 
         // then
-        coVerify(exactly = 1) { appPreferences.setBaseCurrency("USD") }
+        takenCurrencies shouldBe listOf("USD")
+        imported.result.ratesMissing shouldBe false
 
         // when the wallet has an account already
         existingAccounts = listOf(account("Cash"))
         useCase.import(uri) {}
 
         // then
-        coVerify(exactly = 1) { appPreferences.setBaseCurrency(any()) }
+        takenCurrencies shouldBe listOf("USD")
+    }
+
+    @Test
+    fun `with no rate for what the wallet has in its own currency the result says so`() = runTest {
+        // given
+        cashew.apply {
+            wallet("w1", "Dollars", currency = "usd")
+            settings("""{"selectedWalletPk":"w1"}""")
+        }
+        rateMissing = true
+
+        // when
+        val imported = useCase.import(uri) {}
+
+        // then
+        takenCurrencies shouldBe listOf("USD")
+        imported.result.accountsImported shouldBe 1
+        imported.result.ratesMissing shouldBe true
+    }
+
+    @Test
+    fun `an import stopped while it's saved in another currency is told of, as it's saved whole`() = runTest {
+        // given
+        cashew.apply {
+            wallet("w1", "Dollars", currency = "usd")
+            settings("""{"selectedWalletPk":"w1"}""")
+        }
+        val told = mutableListOf<DataWriteEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { dataObserver.writeEvents.toList(told) }
+
+        // when: its page goes while the file's rows come in
+        val import = launch {
+            val page = coroutineContext.job
+            useCase.import(uri) { if (inTransaction) page.cancel() }
+        }
+        import.join()
+
+        // then
+        import.isCancelled shouldBe true
+        existingAccounts.size shouldBe 1
+        told shouldBe listOf(DataWriteEvent.AllDataChange)
     }
 
     private fun CashewFile.subscription(pk: String, paid: Boolean) = transaction(

@@ -29,7 +29,8 @@ import that fails leaves the wallet as it was.
 | Exchange rates set by hand | Rates entered by hand, for the accounts' currencies, unless one is there already. |
 
 Into a wallet without accounts, the import also takes Cashew's main currency as the base currency,
-as restoring a backup takes the backup's.
+as restoring a backup takes the backup's: a budget, a salary or a loan the wallet has all the same
+is converted.
 
 ## What doesn't, and is listed on the result page
 

@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.di.KotlinxSerializationModule
 import com.nivy.data.DataObserver
+import com.nivy.data.backup.fake.FakeBaseCurrencyOnRestore
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.NivyRoomDatabase
 import com.nivy.data.file.FileSystem
@@ -93,6 +94,7 @@ class BackupDataUseCaseAndroidTest {
             ),
             simulationDao = db.simulationDao,
             simulationWriter = db.writeSimulationDao,
+            baseCurrency = FakeBaseCurrencyOnRestore(),
             transaction = DatabaseTransaction(db, DataObserver()),
         )
     }

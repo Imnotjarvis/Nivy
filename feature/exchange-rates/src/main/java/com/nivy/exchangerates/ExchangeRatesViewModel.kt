@@ -103,15 +103,9 @@ class ExchangeRatesViewModel @Inject constructor(
             either {
                 AssetCode.from(event.rate.from).bind() to AssetCode.from(event.rate.to).bind()
             }.onRight { (from, to) ->
-                val removed = userWrites.run(R.string.msg_rate_not_removed) {
-                    exchangeRatesRepo.deleteByBaseCurrencyAndCurrency(baseCurrency = from, currency = to)
-                }
-                // Sync to fetch the real rate
-                if (removed) {
-                    baseCurrency?.let { base ->
-                        syncExchangeRatesUseCase.sync(base)
-                            .onLeft { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
-                    }
+                userWrites.run(R.string.msg_rate_not_removed) {
+                    syncExchangeRatesUseCase.backToMarket(baseCurrency = from, currency = to)
+                        .onLeft { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
                 }
             }.onLeft { toaster.show(R.string.msg_rate_not_removed) }
         }
