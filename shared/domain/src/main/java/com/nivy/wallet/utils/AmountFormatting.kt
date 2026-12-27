@@ -7,8 +7,13 @@ import kotlin.math.abs
 import kotlin.math.round
 import kotlin.math.truncate
 
-// Under these an amount shows as zero: half of the last decimal shown, the 2nd or, of crypto, the 9th.
-private const val FiatZero = 0.005
+/**
+ * Half a cent: an amount under it shows as 0.00, two closer than it count as the same, and one
+ * rounded to the cent moves by it at most.
+ */
+const val HalfCent = 0.005
+
+// Under it an amount of crypto shows as zero: half of the last decimal shown, the 9th.
 private const val CryptoZero = 0.0000000005
 
 private const val MILLION = 1000000
@@ -152,7 +157,7 @@ fun Double.formatAlways(currency: NivyCurrency?, format: NumberDisplayFormat = A
 
 /** Whether this amount of [currency] is too small to show: it rounds to 0.00. */
 fun Double.showsAsZero(currency: NivyCurrency?): Boolean =
-    abs(this) < if (currency?.isCrypto == true) CryptoZero else FiatZero
+    abs(this) < if (currency?.isCrypto == true) CryptoZero else HalfCent
 
 /** [amount] shortened to thousands or millions (123.46k, 1.25m); while amounts are hidden, [masked]. */
 fun shortenAmount(amount: Double): String =

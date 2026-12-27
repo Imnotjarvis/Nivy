@@ -32,8 +32,8 @@ import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.LastNTimeRange
-import com.nivy.wallet.data.model.Month.Companion.fromMonthValue
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.period
 import com.nivy.design.utils.isKeyboardVisible
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Gray
@@ -109,10 +109,7 @@ fun BoxWithConstraintsScope.ChoosePeriodModal(
             onYear = { year = it },
             selected = period?.month?.let { YearMonth.of(period?.year ?: thisYear, it.monthValue) },
         ) {
-            period = TimePeriod(
-                month = fromMonthValue(it.monthValue),
-                year = it.year
-            )
+            period = it.period()
         }
 
         Spacer(Modifier.height(24.dp))

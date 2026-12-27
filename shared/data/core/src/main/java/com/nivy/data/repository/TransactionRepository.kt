@@ -200,7 +200,6 @@ class TransactionRepository @Inject constructor(
 
     suspend fun findByIds(ids: List<TransactionId>): List<Transaction> = retrieveTrns(
         dbCall = {
-            // SQLite before 3.32 (Android 9 to 11) allows at most 999 variables a query.
             ids.map { it.value }.chunked(MAX_SQL_LITE_QUERY_SIZE)
                 .flatMap { transactionDao.findByIds(it) }
         }
@@ -291,4 +290,5 @@ class TransactionRepository @Inject constructor(
     }
 }
 
-private const val MAX_SQL_LITE_QUERY_SIZE = 999
+/** SQLite before 3.32 (Android 9 to 11) allows at most so many variables a query. */
+internal const val MAX_SQL_LITE_QUERY_SIZE = 999

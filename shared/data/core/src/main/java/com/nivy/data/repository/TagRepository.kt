@@ -163,8 +163,4 @@ class TagRepository @Inject constructor(
     }
 
     private fun List<TagId>.toRawValues(): List<UUID> = this.map { it.value }
-
-    companion object {
-        private const val MAX_SQL_LITE_QUERY_SIZE = 999
-    }
 }

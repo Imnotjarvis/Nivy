@@ -6,6 +6,7 @@ import com.nivy.base.model.incrementDate
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.base.time.localDate
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Income
@@ -45,7 +46,6 @@ import com.nivy.wallet.domain.pure.simulator.usualMonths
 import com.nivy.wallet.domain.pure.spending.Flow
 import kotlinx.coroutines.withContext
 import java.time.Instant
-import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.util.UUID
@@ -103,9 +103,9 @@ class SimulatorUseCase @Inject constructor(
                 return month to period.toRange(startDayOfMonth, timeConverter, timeProvider)
             }
 
-            val first = transactionRepository.findFirstPaidTime()?.localDate()
+            val first = transactionRepository.findFirstPaidTime()?.localDate(timeConverter)
             val pastRanges = (PastMonthsCounted downTo 1).map { month(-it) }
-                .filter { (_, range) -> first != null && !range.from().localDate().isBefore(first) }
+                .filter { (_, range) -> first != null && !range.from().localDate(timeConverter).isBefore(first) }
             val (thisMonth, thisRange) = month(0)
             val ahead = (1..MonthsAheadCounted).map(::month)
 
@@ -133,7 +133,7 @@ class SimulatorUseCase @Inject constructor(
                     cardSoFar = soFar.card,
                     known = known[thisMonth] ?: KnownMonth.None,
                     // Today's own spending counts as made.
-                    rests = restsAfter(pastRests(flows, pastDays, charged), days.indexOf(now.localDate())),
+                    rests = restsAfter(pastRests(flows, pastDays, charged), days.indexOf(now.localDate(timeConverter))),
                 )
             }
             MonthsAhead(
@@ -286,8 +286,6 @@ class SimulatorUseCase @Inject constructor(
             expenses = maxOf(0.0, -moved) - expenses.sumOf { it.amount },
         )
     }
-
-    private fun Instant.localDate(): LocalDate = with(timeConverter) { toLocalDate() }
 
     // What planned payments bring and pay in each month, the incomes that repeat among them, and the rules
     // that plan those.

@@ -30,6 +30,7 @@ import com.nivy.base.model.TransactionType
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.ui.component.IncomeExpensesCards
+import com.nivy.wallet.utils.HalfCent
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.ui.edit.core.SwitchChip
 import com.nivy.wallet.ui.component.transaction.transactions
@@ -331,9 +332,6 @@ private fun transfersLine(state: ReportScreenState): String? {
 // A function, not a lambda inside transfersLine: Compose would remember the lambda, and a read-only
 // composable remembers among its caller's values, which shift when it returns before the lambda.
 private fun moved(amount: Double): Boolean = amount >= HalfCent
-
-// Less than this rounds to 0.00, which moved nothing worth a line.
-private const val HalfCent = 0.005
 
 // What the report found: upcoming and overdue payments, then what was paid.
 private fun LazyListScope.reportTransactions(

@@ -51,6 +51,3 @@ fun monthBefore(
         }
     }
 }
-
-/** This month as the app's period. */
-internal fun YearMonth.period() = TimePeriod(month = Month.fromMonthValue(monthValue), year = year)

@@ -78,6 +78,15 @@ class PercentTenthsTest {
     }
 
     @Test
+    fun `a share on its own is written to a tenth of a percent`() {
+        shareTenths(0.2962) shouldBe 296
+        shareTenths(0.0) shouldBe 0
+        shareTenths(0.00049) shouldBe 0
+        shareTenths(0.0005) shouldBe 1
+        shareTenths(1.0) shouldBe 1000
+    }
+
+    @Test
     fun `tenths are written to their tenth, a whole percent too, so a column of them lines up`() {
         percentTenths(333) shouldBe "33.3%"
         percentTenths(200) shouldBe "20.0%"

@@ -9,12 +9,12 @@ import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.component.LeftOutLine
 import com.nivy.wallet.ui.component.lines
 import com.nivy.wallet.ui.component.tenthsOfWhole
+import com.nivy.wallet.utils.HalfCent
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 // What the Budget tab's buckets show of a month's split, worked out apart from how it's drawn.
 
@@ -198,9 +198,6 @@ internal fun tileFigures(split: MonthSplit): TileFigures? {
         putAway = split.putAway,
     )
 }
-
-/** [share], from 0 to 1, in tenths of a percent, as a share on its own is written: 0.2962 is 296, 29.6%. */
-internal fun shareTenths(share: Double): Int = (share * Thousand).roundToInt()
 
 /**
  * What's left a day while no tile says it, as the finding of the spending money left: before the
@@ -452,7 +449,3 @@ internal fun splitBar(split: MonthSplit, draft: BucketsDraft): SplitBarFigures? 
 }
 
 private const val BiggestCategories = 5
-private const val Thousand = 1000
-
-/** Two amounts closer than this read the same, written to the cent. */
-internal const val HalfCent = 0.005

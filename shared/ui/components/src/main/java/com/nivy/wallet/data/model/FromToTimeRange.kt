@@ -98,10 +98,3 @@ fun FromToTimeRange.toCloseTimeRange(): ClosedTimeRange {
         to = to ?: nivyMaxTime()
     )
 }
-
-fun FromToTimeRange.toUTCCloseTimeRange(): ClosedTimeRange {
-    return ClosedTimeRange(
-        from = from ?: nivyMinTime(),
-        to = to ?: nivyMaxTime()
-    )
-}

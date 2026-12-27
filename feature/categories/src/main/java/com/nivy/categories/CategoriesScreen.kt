@@ -3,7 +3,6 @@ package com.nivy.categories
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,6 +39,7 @@ import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.domain.data.SortOrder
+import com.nivy.wallet.ui.component.Animated
 import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.components.ChoiceTick
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
@@ -50,7 +50,6 @@ import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.components.ReorderButton
 import com.nivy.wallet.ui.theme.components.ReorderModal
 import com.nivy.design.system.colors.categoryColor
-import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.wallet.ui.theme.components.choiceColor
 import com.nivy.wallet.ui.theme.components.choiceFrame
@@ -127,13 +126,7 @@ internal fun BoxWithConstraintsScope.UI(
 
         itemsIndexed(state.categories, key = { _, data -> data.category.id.value }) { index, categoryData ->
             // One node for the card and the spacer above it, so that they move as one.
-            Column(
-                Modifier.animateItem(
-                    fadeInSpec = appearTween(),
-                    placementSpec = appearTween(),
-                    fadeOutSpec = appearTween()
-                )
-            ) {
+            Animated {
                 CategoryCard(
                     currency = state.baseCurrency,
                     categoryData = categoryData,

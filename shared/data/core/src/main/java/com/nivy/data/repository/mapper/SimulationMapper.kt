@@ -17,8 +17,8 @@ import com.nivy.data.model.primitive.NonNegativeDouble
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.model.primitive.PositiveInt
+import com.nivy.data.preferences.yearMonthOrNull
 import java.time.YearMonth
-import java.time.format.DateTimeParseException
 import javax.inject.Inject
 
 class SimulationMapper @Inject constructor() {
@@ -140,11 +140,4 @@ class SimulationMapper @Inject constructor() {
 
     private fun Raise<String>.nonNegative(item: SimulationItemEntity, value: Double?, name: String): NonNegativeDouble =
         NonNegativeDouble.from(required(item, value, name)).bind()
-}
-
-// A month as written, "2027-03"; null when it isn't one.
-private fun yearMonthOrNull(text: String): YearMonth? = try {
-    YearMonth.parse(text)
-} catch (_: DateTimeParseException) {
-    null
 }

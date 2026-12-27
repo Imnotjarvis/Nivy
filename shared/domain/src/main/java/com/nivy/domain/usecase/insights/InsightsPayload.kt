@@ -2,6 +2,7 @@ package com.nivy.domain.usecase.insights
 
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.primitive.ColorInt
+import com.nivy.wallet.domain.pure.data.daysFrom
 import com.nivy.wallet.domain.pure.spending.ListedChanges
 import com.nivy.wallet.domain.pure.spending.Runway
 import kotlinx.serialization.json.JsonArray
@@ -15,7 +16,6 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 /**
@@ -288,7 +288,7 @@ data class MissingRates(val currencies: List<String>, val leftOut: Int, val buck
  */
 data class SoFar(val first: LocalDate, val last: LocalDate, val spent: Double, val lastMonth: SameDayLastMonth?) {
     /** How many days it has, today's too. */
-    val days: Int get() = ChronoUnit.DAYS.between(first, last).toInt() + 1
+    val days: Int get() = daysFrom(first, last).toInt()
 }
 
 /**

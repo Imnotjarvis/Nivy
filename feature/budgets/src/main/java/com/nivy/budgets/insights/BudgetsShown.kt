@@ -3,7 +3,6 @@ package com.nivy.budgets.insights
 import androidx.compose.runtime.Immutable
 import com.nivy.base.kotlinxserilzation.KSerializerYearMonth
 import com.nivy.budgets.buckets.CarryLines
-import com.nivy.budgets.buckets.HalfCent
 import com.nivy.budgets.buckets.LeftByDay
 import com.nivy.budgets.buckets.PaceNote
 import com.nivy.budgets.buckets.chargedLaterOnChart
@@ -20,6 +19,7 @@ import com.nivy.budgets.range.salaryWent
 import com.nivy.budgets.range.soFar
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.split.MonthSplit
+import com.nivy.wallet.utils.HalfCent
 import kotlinx.serialization.Serializable
 import java.time.YearMonth
 import kotlin.math.abs

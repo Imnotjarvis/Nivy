@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.data.LeftOut
+import com.nivy.wallet.utils.HalfCent
 import com.nivy.wallet.utils.amountAndCode
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -37,9 +38,7 @@ fun LeftOut.lines(
     LeftOutLine(R.string.left_out_bills_amount, this.bills).takeIf { bills },
     LeftOutLine(R.string.left_out_invested_amount, this.invested).takeIf { invested },
     LeftOutLine(R.string.left_out_withdrawn_amount, this.withdrawn).takeIf { withdrawn },
-).filter { it.amount >= HalfACent }.toImmutableList()
-
-private const val HalfACent = 0.005
+).filter { it.amount >= HalfCent }.toImmutableList()
 
 /**
  * A quiet grey line under the figures it concerns for each of [lines], the amounts in [currency],

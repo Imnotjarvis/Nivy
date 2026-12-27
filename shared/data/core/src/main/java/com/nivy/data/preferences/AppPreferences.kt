@@ -343,7 +343,7 @@ class AppPreferences @Inject constructor(
 /** The names of the two settings that Hide amounts took the place of, on a phone and in a backup alike. */
 internal val HideAmountsNamesBefore = listOf("hide_current_balance", "hide_income")
 
-/** A month as the buckets keep it, "2026-06"; null when it isn't one. */
+/** A month as written, "2026-06"; null when it isn't one. */
 internal fun yearMonthOrNull(text: String): YearMonth? = try {
     YearMonth.parse(text)
 } catch (_: DateTimeParseException) {

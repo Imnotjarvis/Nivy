@@ -66,5 +66,5 @@ fun periodMonths(first: LocalDate, last: LocalDate, startDayOfMonth: Int): List<
 fun monthsIn(first: LocalDate, last: LocalDate, startDayOfMonth: Int): Double =
     periodMonths(first, last, startDayOfMonth).sumOf { it.months }
 
-// The days from [first] to [last], both counted.
-private fun daysFrom(first: LocalDate, last: LocalDate): Long = ChronoUnit.DAYS.between(first, last) + 1
+/** The days from [first] to [last], both counted. */
+fun daysFrom(first: LocalDate, last: LocalDate): Long = ChronoUnit.DAYS.between(first, last) + 1

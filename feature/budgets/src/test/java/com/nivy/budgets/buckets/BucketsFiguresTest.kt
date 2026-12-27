@@ -8,6 +8,7 @@ import com.nivy.wallet.domain.pure.split.Bills
 import com.nivy.wallet.domain.pure.split.CategorySpend
 import com.nivy.wallet.domain.pure.split.Investments
 import com.nivy.wallet.ui.component.LeftOutLine
+import com.nivy.wallet.ui.component.shareTenths
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf
@@ -208,13 +209,9 @@ class BucketsFiguresTest {
     }
 
     @Test
-    fun `a share on its own is written to a tenth of a percent`() {
+    fun `the share of the spending money spent is written to a tenth of a percent`() {
         // the sample's 219.20 of 740.00: 29.6%
         shareTenths(tileFigures(month)!!.spentShare!!) shouldBe 296
-        shareTenths(0.0) shouldBe 0
-        shareTenths(0.00049) shouldBe 0
-        shareTenths(0.0005) shouldBe 1
-        shareTenths(1.0) shouldBe 1000
     }
 
     @Test

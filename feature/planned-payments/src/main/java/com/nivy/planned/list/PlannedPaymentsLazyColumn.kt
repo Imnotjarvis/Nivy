@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.data.model.PlannedPaymentRule
+import com.nivy.wallet.ui.component.Animated
 import com.nivy.wallet.ui.component.transaction.FoldingSectionHeader
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.navigation.EditPlannedScreen
@@ -35,7 +36,6 @@ import com.nivy.navigation.Navigation
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.motion.appearTween
 import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyIcon
@@ -259,18 +259,6 @@ private fun SectionTotals(income: Double, expenses: Double, currency: String, ea
 // Sections as far apart as Transactions' Upcoming and Overdue; the first as far under the page's
 // title, which ends with as much room.
 private val SectionsApart = 24.dp
-
-// [content], fading in as its item is added, fading out as it's removed and sliding to its new place
-// when what's above it changes. In a column, as the list lays out an item's own children: the page's
-// header is its title between two spacers.
-@Composable
-private fun LazyItemScope.Animated(content: @Composable () -> Unit) {
-    Column(
-        Modifier.animateItem(fadeInSpec = appearTween(), placementSpec = appearTween(), fadeOutSpec = appearTween())
-    ) {
-        content()
-    }
-}
 
 private fun onPlannedPaymentClick(
     nav: Navigation,

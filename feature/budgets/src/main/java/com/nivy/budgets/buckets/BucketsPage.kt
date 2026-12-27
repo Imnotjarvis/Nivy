@@ -51,6 +51,7 @@ import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.StatTiles
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.percentTenths
+import com.nivy.wallet.ui.component.shareTenths
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.utils.amountAndCode

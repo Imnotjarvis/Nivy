@@ -52,6 +52,7 @@ import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.StatTiles
 import com.nivy.wallet.ui.component.monthsSpan
 import com.nivy.wallet.ui.component.percentTenths
+import com.nivy.wallet.ui.component.shareTenths
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.formatDecimals
 import kotlin.math.roundToInt
@@ -370,7 +371,7 @@ private fun ProgressPanel(panel: SavedPanel, item: SavedItem, goal: SavedValue) 
             },
             end = {
                 Text(
-                    text = percentTenths((share * Thousand).roundToInt()),
+                    text = percentTenths(shareTenths(share)),
                     style = style.copy(color = MaterialTheme.colorScheme.onSurface),
                 )
             },
@@ -433,7 +434,6 @@ private fun DottedTitle(title: String, style: TextStyle, dot: Color?) {
 
 private const val Ten = 10
 private const val Hundred = 100
-private const val Thousand = 1000
 private const val TenThousand = 10_000
 
 // What a label under a bar keeps free of its slot, so that two side by side never touch.

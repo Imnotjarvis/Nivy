@@ -13,7 +13,7 @@ import com.nivy.domain.usecase.account.AccountTransactionsUseCase
 import com.nivy.domain.usecase.account.invested
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.Month
-import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.period
 import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.monthOf
@@ -84,8 +84,8 @@ class AccountInvestmentData @Inject constructor(
         val now = timeProvider.utcNow()
         return (ChartMonths - 1 downTo 0L).mapNotNull { monthsAgo ->
             val month = running.minusMonths(monthsAgo)
-            val period = TimePeriod(month = Month.fromMonthValue(month.monthValue), year = month.year)
-            val end = minOf(period.toRange(startDayOfMonth, timeConverter, timeProvider).toCloseTimeRange().to, now)
+            val range = month.period().toRange(startDayOfMonth, timeConverter, timeProvider)
+            val end = minOf(range.toCloseTimeRange().to, now)
             if (end < firstValue.time) return@mapNotNull null
             val output = accountBalanceUseCase.balance(account = account, range = ClosedTimeRange.to(end))
             val value = output.balance.toDouble()

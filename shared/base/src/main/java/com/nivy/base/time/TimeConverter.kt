@@ -12,3 +12,6 @@ interface TimeConverter {
 
     fun LocalDateTime.toUTC(): Instant
 }
+
+/** The local day of this moment, as [timeConverter] has it. */
+fun Instant.localDate(timeConverter: TimeConverter): LocalDate = with(timeConverter) { toLocalDate() }

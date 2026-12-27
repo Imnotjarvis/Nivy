@@ -35,6 +35,7 @@ import com.nivy.importdata.csv.ColumnMapping
 import com.nivy.importdata.csv.ImportantFields
 import com.nivy.importdata.csv.OptionalFields
 import com.nivy.importdata.csv.TransferFields
+import com.nivy.importdata.nameKey
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.design.system.colors.Palette
 import kotlinx.collections.immutable.toImmutableList
@@ -300,9 +301,6 @@ class CSVImporter @Inject constructor(
 
     /** The decimal separator of the Amount and To Amount columns, when their amounts tell. */
     private data class AmountDecimals(val amount: Char?, val toAmount: Char?)
-
-    /** How an account's name is matched: whatever the case and the spaces around it. */
-    private fun nameKey(name: String): String = name.trim().lowercase()
 
     /** The currency of the account named [name]: its own if it exists, else the one it'd be made in. */
     private fun assetOf(name: String, currencyRawString: String?, baseCurrency: String): AssetCode? =

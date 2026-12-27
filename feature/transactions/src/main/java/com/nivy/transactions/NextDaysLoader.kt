@@ -4,6 +4,7 @@ import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.base.time.localDate
 import com.nivy.data.model.Account
 import com.nivy.data.model.CreditCard
 import com.nivy.data.model.CreditCardId
@@ -83,7 +84,7 @@ class NextDaysLoader @Inject constructor(
         val received = transactionRepository.findAllToAccountAndBetween(account.id, after, end)
             .filter { it.settled && it.isTo(account) }
         val (charged, others) = own.partition { it.chargedBy(cards) != null }
-        val charges = charged.groupBy { it.metadata.creditCard to it.time.localDate() }
+        val charges = charged.groupBy { it.metadata.creditCard to it.time.localDate(timeConverter) }
             .mapNotNull { (cardAndDay, purchases) ->
                 cards[cardAndDay.first]?.let { card -> purchases.first().time to charge(account, card, purchases) }
             }
@@ -93,7 +94,7 @@ class NextDaysLoader @Inject constructor(
 
     // A [card]'s [purchases] charged on one day, added up.
     private fun charge(account: Account, card: CreditCard, purchases: List<Transaction>) = NextDayEntry(
-        day = purchases.first().time.localDate(),
+        day = purchases.first().time.localDate(timeConverter),
         amount = purchases.sumOf { AccountValueFunctions.balance(it, account.id.value) }.toDouble(),
         title = card.name.value,
         type = TransactionType.EXPENSE,
@@ -107,7 +108,7 @@ class NextDaysLoader @Inject constructor(
         val other = transfer?.let { if (out) it.toAccount else it.fromAccount }
             ?.let { accountRepository.findById(it) }
         return NextDayEntry(
-            day = time.localDate(),
+            day = time.localDate(timeConverter),
             amount = AccountValueFunctions.balance(transaction, account.id.value).toDouble(),
             title = transaction.title?.value
                 ?: transaction.category?.let { categoryRepository.findById(it) }?.name?.value,
@@ -128,6 +129,4 @@ class NextDaysLoader @Inject constructor(
 
     // When it was made, or is due: a card charges it later.
     private fun Transaction.made(): Instant = metadata.purchaseDateTime ?: time
-
-    private fun Instant.localDate() = with(timeConverter) { toLocalDate() }
 }

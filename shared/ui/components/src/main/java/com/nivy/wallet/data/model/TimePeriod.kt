@@ -16,6 +16,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 
 @Immutable
 data class TimePeriod(
@@ -250,3 +251,6 @@ data class TimePeriod(
         }
     }
 }
+
+/** This month as the app's period: its days go from the day months start on. */
+fun YearMonth.period(): TimePeriod = TimePeriod(month = Month.fromMonthValue(monthValue), year = year)
