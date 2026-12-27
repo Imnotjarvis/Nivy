@@ -144,8 +144,7 @@ internal val SampleMonths: List<SavedBucket> = listOf(
 )
 
 /** A series of amounts, a value a bucket, without one for those still to come. */
-internal fun amounts(name: String, vararg values: Double?) =
-    SavedSeries(name, SavedMeasure.Amount, values.toList())
+internal fun amounts(name: String, vararg values: Double?) = SavedSeries(name, values.toList())
 
 /** An amount in euros, [written] with its code after it. */
 internal fun eur(value: Double, written: String) = SavedValue(value, SavedMeasure.Amount, "$written\u00A0EUR")

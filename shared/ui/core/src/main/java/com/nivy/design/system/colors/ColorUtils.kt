@@ -131,11 +131,10 @@ private fun Color.toHSVSpec(): HSVSpec {
     val hsv = FloatArray(HsvComponents)
     val color: Int = this.toArgb()
     android.graphics.Color.colorToHSV(color, hsv)
-    return HSVSpec(hsv[0], hsv[1], hsv[2])
+    return HSVSpec(s = hsv[1], v = hsv[2])
 }
 
 data class HSVSpec(
-    val h: Float,
     val s: Float,
     val v: Float
 )

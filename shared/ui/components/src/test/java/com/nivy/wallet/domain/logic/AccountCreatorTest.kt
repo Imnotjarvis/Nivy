@@ -86,7 +86,7 @@ class AccountCreatorTest {
 
         creator.createAccount(bankData) { shown = true }
 
-        coVerify { toaster.show(R.string.msg_account_not_saved, any()) }
+        coVerify { toaster.show(R.string.msg_account_not_saved) }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
         shown shouldBe false
     }
@@ -97,7 +97,7 @@ class AccountCreatorTest {
 
         creator.editAccount(bank, newBalance = 0.0, creditCards = null) { shown = true }
 
-        coVerify { toaster.show(R.string.msg_account_not_saved, any()) }
+        coVerify { toaster.show(R.string.msg_account_not_saved) }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
         shown shouldBe false
     }

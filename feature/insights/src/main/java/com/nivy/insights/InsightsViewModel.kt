@@ -78,7 +78,6 @@ class InsightsViewModel @Inject constructor(
     private var earlier by mutableIntStateOf(0)
     private var shows by mutableStateOf<InsightsShows>(InsightsShows.Opening)
     private var cost by mutableStateOf<Double?>(null)
-    private var model by mutableStateOf(InsightsSettings.DefaultModel)
     private var choosePeriod by mutableStateOf<ChoosePeriodModalData?>(null)
     private var showingSent by mutableStateOf(false)
 
@@ -90,6 +89,9 @@ class InsightsViewModel @Inject constructor(
 
     // The base currency and the day months start on, read once the page starts.
     private val setup = CompletableDeferred<Setup>()
+
+    // The OpenRouter model's whole id, the one a question goes to.
+    private var model = InsightsSettings.DefaultModel
 
     // The payload of the period shown, on its way or put together.
     private var building: Deferred<ToSend>? = null
@@ -115,7 +117,6 @@ class InsightsViewModel @Inject constructor(
         earlier = earlier,
         shows = shows,
         cost = cost,
-        model = model,
         choosePeriod = choosePeriod,
         showingSent = showingSent,
     )

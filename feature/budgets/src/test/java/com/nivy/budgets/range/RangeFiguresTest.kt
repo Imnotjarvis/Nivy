@@ -170,7 +170,7 @@ class RangeFiguresTest {
         totals.map { it.aMonth!! }.zip(listOf(517.83, 300.0, 400.0, 704.80)).forEach { (average, expected) ->
             average shouldBe (expected plusOrMinus Cent)
         }
-        totals.last().share!! shouldBe (0.323 plusOrMinus 0.001)
+        totals.last().tenths shouldBe 323
     }
 
     @Test
@@ -215,7 +215,7 @@ class RangeFiguresTest {
 
         // then: what's left of the 12,000, what the months over kept and November's 520.80
         notSpent.amount shouldBe (816.60 plusOrMinus Cent)
-        notSpent.share!! shouldBe (0.068 plusOrMinus 0.001)
+        notSpent.tenths shouldBe 68
         notSpent.notOver!!.amount shouldBe (520.80 plusOrMinus Cent)
         notSpent.notOver.toCome shouldBe false
     }
@@ -267,7 +267,7 @@ class RangeFiguresTest {
 
         // then: 46 over, of the 4,000
         notSpent.amount shouldBe (-46.0 plusOrMinus Cent)
-        notSpent.share!! shouldBe (0.0115 plusOrMinus 0.0001)
+        notSpent.tenths shouldBe 12
         notSpent.notOver.shouldBeNull()
     }
 

@@ -426,7 +426,7 @@ class PaymentNotificationsViewModelTest {
 
         page(viewModel::onShown, { click(SetOn(false)) }) { on shouldBe true }
 
-        coVerify { toaster.show(R.string.msg_change_not_saved, any()) }
+        coVerify { toaster.show(R.string.msg_change_not_saved) }
     }
 
     @Test

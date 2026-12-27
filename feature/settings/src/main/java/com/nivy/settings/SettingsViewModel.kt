@@ -237,9 +237,7 @@ class SettingsViewModel @Inject constructor(
 
             // Saved; the root view model updates the radius the app's shapes use.
             is SettingsEvent.SetCornerRadius -> viewModelScope.launch { appPreferences.setCornerRadius(event.dp) }
-            is SettingsEvent.SetMinimalColors -> viewModelScope.launch {
-                appPreferences.setMinimalColors(event.minimal)
-            }
+            SettingsEvent.SetMinimalColors -> viewModelScope.launch { appPreferences.setMinimalColors(true) }
             // Saved, out of minimal colors; the root view model updates the colors the app draws with.
             is SettingsEvent.SetColorPalette -> viewModelScope.launch {
                 appPreferences.setColorPalette(event.palette)

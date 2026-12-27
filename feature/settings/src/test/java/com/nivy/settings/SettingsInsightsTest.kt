@@ -156,7 +156,7 @@ class SettingsInsightsTest {
 
         // then
         coVerify { insightsSettings.saveKey(Key) }
-        coVerify(exactly = 0) { toaster.show(any<Int>(), any()) }
+        coVerify(exactly = 0) { toaster.show(any<Int>()) }
         verify(exactly = 1) { saveHaptics.ended(saved = true) }
     }
 
@@ -178,7 +178,7 @@ class SettingsInsightsTest {
         viewModel.onEvent(SettingsEvent.SaveInsightsKey(Key))
 
         // then
-        coVerify { toaster.show(R.string.insights_key_not_kept, any()) }
+        coVerify { toaster.show(R.string.insights_key_not_kept) }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
     }
 

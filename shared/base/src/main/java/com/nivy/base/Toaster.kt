@@ -15,13 +15,13 @@ class Toaster @Inject constructor(
     private val resourceProvider: ResourceProvider,
     private val dispatchers: DispatchersProvider,
 ) {
-    suspend fun show(@StringRes messageId: Int, duration: Int = Toast.LENGTH_LONG) {
-        show(resourceProvider.getString(messageId), duration)
+    suspend fun show(@StringRes messageId: Int) {
+        show(resourceProvider.getString(messageId))
     }
 
-    suspend fun show(message: String, duration: Int = Toast.LENGTH_LONG) {
+    suspend fun show(message: String) {
         withContext(dispatchers.main) {
-            Toast.makeText(context, message, duration).show()
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
     }
 }

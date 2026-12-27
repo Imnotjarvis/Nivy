@@ -35,12 +35,7 @@ class NivyTimeFormatter @Inject constructor(
             if (relativeDay == null && style.includeWeekDay) {
                 append("EEE, ")
             }
-            val withYear = style is TimeFormatter.Style.DateOnly && style.withYear
-            append(dateFormatState.format.pattern(currentYear = dateTime.year == today.year && !withYear))
-            if (style is TimeFormatter.Style.DateAndTime) {
-                append(" ")
-                append(localeTimeFormat())
-            }
+            append(dateFormatState.format.pattern(currentYear = dateTime.year == today.year && !style.withYear))
         }
         val formatted = dateTime.format(
             // The app is in English, month and day names included.

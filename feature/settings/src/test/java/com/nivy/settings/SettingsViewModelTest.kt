@@ -214,7 +214,7 @@ class SettingsViewModelTest {
 
         viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
 
-        coVerify(timeout = Timeout) { toaster.show(R.string.msg_change_not_saved, any()) }
+        coVerify(timeout = Timeout) { toaster.show(R.string.msg_change_not_saved) }
         verify(timeout = Timeout, exactly = 1) { saveHaptics.ended(saved = false) }
         coVerify(exactly = 0) { syncExchangeRates.sync(any()) }
     }
@@ -232,7 +232,7 @@ class SettingsViewModelTest {
 
         viewModel.onEvent(SettingsEvent.DeleteAllUserData)
 
-        coVerify(timeout = Timeout) { toaster.show(R.string.msg_change_not_saved, any()) }
+        coVerify(timeout = Timeout) { toaster.show(R.string.msg_change_not_saved) }
         verify(exactly = 0) { nav.navigateTo(any()) }
     }
 
@@ -436,6 +436,13 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `choosing minimal colors saves it`() {
+        viewModel.onEvent(SettingsEvent.SetMinimalColors)
+
+        coVerify { appPreferences.setMinimalColors(true) }
+    }
+
+    @Test
     fun `choosing how strong items' colors are saves it`() {
         viewModel.onEvent(SettingsEvent.SetColorStrength(ColorStrength.FULL))
 
@@ -455,7 +462,7 @@ class SettingsViewModelTest {
 
         viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
 
-        coVerify(timeout = Timeout) { toaster.show(R.string.msg_exchange_rates_not_downloaded, any()) }
+        coVerify(timeout = Timeout) { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
     }
 
     @Test
@@ -464,7 +471,7 @@ class SettingsViewModelTest {
 
         viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
 
-        coVerify(timeout = Timeout) { toaster.show(R.string.msg_exchange_rates_not_downloaded, any()) }
+        coVerify(timeout = Timeout) { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
         coVerify(exactly = 1) { syncExchangeRates.sync(Usd) }
     }
 
@@ -476,7 +483,7 @@ class SettingsViewModelTest {
 
         viewModel.onEvent(SettingsEvent.ExportToCsv(rootScreen))
 
-        coVerify(timeout = Timeout) { toaster.show(R.string.msg_export_failed, any()) }
+        coVerify(timeout = Timeout) { toaster.show(R.string.msg_export_failed) }
         verify(exactly = 0) { rootScreen.shareFile(any(), any()) }
     }
 
@@ -507,7 +514,7 @@ class SettingsViewModelTest {
         viewModel.onEvent(SettingsEvent.BackupData(rootScreen))
 
         // then
-        coVerify(timeout = Timeout) { toaster.show(R.string.msg_export_failed, any()) }
+        coVerify(timeout = Timeout) { toaster.show(R.string.msg_export_failed) }
         coVerify(exactly = 0) { backupSettings.savedByHand(any()) }
         verify(exactly = 0) { rootScreen.shareFile(any(), any()) }
     }
@@ -523,7 +530,7 @@ class SettingsViewModelTest {
 
         // then
         coVerify(exactly = 1) { weeklyBackupUseCase.turnOn(folder) }
-        coVerify(exactly = 0) { toaster.show(any<Int>(), any()) }
+        coVerify(exactly = 0) { toaster.show(any<Int>()) }
     }
 
     @Test
@@ -544,7 +551,7 @@ class SettingsViewModelTest {
         viewModel.onEvent(SettingsEvent.SetWeeklyBackup(on = true, rootScreen = pickingFolder(mockk())))
 
         // then
-        coVerify { toaster.show(R.string.msg_weekly_backup_not_saved, any()) }
+        coVerify { toaster.show(R.string.msg_weekly_backup_not_saved) }
     }
 
     @Test

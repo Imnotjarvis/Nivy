@@ -43,7 +43,6 @@ internal object SampleFile {
         val title = column(CSVField.Title, "Details", Unit)
         return CSVState(
             uiState = UIState.Idle,
-            columns = rows.first(),
             csv = rows,
             important = ImportantFields(
                 amount = amount,

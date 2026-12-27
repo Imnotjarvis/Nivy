@@ -194,7 +194,7 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
         visible = chooseColorsVisible,
         dismiss = { chooseColorsVisible = false },
         onChoosePalette = { onEvent(SettingsEvent.SetColorPalette(it)) },
-        onChooseMinimal = { onEvent(SettingsEvent.SetMinimalColors(true)) },
+        onChooseMinimal = { onEvent(SettingsEvent.SetMinimalColors) },
     )
 
     ChooseColorStrengthModal(

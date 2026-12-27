@@ -164,7 +164,7 @@ class PaymentAppsViewModelTest {
         coEvery { actions.choose(any()) } throws SQLiteException("database or disk is full")
         page(Choose(wallet.packageName, chosen = true), Save) { chosen shouldBe setOf(wallet.packageName) }
 
-        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved, any()) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved) }
         verify(exactly = 1) { haptics.ended(saved = false) }
         coVerify(exactly = 0) { actions.turnOn() }
         nav.currentScreen shouldBe PaymentAppsScreen

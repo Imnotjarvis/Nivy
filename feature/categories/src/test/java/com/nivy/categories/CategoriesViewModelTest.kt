@@ -138,7 +138,7 @@ class CategoriesViewModelTest {
             allCategories.names() shouldBe listOf("Transport", "Food", "Salary")
         }
 
-        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved, any()) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved) }
         coVerify(exactly = 0) { appPreferences.setCategorySortOrder(any()) }
     }
 

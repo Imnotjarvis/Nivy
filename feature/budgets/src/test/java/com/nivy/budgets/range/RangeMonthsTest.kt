@@ -172,7 +172,6 @@ class RangeMonthsTest : PageTapTest() {
         went.buckets.sumOf { it.amount } + went.notSpent.amount shouldBe (went.salary plusOrMinus Tiny)
         // Each share what its amount is of the 4,000.
         went.buckets.map { it.tenths } shouldBe listOf(250, 0, 100, 400)
-        bucketTotals(range).map { it.share } shouldBe listOf(0.25, 0.0, 0.1, 0.4)
         went.notSpent.tenths shouldBe 250
         went.buckets.map { it.aMonth } shouldBe listOf(500.0, 0.0, 200.0, 800.0)
         rangeTiles(range).run { listOf(spentAMonth, toSpendAMonth, billsAMonth, putAway) } shouldBe

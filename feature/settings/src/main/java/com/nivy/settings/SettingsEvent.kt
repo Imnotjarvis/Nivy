@@ -30,7 +30,7 @@ sealed interface SettingsEvent {
 
     /** A radius in dp, or null to match the phone's screen corners. */
     data class SetCornerRadius(val dp: Int?) : SettingsEvent
-    data class SetMinimalColors(val minimal: Boolean) : SettingsEvent
+    data object SetMinimalColors : SettingsEvent
     data class SetColorPalette(val palette: ColorPalette) : SettingsEvent
     data class SetColorStrength(val strength: ColorStrength) : SettingsEvent
     data class SetBottomBarStyle(val style: BottomBarStyle) : SettingsEvent

@@ -103,7 +103,6 @@ class SavingsTextTest {
             first = first,
             months = usualMonths(past, List(60) { first.plusMonths(it.toLong()) }, planned = emptyMap()),
             past = past,
-            now = 10_000.0,
             start = 10_000.0,
             incomeRepeats = false,
         )

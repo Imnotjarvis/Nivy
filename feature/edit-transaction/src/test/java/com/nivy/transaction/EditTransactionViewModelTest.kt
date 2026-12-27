@@ -167,7 +167,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
 
         // then
-        coVerify { toaster.show(R.string.msg_transaction_not_saved, any()) }
+        coVerify { toaster.show(R.string.msg_transaction_not_saved) }
         verify(exactly = 0) { nav.backOrMain() }
 
         // when
@@ -242,7 +242,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(100.0))
         viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
 
-        coVerify { toaster.show(R.string.msg_source_account_destination_account_same_for_transfer, any()) }
+        coVerify { toaster.show(R.string.msg_source_account_destination_account_same_for_transfer) }
         coVerify(exactly = 0) { transactionRepo.save(any()) }
     }
 
@@ -252,7 +252,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(100.0))
         viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
 
-        coVerify { toaster.show(R.string.msg_select_account_to_transfer, any()) }
+        coVerify { toaster.show(R.string.msg_select_account_to_transfer) }
         coVerify(exactly = 0) { transactionRepo.save(any()) }
     }
 
@@ -308,7 +308,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(25.0))
         viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
 
-        coVerify { toaster.show(R.string.msg_transaction_not_saved, any()) }
+        coVerify { toaster.show(R.string.msg_transaction_not_saved) }
         verify(exactly = 0) { nav.backOrMain() }
     }
 
@@ -322,7 +322,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(30.0))
 
         coVerify(exactly = 0) { transactionRepo.save(any()) }
-        coVerify { toaster.show(R.string.msg_no_loan_exchange_rate, any()) }
+        coVerify { toaster.show(R.string.msg_no_loan_exchange_rate) }
     }
 
     @Test
@@ -392,7 +392,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
 
         coVerify(exactly = 0) { transactionRepo.save(any()) }
-        coVerify { toaster.show(R.string.msg_transaction_not_saved, any()) }
+        coVerify { toaster.show(R.string.msg_transaction_not_saved) }
         verify(exactly = 0) { nav.backOrMain() }
     }
 
@@ -420,7 +420,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.start(EditTransactionScreen(initialTransactionId = original.id.value, type = TransactionType.EXPENSE))
         viewModel.onEvent(EditTransactionViewEvent.Duplicate)
 
-        coVerify { toaster.show(R.string.msg_transaction_not_saved, any()) }
+        coVerify { toaster.show(R.string.msg_transaction_not_saved) }
         verify(exactly = 0) { nav.backOrMain() }
     }
 
@@ -433,7 +433,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.start(EditTransactionScreen(initialTransactionId = planned.id.value, type = TransactionType.EXPENSE))
         viewModel.onEvent(EditTransactionViewEvent.OnPayPlannedPayment)
 
-        coVerify { toaster.show(R.string.msg_change_not_saved, any()) }
+        coVerify { toaster.show(R.string.msg_change_not_saved) }
         verify(exactly = 0) { nav.backOrMain() }
     }
 

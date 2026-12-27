@@ -63,16 +63,11 @@ data class SavedBucket(val key: String, val name: String, val finished: Boolean 
 
 /**
  * A series a panel draws: its [name], a category's or a budget's, or the series' own id for the
- * others ("spending"), what its values [measure], its [values], one a bucket, null where it had none,
- * and its [color], a category's as it was, null for the others.
+ * others ("spending"), its [values], one a bucket, null where it had none, and its [color], a
+ * category's as it was, null for the others.
  */
 @Serializable
-data class SavedSeries(
-    val name: String,
-    val measure: SavedMeasure,
-    val values: List<Double?>,
-    val color: Int? = null,
-)
+data class SavedSeries(val name: String, val values: List<Double?>, val color: Int? = null)
 
 /**
  * A figure of a panel: its [label], its [value], its [note], empty without one, and, for a tile, the

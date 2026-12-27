@@ -112,14 +112,13 @@ internal fun rangeTiles(range: BudgetRange): RangeTiles {
 }
 
 /**
- * A bucket over the range: its [amount], what it comes to [aMonth], and its [share] of the salary;
- * [tenths] is the share as it's written, in tenths of a percent ([salaryTenths]).
+ * A bucket over the range: its [amount], what it comes to [aMonth], and [tenths], its share of the
+ * salary as it's written, in tenths of a percent ([salaryTenths]).
  */
 internal data class BucketTotal(
     val bucket: Bucket,
     val amount: Double,
     val aMonth: Double?,
-    val share: Double?,
     val tenths: Int? = null,
 )
 
@@ -131,10 +130,9 @@ internal data class BucketTotal(
 internal fun bucketTotals(range: BudgetRange): List<BucketTotal> {
     val parts = ofSalary(range)
     val months = parts.sumOf { it.months }
-    val salary = parts.sumOf { it.salary }
     val tenths = salaryTenths(range)
     fun total(bucket: Bucket, amount: Double, over: Double) =
-        BucketTotal(bucket, amount, aMonth(amount, over), share(amount, salary), tenths?.get(bucket.ordinal))
+        BucketTotal(bucket, amount, aMonth(amount, over), tenths?.get(bucket.ordinal))
     return listOf(
         total(Bucket.Bills, parts.sumOf { it.bills }, months),
         total(Bucket.Investments, parts.sumOf { it.investments }, months),
@@ -145,12 +143,12 @@ internal fun bucketTotals(range: BudgetRange): List<BucketTotal> {
 
 /**
  * Of the range's salary, what no bucket took and wasn't spent: its [amount], below zero once more was
- * spent than there was, and its [share] of the salary, as far as it went either way. Above zero, what
- * the parts not finished yet have left of it, [notOver], when that's above zero too and part of it:
- * after parts that went over, the running one can have more left than there is in all. [tenths] is
- * the share as it's written, in tenths of a percent ([salaryTenths]).
+ * spent than there was. Above zero, what the parts not finished yet have left of it, [notOver], when
+ * that's above zero too and part of it: after parts that went over, the running one can have more left
+ * than there is in all. [tenths] is its share of the salary, as far as it went either way, as it's
+ * written, in tenths of a percent ([salaryTenths]).
  */
-internal data class NotSpent(val amount: Double, val share: Double?, val notOver: NotOver?, val tenths: Int? = null)
+internal data class NotSpent(val amount: Double, val notOver: NotOver?, val tenths: Int? = null)
 
 /** What the parts not finished yet have left: the running one's alone, or with parts still [toCome]. */
 @Serializable
@@ -163,7 +161,6 @@ internal fun notSpent(range: BudgetRange): NotSpent {
     val notOverLeft = notOver.sumOf { it.left }
     return NotSpent(
         amount = left,
-        share = share(abs(left), range.parts.sumOf { it.salary }),
         notOver = NotOver(notOverLeft, toCome = notOver.any { !it.started })
             .takeIf { notOverLeft > 0 && notOverLeft <= left },
         tenths = salaryTenths(range)?.last()?.let(::abs),
@@ -236,8 +233,6 @@ internal fun budgetFigures(range: BudgetRange): List<BudgetFigure> = range.budge
         aMonth = aMonth(spent.sum(), range.parts.sumOf { it.elapsed }),
     )
 }
-
-private fun share(amount: Double, of: Double): Double? = if (of > 0) amount / of else null
 
 // A range lists more categories than a month does: it has room for the smaller ones to matter.
 private const val ListedCategories = 8

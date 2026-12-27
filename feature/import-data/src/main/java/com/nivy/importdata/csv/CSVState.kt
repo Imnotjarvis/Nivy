@@ -7,7 +7,6 @@ import java.time.LocalDateTime
 
 data class CSVState(
     val uiState: UIState,
-    val columns: CSVRow?,
     val csv: ImmutableList<CSVRow>?,
     val important: ImportantFields?,
     val transfer: TransferFields?,

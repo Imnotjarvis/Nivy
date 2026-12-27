@@ -52,7 +52,7 @@ class EditTransactionHapticsTest : EditTransactionViewModelFixture() {
         viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
 
         // then
-        coVerify { toaster.show(R.string.msg_select_account_to_transfer, any()) }
+        coVerify { toaster.show(R.string.msg_select_account_to_transfer) }
         clicksOnce(saved = false)
     }
 
@@ -62,14 +62,14 @@ class EditTransactionHapticsTest : EditTransactionViewModelFixture() {
         coEvery { transactionRepo.save(any()) } throws IllegalStateException("disk full")
         open(lunch())
         viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(30.0))
-        coVerify(exactly = 1) { toaster.show(R.string.msg_transaction_not_saved, any()) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_transaction_not_saved) }
         verify { saveHaptics wasNot Called }
 
         // when
         viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
 
         // then
-        coVerify(exactly = 2) { toaster.show(R.string.msg_transaction_not_saved, any()) }
+        coVerify(exactly = 2) { toaster.show(R.string.msg_transaction_not_saved) }
         clicksOnce(saved = false)
     }
 

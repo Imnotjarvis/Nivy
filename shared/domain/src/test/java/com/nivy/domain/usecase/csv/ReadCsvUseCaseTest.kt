@@ -86,15 +86,6 @@ class ReadCsvUseCaseTest {
     }
 
     @Test
-    fun `skipped lines are left out`() {
-        // when
-        val rows = readCsv.readCsv("My bank\nTitle,Amount\nBus,2\n", skipLines = 1)
-
-        // then
-        rows shouldBe listOf(listOf("Title", "Amount"), listOf("Bus", "2"))
-    }
-
-    @Test
     fun `a file without text has no rows`() {
         readCsv.readCsv("") shouldBe emptyList()
     }

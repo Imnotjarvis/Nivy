@@ -370,7 +370,7 @@ class RootViewModelTest {
 
         // then
         coVerify(exactly = 1) { weeklyBackupUseCase.turnOn(folder) }
-        coVerify(exactly = 0) { toaster.show(any<Int>(), any()) }
+        coVerify(exactly = 0) { toaster.show(any<Int>()) }
     }
 
     @Test
@@ -382,7 +382,7 @@ class RootViewModelTest {
         startedViewModel().folderPicked(mockk())
 
         // then
-        coVerify { toaster.show(R.string.msg_weekly_backup_not_saved, any()) }
+        coVerify { toaster.show(R.string.msg_weekly_backup_not_saved) }
     }
 
     @Test

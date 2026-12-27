@@ -5,7 +5,6 @@ import android.view.MotionEvent
 import android.view.ViewGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,7 +60,6 @@ fun <T : Reorderable> BoxScope.ReorderModal(
     dismiss: () -> Unit,
     onReordered: (List<T>) -> Unit,
     modifier: Modifier = Modifier,
-    titleContent: @Composable ColumnScope.() -> Unit = { ModalTitle(text = stringResource(R.string.reorder)) },
     itemContent: @Composable (Int, T) -> Unit
 ) {
     // The order the list shows once a row has moved, for Done to save. The page may load its items
@@ -94,7 +92,7 @@ fun <T : Reorderable> BoxScope.ReorderModal(
     ) {
         Spacer(Modifier.height(32.dp))
 
-        titleContent()
+        ModalTitle(text = stringResource(R.string.reorder))
 
         Spacer(Modifier.height(24.dp))
 

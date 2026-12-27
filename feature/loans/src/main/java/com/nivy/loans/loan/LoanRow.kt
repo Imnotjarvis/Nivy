@@ -38,7 +38,6 @@ import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.ProgressBar
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
-import com.nivy.wallet.utils.getDefaultFIATCurrency
 import com.nivy.wallet.utils.keptAmount
 
 /**
@@ -55,7 +54,7 @@ internal fun LoanRow(
     modifier: Modifier = Modifier,
 ) {
     val open = !displayLoan.paidOff
-    val currency = displayLoan.currencyCode ?: getDefaultFIATCurrency().currencyCode
+    val currency = displayLoan.currencyCode
     val total = displayLoan.loanTotalAmount
     Row(
         modifier = modifier

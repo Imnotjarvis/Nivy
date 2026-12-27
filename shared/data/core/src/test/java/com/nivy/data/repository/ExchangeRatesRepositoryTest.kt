@@ -41,10 +41,7 @@ class ExchangeRatesRepositoryTest {
     @Test
     fun `fetchExchangeRates - successful network responses`() = runTest {
         // given
-        val mockResponse = ExchangeRatesResponse(
-            date = "",
-            rates = emptyMap(),
-        )
+        val mockResponse = ExchangeRatesResponse(rates = emptyMap())
         val mockRates = mockk<List<ExchangeRate>>()
         with(mapper) {
             every { mockResponse.toDomain() } returns Either.Right(mockRates)

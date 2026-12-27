@@ -93,7 +93,6 @@ object Palette {
 val Nivy: Color get() = appColors.accent.tone.shown()
 val Green: Color get() = GreenTones.tone.shown()
 val Orange: Color get() = OrangeTones.tone.shown()
-val Red: Color get() = Palette.Red.shown()
 val NivyLight: Color get() = appColors.accentLight.shown()
 val GreenLight: Color get() = GreenTint.shown()
 val OrangeLight: Color get() = OrangeTint.shown()

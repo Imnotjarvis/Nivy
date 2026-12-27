@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.formatAmount
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
@@ -31,7 +32,7 @@ class AmountsLeftOnPageTest : HiddenAmountsTest() {
         amountsLeftOn {
             Column {
                 Text(amountAndCode(-1_234.5, "EUR"))
-                Text("${amountAndCode(123_456.0, "EUR", shorten = true)} spent, 12.5% of it on Nov 30")
+                Text("${formatAmount(123_456.0, "EUR", shorten = true)} EUR spent, 12.5% of it on Nov 30")
             }
         } shouldBe emptySet()
     }

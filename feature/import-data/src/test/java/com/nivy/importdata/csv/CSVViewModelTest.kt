@@ -121,7 +121,7 @@ class CSVViewModelTest {
         // when
         csv(CSVEvent.FilePicked(uri)) {
             // then
-            columns shouldBe CSVRow(listOf("Date", "Amount", "Type", "Account", "Title"))
+            csv?.first() shouldBe CSVRow(listOf("Date", "Amount", "Type", "Account", "Title"))
             csv?.get(1) shouldBe CSVRow(listOf("01/11/2026 10:00", "12.50", "Expense", "Bank", "Coffee, croissant"))
         }
     }
@@ -134,7 +134,7 @@ class CSVViewModelTest {
         // when
         csv(CSVEvent.FilePicked(uri), CSVEvent.MapAmount(1, "Amount")) {
             // then
-            columns shouldBe CSVRow(listOf("Date", "Amount", "Type", "Account"))
+            csv?.first() shouldBe CSVRow(listOf("Date", "Amount", "Type", "Account"))
             important?.amountStatus shouldBe MappingStatus(listOf(12.5), success = true)
         }
     }
@@ -154,7 +154,7 @@ class CSVViewModelTest {
                 csv(CSVEvent.FilePicked(uri), CSVEvent.MapAmount(1, "Amount")) {
                     // then
                     withClue("$format, $text") {
-                        columns shouldBe CSVRow(listOf("Date", "Amount", "Type", "Account"))
+                        csv?.first() shouldBe CSVRow(listOf("Date", "Amount", "Type", "Account"))
                         important?.amountStatus shouldBe MappingStatus(listOf(1_234.5), success = true)
                     }
                 }
@@ -178,7 +178,7 @@ class CSVViewModelTest {
             CSVEvent.MapType(6, "Type"),
         ) {
             // then
-            columns?.values?.first() shouldBe "Date"
+            csv?.first()?.values?.first() shouldBe "Date"
             csv?.get(1)?.values?.get(1) shouldBe "Coffee, \"to go\""
             important?.dateStatus shouldBe MappingStatus(listOf(LocalDateTime.of(2026, 11, 1, 10, 0)), success = true)
             continueEnabled shouldBe true
@@ -242,7 +242,7 @@ class CSVViewModelTest {
         // when
         csv(CSVEvent.FilePicked(uri), CSVEvent.MapAmount(1, "Amount")) {
             // then
-            columns shouldBe CSVRow(listOf("Date", "Amount", "Type", "Account", "Title"))
+            csv?.first() shouldBe CSVRow(listOf("Date", "Amount", "Type", "Account", "Title"))
             important?.amountStatus shouldBe MappingStatus(listOf(12.5), success = true)
         }
     }
@@ -257,7 +257,7 @@ class CSVViewModelTest {
             // then
             csv shouldBe null
         }
-        coVerify { toaster.show(R.string.csv_file_not_read, any()) }
+        coVerify { toaster.show(R.string.csv_file_not_read) }
     }
 
     @Test
@@ -269,9 +269,8 @@ class CSVViewModelTest {
         csv(CSVEvent.FilePicked(uri)) {
             // then
             csv shouldBe null
-            columns shouldBe null
         }
-        coVerify { toaster.show(R.string.csv_file_not_read, any()) }
+        coVerify { toaster.show(R.string.csv_file_not_read) }
     }
 
     @Test
@@ -375,9 +374,9 @@ class CSVViewModelTest {
 
         csv(pickedAndMapped + CSVEvent.Continue) {
             uiState shouldBe UIState.Idle
-            columns shouldNotBe null
+            csv shouldNotBe null
         }
-        coVerify { toaster.show(R.string.msg_import_failed, any()) }
+        coVerify { toaster.show(R.string.msg_import_failed) }
     }
 
     @Test

@@ -154,7 +154,7 @@ class ExchangeRatesViewModelTest {
             baseCurrency shouldBe "EUR"
         }
 
-        coVerify { toaster.show(R.string.msg_exchange_rates_not_downloaded, any()) }
+        coVerify { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
     }
 
     @Test
@@ -170,7 +170,7 @@ class ExchangeRatesViewModelTest {
             exchangeRatesRepo.save(rate(Eur, "CHF", 0.94, byHand = true))
             exchangeRatesRepo.save(rate(Eur, "USD", 1.1, byHand = true))
         }
-        coVerify(exactly = 0) { toaster.show(R.string.msg_rate_not_saved, any()) }
+        coVerify(exactly = 0) { toaster.show(R.string.msg_rate_not_saved) }
         verify(exactly = 2) { saveHaptics.ended(saved = true) }
     }
 
@@ -178,8 +178,8 @@ class ExchangeRatesViewModelTest {
     fun `a rate that can't be saved says so in words, not in the validator's`() {
         viewModel.runTest(events = listOf(RatesEvent.UpdateRate(RateUi("EUR", "USD", 1.08), newRate = 0.0))) {}
 
-        coVerify { toaster.show(R.string.msg_rate_not_saved, any()) }
-        coVerify(exactly = 0) { toaster.show(any<String>(), any()) }
+        coVerify { toaster.show(R.string.msg_rate_not_saved) }
+        coVerify(exactly = 0) { toaster.show(any<String>()) }
         coVerify(exactly = 0) { exchangeRatesRepo.save(any()) }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
     }
@@ -190,7 +190,7 @@ class ExchangeRatesViewModelTest {
 
         viewModel.runTest(events = listOf(RatesEvent.AddRate(RateUi("EUR", "CHF", 0.94)))) {}
 
-        coVerify(exactly = 1) { toaster.show(R.string.msg_rate_not_saved, any()) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_rate_not_saved) }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
     }
 
@@ -214,7 +214,7 @@ class ExchangeRatesViewModelTest {
 
         viewModel.runTest(events = listOf(RatesEvent.RemoveOverride(RateUi("EUR", "GBP", 0.85)))) {}
 
-        coVerify(exactly = 1) { toaster.show(R.string.msg_rate_not_removed, any()) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_rate_not_removed) }
         // Once, when the screen opened.
         coVerify(exactly = 1) { syncExchangeRates.sync(any()) }
     }

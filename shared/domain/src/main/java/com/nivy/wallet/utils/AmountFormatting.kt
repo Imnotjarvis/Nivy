@@ -97,8 +97,7 @@ fun formatAmount(amount: Double, currency: String, shorten: Boolean = false): St
     if (shorten && shouldShortAmount(amount)) shortenAmount(amount) else amount.format(currency)
 
 /** [amount] as the app writes one, then [currency]'s code: the code always after the number. */
-fun amountAndCode(amount: Double, currency: String, shorten: Boolean = false): String =
-    "${formatAmount(amount, currency, shorten)} $currency"
+fun amountAndCode(amount: Double, currency: String): String = "${formatAmount(amount, currency)} $currency"
 
 /** [amount] and its code as [amountAndCode] writes them, never on two lines where a text wraps. */
 fun keptAmount(amount: Double, currency: String): String = amountAndCode(amount, currency).unbroken()

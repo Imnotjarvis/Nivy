@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The item icons are looked up by name at runtime (getCustomIconId: ic_custom_<name>_<size>,
+<!-- The item icons are looked up by name at runtime (iconRes: ic_custom_<name>_<size>,
      and the ic_vue_ names in the icon picker), so neither the resource shrinker nor lint can see
      that they're used. -->
 <resources xmlns:tools="http://schemas.android.com/tools"

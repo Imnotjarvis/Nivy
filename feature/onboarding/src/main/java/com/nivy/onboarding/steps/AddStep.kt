@@ -93,7 +93,6 @@ internal fun BoxWithConstraintsScope.AddStep(
                     OnboardingProgressSlider(
                         modifier = Modifier.align(Alignment.CenterHorizontally),
                         selectedStep = step,
-                        stepsCount = 4,
                         selectedColor = stepColor
                     )
 

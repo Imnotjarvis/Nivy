@@ -260,7 +260,7 @@ class LoanDetailsViewModelTest {
 
         // then
         coVerify(exactly = 0) { loanTransactionsUseCase.saveRecord(any(), any(), any()) }
-        coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate, any()) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate) }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
     }
 
@@ -278,7 +278,7 @@ class LoanDetailsViewModelTest {
             // then
             waitModalVisible shouldBe false
         }
-        coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate, any()) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate) }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
         // Loaded once, when the page opened.
         coVerify(exactly = 1) { loanRepository.findRecordsByLoanId(loan.id) }

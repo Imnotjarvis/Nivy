@@ -58,9 +58,9 @@ class TagMapper @Inject constructor() {
         )
     }
 
-    fun createNewTag(tagId: TagId = createNewTagId(), name: NotBlankTrimmedString): Tag {
+    fun createNewTag(name: NotBlankTrimmedString): Tag {
         return Tag(
-            id = tagId,
+            id = createNewTagId(),
             name = name,
             creationTimestamp = Instant.now(),
         )

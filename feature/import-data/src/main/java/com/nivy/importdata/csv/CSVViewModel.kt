@@ -65,7 +65,6 @@ class CSVViewModel @Inject constructor(
     private val toaster: Toaster,
 ) : ViewModel() {
 
-    private var columns by mutableStateOf<CSVRow?>(null)
     private var csv by mutableStateOf<ImmutableList<CSVRow>?>(null)
 
     // region Important fields
@@ -134,7 +133,6 @@ class CSVViewModel @Inject constructor(
         val important = importantFields(sampleCSV)
         return CSVState(
             uiState = uiState,
-            columns = columns,
             csv = csv,
             important = important,
             transfer = transferFields(sampleCSV),
@@ -367,7 +365,6 @@ class CSVViewModel @Inject constructor(
         withContext(dispatchers.io) {
             resetMappings()
             val rows = readText(event.uri)?.let(::rowsOf)
-            columns = rows?.first()
             csv = rows?.map { row ->
                 row.copy(values = row.values.map { it.trim() })
             }?.toImmutableList()
@@ -501,7 +498,6 @@ class CSVViewModel @Inject constructor(
     private fun resetState() {
         uiState = UIState.Idle
         csv = null
-        columns = null
         resetMappings()
     }
 

@@ -162,8 +162,7 @@ data class InsightsPayload(
             .filter { it.now != it.was }
             .sortedByDescending { abs(it.now - it.was) }
             .take(ListedChanges)
-        return CategoryChanges(buckets[from], buckets[to], spending = spendingChange, items = items)
-            .takeIf { items.isNotEmpty() }
+        return CategoryChanges(buckets[from], buckets[to], items).takeIf { items.isNotEmpty() }
     }
 
     private companion object {
@@ -206,15 +205,9 @@ data class BucketHabits(
 
 /**
  * How each category's spending changed from the bucket [from] to the next, [to], the categories that
- * changed, the most first. [spending] is how much the spending changed, which each change's share is
- * of.
+ * changed, the most first.
  */
-data class CategoryChanges(
-    val from: InsightsBucket,
-    val to: InsightsBucket,
-    val spending: Double,
-    val items: List<CategoryChange>,
-)
+data class CategoryChanges(val from: InsightsBucket, val to: InsightsBucket, val items: List<CategoryChange>)
 
 /**
  * A category's spending in the two buckets, by its [id] in the payload ("c.1"), [was] and [now],

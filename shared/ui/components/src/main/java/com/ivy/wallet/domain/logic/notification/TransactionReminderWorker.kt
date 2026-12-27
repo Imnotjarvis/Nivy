@@ -2,7 +2,6 @@ package com.ivy.wallet.domain.logic.notification
 
 import android.app.PendingIntent
 import android.content.Context
-import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -56,10 +55,7 @@ class TransactionReminderWorker @AssistedInject constructor(
 
     private fun showReminder() {
         val notification = notificationService
-            .defaultNivyNotification(
-                channel = NivyNotificationChannel.TRANSACTION_REMINDER,
-                priority = NotificationCompat.PRIORITY_HIGH
-            )
+            .defaultNivyNotification(channel = NivyNotificationChannel.TRANSACTION_REMINDER)
             .setContentTitle(applicationContext.applicationInfo.loadLabel(applicationContext.packageManager))
             .setContentText(randomText())
             .setContentIntent(

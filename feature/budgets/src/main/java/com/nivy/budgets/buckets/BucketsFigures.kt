@@ -168,30 +168,29 @@ internal fun finished(split: MonthSplit): Boolean = !split.current && split.elap
 
 /**
  * The tiles' figures. While days are left, [ongoing], what's left for each of the [perDayDays] to
- * come, [perDay]; after, what was spent a day over the days gone. What was [spent], and its
- * [spentShare] of what was free (null when nothing was). What was spent a day on average,
- * [spentADay], over the [daysGone], today with them. What was [putAway]. How the month keeps to an
- * even pace is the panel's finding, under its chart, so no tile says it.
+ * come, [perDay]; null once none is. What was [spent], and its [spentShare] of what was free (null
+ * when nothing was). What was spent a day on average, [spentADay], over the [daysGone], today with
+ * them. What was [putAway]. How the month keeps to an even pace is the panel's finding, under its
+ * chart, so no tile says it.
  */
 internal data class TileFigures(
-    val ongoing: Boolean,
-    val perDay: Double,
+    val perDay: Double?,
     val perDayDays: Int,
     val spent: Double,
     val spentShare: Double?,
     val spentADay: Double,
     val daysGone: Int,
     val putAway: Double,
-)
+) {
+    val ongoing: Boolean get() = perDay != null
+}
 
 /** The tiles, once the month has started, and has its salary. */
 internal fun tileFigures(split: MonthSplit): TileFigures? {
     if (split.elapsed == 0 || noIncome(split)) return null
-    val leftADay = split.leftADay
     return TileFigures(
-        ongoing = leftADay != null,
-        perDay = leftADay ?: (split.spent / split.elapsed),
-        perDayDays = if (leftADay != null) split.daysLeft else split.elapsed,
+        perDay = split.leftADay,
+        perDayDays = split.daysLeft,
         spent = split.spent,
         spentShare = if (split.free > 0) split.spent / split.free else null,
         spentADay = split.spent / split.elapsed,
@@ -213,15 +212,13 @@ internal fun leftADayUnderLeft(split: MonthSplit): Double? = split.leftADay?.tak
 internal enum class Bucket { Bills, Investments, SetAside, SpendingMoney }
 
 /**
- * A bucket's step of the split, a row under the split's bar: its [amount] and [share] of the salary.
+ * A bucket's step of the split, a row under the split's bar: its [amount], and [tenths], its share of
+ * the salary as it's written, in tenths of a percent: the four steps' add up to a thousand, 100.0%.
  * Without a salary, as one taken from the month's income before any comes in, there's no share.
- * [tenths] is the share as it's written, in tenths of a percent: the four steps' add up to a
- * thousand, 100.0%.
  */
 internal data class SplitStep(
     val bucket: Bucket,
     val amount: Double,
-    val share: Double?,
     val tenths: Int? = null,
 )
 
@@ -240,7 +237,6 @@ internal fun splitSteps(split: MonthSplit): List<SplitStep> {
         SplitStep(
             bucket = bucket,
             amount = amount,
-            share = salary?.let { amount / it },
             tenths = tenths?.get(index),
         )
     }

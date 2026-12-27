@@ -1,6 +1,5 @@
 package com.nivy.insights
 
-import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.SavedTurn
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.insights.scene.totalsId
@@ -27,7 +26,6 @@ internal fun pageState(
     earlier = earlier,
     shows = shows,
     cost = cost,
-    model = InsightsSettings.DefaultModel,
     choosePeriod = null,
     showingSent = showingSent,
 )

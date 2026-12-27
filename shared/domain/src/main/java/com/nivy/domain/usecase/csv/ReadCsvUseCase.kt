@@ -12,12 +12,12 @@ import javax.inject.Inject
 class ReadCsvUseCase @Inject constructor() {
 
     /**
-     * The rows of [csv] after its first [skipLines] lines, each a list of its values.
+     * The rows of [csv], each a list of its values.
      * @throws IOException when a quote opens and never closes: the rest would be one value.
      */
-    fun readCsv(csv: String, skipLines: Int = 0, separator: Char = ','): List<List<String>> {
+    fun readCsv(csv: String, separator: Char = ','): List<List<String>> {
         // A line may end in \n, \r\n or \r. From here on it's \n, inside quotes too.
-        val text = csv.lineSequence().drop(skipLines).joinToString("\n")
+        val text = csv.lineSequence().joinToString("\n")
 
         val rows = mutableListOf<List<String>>()
         var row = mutableListOf<String>()

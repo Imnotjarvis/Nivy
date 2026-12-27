@@ -11,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.nivy.ui.testing.FingerTest
 import com.nivy.wallet.NivyPreview
@@ -201,7 +200,6 @@ class ReorderModalTest : FingerTest() {
             visible = open,
             initialItems = names.map { Row(name = it, order = (names.last() - it).toDouble(), amount = amount) },
             dismiss = { open = false },
-            titleContent = { Box(Modifier.fillMaxWidth().height(TitleHeight.dp).testTag(Title)) },
             onReordered = { saved += it },
         ) { _, _ -> Box(Modifier.fillMaxWidth().height(RowHeight.dp)) }
     }
@@ -218,8 +216,7 @@ class ReorderModalTest : FingerTest() {
     private fun List<List<Row>>.names() = map { rows -> rows.joinToString("") { it.name.toString() } }
 
     private companion object {
-        const val Title = "title"
-        const val TitleHeight = 32
+        const val Title = "Reorder"
         const val RowHeight = 56
     }
 }

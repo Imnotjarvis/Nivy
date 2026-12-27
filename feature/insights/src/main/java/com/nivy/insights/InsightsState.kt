@@ -12,8 +12,7 @@ import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
  * over, the [question] being typed, and over it the chat: the turns [before] the last question, their
  * answers whole, the oldest first, the first [earlier] of them left off the page until it's scrolled to its
  * top, what the page [shows] of the last question, and what the chat [cost] so far in US dollars, null until
- * some of it is known. [model] is the OpenRouter model's whole id. [choosePeriod] and [showingSent] are the
- * sheets open.
+ * some of it is known. [choosePeriod] and [showingSent] are the sheets open.
  */
 @Immutable
 data class InsightsState(
@@ -25,7 +24,6 @@ data class InsightsState(
     val earlier: Int,
     val shows: InsightsShows,
     val cost: Double?,
-    val model: String,
     val choosePeriod: ChoosePeriodModalData?,
     val showingSent: Boolean,
 )

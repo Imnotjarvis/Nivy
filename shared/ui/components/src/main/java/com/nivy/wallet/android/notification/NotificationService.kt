@@ -18,19 +18,15 @@ class NotificationService @Inject constructor(
     private val context: Context
 ) {
 
-    fun defaultNivyNotification(
-        channel: NivyNotificationChannel,
-        autoCancel: Boolean = true,
-        priority: Int = NotificationCompat.PRIORITY_HIGH
-    ): NivyNotification {
+    fun defaultNivyNotification(channel: NivyNotificationChannel): NivyNotification {
         val nivyNotification = NivyNotification(context, channel)
         val color = ContextCompat.getColor(context, R.color.nivy_icon)
         nivyNotification.setSmallIcon(R.drawable.ic_nivy_mark)
             .setColor(color)
-            .setPriority(priority)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setColorized(true)
             .setLights(color, LightOnMs, LightOffMs)
-            .setAutoCancel(autoCancel)
+            .setAutoCancel(true)
         return nivyNotification
     }
 

@@ -78,7 +78,7 @@ class EditorTagsTest {
         // then
         tags.all shouldBe persistentListOf(holiday, work)
         tagsAdded shouldBe 0
-        coVerify { toaster.show(R.string.msg_change_not_saved, any()) }
+        coVerify { toaster.show(R.string.msg_change_not_saved) }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
     }
 

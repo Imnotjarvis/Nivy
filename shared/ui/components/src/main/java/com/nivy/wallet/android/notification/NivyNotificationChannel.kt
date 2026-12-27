@@ -11,15 +11,13 @@ enum class NivyNotificationChannel(
     val channelId: String,
     val channelName: String,
     val description: String,
-    val importance: Int = NotificationManager.IMPORTANCE_MAX,
-    val bypassDnd: Boolean = true
+    val importance: Int = NotificationManager.IMPORTANCE_MAX
 ) {
     TRANSACTION_REMINDER(
         channelId = "transaction_reminder",
         channelName = "Transaction reminder",
         description = "Reminding you to record your transactions on a daily basis.",
-        importance = NotificationManager.IMPORTANCE_HIGH,
-        bypassDnd = false
+        importance = NotificationManager.IMPORTANCE_HIGH
     );
 
     @SuppressLint("WrongConstant")

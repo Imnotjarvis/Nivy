@@ -209,10 +209,6 @@ internal fun BoxWithConstraintsScope.UI(
                                 expanded = state.valuesExpanded,
                                 title = stringResource(R.string.value_updates),
                                 titleColor = Nivy,
-                                baseCurrency = shown.baseCurrency,
-                                income = 0.0,
-                                expenses = 0.0,
-                                showIncomeExpenseRow = false,
                                 setExpanded = { onEvent(TransactionsEvent.SetValuesExpanded(it)) },
                             )
                         }

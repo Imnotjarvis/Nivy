@@ -65,7 +65,7 @@ class CategoryCreatorTest {
 
         creator.createCategory(petsData) { shown = true }
 
-        coVerify { toaster.show(R.string.msg_category_not_saved, any()) }
+        coVerify { toaster.show(R.string.msg_category_not_saved) }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
         shown shouldBe false
     }
@@ -76,7 +76,7 @@ class CategoryCreatorTest {
 
         creator.editCategory(pets) { shown = true }
 
-        coVerify { toaster.show(R.string.msg_category_not_saved, any()) }
+        coVerify { toaster.show(R.string.msg_category_not_saved) }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
         shown shouldBe false
     }

@@ -83,6 +83,12 @@ class NivyTimeFormatterTest {
             today = LocalDate.of(2023, 8, 7),
             expectedFormatted = "Thu, Aug 29, 2024"
         ),
+        WITH_WEEK_DAY__YESTERDAY_LAST_YEAR(
+            date = LocalDateTime.of(2021, 12, 31, 23, 59),
+            style = Style.DateOnly(includeWeekDay = true),
+            today = LocalDate.of(2022, 1, 1),
+            expectedFormatted = "Yesterday, Dec 31, 2021"
+        ),
         NO_WEEK_DAY__TODAY(
             date = LocalDateTime.of(2021, 1, 1, 0, 0),
             style = Style.DateOnly(includeWeekDay = false),
@@ -127,66 +133,6 @@ class NivyTimeFormatterTest {
     ) {
         // Given
         every { timeProvider.localDateNow() } returns testCase.today
-        val date = testCase.date
-
-        // When
-        val formatted = with(formatter) { date.format(testCase.style) }
-
-        // Then
-        formatted shouldBe testCase.expectedFormatted
-    }
-
-    enum class DateAndTimeTestCases(
-        val date: LocalDateTime,
-        val style: Style.DateAndTime,
-        val today: LocalDate,
-        val is24HourFormat: Boolean,
-        val expectedFormatted: String
-    ) {
-        TODAY_24H_FORMAT(
-            date = LocalDateTime.of(2021, 1, 1, 12, 30),
-            style = Style.DateAndTime(includeWeekDay = true),
-            today = LocalDate.of(2021, 1, 1),
-            is24HourFormat = true,
-            expectedFormatted = "Today, Jan 1 12:30"
-        ),
-        TODAY_AM_PM_FORMAT(
-            date = LocalDateTime.of(2021, 1, 1, 12, 30),
-            style = Style.DateAndTime(includeWeekDay = true),
-            today = LocalDate.of(2021, 1, 1),
-            is24HourFormat = false,
-            expectedFormatted = "Today, Jan 1 12:30 PM"
-        ),
-        NEW_YEAR_EVE_AM_PM(
-            date = LocalDateTime.of(2021, 12, 31, 23, 59),
-            style = Style.DateAndTime(includeWeekDay = true),
-            today = LocalDate.of(2022, 1, 1),
-            is24HourFormat = false,
-            expectedFormatted = "Yesterday, Dec 31, 2021 11:59 PM"
-        ),
-        NEW_YEAR_EVE_24H(
-            date = LocalDateTime.of(2021, 12, 31, 23, 59),
-            style = Style.DateAndTime(includeWeekDay = true),
-            today = LocalDate.of(2022, 1, 1),
-            is24HourFormat = true,
-            expectedFormatted = "Yesterday, Dec 31, 2021 23:59"
-        ),
-        RANDOM_DAY_7AM(
-            date = LocalDateTime.of(2023, 5, 4, 7, 20),
-            style = Style.DateAndTime(includeWeekDay = false),
-            today = LocalDate.of(2023, 1, 1),
-            is24HourFormat = false,
-            expectedFormatted = "May 4 7:20 AM"
-        ),
-    }
-
-    @Test
-    fun `validate date and time formatting`(
-        @TestParameter testCase: DateAndTimeTestCases
-    ) {
-        // Given
-        every { timeProvider.localDateNow() } returns testCase.today
-        every { devicePreferences.is24HourFormat() } returns testCase.is24HourFormat
         val date = testCase.date
 
         // When
@@ -324,12 +270,14 @@ class NivyTimeFormatterTest {
 
         try {
             // When
-            val formatted = with(formatter) {
-                LocalDateTime.of(2024, 8, 29, 14, 30).format(Style.DateAndTime(includeWeekDay = true))
+            val date = with(formatter) {
+                LocalDateTime.of(2024, 8, 29, 14, 30).format(Style.DateOnly(includeWeekDay = true))
             }
+            val time = with(formatter) { LocalTime.of(14, 30).format() }
 
             // Then
-            formatted shouldBe "Thu, 29 Aug 2:30 PM"
+            date shouldBe "Thu, 29 Aug"
+            time shouldBe "2:30 PM"
         } finally {
             Locale.setDefault(phoneLocale)
         }

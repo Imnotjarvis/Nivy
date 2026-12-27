@@ -178,7 +178,7 @@ class BucketsFiguresTest {
     fun `while days are left, the tiles show what's left a day`() {
         val tiles = tileFigures(month)!!
         tiles.ongoing shouldBe true
-        tiles.perDay shouldBe (34.72 plusOrMinus Cent)
+        tiles.perDay!! shouldBe (34.72 plusOrMinus Cent)
         tiles.perDayDays shouldBe 15
         tiles.spent shouldBe (219.20 plusOrMinus Cent)
         tiles.spentShare!! shouldBe (0.2962 plusOrMinus 0.0001)
@@ -186,11 +186,10 @@ class BucketsFiguresTest {
     }
 
     @Test
-    fun `on the last day, the tiles show what was spent a day`() {
+    fun `on the last day, the tiles show nothing left a day`() {
         val tiles = tileFigures(lastDay)!!
         tiles.ongoing shouldBe false
-        tiles.perDay shouldBe (10.0 plusOrMinus Cent)
-        tiles.perDayDays shouldBe 30
+        tiles.perDay shouldBe null
     }
 
     @Test
@@ -329,7 +328,7 @@ class BucketsFiguresTest {
     fun `with no salary come in yet, the steps keep their amounts but have no share`() {
         val steps = splitSteps(month.copy(salary = 0.0, fromIncome = true))
 
-        steps.map { it.share } shouldBe listOf(null, null, null, null)
+        steps.map { it.tenths } shouldBe listOf(null, null, null, null)
         steps.map { it.amount } shouldBe listOf(560.0, 300.0, 400.0, -1260.0)
     }
 
@@ -356,13 +355,6 @@ class BucketsFiguresTest {
 
         steps.map { it.tenths } shouldBe listOf(280, 150, 750, -180)
         steps.sumOf { it.tenths!! } shouldBe 1000
-    }
-
-    @Test
-    fun `with no salary come in yet, the steps have nothing written for a share`() {
-        val steps = splitSteps(month.copy(salary = 0.0, fromIncome = true))
-
-        steps.map { it.tenths } shouldBe listOf(null, null, null, null)
     }
 
     @Test

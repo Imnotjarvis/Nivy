@@ -123,14 +123,6 @@ internal fun Header(
                 currency = state.baseCurrency,
                 balance = state.balanceBaseCurrency,
                 balanceFontSize = 26.sp,
-                balanceAmountPrefix = if (category != null) {
-                    balancePrefix(
-                        income = state.income,
-                        expenses = state.expenses
-                    )
-                } else {
-                    null
-                }
             )
         }
 

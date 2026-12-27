@@ -88,7 +88,7 @@ class OnboardingCurrencyTest {
     private val loanRecordDao = FakeLoanRecordDao()
 
     private var download: Either<String, ExchangeRatesResponse> =
-        ExchangeRatesResponse("2026-11-11", mapOf("eur" to 1.0, "usd" to 2.0, "chf" to 0.5)).right()
+        ExchangeRatesResponse(mapOf("eur" to 1.0, "usd" to 2.0, "chf" to 0.5)).right()
     private var downloaded = CompletableDeferred(Unit)
     private val ratesDao = FakeExchangeRatesDao()
     private val rates = ExchangeRatesRepository(
@@ -191,7 +191,7 @@ class OnboardingCurrencyTest {
         preferences.baseCurrency() shouldBe "USD"
         inBaseCurrency() shouldBe listOf(1_000.0, 2_000.0, 6_000.0, 600.0)
         accountDao.findAll().map { it.currency } shouldBe listOf("EUR")
-        coVerify(exactly = 0) { toaster.show(any<Int>(), any()) }
+        coVerify(exactly = 0) { toaster.show(any<Int>()) }
     }
 
     @Test
@@ -206,7 +206,7 @@ class OnboardingCurrencyTest {
         // then
         preferences.baseCurrency() shouldBe "USD"
         inBaseCurrency() shouldBe listOf(500.0, 1_000.0, 3_000.0, 300.0)
-        coVerify(exactly = 1) { toaster.show(R.string.msg_exchange_rates_not_downloaded, any()) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
         preferences.isOnboardingCompleted() shouldBe true
     }
 
@@ -221,7 +221,7 @@ class OnboardingCurrencyTest {
 
         // then
         inBaseCurrency() shouldBe listOf(500.0, 1_000.0, 3_000.0, 300.0)
-        coVerify(exactly = 0) { toaster.show(any<Int>(), any()) }
+        coVerify(exactly = 0) { toaster.show(any<Int>()) }
     }
 
     @Test
@@ -247,7 +247,7 @@ class OnboardingCurrencyTest {
         preferences.baseCurrency() shouldBe "CHF"
         inBaseCurrency() shouldBe listOf(250.0, 500.0, 1_500.0, 150.0)
         preferences.isOnboardingCompleted() shouldBe true
-        coVerify(exactly = 0) { toaster.show(any<Int>(), any()) }
+        coVerify(exactly = 0) { toaster.show(any<Int>()) }
     }
 
     @Test

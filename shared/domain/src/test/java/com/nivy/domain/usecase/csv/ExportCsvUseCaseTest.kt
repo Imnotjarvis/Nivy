@@ -76,7 +76,7 @@ class ExportCsvUseCaseTest {
         rawCells[descriptionColumn] shouldStartWith "'-"
 
         // and the app's own reader gives the original values back, backslashes included
-        val row = ReadCsvUseCase().readCsv(csv, skipLines = 1).single()
+        val row = ReadCsvUseCase().readCsv(csv).drop(1).single()
         row[titleColumn] shouldBe income.title?.value
         row[descriptionColumn] shouldBe income.description?.value
     }
@@ -99,7 +99,7 @@ class ExportCsvUseCaseTest {
         val titleColumn = NivyCsvRow.Columns.indexOf("Title")
         val descriptionColumn = NivyCsvRow.Columns.indexOf("Description")
         listOf(
-            ReadCsvUseCase().readCsv(csv, skipLines = 1).single(),
+            ReadCsvUseCase().readCsv(csv).drop(1).single(),
             rawCells(csv.substringAfter("\n")),
         ).forEach { cells ->
             cells[titleColumn] shouldBe income.title?.value
@@ -126,7 +126,7 @@ class ExportCsvUseCaseTest {
 
         // then
         val amountColumn = NivyCsvRow.Columns.indexOf("Amount")
-        ReadCsvUseCase().readCsv(csv, skipLines = 1).map { it[amountColumn] } shouldBe
+        ReadCsvUseCase().readCsv(csv).drop(1).map { it[amountColumn] } shouldBe
             listOf("0.00042", "1,234.50")
     }
 
@@ -140,7 +140,7 @@ class ExportCsvUseCaseTest {
         Locale.setDefault(Locale.US)
         val file = useCase.exportCsv { transactions }
         val amountColumn = NivyCsvRow.Columns.indexOf("Amount")
-        ReadCsvUseCase().readCsv(file, skipLines = 1).map { it[amountColumn] } shouldBe
+        ReadCsvUseCase().readCsv(file).drop(1).map { it[amountColumn] } shouldBe
             listOf("1,234,567.89", "0.10", "0.00042")
 
         for (language in listOf("en-US", "it-IT", "ar-EG")) {

@@ -77,7 +77,6 @@ data class LoanModalData(
     val loan: Loan?,
     val baseCurrency: String,
     val selectedAccount: Account? = null,
-    val autoFocusKeyboard: Boolean = true,
     val autoOpenAmountModal: Boolean = false,
     val createLoanTransaction: Boolean = false,
     val id: UUID = UUID.randomUUID()
@@ -218,8 +217,7 @@ fun BoxWithConstraintsScope.LoanModal(
             color = color,
             icon = icon,
 
-            // Not while the amount pad opens on start.
-            autoFocusKeyboard = (shown?.autoFocusKeyboard ?: true) && shown?.autoOpenAmountModal != true,
+            autoFocusKeyboard = false,
 
             nameTextFieldValue = nameTextFieldValue,
             setNameTextFieldValue = { nameTextFieldValue = it },

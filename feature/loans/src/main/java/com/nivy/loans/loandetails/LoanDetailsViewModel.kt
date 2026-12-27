@@ -203,7 +203,6 @@ class LoanDetailsViewModel @Inject constructor(
                 loanModalData.value = LoanModalData(
                     loan = content.loan,
                     baseCurrency = content.currency,
-                    autoFocusKeyboard = false,
                     selectedAccount = content.account,
                     createLoanTransaction = content.hasTransaction
                 )

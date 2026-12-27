@@ -76,9 +76,9 @@ fun optionalInRuns(labels: List<ChartLabel>, values: List<Double>, chosen: Int?,
     return labels.mapIndexed { index, label -> if (index in kept) label else label.copy(optional = true) }
 }
 
-/** The room of a chart's canvas, from [top] to [bottom], the dates under it as [AxisLabels] puts them. */
-fun DrawScope.labelRoom(top: Float = 0f, bottom: Float = size.height): LabelRoom = LabelRoom(
-    plot = Rect(0f, top, size.width, bottom),
+/** The room of a chart's canvas, down to [bottom], the dates under it as [AxisLabels] puts them. */
+fun DrawScope.labelRoom(bottom: Float = size.height): LabelRoom = LabelRoom(
+    plot = Rect(0f, 0f, size.width, bottom),
     datesTop = size.height + DatesPadding.toPx(),
     datesBand = DatesBand.toPx(),
     gap = LabelsApart.toPx(),

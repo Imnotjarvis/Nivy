@@ -52,7 +52,6 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
 import javax.inject.Inject
-import kotlin.math.abs
 
 @Stable
 @HiltViewModel
@@ -119,7 +118,6 @@ class LoanViewModel @Inject constructor(
                     loan = null,
                     baseCurrency = baseCurrencyCode,
                     selectedAccount = selectedAccount,
-                    autoFocusKeyboard = false,
                     autoOpenAmountModal = true,
                 )
             }
@@ -282,17 +280,13 @@ class LoanViewModel @Inject constructor(
         accounts: List<Account>,
     ): Account? = accounts.startingAccount(appPreferences.lastSelectedAccountId()?.let(UUID::fromString))
 
-    /**
-     * The amount in the base currency, or 0 when there's no rate for it, as budgets count it. An
-     * amount below zero, a loan paid back beyond its total, stays below zero.
-     */
+    /** The amount in the base currency, or 0 when there's no rate for it, as budgets count it. */
     private suspend fun inBaseCurrency(amount: Double, currencyCode: String): Double {
-        val size = PositiveDouble.from(abs(amount)).getOrNull() ?: return 0.0
-        val converted = exchangeUseCase.convert(
+        val size = PositiveDouble.from(amount).getOrNull() ?: return 0.0
+        return exchangeUseCase.convert(
             PositiveValue(amount = size, asset = AssetCode.unsafe(currencyCode)),
             to = AssetCode.unsafe(defaultCurrencyCode),
-        ).getOrNull()?.amount?.value ?: return 0.0
-        return if (amount < 0) -converted else converted
+        ).getOrNull()?.amount?.value ?: 0.0
     }
 
     private fun findCurrencyCode(accounts: List<Account>, accountId: UUID?): String {
