@@ -1,5 +1,6 @@
 package com.nivy.widget.balance
 
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.NumberDisplayFormat
@@ -20,6 +21,7 @@ import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.every
@@ -56,7 +58,7 @@ class WalletBalanceWidgetNumbersTest {
                 income = 2_500.0,
                 expense = 80.5,
                 period = "Nov 15 - Dec 14",
-                hideAmounts = false,
+                hidden = emptySet(),
                 numberFormat = NumberDisplayFormat.PHONE,
                 theme = Theme.AUTO,
                 palette = ColorPalette.NIVY,
@@ -115,7 +117,7 @@ class WalletBalanceWidgetNumbersTest {
             theme = Theme.DARK,
             palette = ColorPalette.PINK,
             minimal = true,
-            hidden = true,
+            hides = true,
             numbersIn = NumberDisplayFormat.COMMA,
             locked = true,
         )
@@ -125,11 +127,34 @@ class WalletBalanceWidgetNumbersTest {
 
         // then
         shown.appLocked shouldBe true
-        shown.hideAmounts shouldBe true
+        shown.hidden shouldBe AmountGroup.All
         shown.numberFormat shouldBe NumberDisplayFormat.COMMA
         shown.theme shouldBe Theme.DARK
         shown.palette shouldBe ColorPalette.PINK
         shown.minimalColors shouldBe true
+    }
+
+    @Test
+    fun `the widget hides the amounts chosen in the settings, and none while Hide amounts is off`() = runTest {
+        // given
+        val balances = setOf(AmountGroup.BALANCES)
+
+        // then
+        numbers(November20, startDay = 15, hides = true, toHide = balances).load().hidden shouldBe balances
+        numbers(November20, startDay = 15, hides = false, toHide = balances).load().hidden shouldBe emptySet()
+    }
+
+    @Test
+    fun `a month whose income only tells a balance hides it with whichever amount is hidden`() = runTest {
+        // given: the month an account was added with what it held
+        val spending = setOf(AmountGroup.SPENDING)
+        suspend fun hidden(hides: Boolean) =
+            numbers(November20, startDay = 15, hides = hides, toHide = spending, incomeKind = AmountKind.Mixed)
+                .load().hidden
+
+        // then
+        hidden(hides = true) shouldBe spending + AmountGroup.INCOME
+        hidden(hides = false) shouldBe emptySet()
     }
 
     @Test
@@ -214,7 +239,9 @@ class WalletBalanceWidgetNumbersTest {
         theme: Theme? = Theme.AUTO,
         palette: ColorPalette = ColorPalette.NIVY,
         minimal: Boolean = false,
-        hidden: Boolean = false,
+        hides: Boolean = false,
+        toHide: Set<AmountGroup> = AmountGroup.All,
+        incomeKind: AmountKind = AmountKind.Income,
         numbersIn: NumberDisplayFormat = NumberDisplayFormat.Default,
         locked: Boolean = false,
     ) = WalletBalanceWidgetNumbers(
@@ -226,7 +253,8 @@ class WalletBalanceWidgetNumbersTest {
             }
             every { colorPalette } returns flowOf(palette)
             every { minimalColors } returns flowOf(minimal)
-            every { hideAmounts } returns flowOf(hidden)
+            every { hideAmounts } returns flowOf(hides)
+            every { amountsToHide } returns flowOf(toHide)
             every { numberFormat } returns flowOf(numbersIn)
             every { dateFormat } returns flowOf(format)
         },
@@ -246,7 +274,7 @@ class WalletBalanceWidgetNumbersTest {
         walletIncomeExpenseUseCase = mockk<WalletIncomeExpenseUseCase> {
             coEvery {
                 incomeExpense(baseCurrency = "EUR", accounts = emptyList(), range = capture(month))
-            } returns IncomeExpensePair(income = BigDecimal("2500"), expense = BigDecimal("80.50"))
+            } returns IncomeExpensePair(BigDecimal("2500"), BigDecimal("80.50"), incomeKind)
         },
         timeProvider = today,
         timeConverter = timeConverter,

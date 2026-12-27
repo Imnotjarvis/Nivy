@@ -38,6 +38,7 @@ import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.ui.R
 import com.nivy.wallet.data.AppBaseData
+import com.nivy.wallet.domain.pure.transaction.amountKind
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.utils.amountAndCode
@@ -117,7 +118,7 @@ fun CompactTransactionRow(
 
         val value = transaction.getFromValue()
         Text(
-            text = amountPrefix(type) + amountAndCode(value.amount.value, value.asset.code),
+            text = amountPrefix(type) + amountAndCode(value.amount.value, value.asset.code, transaction.amountKind),
             style = MaterialTheme.typography.numberBodyLarge.copy(
                 color = when (type) {
                     TransactionType.INCOME -> incomeGreen(panel)

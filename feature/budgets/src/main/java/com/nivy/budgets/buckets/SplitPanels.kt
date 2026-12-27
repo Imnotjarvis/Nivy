@@ -28,6 +28,7 @@ import com.nivy.wallet.ui.component.LeftOutLine
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.keptAmount
 import kotlinx.collections.immutable.ImmutableList
@@ -35,7 +36,8 @@ import kotlinx.collections.immutable.ImmutableList
 // The month page's "Salary split": the month's own; before its income comes in, as planned from an
 // earlier month's salary, or a note while there's none to plan from; and, for a finished month that
 // had no income, what went out of it. What the salary leaves out of the statistics is a row each
-// under the buckets, and each ends in the way to change the buckets.
+// under the buckets, and each ends in the way to change the buckets. While only some amounts are hidden, its
+// bar and its shares, which would tell one from another, are left out ([BucketKinds.hidesHints]).
 
 /** The salary's split of the month [split] splits, as [shown] says. [onChange] opens the buckets' sheet. */
 @Composable
@@ -53,7 +55,7 @@ internal fun SalarySplitPanel(shown: SplitShown, split: MonthSplit, currency: St
 private fun SplitPanel(split: MonthSplit, currency: String, onChange: () -> Unit) {
     ChartPanel(
         title = stringResource(R.string.buckets_how_split),
-        legend = { LegendText(amountAndCode(split.salary, currency)) },
+        legend = { LegendText(amountAndCode(split.salary, currency, AmountKind.Income)) },
     ) {
         SplitOverview(split)
         Steps(split, currency)
@@ -100,7 +102,7 @@ private fun NoIncomeSplitPanel(split: MonthSplit, currency: String, onChange: ()
             PairRow(
                 dot = bucketColor(bucket),
                 title = bucketName(bucket),
-                value = amountAndCode(amount, currency),
+                value = amountAndCode(amount, currency, BucketKinds.OnTab.wentTo(bucket)),
                 note = if (bucket == Bucket.SpendingMoney) {
                     stringResource(R.string.buckets_spent)
                 } else {
@@ -120,13 +122,14 @@ private fun NoIncomeSplitPanel(split: MonthSplit, currency: String, onChange: ()
 internal fun plannedFromText(from: EarlierSalary, currency: String): String = stringResource(
     R.string.buckets_planned_from,
     Month.fromMonthValue(from.month.monthValue).displayName(),
-    keptAmount(from.amount, currency),
+    keptAmount(from.amount, currency, AmountKind.Income),
 )
 
 // The split in one bar over its rows, as the buckets' sheet draws it, 16 dp over the first row:
 // each bucket as wide as its share of the salary, in the rows' order, light-filled while [planned].
 @Composable
 private fun SplitOverview(split: MonthSplit, planned: Boolean = false) {
+    if (BucketKinds.OnTab.hidesHints) return
     BucketsBar(
         bar = splitBarParts(split),
         background = MaterialTheme.colorScheme.surfaceVariant,
@@ -139,15 +142,15 @@ private fun SplitOverview(split: MonthSplit, planned: Boolean = false) {
 }
 
 // The split's four steps, a row each, 16 dp apart: what's left of the spending money in the text's
-// color, what's over it in red.
+// color, what's over it in red, where that shows.
 @Composable
 private fun Steps(split: MonthSplit, currency: String) {
     splitSteps(split).forEachIndexed { index, step ->
         if (index > 0) Spacer(Modifier.height(16.dp))
         val noteColor = when {
             step.bucket != Bucket.SpendingMoney -> Gray
-            split.left >= 0 -> MaterialTheme.colorScheme.onSurface
-            else -> expenseRed(MaterialTheme.colorScheme.surfaceVariant)
+            BucketKinds.OnTab.showsOver(split.left) -> expenseRed(MaterialTheme.colorScheme.surfaceVariant)
+            else -> MaterialTheme.colorScheme.onSurface
         }
         Step(step, stepNote(step.bucket, split, currency), noteColor, currency)
     }
@@ -157,13 +160,17 @@ private fun Steps(split: MonthSplit, currency: String) {
 // name grey, as it's context, which wraps rather than being cut, and its amount at the end. The range
 // page's Where the salary went says it the same way.
 @Composable
-internal fun LeftOutRows(lines: ImmutableList<LeftOutLine>, currency: String) {
+internal fun LeftOutRows(
+    lines: ImmutableList<LeftOutLine>,
+    currency: String,
+    kinds: BucketKinds = BucketKinds.OnTab,
+) {
     if (lines.isEmpty()) return
     Spacer(Modifier.height(16.dp))
     InfoRows(lines) { line ->
         InfoRow(
             title = stringResource(leftOutRowName(line)),
-            value = amountAndCode(line.amount, currency),
+            value = amountAndCode(line.amount, currency, kinds.of(line)),
             titleColor = Gray,
             wrapsTitle = true,
         )
@@ -200,25 +207,27 @@ private fun ChangeButton(onChange: () -> Unit) {
 
 @Composable
 @ReadOnlyComposable
-private fun stepNote(bucket: Bucket, split: MonthSplit, currency: String): String = when (bucket) {
+private fun stepNote(bucket: Bucket, split: MonthSplit, currency: String): String? = when (bucket) {
     Bucket.Bills -> when (val note = billsNote(split)) {
-        is BillsNote.StillDue -> stringResource(R.string.buckets_still_due, amountAndCode(note.amount, currency))
+        is BillsNote.StillDue ->
+            stringResource(R.string.buckets_still_due, amountAndCode(note.amount, currency, AmountKind.Spending))
         BillsNote.AllPaid -> stringResource(R.string.buckets_all_paid)
         BillsNote.NoPlanned -> stringResource(R.string.no_planned_payments)
     }
     Bucket.Investments -> when (val note = investmentsNote(split)) {
         is InvestmentsNote.StillToMove ->
-            stringResource(R.string.buckets_still_to_move, amountAndCode(note.amount, currency))
+            stringResource(R.string.buckets_still_to_move, amountAndCode(note.amount, currency, AmountKind.Spending))
         is InvestmentsNote.MovedTo -> stringResource(R.string.buckets_moved_to, note.account)
         is InvestmentsNote.MovedToMany ->
             pluralStringResource(R.plurals.buckets_moved_to_accounts, note.accounts, note.accounts)
         InvestmentsNote.NothingMoved -> stringResource(R.string.buckets_nothing_moved)
     }
     Bucket.SetAside -> stringResource(R.string.buckets_kept_locked)
-    Bucket.SpendingMoney -> if (split.left >= 0) {
-        stringResource(R.string.buckets_left, amountAndCode(split.left, currency))
-    } else {
-        stringResource(R.string.buckets_over, amountAndCode(-split.left, currency))
+    Bucket.SpendingMoney -> when {
+        // Neither left nor over: with what it is hidden, either could be wrong.
+        BucketKinds.OnTab.hidesHints -> null
+        split.left < 0 -> stringResource(R.string.buckets_over, amountAndCode(-split.left, currency, AmountKind.Flow))
+        else -> stringResource(R.string.buckets_left, amountAndCode(split.left, currency, AmountKind.Flow))
     }
 }
 
@@ -226,13 +235,13 @@ private fun stepNote(bucket: Bucket, split: MonthSplit, currency: String): Strin
 // amount over its share of the salary. The amount is plain, as the panel's title says the buckets
 // split the salary.
 @Composable
-private fun Step(step: SplitStep, note: String, noteColor: Color, currency: String) {
+private fun Step(step: SplitStep, note: String?, noteColor: Color, currency: String) {
     PairRow(
         dot = bucketColor(step.bucket),
         title = bucketName(step.bucket),
-        value = amountAndCode(step.amount, currency),
+        value = amountAndCode(step.amount, currency, BucketKinds.OnTab.of(step.bucket)),
         note = note,
-        trailing = step.tenths?.let(::percentTenths),
+        trailing = step.tenths?.takeUnless { BucketKinds.OnTab.hidesHints }?.let(::percentTenths),
         noteColor = noteColor,
     )
 }

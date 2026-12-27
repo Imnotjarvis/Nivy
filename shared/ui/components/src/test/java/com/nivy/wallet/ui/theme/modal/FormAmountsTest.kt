@@ -1,5 +1,7 @@
 package com.nivy.wallet.ui.theme.modal
 
+import com.nivy.base.model.AmountGroup
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.shouldBe
 import org.junit.After
@@ -20,6 +22,7 @@ class FormAmountsTest {
     @After
     fun showAmounts() {
         AmountPrivacy.hidden = false
+        AmountPrivacy.groups = AmountGroup.All
         Locale.setDefault(locale)
     }
 
@@ -46,6 +49,21 @@ class FormAmountsTest {
         hiddenInForm(1_234.57, saved = 1_234.5678, currency = "EUR") shouldBe true
         // Crypto shows more of them.
         hiddenInForm(0.123, saved = 0.1234, currency = "BTC") shouldBe false
+    }
+
+    @Test
+    fun `while only some amounts are hidden, a form hides its saved one by its kind`() {
+        // when
+        AmountPrivacy.groups = setOf(AmountGroup.BALANCES)
+
+        // then
+        formAmountAndCode(1_500.0, saved = 1_500.0, currency = "EUR", AmountKind.Balance) shouldBe "**** EUR"
+        formAmountAndCode(1_500.0, saved = 1_500.0, currency = "EUR", AmountKind.Spending) shouldBe "1,500.00 EUR"
+        hiddenInForm(1_500.0, saved = 1_500.0, currency = "EUR", AmountKind.Income) shouldBe false
+        // One whose kind isn't said hides with any.
+        hiddenInForm(1_500.0, saved = 1_500.0, currency = "EUR") shouldBe true
+        // And one typed shows, whatever it is.
+        formAmountAndCode(1_600.0, saved = 1_500.0, currency = "EUR", AmountKind.Balance) shouldBe "1,600.00 EUR"
     }
 
     @Test

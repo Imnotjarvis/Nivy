@@ -184,6 +184,11 @@ class RootViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            // Which ones, as chosen in the settings.
+            appPreferences.amountsToHide.collect { AmountPrivacy.groups = it }
+        }
+
+        viewModelScope.launch {
             // Numbers are written, and read as they're typed, in the format chosen in the settings.
             appPreferences.numberFormat.collect { AppNumberFormat.chosen = it }
         }
@@ -202,6 +207,7 @@ class RootViewModel @Inject constructor(
                 // from their defaults: a compact list doesn't open as cards first.
                 features.allFeatures.forEach { it.isEnabled(appContext) }
                 // So are the amounts to hide: the first screen would show them for a moment.
+                AmountPrivacy.groups = appPreferences.amountsToHide.first()
                 AmountPrivacy.hidden = appPreferences.hideAmounts.first()
                 // And the number format: an amount typed as soon as the app opens has to be read back
                 // as it was written, or it would be saved wrong.

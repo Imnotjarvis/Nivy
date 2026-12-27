@@ -7,6 +7,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.nivy.budgets.buckets.BucketKinds
 import com.nivy.budgets.buckets.DaysLeftText
 import com.nivy.budgets.buckets.InAllLeft
 import com.nivy.budgets.buckets.LeftAmount
@@ -28,21 +29,22 @@ import com.nivy.wallet.utils.unbroken
 import kotlin.math.abs
 
 // The Budgets tab's panels in an answer: its own charts, rows and notes over what the answer kept,
-// standing still, each with its finding.
+// standing still, each with its finding. An answer mixes every amount: they all hide once any does
+// (BucketKinds.InAnswer), and while only some are hidden no finding says that anything was left, or over.
 
 /** What the buckets built up, as Buckets so far draws it, all of it since when as its finding. */
 @Composable
 internal fun LentBucketsHeld(shown: BucketsHeldShown) {
-    SoFarPanel(shown.soFar, shown.times, shown.currency, wholeNotes = true) {
-        FindingUnderRows(builtUpText(shown))
+    SoFarPanel(shown.soFar, shown.times, shown.currency, wholeNotes = true, kinds = BucketKinds.InAnswer) {
+        if (!BucketKinds.InAnswer.hidesHints) FindingUnderRows(builtUpText(shown))
     }
 }
 
 /** Where each month's salary went, as Where the salary went draws it, what isn't spent of it as its finding. */
 @Composable
 internal fun LentSalaryBars(shown: SalaryBarsShown) {
-    SalaryWentPanel(shown.went, shown.times, shown.currency, wholeNotes = true) {
-        FindingUnderRows(notSpentText(shown))
+    SalaryWentPanel(shown.went, shown.times, shown.currency, wholeNotes = true, kinds = BucketKinds.InAnswer) {
+        if (!BucketKinds.InAnswer.hidesHints) FindingUnderRows(notSpentText(shown))
     }
 }
 
@@ -56,21 +58,22 @@ internal fun LentSalaryBars(shown: SalaryBarsShown) {
 internal fun LentSpendingLeft(shown: SpendingLeftShown) {
     val byDay = shown.byDay
     val carry = shown.carry
+    val kinds = BucketKinds.InAnswer
     ChartPanel(
         title = stringResource(R.string.buckets_spending_money_left),
         legend = { DaysLeftText(daysLegend(daysLeft = byDay.days - byDay.elapsed)) },
     ) {
         if (carry != null) {
-            InAllLeft(shown.left, shown.free, carry, reading = null, currency = shown.currency)
+            InAllLeft(shown.left, shown.free, carry, reading = null, currency = shown.currency, kinds = kinds)
         } else {
-            LeftAmount(shown.left, shown.currency)
+            LeftAmount(shown.left, shown.currency, kinds)
             Spacer(Modifier.height(4.dp))
             ContextNote(stringResource(R.string.buckets_of_this_month, keptAmount(shown.free, shown.currency)))
         }
         Spacer(Modifier.height(20.dp))
         LeftChart(byDay)
         LeftLabels(byDay, today = todayLabel(byDay.lastSoFar), endsGiveWay = true)
-        LeftNotes(shown.pace, shown.chargedLater, shown.currency, thisMonth = carry != null)
+        LeftNotes(shown.pace, shown.chargedLater, shown.currency, thisMonth = carry != null, kinds = kinds)
     }
 }
 

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
@@ -16,6 +17,7 @@ import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.currentState
 import com.nivy.base.DefaultCornerRadiusDp
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
@@ -36,13 +38,14 @@ object PrefsKey {
     const val EXPENSE = "expense_v2"
     const val CORNER_RADIUS = "cornerRadius"
     const val PERIOD = "period"
-    const val HIDE_AMOUNTS = "hideAmounts"
+    const val HIDDEN_AMOUNTS = "hiddenAmounts"
     const val NUMBER_FORMAT = "numberFormat"
     const val THEME = "theme"
     const val PALETTE = "palette"
     const val MINIMAL_COLORS = "minimalColors"
 
-    // What widgets kept before HIDE_AMOUNTS took their place: read while it's missing, never written.
+    // What widgets kept before HIDDEN_AMOUNTS took their place: read while it's missing, never written.
+    const val HIDE_AMOUNTS = "hideAmounts"
     const val HIDE_BALANCE = "hideBalance"
     const val HIDE_INCOME = "hideIncome"
 }
@@ -50,10 +53,10 @@ object PrefsKey {
 /**
  * How the widget writes its three figures, the balance, the income and the expenses: as Home
  * writes them, in [currency]'s format and in full, shortened from 100k on (123.46k), or masked
- * while the settings hide the amounts. It goes by [hidden] and [format], which the worker read from
- * the settings, not by what the app's screens go by (AmountPrivacy, AppNumberFormat.chosen): those
- * aren't set in a process started for the widget alone. The balance's code is drawn beside its
- * number, hidden or not.
+ * while the settings hide its group of amounts. It goes by [hidden] and [format], which the worker
+ * read from the settings, not by what the app's screens go by (AmountPrivacy,
+ * AppNumberFormat.chosen): those aren't set in a process started for the widget alone. The balance's
+ * code is drawn beside its number, hidden or not.
  */
 internal fun widgetAmount(
     amount: Double,
@@ -82,7 +85,7 @@ internal fun MutablePreferences.store(shown: WalletBalanceWidgetNumbers.Shown) {
     this[doublePreferencesKey(PrefsKey.INCOME)] = shown.income
     this[doublePreferencesKey(PrefsKey.EXPENSE)] = shown.expense
     this[stringPreferencesKey(PrefsKey.PERIOD)] = shown.period
-    this[booleanPreferencesKey(PrefsKey.HIDE_AMOUNTS)] = shown.hideAmounts
+    this[stringSetPreferencesKey(PrefsKey.HIDDEN_AMOUNTS)] = shown.hidden.map { it.name }.toSet()
     this[stringPreferencesKey(PrefsKey.NUMBER_FORMAT)] = shown.numberFormat.name
     this[stringPreferencesKey(PrefsKey.THEME)] = shown.theme.name
     this[stringPreferencesKey(PrefsKey.PALETTE)] = shown.palette.name
@@ -100,7 +103,7 @@ internal fun Preferences.shown() = WalletBalanceWidgetNumbers.Shown(
     income = this[doublePreferencesKey(PrefsKey.INCOME)] ?: 0.00,
     expense = this[doublePreferencesKey(PrefsKey.EXPENSE)] ?: 0.00,
     period = this[stringPreferencesKey(PrefsKey.PERIOD)].orEmpty(),
-    hideAmounts = hidesAmounts(),
+    hidden = hiddenAmounts(),
     numberFormat = writesNumbersIn(),
     theme = Theme.stored(this[stringPreferencesKey(PrefsKey.THEME)]) ?: Theme.AUTO,
     palette = ColorPalette.stored(this[stringPreferencesKey(PrefsKey.PALETTE)]) ?: ColorPalette.NIVY,
@@ -108,9 +111,15 @@ internal fun Preferences.shown() = WalletBalanceWidgetNumbers.Shown(
 )
 
 // A widget is drawn from what it kept before the worker reads the settings again. Kept before the
-// app was updated, that's Hide balance and Hide income: either one hides every amount, as in the app.
-private fun Preferences.hidesAmounts(): Boolean = this[booleanPreferencesKey(PrefsKey.HIDE_AMOUNTS)]
-    ?: listOf(PrefsKey.HIDE_BALANCE, PrefsKey.HIDE_INCOME).any { this[booleanPreferencesKey(it)] == true }
+// app was updated, that's Hide amounts, when it hid them all, or before it Hide balance and Hide
+// income: either one hides every amount, as in the app.
+private fun Preferences.hiddenAmounts(): Set<AmountGroup> {
+    val kept = this[stringSetPreferencesKey(PrefsKey.HIDDEN_AMOUNTS)]
+    if (kept != null) return AmountGroup.stored(kept).orEmpty()
+    val hidesAll = this[booleanPreferencesKey(PrefsKey.HIDE_AMOUNTS)]
+        ?: listOf(PrefsKey.HIDE_BALANCE, PrefsKey.HIDE_INCOME).any { this[booleanPreferencesKey(it)] == true }
+    return if (hidesAll) AmountGroup.All else emptySet()
+}
 
 // Like the phone, as before there was a choice, for a widget kept before the app was updated.
 private fun Preferences.writesNumbersIn(): NumberDisplayFormat {
@@ -133,16 +142,17 @@ class WalletBalanceWidget(
     internal fun Kept() {
         val prefs = currentState<Preferences>()
         val shown = prefs.shown()
+        val hidden = shown.hidden
         // The app's corner radius, from Android 12; until the worker has read it, its default.
         val cornerRadius = prefs[floatPreferencesKey(PrefsKey.CORNER_RADIUS)] ?: DefaultCornerRadiusDp
 
         WalletBalanceWidgetContent(
             appLocked = shown.appLocked,
-            balance = widgetAmount(shown.balance, shown.currency, shown.hideAmounts, shown.numberFormat),
+            balance = widgetAmount(shown.balance, shown.currency, AmountGroup.BALANCES in hidden, shown.numberFormat),
             currency = shown.currency,
             period = shown.period,
-            income = widgetFigure(shown.income, shown.currency, shown.hideAmounts, shown.numberFormat),
-            expense = widgetFigure(shown.expense, shown.currency, shown.hideAmounts, shown.numberFormat),
+            income = widgetFigure(shown.income, shown.currency, AmountGroup.INCOME in hidden, shown.numberFormat),
+            expense = widgetFigure(shown.expense, shown.currency, AmountGroup.SPENDING in hidden, shown.numberFormat),
             colors = widgetColors(shown.theme, shown.palette.colors(), shown.minimalColors)
                 .copy(wallpaper = shown.palette.wallpaperAccent(shown.theme, shown.minimalColors)),
             cornerRadius = cornerRadius.dp,

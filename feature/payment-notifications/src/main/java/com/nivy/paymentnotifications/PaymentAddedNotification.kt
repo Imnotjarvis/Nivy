@@ -1,6 +1,7 @@
 package com.nivy.paymentnotifications
 
 import com.nivy.base.di.AppCoroutineScope
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.resource.ResourceProvider
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.domain.notification.KeptNotifications
@@ -29,9 +30,14 @@ class PaymentAddedNotification @Inject constructor(
     private val resourceProvider: ResourceProvider,
     @param:AppCoroutineScope private val appScope: CoroutineScope,
 ) {
-    // Behind its lock, Nivy shows no amount until it's unlocked: outside it, the balance widget neither.
-    private val hidesAmounts = combine(appPreferences.hideAmounts, appPreferences.appLockEnabled) { hidden, locked ->
-        hidden || locked
+    // A payment's amount is spending, so it's hidden with that alone. Behind its lock, Nivy shows no amount
+    // until it's unlocked: outside it, the balance widget neither.
+    private val hidesAmounts = combine(
+        appPreferences.hideAmounts,
+        appPreferences.amountsToHide,
+        appPreferences.appLockEnabled,
+    ) { hidden, groups, locked ->
+        hidden && AmountGroup.SPENDING in groups || locked
     }.distinctUntilChanged()
 
     /**
@@ -66,9 +72,9 @@ class PaymentAddedNotification @Inject constructor(
     }
 
     /**
-     * Each time Hide amounts or the lock starts to hide them, takes away the notifications still there, as they
-     * show one. Those told while they were hidden already have none, and stay, also as the app opens. The
-     * payments stay too, and the last 30 days list them.
+     * Each time Hide amounts, what it hides or the lock starts to hide them, takes away the notifications
+     * still there, as they show one. Those told while they were hidden already have none, and stay, also as
+     * the app opens. The payments stay too, and the last 30 days list them.
      */
     suspend fun takeAwayOnceHidden() {
         hidesAmounts.drop(1).filter { it }.collect { phone.shown().forEach(phone::takeAway) }

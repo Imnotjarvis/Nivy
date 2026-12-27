@@ -186,6 +186,8 @@ fun BoxWithConstraintsScope.LoanRecordModal(
 
         Spacer(Modifier.height(24.dp))
 
+        val loanType = shown?.loanType ?: LoanType.BORROW
+
         // The amount first, as a new payment starts at it.
         ModalAmountSection(
             label = stringResource(R.string.loan_amount),
@@ -195,13 +197,13 @@ fun BoxWithConstraintsScope.LoanRecordModal(
             amountPaddingTop = 0.dp,
             amountPaddingBottom = 0.dp,
             divider = false,
+            kind = paymentKind(loanType, loanRecordType),
         ) {
             amountModalVisible = true
         }
 
         Spacer(Modifier.height(24.dp))
 
-        val loanType = shown?.loanType ?: LoanType.BORROW
         PaymentTypeTrack(
             loanType = loanType,
             recordType = loanRecordType,

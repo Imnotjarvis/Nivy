@@ -29,6 +29,7 @@ import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase.Handled
 import com.nivy.domain.usecase.planned.automaticKey
+import com.nivy.wallet.utils.AmountKind
 import javax.inject.Inject
 
 /**
@@ -98,14 +99,17 @@ class DeleteWithUndoUseCase @Inject constructor(
         undoOffers.offer(Undoable.DeletedBudget(budget)) { budgetRepository.save(budget) }
     }
 
-    /** Deletes the loan's payment with [id], its amount in [currency], and the transaction it added, if any. */
-    suspend fun loanPayment(id: LoanRecordId, currency: AssetCode) {
+    /**
+     * Deletes the loan's payment with [id], its amount in [currency] and of this [kind], and the transaction it
+     * added, if any.
+     */
+    suspend fun loanPayment(id: LoanRecordId, currency: AssetCode, kind: AmountKind) {
         val record = loanRepository.findRecordById(id) ?: return
         val added = databaseTransaction.run {
             withTags(listOfNotNull(transactionRepository.findLoanRecordTransaction(id.value)))
                 .also { loanTransactionsUseCase.deleteRecord(id) }
         }
-        undoOffers.offer(Undoable.DeletedLoanPayment(record, currency)) {
+        undoOffers.offer(Undoable.DeletedLoanPayment(record, currency, kind)) {
             databaseTransaction.run {
                 loanRepository.saveRecord(record)
                 dueTransactionsUseCase.takeBack(added)

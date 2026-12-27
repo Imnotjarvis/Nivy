@@ -24,18 +24,22 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.nivy.base.model.LoanRecordType
 import com.nivy.data.model.Loan
 import com.nivy.design.system.colors.tinted
 import com.nivy.design.system.colors.toComposeColor
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.loans.loan.data.DisplayLoan
+import com.nivy.loans.loandetails.paymentKind
 import com.nivy.ui.R
 import com.nivy.wallet.humanReadableType
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.ProgressBar
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.keptAmount
@@ -44,7 +48,9 @@ import com.nivy.wallet.utils.keptAmount
  * A loan as a row of its panel, [piece]: its icon on a light tint of its color, as a compact
  * transaction's is, its name over its type, and at the end what's left of it or, paid back, what it
  * came to. An open one has its bar of what's paid back under its name, clear of the icon, and a grey
- * line saying how much of how much. The whole row opens the loan.
+ * line saying how much of how much. The whole row opens the loan. Of its amounts, what's left is a
+ * balance, what's paid back is a payment's, and what it came to tells both, so it hides with any;
+ * the bar, which would tell one from the other, goes while only some are hidden.
  */
 @Composable
 internal fun LoanRow(
@@ -74,7 +80,11 @@ internal fun LoanRow(
                 name = { NameAndType(displayLoan.loan) },
                 amount = {
                     Text(
-                        text = amountAndCode(if (open) total - displayLoan.amountPaid else total, currency),
+                        text = if (open) {
+                            amountAndCode(total - displayLoan.amountPaid, currency, AmountKind.Balance)
+                        } else {
+                            amountAndCode(total, currency)
+                        },
                         style = MaterialTheme.typography.numberBodyLarge.copy(
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold,
@@ -85,16 +95,19 @@ internal fun LoanRow(
             )
 
             if (open) {
-                Spacer(Modifier.height(12.dp))
+                if (!AmountPrivacy.hidesHint(AmountKind.Mixed)) {
+                    Spacer(Modifier.height(12.dp))
 
-                ProgressBar(percent = displayLoan.percentPaid)
+                    ProgressBar(percent = displayLoan.percentPaid)
+                }
 
                 Spacer(Modifier.height(8.dp))
 
+                val paidKind = paymentKind(displayLoan.loan.type, LoanRecordType.DECREASE)
                 GreyLine(
                     stringResource(
                         R.string.loan_paid_back_of,
-                        displayLoan.amountPaid.format(currency),
+                        displayLoan.amountPaid.format(currency, paidKind),
                         keptAmount(total, currency),
                     )
                 )

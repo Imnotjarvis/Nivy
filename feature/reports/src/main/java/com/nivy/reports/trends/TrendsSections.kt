@@ -35,7 +35,8 @@ import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.evenly
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.weekdayName
-import com.nivy.wallet.utils.format
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import java.time.LocalDate
 import java.time.format.TextStyle
 import kotlin.math.abs
@@ -102,7 +103,9 @@ private fun LazyListScope.netWorth(blocks: TrendsBlocks, onOpenSimulator: (Simul
         }
     }
     block(blocks, "accounts") {
-        if ((detail.accounts.isNotEmpty() || detail.owed.isNotEmpty()) && blocks.months.size > 1) {
+        val held = detail.accounts.isNotEmpty() || detail.owed.isNotEmpty()
+        // Its chart stands on zero: beside amounts that show, its heights would tell the balances.
+        if (held && blocks.months.size > 1 && !AmountPrivacy.hidesHint(AmountKind.Balance)) {
             Spacer(Modifier.height(16.dp))
             AccountsPanel(
                 accounts = detail.accounts,
@@ -122,12 +125,15 @@ private fun LazyListScope.moneyInAndOut(blocks: TrendsBlocks, onOpen: (FigureScr
     block(blocks, "income_expenses") {
         IncomeExpensesPanel(months, blocks.axis, blocks.selected, blocks.currency, blocks.onSelect, onOpen)
     }
+    // What's saved, and its share of the income, would tell income or spending from the one that shows.
     block(blocks, "saved") {
-        Spacer(Modifier.height(16.dp))
-        SavedPanel(months, blocks.axis, blocks.selected, blocks.currency, blocks.onSelect)
+        if (!AmountPrivacy.hidesHint(AmountKind.Flow)) {
+            Spacer(Modifier.height(16.dp))
+            SavedPanel(months, blocks.axis, blocks.selected, blocks.currency, blocks.onSelect)
+        }
     }
     block(blocks, "savings_rate") {
-        if (months.any { it.savingsRate != null }) {
+        if (months.any { it.savingsRate != null } && !AmountPrivacy.hidesHint(AmountKind.Flow)) {
             Spacer(Modifier.height(16.dp))
             SavingsRatePanel(months, blocks.axis, blocks.selected, blocks.onSelect)
         }
@@ -159,7 +165,8 @@ private fun LazyListScope.spending(blocks: TrendsBlocks, onOpen: (FigureScreen) 
     }
     block(blocks, "shifts") {
         if (detail.shifts.isNotEmpty()) {
-            ShiftsPanel(remember(detail.shifts) { detail.shifts.map { it.row() } }, blocks.currency)
+            val shifts = remember(detail.shifts) { detail.shifts.map { it.row() } }
+            ShiftsPanel(shifts, blocks.currency, kind = AmountKind.Spending)
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -177,7 +184,7 @@ private fun LazyListScope.habitsAndRecords(blocks: TrendsBlocks) {
     block(blocks, "when") {
         detail.punchCard?.let { cells ->
             Spacer(Modifier.height(16.dp))
-            WhenPanel(cells, blocks.currency)
+            WhenPanel(cells, blocks.currency, kind = detail.punchCardKind)
         }
     }
     block(blocks, "calendar") {
@@ -341,8 +348,6 @@ internal fun partColor(color: Color?, other: Boolean): Color = when {
 
 // The months to average over: the full ones, or all of them when none is full yet.
 internal fun fullOrAll(months: List<MonthTrend>): List<MonthTrend> = months.filter { it.full }.ifEmpty { months }
-
-internal fun signed(amount: Double, currency: String) = (if (amount >= 0) "+" else "-") + abs(amount).format(currency)
 
 internal fun signedPercent(share: Double) = (if (share >= 0) "+" else "-") + percent(abs(share))
 

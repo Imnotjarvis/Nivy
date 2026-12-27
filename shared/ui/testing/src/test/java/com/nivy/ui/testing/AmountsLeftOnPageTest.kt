@@ -17,6 +17,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.nivy.base.model.AmountGroup
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.formatAmount
@@ -73,6 +75,43 @@ class AmountsLeftOnPageTest : HiddenAmountsTest() {
     }
 
     @Test
+    fun `with only some amounts hidden, the others are left`() {
+        // given
+        val page = @Composable {
+            Column {
+                Text(amountAndCode(2_500.0, "EUR", AmountKind.Balance))
+                Text(amountAndCode(1_800.0, "EUR", AmountKind.Income))
+                Text(amountAndCode(-45.0, "EUR", AmountKind.Spending))
+                Text(amountAndCode(80.0, "EUR"))
+            }
+        }
+
+        // then
+        amountsLeftOn(hiding = setOf(AmountGroup.BALANCES), page = page) shouldBe setOf("1,800.00 EUR", "-45.00 EUR")
+        amountsLeftOn(hiding = setOf(AmountGroup.BALANCES, AmountGroup.SPENDING), page = page) shouldBe
+            setOf("1,800.00 EUR")
+        amountsLeftOn(page = page) shouldBe emptySet()
+    }
+
+    @Test
+    fun `a percentage is left only where it's asked for, but for one that may stay`() {
+        // given
+        val page = @Composable {
+            Column {
+                Text(amountAndCode(80.0, "EUR"))
+                Text("+6.2% return")
+                Text("12.5\u00A0% of it")
+                Text("3 of 5 months")
+            }
+        }
+
+        // then
+        amountsLeftOn(page = page) shouldBe emptySet()
+        amountsLeftOn(shares = true, page = page) shouldBe setOf("+6.2% return", "12.5 % of it")
+        amountsLeftOn(mayStay = setOf("6.2%"), shares = true, page = page) shouldBe setOf("12.5 % of it")
+    }
+
+    @Test
     fun `an amount that may stay is left out, and no other in the same text`() {
         val mayStay = setOf("under 15 EUR")
 
@@ -87,8 +126,11 @@ class AmountsLeftOnPageTest : HiddenAmountsTest() {
         amountsLeftOn { Text("Hidden: ${AmountPrivacy.hidden}") }
         AmountPrivacy.hidden shouldBe false
 
-        shouldThrow<IllegalStateException> { amountsLeftOn(tap("Filter")) { error("No page") } }
+        shouldThrow<IllegalStateException> {
+            amountsLeftOn(tap("Filter"), hiding = setOf(AmountGroup.INCOME)) { error("No page") }
+        }
         AmountPrivacy.hidden shouldBe false
+        AmountPrivacy.groups shouldBe AmountGroup.All
     }
 
     @Test

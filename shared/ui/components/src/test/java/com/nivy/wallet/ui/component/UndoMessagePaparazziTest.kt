@@ -44,6 +44,7 @@ import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.previewTransaction
+import com.nivy.wallet.utils.AmountKind
 import java.time.YearMonth
 import java.util.UUID
 import kotlinx.collections.immutable.persistentListOf
@@ -91,7 +92,7 @@ class UndoMessagePaparazziTest(
 
     @Test
     fun `snapshot what was deleted off a loan, an investment and the simulator, a chat cleared`() = snapshotMessages(
-        Undoable.DeletedLoanPayment(CarPayment, Eur),
+        Undoable.DeletedLoanPayment(CarPayment, Eur, AmountKind.Spending),
         Undoable.DeletedAccountValue(FundsWorth, Eur),
         Undoable.DeletedSimulation(newCar),
         Undoable.DeletedSimulationItem(solarPanels),

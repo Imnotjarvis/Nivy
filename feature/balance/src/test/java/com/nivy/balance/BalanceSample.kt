@@ -37,6 +37,7 @@ import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.spending.runway
 import com.nivy.wallet.domain.pure.util.SizeEdgesInEuros
 import com.nivy.wallet.ui.previewCategory
+import com.nivy.wallet.utils.AmountKind
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
@@ -204,6 +205,7 @@ internal object BalanceSample {
             comingUp = ComingUp.take(5).toImmutableList(),
             moreComingUp = ComingUp.size - 5,
             spentByPoint = spentByDay.toImmutableList(),
+            spentKindByPoint = Days.map { AmountKind.Spending }.toImmutableList(),
             plannedDays = ComingUp.filter { it.type == TransactionType.EXPENSE }.map { it.day }.toImmutableSet(),
             pace = Pace(
                 current = spentByDay.take(9).runningReduce(Double::plus).toImmutableList(),
@@ -333,6 +335,7 @@ internal object BalanceSample {
                 val inPoint = spends.filter { it.day in points[index]..closing[index] }
                 if (index < actual) inPoint.sumOf { it.amount } else 0.0
             }.toImmutableList(),
+            spentKindByPoint = points.map { AmountKind.Spending }.toImmutableList(),
             pace = null,
             habits = habits(
                 spends = spends,

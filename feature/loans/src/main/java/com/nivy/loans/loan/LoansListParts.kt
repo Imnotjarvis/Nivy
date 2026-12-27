@@ -11,6 +11,7 @@ import com.nivy.wallet.ui.component.TotalTile
 import com.nivy.wallet.ui.component.TotalsTiles
 import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.components.ReorderButton
+import com.nivy.wallet.utils.AmountKind
 
 /** The page's header: when there's more than one loan to put in order, [canReorder], with the reorder button. */
 @Composable
@@ -42,6 +43,7 @@ internal fun LoansTotals(state: LoanScreenState, modifier: Modifier = Modifier) 
                     total = state.totalOwe,
                     currency = state.baseCurrency,
                     count = loansCount(state.oweCount),
+                    kind = AmountKind.Balance,
                 )
             )
         }
@@ -52,6 +54,7 @@ internal fun LoansTotals(state: LoanScreenState, modifier: Modifier = Modifier) 
                     total = state.totalOwed,
                     currency = state.baseCurrency,
                     count = loansCount(state.owedCount),
+                    kind = AmountKind.Balance,
                 )
             )
         }

@@ -3,6 +3,9 @@ package com.nivy.onboarding.steps
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
+import com.nivy.base.model.AmountGroup.BALANCES
+import com.nivy.base.model.AmountGroup.INCOME
+import com.nivy.base.model.AmountGroup.SPENDING
 import com.nivy.design.system.colors.Palette
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.wallet.NivyPreview
@@ -24,6 +27,13 @@ class OnboardingHiddenAmountsTest : HiddenAmountsTest() {
         // then
         words shouldContain "Edit account"
         said shouldContain "Hidden"
+    }
+
+    @Test
+    fun `an account's balance hides with the balances alone`() {
+        amountsLeftOn(tap("Bank"), hiding = setOf(BALANCES)) { AccountsStep() } shouldBe emptySet()
+        amountsLeftOn(tap("Bank"), hiding = setOf(INCOME, SPENDING)) { AccountsStep() } shouldBe
+            setOf("2,500.00 EUR")
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.nivy.wallet.domain.pure.spending
 
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import java.time.LocalDate
@@ -33,6 +34,30 @@ class SpendingRulesTest {
         trackedWhole(november(1), since = LocalDate.of(2026, 10, 25)) shouldBe true
         trackedWhole(november(1), since = november(2)) shouldBe false
         trackedWhole(november(1), since = null) shouldBe true
+    }
+
+    @Test
+    fun `a total says a balance when every flow in it does, and with one more it doesn't`() {
+        // given
+        val adjusted = Shoes.copy(kind = AmountKind.Mixed)
+
+        // then
+        listOf(adjusted, adjusted).totalKind(AmountKind.Spending) shouldBe AmountKind.Mixed
+        listOf(adjusted, adjusted, Lunch).totalKind(AmountKind.Spending) shouldBe AmountKind.Spending
+        emptyList<Flow>().totalKind(AmountKind.Income) shouldBe AmountKind.Income
+    }
+
+    @Test
+    fun `two totals set against each other say a balance when one of them does`() {
+        // given
+        val adjusted = listOf(Shoes.copy(kind = AmountKind.Mixed))
+        val bought = listOf(Lunch)
+
+        // then
+        adjusted.comparedKind(bought, AmountKind.Spending) shouldBe AmountKind.Mixed
+        bought.comparedKind(adjusted, AmountKind.Spending) shouldBe AmountKind.Mixed
+        bought.comparedKind(bought + adjusted, AmountKind.Spending) shouldBe AmountKind.Spending
+        bought.comparedKind(emptyList(), AmountKind.Spending) shouldBe AmountKind.Spending
     }
 
     private companion object {

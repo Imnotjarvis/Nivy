@@ -26,6 +26,7 @@ import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.previewTransaction
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -209,6 +210,25 @@ class CategoryPeriodLoaderTest {
         chart.before!!.addedUp.last() shouldBe 65.0
         chart.before.sameDay shouldBe LocalDate.of(2026, 10, 15)
         chart.before.bySameDay shouldBe 25.0
+    }
+
+    @Test
+    fun `a category's chart says a balance while all it counts does, in the month or in the one before`() = runTest {
+        // given
+        val food = spent(20.0, "2026-11-02T10:00:00Z")
+        val adjusted = previewTransaction(TransactionType.EXPENSE, bank, amount = 900.0, title = "Adjust balance")
+        suspend fun kind(now: List<Transaction>, before: List<Transaction>): AmountKind {
+            coEvery { transactionRepository.findAllByCategoryAndBetween(any(), any(), any()) } answers {
+                if (secondArg<Instant>() < Instant.parse("2026-11-01T00:00:00Z")) before else now
+            }
+            return loader.forCategory(page, this@CategoryPeriodLoaderTest.food, emptyList()).chart!!.expensesKind
+        }
+
+        // then
+        kind(now = listOf(food), before = listOf(food)) shouldBe AmountKind.Spending
+        kind(now = listOf(food, adjusted), before = emptyList()) shouldBe AmountKind.Spending
+        kind(now = listOf(adjusted), before = listOf(food)) shouldBe AmountKind.Mixed
+        kind(now = listOf(food), before = listOf(adjusted)) shouldBe AmountKind.Mixed
     }
 
     @Test

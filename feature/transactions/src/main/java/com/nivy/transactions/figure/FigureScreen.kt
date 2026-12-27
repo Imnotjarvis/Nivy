@@ -42,6 +42,7 @@ import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.PageEnd
 import com.nivy.wallet.ui.theme.components.PageHeader
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.keptAmount
@@ -141,13 +142,19 @@ private fun Heading(screen: FigureScreen) {
 private fun Total(screen: FigureScreen, content: FigureContent) {
     val currency = content.baseData.baseCurrency
     val received = screen.figure.kind == FigureKind.Income
+    val kind = if (received) AmountKind.Income else AmountKind.Spending
     Column(Modifier.padding(horizontal = 24.dp)) {
         Text(
             text = stringResource(if (received) R.string.piechart_received else R.string.month_spent),
             style = MaterialTheme.typography.bodyMedium.copy(color = Gray, fontWeight = FontWeight.Normal),
         )
         Spacer(Modifier.height(4.dp))
-        BalanceRow(modifier = Modifier.testTag("figure_total"), currency = currency, balance = content.total)
+        BalanceRow(
+            modifier = Modifier.testTag("figure_total"),
+            currency = currency,
+            balance = content.total,
+            kind = kind,
+        )
         if (content.count == 0) return@Column
         val biggest = content.biggest?.takeIf { content.count > 1 }
         if (biggest != null) {
@@ -156,7 +163,7 @@ private fun Total(screen: FigureScreen, content: FigureContent) {
                 text = stringResource(
                     R.string.figure_biggest,
                     flowName(biggest),
-                    keptAmount(biggest.amount, currency),
+                    keptAmount(biggest.amount, currency, content.biggestKind),
                 ),
                 finding = true,
             )
@@ -164,12 +171,12 @@ private fun Total(screen: FigureScreen, content: FigureContent) {
         if (screen.months > 1) {
             Spacer(Modifier.height(4.dp))
             val average = content.total / screen.months
-            Fact(stringResource(R.string.month_average_a_month, average.format(currency), currency))
+            Fact(stringResource(R.string.month_average_a_month, average.format(currency, kind), currency))
         }
         if (content.planned.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
             val planned = content.planned.sumOf { it.amount }
-            Fact(stringResource(R.string.figure_still_planned, keptAmount(planned, currency)))
+            Fact(stringResource(R.string.figure_still_planned, keptAmount(planned, currency, kind)))
         }
         Spacer(Modifier.height(4.dp))
         Fact(pluralStringResource(R.plurals.figure_transactions, content.count, content.count))
@@ -194,7 +201,8 @@ private fun Fact(text: String, finding: Boolean = false) {
 private fun flowName(flow: Flow): String =
     flow.title ?: flow.category?.name?.value ?: stringResource(R.string.unspecified)
 
-// What the figure counts before it's paid: each payment with its day and account, opening its editor.
+// What the figure counts before it's paid: each payment with its day and account, opening its editor. Only the
+// fixed costs have any.
 @Composable
 private fun PlannedPanel(planned: List<Flow>, currency: String, onOpen: (TransactionId) -> Unit) {
     ChartPanel(
@@ -207,7 +215,7 @@ private fun PlannedPanel(planned: List<Flow>, currency: String, onOpen: (Transac
                 lead = dayLabel(flow.day),
                 title = flowName(flow),
                 note = flow.account?.name?.value,
-                value = amountAndCode(flow.amount, currency),
+                value = amountAndCode(flow.amount, currency, AmountKind.Spending),
                 wrapsTitle = true,
                 onOpen = flow.id?.let { id -> { onOpen(id) } },
             )

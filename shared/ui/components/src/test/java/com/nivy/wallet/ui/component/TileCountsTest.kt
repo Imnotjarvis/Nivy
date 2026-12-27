@@ -6,6 +6,7 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
+import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewTransaction
 import io.kotest.matchers.shouldBe
@@ -67,6 +68,9 @@ class TileCountsTest {
         // then: the 300 to cash is out of the bank and into cash, the 100 from savings into the bank
         counts shouldBe (3 to 2)
     }
+
+    private fun tileCounts(history: List<TransactionHistoryItem>, transfersCountedFor: Set<AccountId>) =
+        tileTransactions(history, transfersCountedFor).let { (income, expenses) -> income.size to expenses.size }
 
     private fun entry(type: TransactionType, account: Account, amount: Double, to: Account? = null) =
         TransactionHistoryEntry(previewTransaction(type = type, account = account, amount = amount, toAccount = to))

@@ -795,6 +795,21 @@
     <string name="show_amounts">Show amounts</string>
     <!-- What TalkBack reads for a big figure while amounts are hidden, rather than its asterisks -->
     <string name="amount_hidden">Hidden</string>
+    <!-- Which amounts Hide amounts hides: its row's value, a switch for each group, and what still tells one -->
+    <string name="what_it_hides">What it hides</string>
+    <string name="hides_everything">Everything</string>
+    <string name="hides_all_but_balances">All but balances</string>
+    <string name="hides_all_but_income">All but income</string>
+    <string name="hides_all_but_spending">All but spending</string>
+    <string name="what_the_eye_hides">What the eye hides</string>
+    <string name="hides_balances">Balances</string>
+    <string name="hides_balances_description">Accounts, net worth, investments and loans</string>
+    <string name="hides_income">Income</string>
+    <string name="hides_income_description">Salary and other money in</string>
+    <string name="hides_spending">Spending</string>
+    <string name="hides_spending_description">Expenses, transfers and budgets</string>
+    <string name="hides_balances_show">Balances still show, and how they change tells what comes in and goes out.</string>
+    <string name="hides_percentages_too">Percentages and charts that would tell a hidden amount hide too. AI Insights and What if hide every amount.</string>
     <string name="delete_all_data">Delete all data</string>
     <string name="delete_all_user_data_question">Delete all user data?</string>
     <string name="delete_all_user_data_warning">This permanently deletes all data associated with %1$s. The backups already saved stay in their folders.</string>

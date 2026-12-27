@@ -8,6 +8,8 @@ import com.nivy.wallet.domain.pure.data.daysFrom
 import com.nivy.wallet.domain.pure.spending.BiggestPurchase
 import com.nivy.wallet.domain.pure.spending.CategoryShift
 import com.nivy.wallet.domain.pure.spending.DayAmount
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.flowKind
 import kotlinx.collections.immutable.ImmutableList
 import java.time.LocalDate
 import java.time.YearMonth
@@ -48,6 +50,8 @@ data class TrendsDetail(
     // What's spent on average on each weekday, Monday first, in the morning, afternoon, evening and
     // night; null without a purchase with a time.
     val punchCard: ImmutableList<ImmutableList<Double>>?,
+    // What the most of those is, to hide it by.
+    val punchCardKind: AmountKind = AmountKind.Spending,
     val calendar: SpendingCalendar?,
     val records: Records,
     // The net worth ahead, simulated from the last 12 complete months.
@@ -89,8 +93,14 @@ data class MonthTrend(
     // Of the purchases, the bills and subscriptions that planned payments made: loans' money isn't one.
     val fixed: Double,
     val habits: MonthHabits,
+    // What the income and the expense are, to hide them by.
+    val incomeKind: AmountKind = AmountKind.Income,
+    val expenseKind: AmountKind = AmountKind.Spending,
 ) {
     val saved: Double get() = income - expense
+
+    // What [saved] is, to hide it by.
+    val savedKind: AmountKind get() = flowKind(incomeKind, expenseKind)
 
     // Of the purchases, those made by choice: with [fixed], what fixed and flexible split.
     val flexible: Double get() = habits.spent
@@ -125,9 +135,17 @@ data class MonthHabits(
 @Immutable
 data class AccountSeries(val account: Account?, val values: ImmutableList<Double>)
 
-/** What a category took each month; [other] for the other categories together. */
+/**
+ * What a category took each month, with the [kinds] of those amounts, to hide them by; [other] for the other
+ * categories together.
+ */
 @Immutable
-data class CategorySeries(val category: Category?, val other: Boolean, val values: ImmutableList<Double>)
+data class CategorySeries(
+    val category: Category?,
+    val other: Boolean,
+    val values: ImmutableList<Double>,
+    val kinds: ImmutableList<AmountKind>,
+)
 
 /** The range's habits as a whole. */
 @Immutable
@@ -143,6 +161,8 @@ data class RangeHabits(
     val weekendDays: Double,
     // The amount under which a purchase is small.
     val smallUnder: Double,
+    // What the median purchase is, to hide it by.
+    val typicalKind: AmountKind = AmountKind.Spending,
 )
 
 /**
@@ -168,8 +188,9 @@ data class Records(
     val busiestDay: DayCount?,
 )
 
+/** A month, and an amount in it, with its [kind], to hide it by. */
 @Immutable
-data class MonthAmount(val period: TimePeriod, val amount: Double)
+data class MonthAmount(val period: TimePeriod, val amount: Double, val kind: AmountKind)
 
 /** The days from [from] to [to], both counted. */
 @Immutable
@@ -177,9 +198,9 @@ data class DaySpan(val from: LocalDate, val to: LocalDate) {
     val days: Int get() = daysFrom(from, to).toInt()
 }
 
-/** What a week from Monday [from] to Sunday cost. */
+/** What a week from Monday [from] to Sunday cost, with its [kind], to hide it by. */
 @Immutable
-data class WeekAmount(val from: LocalDate, val amount: Double)
+data class WeekAmount(val from: LocalDate, val amount: Double, val kind: AmountKind)
 
 @Immutable
 data class DayCount(val day: LocalDate, val purchases: Int)

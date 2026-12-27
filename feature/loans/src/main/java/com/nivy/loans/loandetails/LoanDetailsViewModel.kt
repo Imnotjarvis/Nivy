@@ -357,12 +357,13 @@ class LoanDetailsViewModel @Inject constructor(
     }
 
     private fun deleteLoanRecord(loanRecord: LoanRecord) {
-        val pageCurrency = shown()?.currency ?: return
+        val shown = shown() ?: return
         // As its dialog shows the amount.
-        val currency = AssetCode.unsafe(loanRecordModalData.value?.baseCurrency ?: pageCurrency)
+        val currency = AssetCode.unsafe(loanRecordModalData.value?.baseCurrency ?: shown.currency)
+        val kind = paymentKind(shown.loan.type, loanRecord.type)
         viewModelScope.launch {
             val deleted = userWrites.run(R.string.msg_change_not_saved) {
-                deleteWithUndo.loanPayment(loanRecord.id, currency)
+                deleteWithUndo.loanPayment(loanRecord.id, currency, kind)
             }
             if (deleted) load()
         }

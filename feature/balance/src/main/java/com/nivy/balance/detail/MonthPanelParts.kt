@@ -28,14 +28,17 @@ import com.nivy.wallet.ui.component.barLabelText
 import com.nivy.wallet.ui.component.barLabels
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.lines
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.format
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 
 // What Day by day, Spent each day and Compared with last month show around their charts, the same on
 // the page and in an answer Balance lends them to: their legends, the labels under them, and what
-// they say.
+// they say. The page gives what was spent its kind; an answer gives none, as its amounts all hide once
+// any does.
 
 // ---- Day by day
 
@@ -131,15 +134,18 @@ internal fun SpentAxis(points: List<LocalDate>, step: ChartStep) {
     )
 }
 
-/** What the period's spending leaves out of the statistics, said as spending; nothing when it's none. */
+/**
+ * What the period's spending leaves out of the statistics, said as spending, hidden by its [kind];
+ * nothing when it's none.
+ */
 @Composable
-internal fun SpendingLeftOutNote(leftOut: LeftOut, currency: String) {
+internal fun SpendingLeftOutNote(leftOut: LeftOut, currency: String, kind: AmountKind = AmountKind.Mixed) {
     val lines = leftOut.lines(spending = true)
         .map { it.copy(text = R.string.month_spending_left_out) }
         .toImmutableList()
     if (lines.isNotEmpty()) {
         Spacer(Modifier.height(12.dp))
-        LeftOutNote(lines, currency)
+        LeftOutNote(lines, currency, kind = kind)
     }
 }
 
@@ -185,7 +191,7 @@ internal fun comparedAt(comparedTo: LocalDate?, previous: List<Double>, firstDay
  * One finding: what was [spent] against the month before, which had spent [before] by the day [by].
  * Under it, in grey, where the month's spending is heading by its [lastDay], and the range it's 80%
  * likely to end in, the [end] of its forecast, a line each. With nothing to compare, where it's
- * heading is the finding.
+ * heading is the finding. All of it is spending, hidden by its [kind].
  */
 @Composable
 internal fun PaceNotes(
@@ -195,19 +201,26 @@ internal fun PaceNotes(
     end: Band?,
     lastDay: LocalDate?,
     currency: String,
+    kind: AmountKind = AmountKind.Mixed,
 ) {
     val compared = if (before != null && by != null) {
         val difference = before - spent
-        if (difference >= 0) {
-            stringResource(R.string.month_spent_less_than_by, difference.format(currency), currency, dayLabel(by))
-        } else {
-            stringResource(R.string.month_spent_more_than_by, (-difference).format(currency), currency, dayLabel(by))
-        }
+        stringResource(
+            if (difference >= 0) R.string.month_spent_less_than_by else R.string.month_spent_more_than_by,
+            abs(difference).format(currency, kind),
+            currency,
+            dayLabel(by),
+        )
     } else {
         null
     }
     val heading = if (end != null && lastDay != null) {
-        stringResource(R.string.month_spending_heading_for, approxAmount(end.likely), currency, dayLabel(lastDay))
+        stringResource(
+            R.string.month_spending_heading_for,
+            approxAmount(end.likely, kind),
+            currency,
+            dayLabel(lastDay),
+        )
     } else {
         null
     }
@@ -220,15 +233,15 @@ internal fun PaceNotes(
     }
     if (end != null) {
         Spacer(Modifier.height(4.dp))
-        ContextNote(rangeText(end, currency))
+        ContextNote(rangeText(end, currency, kind))
     }
 }
 
 // 80% likely between the band's edges.
 @Composable
 @ReadOnlyComposable
-private fun rangeText(band: Band, currency: String): String =
-    stringResource(R.string.month_likely_range, approxAmount(band.low), approxAmount(band.high), currency)
+private fun rangeText(band: Band, currency: String, kind: AmountKind): String =
+    stringResource(R.string.month_likely_range, approxAmount(band.low, kind), approxAmount(band.high, kind), currency)
 
 private const val EdgeRoom = 0.12f
 private const val SlotMiddle = 0.5f

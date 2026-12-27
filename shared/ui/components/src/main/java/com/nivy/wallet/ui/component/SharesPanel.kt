@@ -45,6 +45,7 @@ import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.components.choiceColor
 import com.nivy.wallet.ui.theme.components.chosenShare
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.showsAsZero
 import kotlinx.collections.immutable.ImmutableList
@@ -69,7 +70,8 @@ data class PickedPart(val id: UUID?)
  * them, comes first, filled with the accent, its row gliding there as the others make room, and "Show
  * all" lets go of it. A tap on a row opens its part, [onOpen] told
  * which. Under them, the panel's finding, the part that took [most], a string with its name and its
- * share, unless it's the only one or another took as much; and the [note], in grey.
+ * share, unless it's the only one or another took as much; and the [note], in grey. The amounts are of
+ * one [kind] and hide by it; their shares, each of that kind's total, tell none and stay.
  *
  * In minimal colors the parts take their greys by their place ([partGreys]), not each its own, two of
  * which can be alike: from the largest, which stands most off the panel, on to the smallest.
@@ -87,6 +89,7 @@ fun SharesPanel(
     onOpen: (Int) -> Unit,
     modifier: Modifier = Modifier,
     note: String? = null,
+    kind: AmountKind = AmountKind.Mixed,
 ) {
     val first = picked?.let { parts.indexOfFirst { part -> part.id == it.id } }?.takeIf { it >= 0 }
     val tenths = remember(parts, total) { shareTenths(parts.map { it.amount }, total) }
@@ -113,6 +116,7 @@ fun SharesPanel(
                                 share = percentTenths(tenths[index]),
                                 picked = index == first,
                                 currency = currency,
+                                kind = kind,
                                 modifier = Modifier
                                     // Over the rows it passes.
                                     .zIndex(if (index == first) 1f else 0f)
@@ -186,6 +190,7 @@ private fun PartRow(
     share: String,
     picked: Boolean,
     currency: String,
+    kind: AmountKind,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -206,7 +211,7 @@ private fun PartRow(
     ) {
         InfoRow(
             title = part.name,
-            value = amountAndCode(part.amount, currency),
+            value = amountAndCode(part.amount, currency, kind),
             dot = color,
             ticked = filled,
             titleColor = text,

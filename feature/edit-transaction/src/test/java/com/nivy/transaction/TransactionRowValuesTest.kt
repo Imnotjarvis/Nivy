@@ -1,6 +1,8 @@
 package com.nivy.transaction
 
 import com.nivy.base.model.TransactionType
+import com.nivy.wallet.data.EditTransactionDisplayLoan
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.shouldBe
 import org.junit.Before
 import org.junit.Test
@@ -64,6 +66,23 @@ class TransactionRowValuesTest {
         SampleExpense.copy(dateTime = null).canBecomePlanned shouldBe true
         SampleExpense.canBecomePlanned shouldBe false
         SampleExpense.copy(dateTime = null, dueDate = SampleDue).canBecomePlanned shouldBe false
+    }
+
+    @Test
+    fun `an amount is of its type's kind, but for one that tells a balance too`() {
+        SampleExpense.amountKind shouldBe AmountKind.Spending
+        HolidayMoney.amountKind shouldBe AmountKind.Spending
+        Income.amountKind shouldBe AmountKind.Income
+        LoanRecord.amountKind shouldBe AmountKind.Spending
+
+        Income.copy(initialTitle = "Adjust balance").amountKind shouldBe AmountKind.Mixed
+        Income.copy(displayLoanHelper = EditTransactionDisplayLoan(isLoan = true)).amountKind shouldBe
+            AmountKind.Mixed
+    }
+
+    @Test
+    fun `until it's read, an amount can be of any kind`() {
+        SampleExpense.copy(loaded = false).amountKind shouldBe AmountKind.Mixed
     }
 
     // What the row of a transfer from one currency to another reads at a rate.

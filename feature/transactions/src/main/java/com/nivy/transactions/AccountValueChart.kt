@@ -27,11 +27,14 @@ import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.lineOverArea
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import kotlinx.collections.immutable.ImmutableList
 
 /**
  * An investment account's value at each month's end, as the net worth line on Trends, over the money
- * invested, a dashed step: the gap between them is the gain.
+ * invested, a dashed step: the gap between them is the gain. While only some amounts are hidden, the value is
+ * alone: what was invested, on one scale with it, would tell what it was worth.
  */
 @Composable
 internal fun ValueChart(
@@ -67,14 +70,22 @@ internal fun ValueChart(
 @Composable
 internal fun ValueLegend() {
     LegendDot(color = Nivy, label = stringResource(R.string.value), mark = LegendMark.Line)
+    if (hidesInvested()) return
     Spacer(Modifier.width(12.dp))
     LegendDot(color = Gray, label = stringResource(R.string.invested), mark = LegendMark.Dashed)
 }
 
-/** An account's [values] at each month's end, the last one's marked, over the money [invested] then, a dashed step. */
+// Whether the money invested is left out from under the value's line, and from the key.
+private fun hidesInvested(): Boolean = AmountPrivacy.hidesHint(AmountKind.Mixed)
+
+/**
+ * An account's [values] at each month's end, the last one's marked, over the money [invested] then, a dashed
+ * step, unless that would tell them ([ValueChart]).
+ */
 @Composable
 internal fun ValueLines(values: List<Double>, invested: List<Double>) {
-    val all = values + invested
+    val under = if (hidesInvested()) emptyList() else invested
+    val all = values + under
     val min = all.min()
     val span = (all.max() - min).takeIf { it > 0 } ?: 1.0
     Canvas(
@@ -89,11 +100,11 @@ internal fun ValueLines(values: List<Double>, invested: List<Double>) {
         fun y(amount: Double) = padding + ((min + span - amount) / span).toFloat() * chartHeight
 
         val steps = Path().apply {
-            invested.forEachIndexed { index, amount ->
+            under.forEachIndexed { index, amount ->
                 if (index == 0) {
                     moveTo(x(index), y(amount))
                 } else {
-                    lineTo(x(index), y(invested[index - 1]))
+                    lineTo(x(index), y(under[index - 1]))
                     lineTo(x(index), y(amount))
                 }
             }

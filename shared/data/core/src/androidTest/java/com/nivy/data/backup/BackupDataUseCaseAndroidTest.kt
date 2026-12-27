@@ -165,11 +165,11 @@ class BackupDataUseCaseAndroidTest {
         appPreferences.salary() shouldBe 2_000.0
         appPreferences.setAsideShare() shouldBe 0.075
         // All of them are as in the file but the lock, which it has on: it's never taken from a file;
-        // and Hide amounts, in the place of the two settings the file has for it.
+        // and Hide amounts, in the place of the two settings the file has for it, with what it hides.
         appPreferences.isAppLockEnabled() shouldBe false
         settings(useCase.generateJsonBackup()) shouldBe settings(nivyBackup()) -
             setOf("hide_current_balance", "hide_income") +
-            mapOf("hide_amounts" to "true", "lock_app" to "false")
+            mapOf("hide_amounts" to "true", "amounts_to_hide" to "BALANCES,INCOME,SPENDING", "lock_app" to "false")
         NivyBackupBalances.forEach { (account, expected) ->
             db.transactionDao.balance(UUID.fromString(account), Instant.EPOCH, Far) shouldBe expected
         }

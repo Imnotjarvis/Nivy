@@ -3,6 +3,7 @@ package com.nivy.balance
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.nivy.base.model.AmountGroup
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
@@ -18,10 +19,18 @@ class BalanceHiddenPaparazziTest : PaparazziScreenshotTest() {
     @After
     fun showAmounts() {
         AmountPrivacy.hidden = false
+        AmountPrivacy.groups = AmountGroup.All
     }
 
     @Test
-    fun `snapshot the month day by day with its amounts hidden`() {
+    fun `snapshot the month day by day with its amounts hidden`() = snapshotHiding(AmountGroup.All)
+
+    @Test
+    fun `snapshot the month day by day with only the balances hidden`() =
+        snapshotHiding(setOf(AmountGroup.BALANCES))
+
+    private fun snapshotHiding(groups: Set<AmountGroup>) {
+        AmountPrivacy.groups = groups
         AmountPrivacy.hidden = true
         snapshot(PaparazziTheme.Light) {
             NivyPreview(timeProvider = BalanceSample.November9) {

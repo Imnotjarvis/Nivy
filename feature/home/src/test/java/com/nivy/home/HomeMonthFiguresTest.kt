@@ -3,6 +3,7 @@ package com.nivy.home
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
@@ -10,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.text.TextLayoutResult
 import app.cash.paparazzi.DeviceConfig
+import com.nivy.base.model.AmountGroup
 import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
@@ -30,15 +32,18 @@ import java.math.BigDecimal
 class HomeMonthFiguresTest {
     private lateinit var root: RootForTest
 
+    private var laidOut: List<TextLayoutResult> = emptyList()
+
     // Each text's lines, from the top.
-    private var texts: List<List<String>> = emptyList()
+    private val texts get() = laidOut.map { it.lines() }
 
     @get:Rule
-    val paparazzi = measuringPaparazzi { texts = textsLaidOut() }
+    val paparazzi = measuringPaparazzi { laidOut = textsLaidOut() }
 
     @After
     fun showAmounts() {
         AmountPrivacy.hidden = false
+        AmountPrivacy.groups = AmountGroup.All
     }
 
     @Test
@@ -98,6 +103,30 @@ class HomeMonthFiguresTest {
 
         // then
         monthLines() shouldBe listOf("Cashflow: -**** EUR", "Left today: nothing")
+    }
+
+    @Test
+    fun `with only the income hidden, a month that ends up, down or even says the same, in one color`() {
+        // given
+        AmountPrivacy.hidden = true
+        AmountPrivacy.groups = setOf(AmountGroup.INCOME)
+        val months = listOf("1187.65" to 34.72, "2587.65" to -12.5, "2400" to 0.0)
+
+        // when
+        val said = months.map { (expense, left) ->
+            draw(
+                December.copy(
+                    stats = IncomeExpensePair(income = BigDecimal("2400"), expense = BigDecimal(expense)),
+                    leftADay = LeftADay(left, lastDay = false),
+                )
+            )
+            monthLines() to monthLineColors()
+        }
+
+        // then
+        val (lines, colors) = said.distinct().single()
+        lines shouldBe listOf("Cashflow: **** EUR", "Left a day: **** EUR")
+        colors.distinct().size shouldBe 1
     }
 
     @Test
@@ -174,24 +203,27 @@ class HomeMonthFiguresTest {
     }
 
     // The month's lines, each on one of its own.
-    private fun monthLines(): List<String> = texts
-        .filter { lines -> lines.first().startsWith("Cashflow") || lines.first().startsWith("Left") }
-        .map { it.single() }
+    private fun monthLines(): List<String> = monthLayouts().map { it.lines().single() }
 
-    private fun textsLaidOut(): List<List<String>> = root.semanticsOwner
+    private fun monthLineColors(): List<Color> = monthLayouts().map { it.layoutInput.style.color }
+
+    private fun monthLayouts(): List<TextLayoutResult> = laidOut.filter { layout ->
+        layout.lines().first().let { it.startsWith("Cashflow") || it.startsWith("Left") }
+    }
+
+    private fun textsLaidOut(): List<TextLayoutResult> = root.semanticsOwner
         .getAllSemanticsNodes(mergingEnabled = false)
         .filter { SemanticsProperties.Text in it.config }
         .sortedBy { it.positionInRoot.y }
         .map { node ->
             val layouts = mutableListOf<TextLayoutResult>()
             checkNotNull(node.config[SemanticsActions.GetTextLayoutResult].action)(layouts)
-            layouts.single().run {
-                List(lineCount) { line ->
-                    layoutInput.text.substring(getLineStart(line), getLineEnd(line, visibleEnd = true))
-                        .replace(NoBreakSpace, ' ')
-                }
-            }
+            layouts.single()
         }
+
+    private fun TextLayoutResult.lines(): List<String> = List(lineCount) { line ->
+        layoutInput.text.substring(getLineStart(line), getLineEnd(line, visibleEnd = true)).replace(NoBreakSpace, ' ')
+    }
 
     private companion object {
         val December = SampleHomeState.copy(

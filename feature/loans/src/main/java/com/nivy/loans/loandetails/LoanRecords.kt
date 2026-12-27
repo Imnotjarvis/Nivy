@@ -36,6 +36,7 @@ import com.nivy.wallet.humanReadableType
 import com.nivy.wallet.ui.component.GroupTitle
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.panelPiece
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
 
 /**
@@ -109,15 +110,16 @@ private fun LoanRecordRow(
     val loanRecord = record.loanRecord
     val converted = loanRecord.convertedAmount?.value
         ?.takeIf { record.loanRecordCurrencyCode != record.loanCurrencyCode }
+    val kind = paymentKind(loan.type, loanRecord.type)
     PanelRow(
         modifier = Modifier
             .clickable(onClick = onClick)
             .testTag("loan_record_item"),
         piece = piece,
         title = stringResource(recordTitle(loan.type, loanRecord.type, loanRecord.interest)),
-        amount = amountAndCode(loanRecord.amount.value, record.loanRecordCurrencyCode),
+        amount = amountAndCode(loanRecord.amount.value, record.loanRecordCurrencyCode, kind),
         convertedAmount = converted?.let {
-            stringResource(R.string.loan_counts_as, amountAndCode(it, record.loanCurrencyCode))
+            stringResource(R.string.loan_counts_as, amountAndCode(it, record.loanCurrencyCode, kind))
         },
         date = with(LocalTimeFormatter.current) {
             loanRecord.dateTime.formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = true))
@@ -263,6 +265,13 @@ internal fun recordTitle(loanType: LoanType, recordType: LoanRecordType, interes
  */
 internal fun moneyLeaves(loanType: LoanType, recordType: LoanRecordType): Boolean =
     (loanType == LoanType.BORROW) == (recordType == LoanRecordType.DECREASE)
+
+/**
+ * What the amount of a payment of [recordType] on a loan of [loanType] is, to hide it by: spending where its
+ * [money leaves][moneyLeaves], otherwise income.
+ */
+internal fun paymentKind(loanType: LoanType, recordType: LoanRecordType): AmountKind =
+    if (moneyLeaves(loanType, recordType)) AmountKind.Spending else AmountKind.Income
 
 // A row's room over and under it: 16 dp at the panel's ends, 12 dp between rows.
 private val PanelEdge = 16.dp

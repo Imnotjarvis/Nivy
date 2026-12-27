@@ -9,6 +9,7 @@ import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.domain.data.TransactionHistoryItem
+import com.nivy.wallet.utils.AmountKind
 import kotlinx.collections.immutable.toImmutableList
 
 /**
@@ -32,7 +33,10 @@ suspend fun transactionsWithDateDividers(
                 date = date,
                 income = incomes(counted).sumOf { rates.inBase(it.getFromValue()) },
                 expenses = expenses(counted).sumOf { rates.inBase(it.getFromValue()) },
-            )
+            ).let { day ->
+                // With one that says a balance in it, so does what the day came to.
+                if (counted.any { it.amountKind == AmountKind.Mixed }) day.copy(kind = AmountKind.Mixed) else day
+            }
             listOf<TransactionHistoryItem>(divider) + transactionsForDate.map {
                 TransactionHistoryEntry(
                     transaction = it,

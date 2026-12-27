@@ -38,6 +38,8 @@ import com.nivy.wallet.ui.component.monthName
 import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.wholeAmount
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.amountsUnbroken
 import com.nivy.wallet.utils.format
@@ -59,7 +61,8 @@ internal fun NetWorthPanel(
     val start = detail.start
     val lead = if (start != null) 1 else 0
     val outlook = detail.outlook
-    val adjusted = detail.adjustedNetWorth
+    // Under the net worth's line by as much of it as prices rose, it would tell how much that is.
+    val adjusted = detail.adjustedNetWorth.takeUnless { AmountPrivacy.hidesHint(AmountKind.Balance) }
     ChartPanel(
         title = overTitle(detail.range, months.first().period),
         legend = { NetWorthLegend(forecast = outlook != null, adjusted = adjusted != null) },
@@ -69,8 +72,8 @@ internal fun NetWorthPanel(
         NetWorthChart(
             values = listOfNotNull(start?.netWorth) + months.map { it.netWorth },
             selected = selected + lead,
-            bubble = netWorthBubble(detail, selected, currency) { it.format(currency) },
-            bubbleShown = netWorthBubble(detail, selected, currency) { it.formatAlways(currency) },
+            bubble = netWorthBubble(detail, selected, currency),
+            bubbleShown = netWorthBubble(detail, selected, currency, always = true),
             onSelect = { onSelect(it - lead) },
             outlook = outlook?.months,
             adjusted = adjusted?.let { listOfNotNull(start?.netWorth) + it.values },
@@ -97,7 +100,9 @@ internal fun NetWorthPanel(
                     stringResource(R.string.month_likely_range, approxAmount(end.low), approxAmount(end.high), currency)
                 )
             }
-            outlook.milestone?.let { milestone ->
+            // Beside the net worth now, how long it takes to the next round amount tells what's saved a month.
+            val tellsSaved = AmountPrivacy.hidesBeside(AmountKind.Mixed, AmountKind.Balance)
+            outlook.milestone?.takeUnless { tellsSaved }?.let { milestone ->
                 Spacer(Modifier.height(12.dp))
                 PanelNote(
                     stringResource(
@@ -132,30 +137,40 @@ internal fun NetWorthPanel(
     }
 }
 
-// The lines of the bubble over the [selected] month: its net worth, how it moved in it and, over a range
-// adjusted for inflation, the adjusted one, with the month whose prices it's at. [write] writes an amount.
+/**
+ * The lines of the bubble over the [selected] month: its net worth, how it moved in it and, over a range
+ * adjusted for inflation, the adjusted one, with the month whose prices it's at. [always], its amounts show
+ * also while they're hidden.
+ */
 @Composable
 @ReadOnlyComposable
-private fun netWorthBubble(
+internal fun netWorthBubble(
     detail: TrendsDetail,
     selected: Int,
     currency: String,
-    write: (Double) -> String,
+    always: Boolean = false,
 ): List<Pair<String, BubbleLine>> = buildList {
+    fun write(amount: Double, kind: AmountKind = AmountKind.Mixed) =
+        if (always) amount.formatAlways(currency) else amount.format(currency, kind)
     val chosen = detail.months[selected]
     val before = detail.months.getOrNull(selected - 1)?.netWorth ?: detail.start?.netWorth
     add(monthYear(chosen.period) to BubbleLine.Label)
-    add("${write(chosen.netWorth)} $currency".unbroken() to BubbleLine.Amount)
+    val held = write(chosen.netWorth, worthKind(selected, detail.months.size))
+    add("$held $currency".unbroken() to BubbleLine.Amount)
     if (before != null) {
         val moved = chosen.netWorth - before
-        val sign = if (moved >= 0) "+" else "-"
+        val (sign, look) = when {
+            !always && AmountPrivacy.hidesSign(AmountKind.Mixed) -> "" to BubbleLine.Change
+            moved >= 0 -> "+" to BubbleLine.Gain
+            else -> "-" to BubbleLine.Loss
+        }
         val change = stringResource(
             R.string.trends_in_month,
             sign + write(abs(moved)),
             currency,
             monthName(chosen.period),
         )
-        add(change.amountsUnbroken(currency) to if (moved >= 0) BubbleLine.Gain else BubbleLine.Loss)
+        add(change.amountsUnbroken(currency) to look)
     }
     // Not for a month whose prices the others are adjusted to, or whose net worth is nothing.
     val adjusted = detail.adjustedNetWorth
@@ -167,6 +182,10 @@ private fun netWorthBubble(
         add(stringResource(R.string.trends_with_prices_as_in, month) to BubbleLine.Label)
     }
 }
+
+// What's held at a [month]'s end, to hide it by: a balance only in the last of the [months], as that's now.
+private fun worthKind(month: Int, months: Int): AmountKind =
+    if (month == months - 1) AmountKind.Balance else AmountKind.Mixed
 
 /**
  * The keys to the net worth's line and, with them, to the months ahead as likely and to the line adjusted
@@ -207,13 +226,14 @@ internal fun AccountsPanel(
     onSelect: (Int) -> Unit,
 ) {
     val sides = remember(accounts, owed) { accountSides(accounts, owed) }
+    val count = (accounts + owed).first().values.size
     ChartPanel(
         title = stringResource(R.string.trends_by_account),
         legend = {
             if (owed.isNotEmpty()) {
                 // As a held point's reading.
                 Text(
-                    text = sidesText(sides, selected, currency),
+                    text = sidesText(sides, selected, currency, worthKind(selected, count)),
                     style = MaterialTheme.typography.labelMedium.copy(
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.ExtraBold,
@@ -223,7 +243,6 @@ internal fun AccountsPanel(
         },
     ) {
         AccountsArea(sides, selected, onSelect)
-        val count = (accounts + owed).first().values.size
         MonthLabels(axis, count, selected)
         Spacer(Modifier.height(12.dp))
         LegendRows(accountKeys(sides))
@@ -256,27 +275,35 @@ internal fun accountKeys(sides: AccountSides): List<Pair<Color, String>> =
 
 /**
  * The month at [index] of the accounts' [sides], in the legend's place: what they held in all, what they
- * owed, and the net. It wraps between its parts where the row is too narrow.
+ * owed, and the net, amounts of this [kind]. It wraps between its parts where the row is too narrow.
  */
 @Composable
 @ReadOnlyComposable
-internal fun sidesText(sides: AccountSides, index: Int, currency: String): String {
+internal fun sidesText(
+    sides: AccountSides,
+    index: Int,
+    currency: String,
+    kind: AmountKind = AmountKind.Mixed,
+): String {
     val reading = sidesReading(
         owned = sides.owned.sumOf { it.values[index] },
         owed = sides.owed.sumOf { it.values[index] },
     )
     return stringResource(
         R.string.trends_accounts_reading,
-        wholeAmount(reading.owned.toDouble()),
-        wholeAmount(reading.owed.toDouble()),
-        wholeAmount(reading.net.toDouble()),
+        wholeAmount(reading.owned.toDouble(), kind),
+        wholeAmount(reading.owed.toDouble(), kind),
+        wholeAmount(reading.net.toDouble(), kind),
         currency,
     )
 }
 
 // ---- Money in and out
 
-/** Money in and out month by month, and the [selected] month's under them, each opening its transactions. */
+/**
+ * Money in and out month by month, and the [selected] month's under them, each opening its transactions. The
+ * one hidden beside the other has no bars, and no key to them, nor has a month whose own is hidden on its own.
+ */
 @Composable
 internal fun IncomeExpensesPanel(
     months: List<MonthTrend>,
@@ -287,15 +314,26 @@ internal fun IncomeExpensesPanel(
     onOpen: (FigureScreen) -> Unit,
 ) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
+    val hidesIncome = AmountPrivacy.hidesBeside(AmountKind.Income, AmountKind.Spending)
+    val hidesExpenses = AmountPrivacy.hidesBeside(AmountKind.Spending, AmountKind.Income)
     ChartPanel(
         title = stringResource(R.string.income_vs_expenses),
         legend = {
-            LegendDot(color = incomeGreen(panel), label = stringResource(R.string.income))
-            Spacer(Modifier.width(12.dp))
-            LegendDot(color = MaterialTheme.colorScheme.onSurface, label = stringResource(R.string.expenses))
+            if (!hidesIncome) LegendDot(color = incomeGreen(panel), label = stringResource(R.string.income))
+            if (!hidesIncome && !hidesExpenses) Spacer(Modifier.width(12.dp))
+            if (!hidesExpenses) {
+                LegendDot(color = MaterialTheme.colorScheme.onSurface, label = stringResource(R.string.expenses))
+            }
         },
     ) {
-        PairedBars(months.map { it.income }, months.map { it.expense }, selected, onSelect = onSelect)
+        PairedBars(
+            income = months.map { month -> month.income.unlessHidden(month.incomeKind) },
+            expenses = months.map { month -> month.expense.unlessHidden(month.expenseKind) },
+            selected = selected,
+            incomeKind = AmountKind.Income,
+            expensesKind = AmountKind.Spending,
+            onSelect = onSelect,
+        )
         MonthLabels(axis, months.size, selected)
         Spacer(Modifier.height(12.dp))
         val chosen = months[selected]
@@ -315,19 +353,33 @@ internal fun IncomeExpensesPanel(
             verticalArrangement = Arrangement.spacedBy(32.dp),
         ) {
             AmountLink(
-                text = stringResource(R.string.trends_amount_in, chosen.income.format(currency), currency),
+                text = stringResource(
+                    R.string.trends_amount_in,
+                    chosen.income.format(currency, chosen.incomeKind),
+                    currency,
+                ),
                 onOpen = { onOpen(income) }.takeIf { chosen.income > 0 },
                 color = incomeGreen(panel),
             )
             // Money out in the text's color, as amounts are.
             AmountLink(
-                text = stringResource(R.string.trends_amount_out, chosen.expense.format(currency), currency),
+                text = stringResource(
+                    R.string.trends_amount_out,
+                    chosen.expense.format(currency, chosen.expenseKind),
+                    currency,
+                ),
                 onOpen = { onOpen(expenses) }.takeIf { chosen.expense > 0 },
             )
         }
     }
 }
 
+// What a month's bar draws of this: nothing where its [kind] hides it while other months' amounts show, as it
+// could be measured against theirs.
+private fun Double.unlessHidden(kind: AmountKind): Double =
+    if (AmountPrivacy.hidesBeside(kind, AmountKind.Income, AmountKind.Spending)) 0.0 else this
+
+/** What was saved month by month, and on average: that says a balance too where any of the months averaged does. */
 @Composable
 internal fun SavedPanel(
     months: List<MonthTrend>,
@@ -336,16 +388,25 @@ internal fun SavedPanel(
     currency: String,
     onSelect: (Int) -> Unit,
 ) {
-    val average = fullOrAll(months).map { it.saved }.average()
+    val averaged = fullOrAll(months)
+    val average = averaged.map { it.saved }.average()
+    val kind = if (averaged.any { it.savedKind == AmountKind.Mixed }) AmountKind.Mixed else AmountKind.Flow
     ChartPanel(
         title = stringResource(R.string.trends_saved_each_month),
-        legend = { LegendText(stringResource(R.string.month_average_short, amountAndCode(average, currency))) },
+        legend = {
+            val saved = amountAndCode(average, currency, kind)
+            LegendText(stringResource(R.string.month_average_short, saved))
+        },
     ) {
         SavedBars(months.map { it.saved }, average, selected, onSelect = onSelect)
         MonthLabels(axis, months.size, selected)
     }
 }
 
+/**
+ * The share of the income saved month by month, and on average, but for the months whose share would tell a
+ * hidden amount from the one that shows.
+ */
 @Composable
 internal fun SavingsRatePanel(
     months: List<MonthTrend>,
@@ -353,12 +414,13 @@ internal fun SavingsRatePanel(
     selected: Int,
     onSelect: (Int) -> Unit,
 ) {
-    val average = fullOrAll(months).mapNotNull { it.savingsRate }.takeIf { it.isNotEmpty() }?.average()
+    fun MonthTrend.rate() = savingsRate.takeUnless { AmountPrivacy.hidesHint(savedKind) }
+    val average = fullOrAll(months).mapNotNull { it.rate() }.takeIf { it.isNotEmpty() }?.average()
     ChartPanel(
         title = stringResource(R.string.trends_savings_rate),
         legend = { average?.let { LegendText(stringResource(R.string.month_average_short, percent(it))) } },
     ) {
-        RateLine(months.map { it.savingsRate }, average, selected, onSelect = onSelect)
+        RateLine(months.map { it.rate() }, average, selected, onSelect = onSelect)
         MonthLabels(axis, months.size, selected)
     }
 }

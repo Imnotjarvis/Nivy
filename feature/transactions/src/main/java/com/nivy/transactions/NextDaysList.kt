@@ -38,7 +38,7 @@ import java.time.format.TextStyle
 /**
  * What's scheduled over the next days, as a list: what's overdue first, each saying whether it
  * counts, then a block for each day something's scheduled on, its close at the right, bold, in red
- * on a day below zero, which a red bar runs along.
+ * on a day below zero, which a red bar runs along, if that shows ([showsBelowZero]).
  */
 @Composable
 internal fun ScheduledDays(nextDays: NextDays, modifier: Modifier = Modifier) {
@@ -83,7 +83,7 @@ internal fun paymentTitle(title: String?, type: TransactionType): String = title
 @Composable
 private fun DayBlock(label: String, close: Double?, currency: String, rows: @Composable () -> Unit) {
     val red = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
-    val below = close != null && close < 0
+    val below = close != null && showsBelowZero(close)
     Box(
         Modifier
             .fillMaxWidth()
@@ -132,7 +132,7 @@ private fun DayBlock(label: String, close: Double?, currency: String, rows: @Com
 @Composable
 private fun EntryRow(entry: NextDayEntry, currency: String, note: String) {
     val green = incomeGreen(MaterialTheme.colorScheme.surfaceVariant)
-    val amount = amountAndCode(entry.amount, currency)
+    val amount = amountAndCode(entry.amount, currency, entry.amountKind)
     InfoRow(
         title = paymentTitle(entry.title, entry.type),
         value = if (entry.amount > 0) "+$amount" else amount,

@@ -39,6 +39,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyIcon
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.keptAmount
 import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.material3.MaterialTheme
@@ -239,8 +240,10 @@ private fun LazyListScope.section(
 @Composable
 private fun SectionTotals(income: Double, expenses: Double, currency: String, eachMonth: Boolean) {
     val sides = listOfNotNull(
-        expenses.takeIf { it > 0 }?.let { stringResource(R.string.plans_out, keptAmount(it, currency)) },
-        income.takeIf { it > 0 }?.let { stringResource(R.string.plans_in, keptAmount(it, currency)) },
+        expenses.takeIf { it > 0 }
+            ?.let { stringResource(R.string.plans_out, keptAmount(it, currency, AmountKind.Spending)) },
+        income.takeIf { it > 0 }
+            ?.let { stringResource(R.string.plans_in, keptAmount(it, currency, AmountKind.Income)) },
     )
     if (sides.isEmpty()) return
 

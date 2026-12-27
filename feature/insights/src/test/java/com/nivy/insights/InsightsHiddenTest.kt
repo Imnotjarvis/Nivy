@@ -2,6 +2,7 @@ package com.nivy.insights
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.insights.AnswerRole
 import com.nivy.data.insights.SavedPanel
@@ -18,12 +19,14 @@ import com.nivy.insights.answer.sentence
 import com.nivy.insights.answer.turnOf
 import com.nivy.insights.scene.SampleQuestions
 import com.nivy.insights.scene.andAsked
+import com.nivy.insights.scene.draw.GivenAmounts
 import com.nivy.insights.scene.moved
 import com.nivy.insights.scene.replyAt
 import com.nivy.insights.scene.sampleChat
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.utils.AmountPrivacy
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
@@ -35,7 +38,8 @@ import org.junit.Test
 
 /**
  * Insights' page while the app hides amounts: none of an answer's can be read, in its words or in a panel
- * of any kind the model fills, nor on What's sent, and an answer asked meanwhile is kept with all of them.
+ * of any kind the model fills, nor on What's sent, and an answer asked meanwhile is kept with all of them. Nor
+ * can any while the app hides only some of its own, and then none of their shares can either.
  */
 class InsightsHiddenTest : HiddenAmountsTest() {
     @Test
@@ -210,6 +214,144 @@ class InsightsHiddenTest : HiddenAmountsTest() {
         said shouldContain "8,450.00\u00A0EUR"
     }
 
+    @Test
+    fun `while only some amounts are hidden, an answer hides all of its own, and their shares`() {
+        val answers = listOf(InsightsSample.Answer, InsightsSample.SpendingAnswer, InsightsSample.MonthsAnswer)
+        SomeHidden.forEach { hiding ->
+            answers.forEach { answer ->
+                withClue("hiding $hiding") {
+                    amountsLeftOn(hiding = hiding, shares = true) {
+                        Page(InsightsShows.Answer(answer))
+                    } shouldBe emptySet()
+                    // its panels past those a page draws too
+                    amountsLeftOn(hiding = hiding, shares = true) { Alone(answer.nivys) } shouldBe emptySet()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `while only some are hidden, what's left has no sign, and the slider's shares hide with its ends`() {
+        // when
+        amountsLeftOn(hiding = setOf(AmountGroup.BALANCES)) { Alone(InsightsSample.Answer.nivys) }
+
+        // then
+        said shouldContainAll listOf("**** set aside", "**** of the salary", "****\u00A0EUR")
+        said shouldNotContain "-****\u00A0EUR"
+    }
+
+    @Test
+    fun `bars of shares leave their line empty too while only some amounts are hidden`() {
+        // given
+        val saved = listOf(item("October", "{savedShare.2026-10}"), item("November", "{savedShare.2026-11}"))
+        val panels = read(panel("bars", title = "Saved", finding = "{2026-11} saved less", items = saved))
+
+        // when
+        val left = amountsLeftOn(hiding = setOf(AmountGroup.INCOME), shares = true) { Alone(panels) }
+
+        // then
+        left shouldBe emptySet()
+        said shouldContainAll listOf("October", "", "November")
+        said shouldNotContain "****"
+    }
+
+    @Test
+    fun `income and expenses are drawn beside each other whichever amounts are hidden`() {
+        val hidden = SomeHidden + listOf(setOf(AmountGroup.INCOME, AmountGroup.SPENDING), AmountGroup.All)
+        listOf("pairedBars", "addedUp").forEach { kind ->
+            // given
+            val panels = InsightsSample.MonthsAnswer.nivys.filter { it.kind == kind }
+            hidden.forEach { hiding ->
+                // when
+                val left = amountsLeftOn(hiding = hiding) { Alone(panels) }
+
+                // then
+                withClue("$kind, hiding $hiding") {
+                    left shouldBe emptySet()
+                    said shouldContainAll listOf("Income", "Expenses")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a budget hides its amounts while only others are hidden too`() {
+        // given
+        val budgets = InsightsSample.SpendingAnswer.nivys.filter { it.kind == "budgets" }
+
+        // when
+        val left = amountsLeftOn(hiding = setOf(AmountGroup.BALANCES, AmountGroup.INCOME)) { Alone(budgets) }
+
+        // then
+        left shouldBe emptySet()
+        said shouldContainAll listOf("Groceries", "**** EUR", "**** EUR spent")
+    }
+
+    @Test
+    fun `while only some are hidden, a question and its answer hide their percents`() {
+        // given
+        val answer = turnOf(
+            replyOf(
+                sentences = listOf(
+                    sentence("Setting aside 40% is {calcPct:split.salary*0.4/income.total} of it", AnswerRole.Answer),
+                    sentence("The balance lasts {balance.monthsCovered} months"),
+                ),
+                panels = listOf(panel("finding", finding = "Rent took {calcPct:c.1.2026-11/spending.2026-11}")),
+            ),
+            question = "What if I set aside 40% of my 2,850 for 5 months?",
+        ).shouldNotBeNull()
+
+        SomeHidden.forEach { hiding ->
+            // when
+            val left = amountsLeftOn(hiding = hiding, shares = true) { Page(InsightsShows.Answer(answer)) }
+
+            // then
+            withClue("hiding $hiding") {
+                left shouldBe emptySet()
+                said shouldContainAll listOf(
+                    "What if I set aside **** of my **** for 5 months?",
+                    "Setting aside **** is **** of it",
+                    "The balance lasts **** months",
+                    "Rent took ****",
+                )
+            }
+        }
+
+        // and with all of them hidden, they stay
+        amountsLeftOn { Page(InsightsShows.Answer(answer)) } shouldBe emptySet()
+        said shouldContainAll listOf(
+            "What if I set aside 40% of my **** for 5 months?",
+            "The balance lasts 4.7 months",
+        )
+    }
+
+    @Test
+    fun `while only some are hidden, what's sent hides all of its amounts, their shares and how long they last`() {
+        // given
+        val payload = InsightsSample.Payload.copy(
+            shifts = InsightsSample.SixFullMonths,
+            split = InsightsSample.SplitAfterOver,
+        )
+
+        SomeHidden.forEach { hiding ->
+            // when: a question to ask, on the page behind it, is the app's own words
+            val left = amountsLeftOn(mayStay = setOf("What if I set aside 20%?"), hiding = hiding, shares = true) {
+                Page(sent = payload)
+            }
+
+            // then
+            withClue("hiding $hiding") {
+                left shouldBe emptySet()
+                said shouldContainAll
+                    listOf(SentAsTheyAre, "****\u00A0EUR", "**** of the salary", "****\u00A0months", "Nov 28, Shopping")
+            }
+        }
+
+        // and with all of them hidden, the shares and the months stay
+        amountsLeftOn { Page(sent = payload) } shouldBe emptySet()
+        said shouldContain "4.7\u00A0months"
+    }
+
     // The amounts that can still be read on the page with [answer].
     private fun leftOf(answer: SavedTurn): Set<String> = amountsLeftOn { Page(InsightsShows.Answer(answer)) }
 
@@ -248,15 +390,18 @@ class InsightsHiddenTest : HiddenAmountsTest() {
     // words before it draws them.
     @Composable
     private fun Alone(panels: List<SavedPanel>) = NivyPreview(timeProvider = Time) {
-        val currency = InsightsSample.Payload.currency
-        val shown = panels.map { panel ->
-            if (AmountPrivacy.hidden) panel.reworded { it.amountsHidden(currency) } else panel
-        }
-        Column { AnswerPanels(shown, currency, lentBy()) }
+        val given = GivenAmounts(turns = emptyList(), InsightsSample.Payload.currency)
+        Column { AnswerPanels(panels.map { it.reworded(given::shown) }, given.currency, lentBy()) }
     }
 
     private companion object {
         const val SentAsTheyAre = "Amounts are hidden here, and sent as they are"
+        val SomeHidden = listOf(
+            setOf(AmountGroup.BALANCES),
+            setOf(AmountGroup.INCOME),
+            setOf(AmountGroup.SPENDING),
+            setOf(AmountGroup.BALANCES, AmountGroup.INCOME),
+        )
         val Time = FixedTimeProvider(InsightsSample.Now)
     }
 }

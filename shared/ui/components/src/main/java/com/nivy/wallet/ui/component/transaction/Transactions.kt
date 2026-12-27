@@ -325,7 +325,8 @@ private fun LazyListScope.historySection(
                             date = item.date,
                             baseCurrency = rows.baseData.baseCurrency,
                             income = item.income,
-                            expenses = item.expenses
+                            expenses = item.expenses,
+                            kind = item.kind,
                         )
                     }
                 }

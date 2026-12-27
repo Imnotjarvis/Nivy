@@ -33,6 +33,7 @@ import com.nivy.wallet.ui.edit.core.Toolbar
 import com.nivy.wallet.ui.edit.core.rememberAmountTyping
 import com.nivy.wallet.ui.edit.core.typedTitle
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
+import com.nivy.wallet.utils.amountKind
 import kotlinx.collections.immutable.persistentListOf
 
 @Composable
@@ -67,6 +68,7 @@ internal fun BoxWithConstraintsScope.UI(
         startsOpen = steps.next(lacks) == NewItemStep.Amount,
         // Whether a saved one has an amount isn't known until it's read.
         emptyAmount = stringResource(R.string.any_amount).takeIf { state.loaded || isNew },
+        kind = quickAdd.type.amountKind,
     ) {
         onEvent(EditQuickAddEvent.OnAmountChanged(it))
     }

@@ -148,9 +148,12 @@ internal fun PressureBars(
             fillBar(Gray, left, bar, if (less) top else usualTop, size.height)
             if (month.spent > 0) fillBar(Orange, left, bar, top, usualTop - gap)
             if (less) outlineBar(Orange, left, bar, usualTop, top - gap)
-            if (month.share > Cap) over += index to measurer.measure(sharePercent(month.share), overStyle)
+            if (month.share > Cap && !hidesHints) {
+                over += index to measurer.measure(sharePercent(month.share), overStyle)
+            }
         }
-        // Over the bars past the cap, their share; where they'd meet, the chosen month's and the highest.
+        // Over the bars past the cap, their share, unless it's hidden; where they'd meet, the chosen month's
+        // and the highest.
         val room = labelRoom(bottom = headroom)
         val labels = over.map { (index, text) ->
             ChartLabel(
@@ -213,11 +216,15 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            text = stringResource(
-                R.string.simulator_level_share,
-                pressureName(month.pressure),
-                sharePercent(month.share),
-            ),
+            text = if (hidesHints) {
+                pressureName(month.pressure)
+            } else {
+                stringResource(
+                    R.string.simulator_level_share,
+                    pressureName(month.pressure),
+                    sharePercent(month.share),
+                )
+            },
             style = MaterialTheme.typography.labelMedium.copy(color = color, fontWeight = FontWeight.ExtraBold),
         )
     }

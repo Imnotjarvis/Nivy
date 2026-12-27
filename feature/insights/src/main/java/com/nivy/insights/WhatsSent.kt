@@ -30,7 +30,6 @@ import com.nivy.domain.usecase.insights.SalarySplit
 import com.nivy.domain.usecase.insights.Shifts
 import com.nivy.domain.usecase.insights.SoFar
 import com.nivy.insights.answer.writtenCount
-import com.nivy.insights.answer.writtenShare
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
@@ -41,8 +40,11 @@ import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.SheetLine
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.HiddenAmount
 import com.nivy.wallet.utils.formatDecimals
+import com.nivy.wallet.utils.plusSign
 import com.nivy.wallet.utils.unbroken
 import java.time.LocalDate
 
@@ -252,7 +254,7 @@ private fun changesGroup(changes: CategoryChanges, currency: String): SentGroup 
         SentRow(
             title = change.name,
             value = shownAmount(change.now, currency),
-            note = change.share?.let { stringResource(R.string.insights_change_from_share, was, writtenShare(it)) }
+            note = change.share?.let { stringResource(R.string.insights_change_from_share, was, shownShare(it)) }
                 ?: stringResource(R.string.insights_change_from, was),
         )
     },
@@ -276,7 +278,7 @@ private fun habitsGroup(habits: Habits, currency: String, unit: String): SentGro
             },
         ),
         habits.typical?.let { SentRow(stringResource(R.string.month_typical_purchase), shownAmount(it, currency)) },
-        habits.weekendShare?.let { SentRow(stringResource(R.string.insights_weekends), writtenShare(it)) },
+        habits.weekendShare?.let { SentRow(stringResource(R.string.insights_weekends), shownShare(it)) },
         habits.busiest?.let { SentRow(stringResource(R.string.month_busiest_day), it) },
         SentRow(
             title = stringResource(R.string.month_no_spend_days),
@@ -389,7 +391,7 @@ private fun splitGroup(split: SalarySplit, currency: String): SentGroup = SentGr
         SentRow(
             title = stringResource(R.string.buckets_set_aside),
             value = shownAmount(split.setAside, currency),
-            note = stringResource(R.string.insights_of_salary, writtenShare(split.setAsideShare)),
+            note = stringResource(R.string.insights_of_salary, shownShare(split.setAsideShare)),
         ),
         SentRow(stringResource(R.string.buckets_investments), shownAmount(split.investments, currency)),
         SentRow(stringResource(R.string.buckets_spending_money), shownAmount(split.spendingMoney, currency)),
@@ -505,7 +507,11 @@ private fun balanceGroup(balance: Balance, currency: String): SentGroup = SentGr
         balance.runway?.let {
             SentRow(
                 title = stringResource(R.string.month_money_lasts),
-                value = stringResource(R.string.insights_months, it.months.formatDecimals(1)),
+                // With the spending a month they'd tell the balance.
+                value = stringResource(
+                    R.string.insights_months,
+                    if (hidesHints) HiddenAmount else it.months.formatDecimals(1),
+                ),
             )
         },
     ),
@@ -522,8 +528,8 @@ private fun daysOf(first: LocalDate, last: LocalDate): String {
     return range.toDisplay(LocalTimeFormatter.current)
 }
 
-// A change as a percent to its tenth, with its sign: "+51.2%", "-6.5%".
-private fun signedShare(change: Double): String = if (change > 0) "+${writtenShare(change)}" else writtenShare(change)
+// A change as a percent to its tenth, with its sign: "+51.2%", "-6.5%"; hidden as any share is, without it.
+private fun signedShare(change: Double): String = plusSign(change, AmountKind.Mixed) + shownShare(change)
 
 // Names in words, each kept whole: "October and November", or the first three and how many more,
 // "Nov 4, Nov 6, Nov 9 and 2 more".

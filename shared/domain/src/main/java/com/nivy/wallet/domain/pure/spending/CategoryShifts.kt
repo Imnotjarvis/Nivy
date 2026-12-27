@@ -2,6 +2,7 @@ package com.nivy.wallet.domain.pure.spending
 
 import androidx.compose.runtime.Immutable
 import com.nivy.data.model.Category
+import com.nivy.wallet.utils.AmountKind
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -20,10 +21,17 @@ const val ListedChanges = 5
 
 /**
  * A category's monthly average of the last 3 months, the 3 before's, and the change from it; null
- * when it's new.
+ * when it's new. Both averages hide by its [kind]: where only one of them says a balance too, the other and
+ * the change would tell it.
  */
 @Immutable
-data class CategoryShift(val category: Category?, val average: Double, val before: Double, val change: Double?)
+data class CategoryShift(
+    val category: Category?,
+    val average: Double,
+    val before: Double,
+    val change: Double?,
+    val kind: AmountKind,
+)
 
 /**
  * The categories that changed the most: each one's monthly average over the last 3 of [months],
@@ -44,11 +52,17 @@ fun categoryShifts(
     val purchases = flows.filter { it.purchase && (it.day in before || it.day in after) }
     return purchases.groupBy { it.category }
         .map { (category, inCategory) ->
-            val was = inCategory.filter { it.day in before }.sumOf { it.amount } / ChangeMonths
-            val now = inCategory.filter { it.day in after }.sumOf { it.amount } / ChangeMonths
-            Triple(category, was, now)
+            val (first, last) = inCategory.partition { it.day in before }
+            val was = first.sumOf { it.amount } / ChangeMonths
+            val now = last.sumOf { it.amount } / ChangeMonths
+            CategoryShift(
+                category = category,
+                average = now,
+                before = was,
+                change = if (was > 0) (now - was) / was else null,
+                kind = last.comparedKind(first, AmountKind.Spending),
+            )
         }
-        .sortedByDescending { (_, was, now) -> abs(now - was) }
+        .sortedByDescending { abs(it.average - it.before) }
         .take(ListedChanges)
-        .map { (category, was, now) -> CategoryShift(category, now, was, if (was > 0) (now - was) / was else null) }
 }

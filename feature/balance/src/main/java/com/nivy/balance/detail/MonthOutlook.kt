@@ -10,6 +10,8 @@ import com.nivy.wallet.domain.pure.forecast.bandsByStep
 import com.nivy.wallet.domain.pure.forecast.simulateDays
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.spending.median
+import com.nivy.wallet.domain.pure.spending.totalKind
+import com.nivy.wallet.utils.AmountKind
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.Serializable
@@ -116,7 +118,7 @@ data class Unusual(
 /**
  * A category's everyday spending so far, against what it was by the same day of each of the
  * [months] before: more than in [beaten] of them when [higher], less than in [beaten] otherwise.
- * [usual] is their median.
+ * [usual] is their median, and [kind] what the [amount] is, to hide it by.
  */
 @Immutable
 data class UnusualCategory(
@@ -126,6 +128,7 @@ data class UnusualCategory(
     val beaten: Int,
     val months: Int,
     val higher: Boolean,
+    val kind: AmountKind = AmountKind.Spending,
 )
 
 /** A purchase bigger than any of its category's [since] a month, or in all [months] before when null. */
@@ -179,11 +182,12 @@ internal fun unusual(spends: List<Flow>, elapsed: Int, past: List<PastMonth>, at
         val apart = abs(amount - usual) >= maxOf(Big * atLeast, ApartShare * usual)
         val less = before.count { it < amount }
         val more = before.count { it > amount }
+        val kind = inCategory.totalKind(AmountKind.Spending)
         when {
             apart && amount > usual && less >= needed ->
-                UnusualCategory(category, amount, usual, less, past.size, higher = true)
+                UnusualCategory(category, amount, usual, less, past.size, higher = true, kind)
             apart && amount < usual && more >= needed ->
-                UnusualCategory(category, amount, usual, more, past.size, higher = false)
+                UnusualCategory(category, amount, usual, more, past.size, higher = false, kind)
             else -> null
         }
     }.sortedWith(compareByDescending<UnusualCategory> { it.higher }.thenByDescending { abs(it.amount - it.usual) })

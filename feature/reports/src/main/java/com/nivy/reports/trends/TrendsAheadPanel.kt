@@ -38,6 +38,7 @@ import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.likelihood
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.formatInt
 import java.time.YearMonth
@@ -234,7 +235,7 @@ internal fun RidgesAxis(
         labels(
             amountTicks(line, AxisAmounts).map { amount ->
                 val place = left + span * ((amount - line.lo) / (line.hi - line.lo)).toFloat()
-                place to if (AmountPrivacy.hidden) "" else approxAmount(amount)
+                place to if (AmountPrivacy.hides(AmountKind.Mixed)) "" else approxAmount(amount)
             }
         )
     }

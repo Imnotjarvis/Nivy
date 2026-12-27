@@ -74,10 +74,11 @@ internal fun partPoint(part: RangePart, step: ChartStep, startDayOfMonth: Int): 
 
 /**
  * A bar a part of [times]: the buckets stacked in the order they come out of its salary, as each
- * part's look has them (see [BarLook]), under the salary's line, dashed across its slot.
+ * part's look has them (see [BarLook]), under the salary's line, dashed across its slot, unless
+ * [showsSalary] is false.
  */
 @Composable
-internal fun SalaryBars(times: RangeTimes, bars: List<SalaryBar>) {
+internal fun SalaryBars(times: RangeTimes, bars: List<SalaryBar>, showsSalary: Boolean = true) {
     val buckets = Bucket.entries.map { bucketColor(it) }
     Canvas(
         modifier = Modifier
@@ -101,6 +102,7 @@ internal fun SalaryBars(times: RangeTimes, bars: List<SalaryBar>) {
                 bottom -= height
             }
         }
+        if (!showsSalary) return@Canvas
         // Each part's salary, dashed across its slot: what's under it and not stacked wasn't spent,
         // what's over it was spent beyond the salary.
         val slot = size.width / bars.size

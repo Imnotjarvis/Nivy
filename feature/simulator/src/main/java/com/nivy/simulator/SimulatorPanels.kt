@@ -122,17 +122,18 @@ internal fun PressureHeadline(projection: Projection, planned: Boolean, currency
 
 /**
  * The [share] of the income going out most months and, when something of the simulation is [planned],
- * whether that's more, less or as much as [before] it, to the percent.
+ * whether that's more, less or as much as [before] it, to the percent. While the shares are hidden, that
+ * nothing comes in isn't said either.
  */
 @Composable
 @ReadOnlyComposable
 internal fun mostMonthsText(share: Double, before: Double, planned: Boolean = true): String = when {
-    !share.isFinite() -> stringResource(R.string.simulator_most_months_no_income)
-    !planned -> stringResource(R.string.simulator_most_months_now, sharePercent(share))
+    !share.isFinite() && !hidesHints -> stringResource(R.string.simulator_most_months_no_income)
+    !planned -> stringResource(R.string.simulator_most_months_now, shownShare(share))
     sharePercent(share) == sharePercent(before) ->
-        stringResource(R.string.simulator_most_months_same, sharePercent(share))
-    share > before -> stringResource(R.string.simulator_most_months_up, sharePercent(share), sharePercent(before))
-    else -> stringResource(R.string.simulator_most_months_down, sharePercent(share), sharePercent(before))
+        stringResource(R.string.simulator_most_months_same, shownShare(share))
+    share > before -> stringResource(R.string.simulator_most_months_up, shownShare(share), shownShare(before))
+    else -> stringResource(R.string.simulator_most_months_down, shownShare(share), shownShare(before))
 }
 
 /** What a usual month saves or takes from the savings, the [fact], and a [note] of when they run out. */
@@ -411,7 +412,7 @@ internal fun FinancingTiles(
         if (moneyIn != null && moneyIn > 0 && monthlyInBase != null) {
             Stat(
                 label = stringResource(R.string.simulator_of_your_income),
-                value = sharePercent(monthlyInBase / moneyIn),
+                value = shownShare(monthlyInBase / moneyIn),
                 // The share banks lend up to, in the tile's unit.
                 note = stringResource(R.string.simulator_banks_third, sharePercent(BanksShare)),
             )

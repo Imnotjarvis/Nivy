@@ -36,6 +36,7 @@ import com.nivy.wallet.ui.component.accountColor
 import com.nivy.wallet.ui.component.categoryColor
 import com.nivy.wallet.ui.component.lines
 import com.nivy.wallet.ui.theme.components.BalanceRow
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
 import kotlinx.collections.immutable.toImmutableList
 
@@ -64,6 +65,7 @@ internal fun BudgetSpent(content: BudgetPageContent, figureAlpha: Float = 1f) {
                 .alpha(figureAlpha),
             currency = currency,
             balance = content.spent,
+            kind = AmountKind.Spending,
         )
         Spacer(Modifier.height(12.dp))
         BudgetBar(
@@ -74,7 +76,10 @@ internal fun BudgetSpent(content: BudgetPageContent, figureAlpha: Float = 1f) {
         )
         Spacer(Modifier.height(8.dp))
         BudgetLine(
-            start = stringResource(R.string.budget_page_of, amountAndCode(content.limit, currency)),
+            start = stringResource(
+                R.string.budget_page_of,
+                amountAndCode(content.limit, currency, AmountKind.Spending),
+            ),
             spent = content.spent,
             limit = content.limit,
             currency = currency,
@@ -142,6 +147,7 @@ internal fun Shares(
                     )
                 },
                 modifier = modifier,
+                kind = AmountKind.Spending,
             )
         }
 
@@ -160,6 +166,7 @@ internal fun Shares(
                 open(TransactionsScreen(accountId = content.accounts[index].account.id.value, budgetPage = page))
             },
             modifier = modifier,
+            kind = AmountKind.Spending,
         )
     }
 }

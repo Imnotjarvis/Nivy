@@ -36,6 +36,7 @@ import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
+import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase.Companion.AdjustTitle
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.CountedDueUseCase
@@ -47,6 +48,7 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.spending.Runway
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
 import io.kotest.matchers.doubles.plusOrMinus
@@ -629,6 +631,43 @@ class MonthDetailUseCaseTest {
         unusual.purchases.map { it.title to it.since } shouldBe listOf("Home goods" to null)
         unusual.purchases.single().months shouldBe 6
     }
+
+    @Test
+    fun `what a day took says a balance too where all it has is an adjusted one`() = runTest {
+        // given: one on the 7th, alone, and one on the 5th, with the home goods
+        transactions += expense(day = 7, amount = 3_000.0, title = AdjustTitle)
+        transactions += expense(day = 5, amount = 500.0, title = AdjustTitle)
+
+        // when
+        val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+
+        // then
+        detail.spentByPoint[6] shouldBe (3_000.0 plusOrMinus Cent)
+        detail.spentKindByPoint shouldBe List(30) { if (it == 6) AmountKind.Mixed else AmountKind.Spending }
+        detail.spentKind shouldBe AmountKind.Spending
+        detail.savedKind shouldBe AmountKind.Flow
+        detail.pace!!.kind shouldBe AmountKind.Spending
+    }
+
+    @Test
+    fun `the share saved and what the month compares to say a balance too where all of a side is adjusted ones`() =
+        runTest {
+            // given: all that October spent by the 9th, and all that went out in November
+            transactions.removeAll { it is Expense }
+            transactions += expense(day = 7, month = 10, amount = 3_000.0, title = AdjustTitle)
+            transactions += expense(day = 7, amount = 500.0, title = AdjustTitle)
+
+            // when
+            val adjusted = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+            transactions += expense(day = 8, amount = 12.0, title = "Lunch")
+            val bought = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+
+            // then
+            adjusted.savedKind shouldBe AmountKind.Mixed
+            adjusted.pace!!.kind shouldBe AmountKind.Mixed
+            bought.savedKind shouldBe AmountKind.Flow
+            bought.pace!!.kind shouldBe AmountKind.Mixed
+        }
 
     @Test
     fun `the month's detail reads its paid transactions once`() = runTest {

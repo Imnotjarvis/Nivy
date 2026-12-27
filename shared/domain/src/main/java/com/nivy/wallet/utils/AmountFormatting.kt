@@ -94,26 +94,46 @@ const val HiddenAmount = "****"
 fun Double.masked(currency: NivyCurrency? = null): String =
     if (this < 0 && !showsAsZero(currency)) "-$HiddenAmount" else HiddenAmount
 
+/** What stands for this amount of [kind] while those are hidden: [masked], or without its sign where that hides too. */
+fun Double.masked(kind: AmountKind, currency: NivyCurrency? = null): String =
+    if (AmountPrivacy.hidesSign(kind)) HiddenAmount else masked(currency)
+
+/** The plus before an [amount] of this [kind] where it's more than nothing: none where its sign hides. */
+fun plusSign(amount: Double, kind: AmountKind): String =
+    if (amount > 0 && !AmountPrivacy.hidesSign(kind)) "+" else ""
+
+/** [amount], of this [kind], after its plus or its minus, or neither where its sign hides; without its code. */
+fun signedAmount(amount: Double, currency: String, kind: AmountKind = AmountKind.Mixed): String {
+    val sign = if (amount >= 0) "+" else "-"
+    return (if (AmountPrivacy.hidesSign(kind)) "" else sign) + abs(amount).format(currency, kind)
+}
+
 /**
  * [amount] as the app writes one: in [currency]'s format, or, with [shorten], shortened from 100k
- * on (1.25m); while amounts are hidden, [masked]. Without its code; [amountAndCode] adds it.
+ * on (1.25m); while amounts of its [kind] are hidden, [masked]. Without its code; [amountAndCode] adds it.
  */
-fun formatAmount(amount: Double, currency: String, shorten: Boolean = false): String =
-    if (shorten && shouldShortAmount(amount)) shortenAmount(amount) else amount.format(currency)
+fun formatAmount(
+    amount: Double,
+    currency: String,
+    shorten: Boolean = false,
+    kind: AmountKind = AmountKind.Mixed,
+): String = if (shorten && shouldShortAmount(amount)) shortenAmount(amount, kind) else amount.format(currency, kind)
 
-/** [amount] as the app writes one, then [currency]'s code: the code always after the number. */
-fun amountAndCode(amount: Double, currency: String): String = "${formatAmount(amount, currency)} $currency"
+/** [amount], of this [kind], as the app writes one, then [currency]'s code: the code always after the number. */
+fun amountAndCode(amount: Double, currency: String, kind: AmountKind = AmountKind.Mixed): String =
+    "${formatAmount(amount, currency, kind = kind)} $currency"
 
 /** [amount] and its code as [amountAndCode] writes them, never on two lines where a text wraps. */
-fun keptAmount(amount: Double, currency: String): String = amountAndCode(amount, currency).unbroken()
+fun keptAmount(amount: Double, currency: String, kind: AmountKind = AmountKind.Mixed): String =
+    amountAndCode(amount, currency, kind).unbroken()
 
 /**
  * What was charged for a model's answers, in US [dollars], most often a part of a cent: with 2 decimals
  * from 0.10 USD on, with 3 below, "under 0.001 USD" for less than that, and "0.00 USD" for nothing. With
- * its code, never on two lines, and hidden as any amount is.
+ * its code, never on two lines, and hidden as an amount of its [kind] is.
  */
-fun costInDollars(dollars: Double): String = when {
-    AmountPrivacy.hidden || dollars <= 0 || dollars >= WholeCents -> amountAndCode(dollars, Dollar)
+fun costInDollars(dollars: Double, kind: AmountKind = AmountKind.Mixed): String = when {
+    AmountPrivacy.hides(kind) || dollars <= 0 || dollars >= WholeCents -> amountAndCode(dollars, Dollar, kind)
     dollars < LeastCost -> "under ${LeastCost.formatDecimals(CostDecimals)} $Dollar"
     else -> "${dollars.formatDecimals(CostDecimals)} $Dollar"
 }.unbroken()
@@ -133,13 +153,12 @@ fun String.amountsUnbroken(currency: String): String = replace(" $currency", "$N
 
 private const val NoBreakSpace = '\u00A0'
 
-/** This amount as it shows: in [currencyCode]'s format, or, while amounts are hidden, [masked]. */
-fun Double.format(currencyCode: String): String {
-    return this.format(NivyCurrency.fromCode(currencyCode))
-}
+/** This amount as it shows: in [currencyCode]'s format, or, while amounts of its [kind] are hidden, [masked]. */
+fun Double.format(currencyCode: String, kind: AmountKind = AmountKind.Mixed): String =
+    format(NivyCurrency.fromCode(currencyCode), kind)
 
-fun Double.format(currency: NivyCurrency?): String =
-    if (AmountPrivacy.hidden) masked(currency) else formatAlways(currency)
+fun Double.format(currency: NivyCurrency?, kind: AmountKind = AmountKind.Mixed): String =
+    if (AmountPrivacy.hides(kind)) masked(kind, currency) else formatAlways(currency)
 
 /**
  * This amount in [currencyCode]'s format, also while amounts are hidden: for what's being typed,
@@ -159,9 +178,9 @@ fun Double.formatAlways(currency: NivyCurrency?, format: NumberDisplayFormat = A
 fun Double.showsAsZero(currency: NivyCurrency?): Boolean =
     abs(this) < if (currency?.isCrypto == true) CryptoZero else HalfCent
 
-/** [amount] shortened to thousands or millions (123.46k, 1.25m); while amounts are hidden, [masked]. */
-fun shortenAmount(amount: Double): String =
-    if (AmountPrivacy.hidden) amount.masked() else shortenAlways(amount)
+/** [amount] shortened to thousands or millions (123.46k, 1.25m); while amounts of its [kind] are hidden, [masked]. */
+fun shortenAmount(amount: Double, kind: AmountKind = AmountKind.Mixed): String =
+    if (AmountPrivacy.hides(kind)) amount.masked(kind) else shortenAlways(amount)
 
 /**
  * [shortenAmount], also while amounts are hidden, in [format]: for the balance widget, which reads both

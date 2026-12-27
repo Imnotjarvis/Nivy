@@ -28,6 +28,7 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.motion.appearTween
 import com.nivy.ui.R
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 
@@ -99,23 +100,32 @@ internal fun budgetBarShape(spent: Double, limit: Double): BudgetBarShape {
 /**
  * A budget in a panel, as Balance's month and the Budgets tab list them: its [name], whole, and its
  * [limit], 8 dp over its [BudgetBar] of what was [spent], and 8 dp under the bar its [BudgetLine]:
- * what was spent, in grey, and what's left or how much it's over.
+ * what was spent, in grey, and what's left or how much it's over. A budget's amounts are spending, unless
+ * another [kind] is given, as in an answer, which hides all of its amounts together.
  */
 @Composable
-fun BudgetRow(name: String, spent: Double, limit: Double, currency: String, modifier: Modifier = Modifier) {
+fun BudgetRow(
+    name: String,
+    spent: Double,
+    limit: Double,
+    currency: String,
+    modifier: Modifier = Modifier,
+    kind: AmountKind = AmountKind.Spending,
+) {
     Column(modifier) {
-        InfoRow(title = name, value = amountAndCode(limit, currency), wrapsTitle = true)
+        InfoRow(title = name, value = amountAndCode(limit, currency, kind), wrapsTitle = true)
         Spacer(Modifier.height(8.dp))
         BudgetBar(spent = spent, limit = limit)
         Spacer(Modifier.height(8.dp))
         BudgetLine(
-            start = stringResource(R.string.month_spent_amount, spent.format(currency), currency),
+            start = stringResource(R.string.month_spent_amount, spent.format(currency, kind), currency),
             spent = spent,
             limit = limit,
             currency = currency,
             background = MaterialTheme.colorScheme.surfaceVariant,
             style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.padding(horizontal = 8.dp),
+            kind = kind,
         )
     }
 }
@@ -123,8 +133,8 @@ fun BudgetRow(name: String, spent: Double, limit: Double, currency: String, modi
 /**
  * The line under a budget's bar, in [style]: [start] in grey at its start, and at its end what's left
  * of the [limit] after what was [spent], in the text's color, or how much it's over, in red as it
- * reads on [background]. Where the two don't fit side by side 8 dp apart, the end one goes under the
- * other, still at the end, so neither is cut.
+ * reads on [background], hidden by its [kind]. Where the two don't fit side by side 8 dp apart, the end
+ * one goes under the other, still at the end, so neither is cut.
  */
 @Composable
 fun BudgetLine(
@@ -135,12 +145,13 @@ fun BudgetLine(
     background: Color,
     style: TextStyle,
     modifier: Modifier = Modifier,
+    kind: AmountKind = AmountKind.Spending,
 ) {
     val over = budgetBarShape(spent, limit).over
     val end = if (over) {
-        stringResource(R.string.month_budget_over, (spent - limit).format(currency), currency)
+        stringResource(R.string.month_budget_over, (spent - limit).format(currency, kind), currency)
     } else {
-        stringResource(R.string.month_left_amount, (limit - spent).format(currency), currency)
+        stringResource(R.string.month_left_amount, (limit - spent).format(currency, kind), currency)
     }
     val endColor = if (over) expenseRed(background) else MaterialTheme.colorScheme.onSurface
     EndsLine(

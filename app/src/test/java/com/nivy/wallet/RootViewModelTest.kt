@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.biometric.AuthenticationResult
 import androidx.biometric.BiometricPrompt
 import com.nivy.base.Toaster
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
@@ -73,6 +74,7 @@ class RootViewModelTest {
     private val strengthSetting = MutableStateFlow(ColorStrength.SOFT)
     private val barStyleSetting = MutableStateFlow(BottomBarStyle.PILL)
     private val hideAmountsSetting = MutableStateFlow(false)
+    private val amountsToHideSetting = MutableStateFlow(AmountGroup.All)
     private val numberFormatSetting = MutableStateFlow(NumberDisplayFormat.PHONE)
     private val appPreferences = mockk<AppPreferences>(relaxed = true) {
         every { theme } returns themeSetting
@@ -85,6 +87,7 @@ class RootViewModelTest {
         every { colorStrength } returns strengthSetting
         every { bottomBarStyle } returns barStyleSetting
         every { hideAmounts } returns hideAmountsSetting
+        every { amountsToHide } returns amountsToHideSetting
         every { numberFormat } returns numberFormatSetting
         coEvery { isAppLockEnabled() } answers { appLockSetting.value }
         coEvery { isOnboardingCompleted() } returns true
@@ -122,6 +125,7 @@ class RootViewModelTest {
         ColorMode.strength = ColorStrength.SOFT
         AppBottomBar.style = BottomBarStyle.PILL
         AmountPrivacy.hidden = false
+        AmountPrivacy.groups = AmountGroup.All
         AppNumberFormat.chosen = NumberDisplayFormat.Default
     }
 
@@ -223,6 +227,26 @@ class RootViewModelTest {
     }
 
     @Test
+    fun `which amounts are hidden follows the setting as it changes`() = runTest(dispatcher) {
+        // given
+        startedViewModel()
+        AmountPrivacy.groups shouldBe AmountGroup.All
+
+        // when
+        amountsToHideSetting.value = setOf(AmountGroup.BALANCES)
+
+        // then
+        AmountPrivacy.groups shouldBe setOf(AmountGroup.BALANCES)
+        AmountPrivacy.hidden shouldBe false
+
+        // when
+        amountsToHideSetting.value = setOf(AmountGroup.INCOME, AmountGroup.SPENDING)
+
+        // then
+        AmountPrivacy.groups shouldBe setOf(AmountGroup.INCOME, AmountGroup.SPENDING)
+    }
+
+    @Test
     fun `numbers are written and read as chosen in the settings, as it changes`() = runTest(dispatcher) {
         // given
         startedViewModel()
@@ -291,6 +315,30 @@ class RootViewModelTest {
         // then
         nav.currentScreen shouldBe MainScreen
         AmountPrivacy.hidden shouldBe true
+    }
+
+    @Test
+    fun `the first screen waits until the app knows which amounts to hide`() = runTest(dispatcher) {
+        // given: a phone that hides its balances alone, and takes a while to read that
+        hideAmountsSetting.value = true
+        every { appPreferences.amountsToHide } returns flow {
+            delay(1_000)
+            emit(setOf(AmountGroup.BALANCES))
+        }
+
+        // when
+        startedViewModel()
+
+        // then
+        nav.currentScreen shouldBe null
+
+        // when
+        advanceTimeBy(1_001)
+
+        // then
+        nav.currentScreen shouldBe MainScreen
+        AmountPrivacy.hidden shouldBe true
+        AmountPrivacy.groups shouldBe setOf(AmountGroup.BALANCES)
     }
 
     @Test

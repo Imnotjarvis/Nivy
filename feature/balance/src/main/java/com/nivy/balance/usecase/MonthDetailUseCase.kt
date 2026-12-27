@@ -62,12 +62,17 @@ import com.nivy.wallet.domain.pure.forecast.lowestAhead
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.spending.RunwayMonths
 import com.nivy.wallet.domain.pure.spending.chosen
+import com.nivy.wallet.domain.pure.spending.comparedKind
 import com.nivy.wallet.domain.pure.spending.fixed
 import com.nivy.wallet.domain.pure.spending.runway
+import com.nivy.wallet.domain.pure.spending.totalKind
 import com.nivy.wallet.domain.pure.spending.trackedWhole
 import com.nivy.wallet.domain.pure.split.MonthSplit
+import com.nivy.wallet.domain.pure.transaction.netKind
+import com.nivy.wallet.domain.pure.transaction.totalKind
 import com.nivy.wallet.domain.pure.util.roundNicely
 import com.nivy.wallet.domain.pure.util.sizeEdges
+import com.nivy.wallet.utils.AmountKind
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.withContext
@@ -134,18 +139,16 @@ class MonthDetailUseCase @Inject constructor(
             val paidAll = month.paid.between(range.from(), upToNow)
             val paid = paidAll.countedInStats()
             val spends = month.purchases(paid)
+            val spendsByPoint = points.within(spends)
             val income = paid.filterIsInstance<Income>().sumOf { rates.inBase(it.value) }
             val outgoing = paid.filterIsInstance<Expense>().sumOf { rates.inBase(it.value) }
             // Paid already but dated after now, as a card's purchases are until the card charges them: not spent
             // so far, they count with what's due, in what's ahead and in what's fixed.
             val datedAhead = month.paid.between(maxOf(range.from(), now.plusMillis(1)), range.to())
             // As the spending and the income count them: a loan's money is no purchase, but it came in.
-            val leftOut = paidAll.leftOutOfStats().let { left ->
-                LeftOut(
-                    spending = month.leftOutPurchases(left).sumOf { it.amount },
-                    income = left.filterIsInstance<Income>().sumOf { rates.inBase(it.value) },
-                )
-            }
+            val left = paidAll.leftOutOfStats()
+            val purchasesLeftOut = month.leftOutPurchases(left)
+            val incomeLeftOut = left.filterIsInstance<Income>()
 
             // What's due in the accounts in the balance and counts from the current month's start, overdue
             // too, as the balance after planned payments has it.
@@ -202,7 +205,8 @@ class MonthDetailUseCase @Inject constructor(
                 }.toImmutableList(),
                 comingUp = ahead.take(ComingUpListed).map { month.upcoming(it) }.toImmutableList(),
                 moreComingUp = (ahead.size - ComingUpListed).coerceAtLeast(0),
-                spentByPoint = points.spent(spends).toImmutableList(),
+                spentByPoint = spendsByPoint.map { inPoint -> inPoint.sumOf { it.amount } }.toImmutableList(),
+                spentKindByPoint = spendsByPoint.map { it.totalKind(AmountKind.Spending) }.toImmutableList(),
                 plannedDays = due.map { it.time.localDate(timeConverter) }
                     .filter { day -> today != null && day.isAfter(today) && day in days }
                     .toImmutableSet(),
@@ -223,7 +227,13 @@ class MonthDetailUseCase @Inject constructor(
                 runway = runway(holdings.balance, month.monthlySpending()),
                 outlook = outlook,
                 unusual = unusual,
-                leftOut = leftOut,
+                leftOut = LeftOut(
+                    spending = purchasesLeftOut.sumOf { it.amount },
+                    income = incomeLeftOut.sumOf { rates.inBase(it.value) },
+                ),
+                spendingLeftOutKind = purchasesLeftOut.totalKind(AmountKind.Spending),
+                incomeLeftOutKind = incomeLeftOut.totalKind(AmountKind.Income),
+                savedKind = paid.netKind(AmountKind.Flow),
             )
         }
 
@@ -353,6 +363,7 @@ class MonthDetailUseCase @Inject constructor(
             previousMonth = PeriodMonth.fromMonthValue(before.month.month.monthValue),
             comparedTo = before.month.then.to().localDate(timeConverter)
                 .takeUnless { forecast && elapsed.size > beforeDays.size },
+            kind = spends.comparedKind(before.compared, AmountKind.Spending),
         )
     }
 
@@ -514,9 +525,9 @@ class MonthDetailUseCase @Inject constructor(
         }
         val actual: Int = elapsed.lastOrNull()?.let { last -> starts.count { it <= last } } ?: 0
 
-        // What the [spends] came to in each point.
-        fun spent(spends: List<Flow>): List<Double> = starts.indices.map { index ->
-            spends.filter { it.day in starts[index]..closing[index] }.sumOf { it.amount }
+        // Those of the [spends] in each point.
+        fun within(spends: List<Flow>): List<List<Flow>> = starts.indices.map { index ->
+            spends.filter { it.day in starts[index]..closing[index] }
         }
     }
 

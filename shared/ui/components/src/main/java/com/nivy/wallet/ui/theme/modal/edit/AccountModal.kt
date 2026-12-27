@@ -56,6 +56,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import com.nivy.base.model.AccountType
 import com.nivy.wallet.ui.theme.components.ListItem
 import com.nivy.wallet.ui.theme.components.ListItemFlowRow
+import com.nivy.wallet.utils.AmountKind
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
@@ -252,6 +253,7 @@ fun BoxWithConstraintsScope.AccountModal(
             saved = shown?.balance,
             amountPaddingTop = 40.dp,
             amountPaddingBottom = 40.dp,
+            kind = AmountKind.Balance,
         ) {
             amountModalVisible = true
         }

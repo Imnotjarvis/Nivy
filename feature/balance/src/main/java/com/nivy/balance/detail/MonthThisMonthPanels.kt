@@ -33,6 +33,7 @@ import com.nivy.wallet.LocalMainScreenState
 import com.nivy.wallet.data.model.MainTab
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.component.AmountLink
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
@@ -51,7 +52,10 @@ import com.nivy.wallet.ui.component.monthsSpan
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.ui.component.transaction.label
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.amountKind
 import com.nivy.wallet.utils.capitalizeLocal
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.keptAmount
@@ -65,7 +69,9 @@ import kotlin.math.abs
  * The spending money left, in Budgets' words: what's left a day for the days left, as Budgets'
  * "Left a day" and Home say it, with what earlier months went over in grey under it where it counts
  * that; a bar of what was spent of it, and, with an [outlook], what's likely left by the month's
- * [lastDay].
+ * [lastDay]. What's left comes from the income and the spending: hidden while some amounts show, it has
+ * no bar, it isn't written beside what was spent, nor is what's likely left of it, and nothing says whether
+ * it's over, now or in the months before.
  */
 @Composable
 internal fun FreeToSpendPanel(
@@ -75,25 +81,28 @@ internal fun FreeToSpendPanel(
     lastDay: LocalDate? = null,
 ) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
+    val hidesHint = AmountPrivacy.hidesHint(AmountKind.Flow)
     ChartPanel(
         modifier = Modifier.testTag("month_spending_money_left"),
         title = stringResource(R.string.buckets_spending_money_left),
         legend = {},
     ) {
-        if (free.left >= 0) {
-            BigNumber(stringResource(R.string.month_per_day, free.perDay.format(currency), currency))
+        if (free.left >= 0 || hidesHint) {
+            BigNumber(stringResource(R.string.month_per_day, free.perDay.format(currency, AmountKind.Flow), currency))
             Spacer(Modifier.height(4.dp))
             // The tile's words, starting the line here.
             Subtext(
                 pluralStringResource(R.plurals.buckets_for_days, free.daysLeft, free.daysLeft).capitalizeLocal()
             )
-            CountedOver(free.over, currency)
-            Spacer(Modifier.height(16.dp))
-            val whole = (free.spent + free.left).coerceAtLeast(Double.MIN_VALUE)
-            val likely = outlook?.left?.let { free.left - it.likely }
-            ProgressBar(free.spent / whole, Nivy, likely = likely?.let { (free.spent + it) / whole })
+            if (!hidesHint) {
+                CountedOver(free.over, currency)
+                Spacer(Modifier.height(16.dp))
+                val whole = (free.spent + free.left).coerceAtLeast(Double.MIN_VALUE)
+                val likely = outlook?.left?.let { free.left - it.likely }
+                ProgressBar(free.spent / whole, Nivy, likely = likely?.let { (free.spent + it) / whole })
+            }
         } else {
-            BigNumber("-${amountAndCode(-free.left, currency)}", expenseRed(panel))
+            BigNumber("-${amountAndCode(-free.left, currency, AmountKind.Flow)}", expenseRed(panel))
             Spacer(Modifier.height(4.dp))
             Subtext(stringResource(R.string.month_over))
             CountedOver(free.over, currency)
@@ -103,16 +112,24 @@ internal fun FreeToSpendPanel(
         Spacer(Modifier.height(8.dp))
         Row(modifier = Modifier.padding(horizontal = 8.dp)) {
             Text(
-                text = stringResource(R.string.month_spent_amount, free.spent.format(currency), currency),
+                text = stringResource(
+                    R.string.month_spent_amount,
+                    free.spent.format(currency, AmountKind.Spending),
+                    currency,
+                ),
                 style = MaterialTheme.typography.labelMedium.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.ExtraBold,
                 ),
             )
             Spacer(Modifier.weight(1f))
-            if (free.left >= 0) {
+            if (free.left >= 0 && !hidesHint) {
                 Text(
-                    text = stringResource(R.string.month_left_amount, free.left.format(currency), currency),
+                    text = stringResource(
+                        R.string.month_left_amount,
+                        free.left.format(currency, AmountKind.Flow),
+                        currency,
+                    ),
                     style = MaterialTheme.typography.labelMedium.copy(
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.ExtraBold,
@@ -121,50 +138,65 @@ internal fun FreeToSpendPanel(
             }
         }
         val left = outlook?.left
-        if (left != null && lastDay != null) {
+        if (outlook != null && hidesHint) {
+            // Not what's likely left: once the money is over there's none, and its absence would say so.
             Spacer(Modifier.height(16.dp))
-            Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                LegendDot(
-                    color = Nivy,
-                    label = stringResource(R.string.month_usually_a_day, approxAmount(outlook.perDay), currency),
-                    mark = LegendMark.LightFilled,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            PanelNote(
-                text = if (left.likely >= 0) {
-                    stringResource(R.string.month_likely_left, approxAmount(left.likely), currency, dayLabel(lastDay))
-                } else {
-                    stringResource(R.string.month_likely_short, approxAmount(-left.likely), currency, dayLabel(lastDay))
-                },
-                // A finding: in the text's color, red only when it's short.
-                color = if (left.likely >= 0) MaterialTheme.colorScheme.onSurface else expenseRed(panel),
-            )
-            Spacer(Modifier.height(4.dp))
-            ContextNote(
-                when {
-                    left.low >= 0 -> stringResource(
-                        R.string.month_likely_range_left,
-                        approxAmount(left.low),
-                        approxAmount(left.high),
-                        currency,
-                    )
-                    left.high < 0 -> stringResource(
-                        R.string.month_likely_range_short,
-                        approxAmount(-left.high),
-                        approxAmount(-left.low),
-                        currency,
-                    )
-                    else -> stringResource(
-                        R.string.month_likely_range_either,
-                        approxAmount(-left.low),
-                        approxAmount(left.high),
-                        currency,
-                    )
-                },
-            )
+            ContextNote(usuallyADay(outlook.perDay, currency))
+        } else if (left != null && lastDay != null) {
+            LikelyLeft(left, usual = outlook.perDay, lastDay, currency)
         }
     }
+}
+
+// What's [usual] a day, of spending.
+@Composable
+@ReadOnlyComposable
+private fun usuallyADay(usual: Double, currency: String): String =
+    stringResource(R.string.month_usually_a_day, approxAmount(usual, AmountKind.Spending), currency)
+
+// What's likely [left] by the [lastDay], under what's [usual] a day, the legend of the bar's light part.
+@Composable
+private fun LikelyLeft(left: Band, usual: Double, lastDay: LocalDate, currency: String) {
+    Spacer(Modifier.height(16.dp))
+    Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        LegendDot(color = Nivy, label = usuallyADay(usual, currency), mark = LegendMark.LightFilled)
+    }
+    Spacer(Modifier.height(12.dp))
+    val panel = MaterialTheme.colorScheme.surfaceVariant
+    val short = left.likely < 0
+    PanelNote(
+        text = stringResource(
+            if (short) R.string.month_likely_short else R.string.month_likely_left,
+            approxAmount(if (short) -left.likely else left.likely, AmountKind.Flow),
+            currency,
+            dayLabel(lastDay),
+        ),
+        // A finding: in the text's color, red only when it's short.
+        color = if (short) expenseRed(panel) else MaterialTheme.colorScheme.onSurface,
+    )
+    Spacer(Modifier.height(4.dp))
+    ContextNote(
+        when {
+            left.low >= 0 -> stringResource(
+                R.string.month_likely_range_left,
+                approxAmount(left.low, AmountKind.Flow),
+                approxAmount(left.high, AmountKind.Flow),
+                currency,
+            )
+            left.high < 0 -> stringResource(
+                R.string.month_likely_range_short,
+                approxAmount(-left.high, AmountKind.Flow),
+                approxAmount(-left.low, AmountKind.Flow),
+                currency,
+            )
+            else -> stringResource(
+                R.string.month_likely_range_either,
+                approxAmount(-left.low, AmountKind.Flow),
+                approxAmount(left.high, AmountKind.Flow),
+                currency,
+            )
+        },
+    )
 }
 
 // What earlier months went [over], which what's left counts: said in Budgets' words, and only then.
@@ -174,7 +206,7 @@ private fun CountedOver(over: EarlierOver?, currency: String) {
     Subtext(
         stringResource(
             R.string.month_counting_over,
-            keptAmount(over.amount, currency),
+            keptAmount(over.amount, currency, AmountKind.Flow),
             monthsSpan(over.first, over.last),
         )
     )
@@ -225,13 +257,21 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String, held: Int? = n
         ),
         legend = {
             if (shown != null) {
-                HeldReading(detail.reading(shown), detail.step, spansYears, currency)
+                HeldReading(detail.reading(shown), detail.step, spansYears, currency, detail.balanceKind(shown))
             } else {
                 BalanceLegend(planned = planned, forecast = detail.outlook != null)
             }
         },
     ) {
-        MonthBalanceChart(detail.balances, detail.actualPoints, detail.outlook?.balances, shown) { touched = it }
+        MonthBalanceChart(
+            balances = detail.balances,
+            actual = detail.actualPoints,
+            likely = detail.outlook?.balances,
+            held = shown,
+            // The last one there was: of a finished period, how it closed.
+            todayKind = detail.balanceKind(detail.actualPoints - 1),
+            onHold = { touched = it },
+        )
         val points = detail.points
         val last = points.lastIndex.coerceAtLeast(1)
         BalanceAxis(
@@ -252,14 +292,21 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String, held: Int? = n
     }
 }
 
-// A held point's date and balance, in the legend's place: the legend's type in the text's color.
+// A held point's date and balance, hidden by its [kind], in the legend's place: the legend's type in the
+// text's color.
 @Composable
-private fun HeldReading(reading: DayReading, step: ChartStep, spansYears: Boolean, currency: String) {
+private fun HeldReading(
+    reading: DayReading,
+    step: ChartStep,
+    spansYears: Boolean,
+    currency: String,
+    kind: AmountKind,
+) {
     Text(
         text = stringResource(
             if (reading.planned) R.string.chart_reading_planned else R.string.chart_reading,
             pointLabel(reading.point, step, spansYears),
-            amountAndCode(reading.balance, currency),
+            amountAndCode(reading.balance, currency, kind),
         ),
         maxLines = 1,
         style = MaterialTheme.typography.labelMedium.copy(
@@ -279,14 +326,15 @@ internal fun ComingUpPanel(detail: MonthDetail, currency: String, lastDay: Local
         legend = { LegendText(pluralStringResource(R.plurals.month_payments, count, count)) },
     ) {
         InfoRows(detail.comingUp) { upcoming ->
+            val amount = amountAndCode(abs(upcoming.amount), currency, upcoming.type.amountKind)
             InfoRow(
                 lead = dayLabel(upcoming.day),
                 title = upcoming.title ?: upcoming.category?.name?.value ?: stringResource(upcoming.type.label()),
                 note = upcoming.account?.name?.value,
                 value = when (upcoming.type) {
-                    TransactionType.INCOME -> "+${amountAndCode(upcoming.amount, currency)}"
-                    TransactionType.EXPENSE -> "-${amountAndCode(abs(upcoming.amount), currency)}"
-                    TransactionType.TRANSFER -> amountAndCode(upcoming.amount, currency)
+                    TransactionType.INCOME -> "+$amount"
+                    TransactionType.EXPENSE -> "-$amount"
+                    TransactionType.TRANSFER -> amount
                 },
                 // Money out in the text's color, its minus sign kept.
                 valueColor = when (upcoming.type) {
@@ -336,7 +384,10 @@ internal fun SpentEachDayPanel(
         legend = { SpentLegend(average = average != null, planned = detail.plannedDays.isNotEmpty()) },
     ) {
         DailyBars(
-            spent = detail.spentByPoint,
+            // The one hidden on its own could be measured against the others.
+            spent = detail.spentByPoint.zip(detail.spentKindByPoint) { spent, kind ->
+                if (AmountPrivacy.hidesBeside(kind, AmountKind.Spending)) 0.0 else spent
+            },
             actual = detail.actualPoints,
             marked = marked,
             planned = detail.points.indices.filter { index ->
@@ -355,7 +406,7 @@ internal fun SpentEachDayPanel(
                         ChartStep.Month -> R.string.month_average_a_month
                         ChartStep.Year -> R.string.month_average_a_year
                     },
-                    average.format(currency),
+                    average.format(currency, detail.spentKind),
                     currency,
                 )
             )
@@ -377,11 +428,14 @@ internal fun SpentEachDayPanel(
             Spacer(Modifier.height(4.dp))
             AmountLink(
                 modifier = Modifier.padding(horizontal = 4.dp),
-                text = stringResource(R.string.amount_spent, amountAndCode(spent, currency)),
+                text = stringResource(
+                    R.string.amount_spent,
+                    amountAndCode(spent, currency, detail.spentKindByPoint[marked]),
+                ),
                 onOpen = opens.takeIf { spent > 0 },
             )
         }
-        SpendingLeftOutNote(detail.leftOut, currency)
+        SpendingLeftOutNote(detail.leftOut, currency, detail.spendingLeftOutKind)
     }
 }
 
@@ -424,6 +478,7 @@ internal fun PacePanel(
             end = ahead?.lastOrNull(),
             lastDay = days.last(),
             currency = currency,
+            kind = pace.kind,
         )
     }
 }

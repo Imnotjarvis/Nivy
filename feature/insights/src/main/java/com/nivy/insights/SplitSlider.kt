@@ -64,8 +64,9 @@ internal fun SplitSliderPanel(
  * under "Salary split" with the salary beside it, and the slider on that stop, 0% and the top at
  * its ends. Then each bucket's amount at that share, with what it is now under it where that
  * differs, and what the share leaves of spending money, over what's already spent of it, amounts in
- * [currency]. At today's share it's the split as it is now. It holds no state: a drag, or TalkBack,
- * hands [onStop] the stop it moves to, and nothing else leaves the panel.
+ * [currency]. At today's share it's the split as it is now, which tells today's share: the shares are
+ * hidden as any other is. It holds no state: a drag, or TalkBack, hands [onStop] the stop it moves to, and
+ * nothing else leaves the panel.
  */
 @Composable
 internal fun SplitSliderPanel(
@@ -108,14 +109,17 @@ private fun ShareSlider(stops: List<Double>, stop: Int, onStop: (Int) -> Unit) {
         state = stringResource(R.string.insights_set_aside_slider_state, ratePercent(stops[stop])),
         position = stop.toFloat(),
         range = 0f..stops.lastIndex.toFloat(),
-        least = ratePercent(stops.first()),
-        most = ratePercent(stops.last()),
+        least = endOf(stops.first()),
+        most = endOf(stops.last()),
         onPosition = { onStop(it.roundToInt()) },
         // A stop for each share between the two ends.
         steps = stops.size - 2,
         track = MaterialTheme.colorScheme.surface,
     )
 }
+
+// What a slider's end stands for; nothing while the shares are hidden.
+private fun endOf(share: Double): String = if (hidesHints) "" else ratePercent(share)
 
 /**
  * The shares the slider stops at, from the least: every 5% from 0% to the top, and the share

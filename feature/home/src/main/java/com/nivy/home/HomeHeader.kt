@@ -41,16 +41,20 @@ import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.ui.component.IncomeExpensesTotals
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountsUnbroken
+import com.nivy.wallet.utils.flowKind
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.horizontalSwipeListener
 import com.nivy.wallet.utils.keptAmount
+import com.nivy.wallet.utils.plusSign
 import com.nivy.wallet.utils.rememberSwipeListenerState
 import kotlin.math.absoluteValue
 
@@ -131,16 +135,17 @@ private fun HeaderRow(
 }
 
 /**
- * The active balance, with the eye that hides every amount, over the month's totals and what they come to,
- * which change in place with the [month]. The balance is today's whichever month shows, so it stays.
+ * The active balance, with the eye that hides the app's amounts, over the totals of the [period], its [stats],
+ * and what they come to, which change in place with the [month]. The balance is today's whichever month shows,
+ * so it stays.
  */
 @Composable
 fun CashFlowInfo(
     month: ChangingContent<*>,
+    period: TimePeriod,
     currency: String,
     balance: Double,
-    monthlyIncome: Double,
-    monthlyExpenses: Double,
+    stats: IncomeExpensePair,
     leftADay: LeftADay?,
     onBalanceClick: () -> Unit,
     onHideAmounts: (Boolean) -> Unit,
@@ -175,11 +180,12 @@ fun CashFlowInfo(
                         .testTag("home_balance"),
                     currency = currency,
                     balance = balance,
+                    kind = AmountKind.Balance,
                 )
             }
 
-            // Hides every amount in the app, or shows them again: its eye says how they are now, its
-            // name what a tap does.
+            // Hides the app's amounts, those chosen in the settings, or shows them again: its eye says how
+            // they are now, its name what a tap does.
             val hidden = AmountPrivacy.hidden
             CircleButtonFilled(
                 modifier = Modifier.padding(end = 24.dp),
@@ -191,19 +197,24 @@ fun CashFlowInfo(
 
         Spacer(modifier = Modifier.height(24.dp))
 
+        val incomeKind = period.totalKind(stats.incomeKind)
+        val expensesKind = period.totalKind(stats.expenseKind)
         val nav = navigation()
         InPlace(month) {
             IncomeExpensesTotals(
                 currency = currency,
-                income = monthlyIncome,
-                expenses = monthlyExpenses.absoluteValue,
+                income = stats.income.toDouble(),
+                expenses = stats.expense.toDouble().absoluteValue,
                 onIncomeClick = { nav.navigateTo(PieChartStatisticScreen(type = TransactionType.INCOME)) },
                 onExpensesClick = { nav.navigateTo(PieChartStatisticScreen(type = TransactionType.EXPENSE)) },
                 figuresModifier = Modifier.graphicsLayer { alpha = statsShown.value },
+                incomeKind = incomeKind,
+                expensesKind = expensesKind,
             )
 
             MonthLines(
-                cashflow = monthlyIncome - monthlyExpenses,
+                cashflow = stats.income.toDouble() - stats.expense.toDouble(),
+                cashflowKind = flowKind(incomeKind, expensesKind),
                 leftADay = leftADay,
                 currency = currency,
                 modifier = Modifier.graphicsLayer { alpha = statsShown.value },
@@ -212,33 +223,53 @@ fun CashFlowInfo(
     }
 }
 
-/** What the month comes to, a line each under its totals: its [cashflow], unless it's 0, then what's [leftADay]. */
+/**
+ * What the month comes to, a line each under its totals: its [cashflow], unless it's 0, then what's
+ * [leftADay], which comes from the same income and expenses. Where they hide their sign, by [cashflowKind],
+ * neither a color nor a missing line tells it.
+ */
 @Composable
-private fun MonthLines(cashflow: Double, leftADay: LeftADay?, currency: String, modifier: Modifier = Modifier) {
-    if (cashflow == 0.0 && leftADay == null) return
+private fun MonthLines(
+    cashflow: Double,
+    cashflowKind: AmountKind,
+    leftADay: LeftADay?,
+    currency: String,
+    modifier: Modifier = Modifier,
+) {
+    val hidesSign = AmountPrivacy.hidesSign(cashflowKind)
+    val showsCashflow = cashflow != 0.0 || hidesSign
+    if (!showsCashflow && leftADay == null) return
     val page = MaterialTheme.colorScheme.background
     Column(
         // Nearer to the tiles, which they follow from, than to the list, which leaves 24 dp over it.
         modifier = modifier.padding(start = 24.dp, top = 20.dp, end = 24.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (cashflow != 0.0) {
+        if (showsCashflow) {
             MonthLine(
                 text = stringResource(
                     R.string.cashflow,
-                    (if (cashflow > 0) "+" else ""),
-                    cashflow.format(currency),
+                    plusSign(cashflow, cashflowKind),
+                    cashflow.format(currency, cashflowKind),
                     currency,
                 ).amountsUnbroken(currency),
                 // A gain green, a loss red, as amounts are; readable on light pages.
-                color = if (cashflow < 0) expenseRed(page) else incomeGreen(page),
+                color = when {
+                    hidesSign -> MaterialTheme.colorScheme.onSurface
+                    cashflow < 0 -> expenseRed(page)
+                    else -> incomeGreen(page)
+                },
             )
         }
         if (leftADay != null) {
             MonthLine(
-                text = leftADayText(leftADay, currency),
+                text = leftADayText(leftADay, currency, cashflowKind),
                 // Red once nothing is left, as in Budgets.
-                color = if (leftADay.amount < 0) expenseRed(page) else MaterialTheme.colorScheme.onSurface,
+                color = if (leftADay.saysNothing(cashflowKind)) {
+                    expenseRed(page)
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
             )
         }
     }
@@ -252,14 +283,18 @@ private fun MonthLine(text: String, color: Color) {
     )
 }
 
-/** What's left to spend a day, or, on the month's last day, today: "nothing" below zero. */
+/** Whether its line says "nothing": below zero, unless that would tell a hidden amount, by its [kind]. */
+private fun LeftADay.saysNothing(kind: AmountKind): Boolean = amount < 0 && !AmountPrivacy.hidesSign(kind)
+
+/** What's left to spend a day, or, on the month's last day, today; hidden by its [kind]. */
 @Composable
 @ReadOnlyComposable
-private fun leftADayText(left: LeftADay, currency: String): String = if (left.amount < 0) {
-    stringResource(if (left.lastDay) R.string.home_left_today_nothing else R.string.home_left_a_day_nothing)
-} else {
-    stringResource(
-        if (left.lastDay) R.string.home_left_today else R.string.home_left_a_day,
-        keptAmount(left.amount, currency),
-    )
-}
+private fun leftADayText(left: LeftADay, currency: String, kind: AmountKind): String =
+    if (left.saysNothing(kind)) {
+        stringResource(if (left.lastDay) R.string.home_left_today_nothing else R.string.home_left_a_day_nothing)
+    } else {
+        stringResource(
+            if (left.lastDay) R.string.home_left_today else R.string.home_left_a_day,
+            keptAmount(left.amount, currency, kind),
+        )
+    }

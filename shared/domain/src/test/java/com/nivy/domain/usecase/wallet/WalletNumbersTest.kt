@@ -6,7 +6,10 @@ import com.nivy.domain.usecase.HomeNumbers.Companion.Euros
 import com.nivy.domain.usecase.HomeNumbers.Companion.Nov1
 import com.nivy.domain.usecase.HomeNumbers.Companion.Nov30
 import com.nivy.domain.usecase.HomeNumbers.Companion.Oct20
+import com.nivy.domain.usecase.HomeNumbers.Companion.Today
+import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
@@ -91,6 +94,24 @@ class WalletNumbersTest {
 
         month.income.toDouble() shouldBe (1_100.0 plusOrMinus Cent)
         month.expense.toDouble() shouldBe (60.0 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `the month's expenses tell a balance while all of them only bring one down`() = runTest {
+        // given
+        val bank = home.account("Bank")
+        home.income(bank, 1_000.0)
+        AdjustAccountBalanceUseCase(home.accountBalance, home.transactions, Today).adjust(bank, newBalance = 970.0)
+
+        // when
+        val before = incomeExpense.incomeExpense(Euros, home.accounts.findAll(), november)
+        home.expense(bank, 40.0)
+        val after = incomeExpense.incomeExpense(Euros, home.accounts.findAll(), november)
+
+        // then
+        before.incomeKind shouldBe AmountKind.Income
+        before.expenseKind shouldBe AmountKind.Mixed
+        after.expenseKind shouldBe AmountKind.Spending
     }
 
     @Test

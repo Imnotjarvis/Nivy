@@ -4,8 +4,13 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.nivy.base.model.AmountGroup
+import com.nivy.base.model.AmountGroup.BALANCES
+import com.nivy.base.model.AmountGroup.INCOME
+import com.nivy.base.model.AmountGroup.SPENDING
 import com.nivy.base.model.IntervalType
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.PlannedPaymentRule
@@ -16,6 +21,7 @@ import com.nivy.planned.edit.November16
 import com.nivy.planned.edit.OnPhone
 import com.nivy.planned.edit.PlanOfTransaction
 import com.nivy.planned.edit.SampleRent
+import com.nivy.planned.edit.SavedPlan
 import com.nivy.planned.list.PlannedPaymentsScreenState
 import com.nivy.planned.list.listed
 import com.nivy.ui.testing.HiddenAmountsTest
@@ -26,6 +32,7 @@ import com.nivy.wallet.ui.previewPlannedPaymentRule
 import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
@@ -35,7 +42,7 @@ import com.nivy.planned.list.UI as PlannedPayments
 
 /**
  * While the app hides its amounts, none reads on the planned payments' page or in a saved one's editor,
- * except the one typed in it.
+ * except the one typed in it. While it hides only some, each payment hides by its type.
  */
 class PlannedPaymentsHiddenAmountsTest : HiddenAmountsTest() {
     @Test
@@ -53,12 +60,56 @@ class PlannedPaymentsHiddenAmountsTest : HiddenAmountsTest() {
     }
 
     @Test
+    fun `the page hides each payment, and what they come to, by its type`() {
+        val moneyIn = "+2,100.00 EUR"
+        val moneyOut = setOf(
+            "-486.20 EUR",
+            "486.20 EUR out",
+            "-750.00 EUR",
+            "-30.00 EUR",
+            "2.50 EUR a month",
+            "200.00 EUR",
+        )
+
+        pageHiding(BALANCES) shouldBe moneyOut + moneyIn + "752.50 EUR out, 2,100.00 EUR in each month"
+        pageHiding(INCOME) shouldBe moneyOut + "752.50 EUR out, **** EUR in each month"
+        pageHiding(SPENDING) shouldBe setOf(moneyIn, "**** EUR out, 2,100.00 EUR in each month")
+        pageHiding(BALANCES, INCOME) shouldBe pageHiding(INCOME)
+    }
+
+    @Test
     fun `a planned payment's editor hides its saved amount, and what each account holds`() {
         amountsLeftOn { OnPhone { Editor(SampleRent) } } shouldBe emptySet()
         words shouldContain "Hidden"
 
         amountsLeftOn(tap("Pay with")) { OnPhone { Editor(SampleRent) } } shouldBe emptySet()
         words shouldContainAll listOf("Savings", "**** EUR")
+    }
+
+    @Test
+    fun `the editor's amount hides by the plan's type, and what each account holds with the balances`() {
+        val payWith = tap("Pay with")
+        val held = setOf("1,284.30 EUR", "5,400.00 EUR")
+
+        amountsLeftOn(payWith, hiding = setOf(BALANCES)) { OnPhone { Editor(SampleRent) } } shouldBe
+            setOf("950.00 EUR")
+        amountsLeftOn(payWith, hiding = setOf(INCOME)) { OnPhone { Editor(SampleRent) } } shouldBe
+            held + "950.00 EUR"
+        amountsLeftOn(payWith, hiding = setOf(SPENDING)) { OnPhone { Editor(SampleRent) } } shouldBe held
+    }
+
+    @Test
+    fun `the editor's amount hides by the type it's changed to`() {
+        var plan by mutableStateOf(SampleRent)
+
+        // when
+        amountsLeftOn({ plan = plan.copy(transactionType = TransactionType.INCOME) }, hiding = setOf(INCOME)) {
+            OnPhone { Editor(plan, screen = SavedPlan) }
+        }
+
+        // then
+        words shouldContain "Hidden"
+        words shouldNotContain "950.00 EUR"
     }
 
     @Test
@@ -75,6 +126,11 @@ class PlannedPaymentsHiddenAmountsTest : HiddenAmountsTest() {
         amountsLeftOn { OnPhone { Editor(SampleRent, screen = PlanOfTransaction) } } shouldBe emptySet()
 
         words shouldContain "Hidden"
+    }
+
+    // What can still be read on the page with only these groups hidden.
+    private fun pageHiding(vararg groups: AmountGroup) = amountsLeftOn(hiding = groups.toSet()) {
+        NivyPreview(timeProvider = November16) { PlannedPayments(state = Planned) }
     }
 
     // The editor of the saved rent, which takes another amount typed in it.

@@ -57,6 +57,7 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
     var chooseDateFormatVisible by remember { mutableStateOf(false) }
     var chooseNumberFormatVisible by remember { mutableStateOf(false) }
     var chooseLockDelayVisible by remember { mutableStateOf(false) }
+    var chooseAmountsToHideVisible by remember { mutableStateOf(false) }
     var chooseCornerRadiusVisible by remember { mutableStateOf(false) }
     var chooseColorsVisible by remember { mutableStateOf(false) }
     var chooseColorStrengthVisible by remember { mutableStateOf(false) }
@@ -117,7 +118,14 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
 
         item { AddingTransactionsSection(state, onEvent) }
 
-        item { PrivacySection(state, onEvent, onChooseLockDelay = { chooseLockDelayVisible = true }) }
+        item {
+            PrivacySection(
+                state = state,
+                onEvent = onEvent,
+                onChooseLockDelay = { chooseLockDelayVisible = true },
+                onChooseAmountsToHide = { chooseAmountsToHideVisible = true },
+            )
+        }
 
         item {
             InsightsSection(
@@ -182,6 +190,13 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
         selected = state.lockDelay,
         dismiss = { chooseLockDelayVisible = false },
         onSelect = { onEvent(SettingsEvent.SetLockDelay(it)) },
+    )
+
+    AmountsToHideModal(
+        visible = chooseAmountsToHideVisible,
+        hidden = state.amountsToHide,
+        dismiss = { chooseAmountsToHideVisible = false },
+        onChange = { onEvent(SettingsEvent.SetAmountsToHide(it)) },
     )
 
     ChooseCornerRadiusModal(

@@ -6,6 +6,8 @@ import com.nivy.data.model.Transaction
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
+import com.nivy.wallet.domain.pure.transaction.totalKind
+import com.nivy.wallet.utils.AmountKind
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.util.UUID
@@ -41,15 +43,21 @@ class AccountIncomeExpenseUseCase @Inject constructor(
         includeTransfersInCalc: Boolean,
     ): IncomeExpensePair {
         val id = account.id.value
-        fun sum(value: (Transaction, UUID) -> BigDecimal): BigDecimal =
-            transactions.fold(BigDecimal.ZERO) { total, transaction -> total + value(transaction, id) }
+        val into = listOfNotNull(
+            AccountValueFunctions::income,
+            AccountValueFunctions::transferIncome.takeIf { includeTransfersInCalc },
+        )
+        val outOf = listOfNotNull(
+            AccountValueFunctions::expense,
+            AccountValueFunctions::transferExpense.takeIf { includeTransfersInCalc },
+        )
+        fun Transaction.sum(values: List<(Transaction, UUID) -> BigDecimal>) = values.sumOf { it(this, id) }
 
-        val transfers = includeTransfersInCalc
         return IncomeExpensePair(
-            income = sum(AccountValueFunctions::income) +
-                if (transfers) sum(AccountValueFunctions::transferIncome) else BigDecimal.ZERO,
-            expense = sum(AccountValueFunctions::expense) +
-                if (transfers) sum(AccountValueFunctions::transferExpense) else BigDecimal.ZERO,
+            income = transactions.sumOf { it.sum(into) },
+            expense = transactions.sumOf { it.sum(outOf) },
+            incomeKind = transactions.filter { it.sum(into).signum() != 0 }.totalKind(AmountKind.Income),
+            expenseKind = transactions.filter { it.sum(outOf).signum() != 0 }.totalKind(AmountKind.Spending),
         )
     }
 }

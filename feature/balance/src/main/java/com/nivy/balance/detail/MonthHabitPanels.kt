@@ -13,6 +13,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.nivy.base.model.TransactionType
 import com.nivy.design.system.colors.BucketShade
 import com.nivy.design.system.colors.Gray
 import com.nivy.ui.R
@@ -20,6 +21,7 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.spending.DayParts
 import com.nivy.wallet.domain.pure.spending.FigureKind
+import com.nivy.wallet.domain.pure.transaction.transactionAmountKind
 import com.nivy.wallet.ui.component.BudgetRow
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
@@ -44,6 +46,9 @@ import com.nivy.wallet.ui.component.shareTenths
 import com.nivy.wallet.ui.component.tenthsOfWhole
 import com.nivy.wallet.ui.component.weekdayName
 import com.nivy.wallet.ui.component.wholeOrCents
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.HiddenAmount
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.formatDecimals
@@ -84,7 +89,11 @@ internal fun UnusualPanel(unusual: Unusual, currency: String, links: MonthLinks)
                             stringResource(R.string.month_biggest_since, category, sinceName(since, purchase.day))
                         else -> stringResource(R.string.month_biggest_any_since, sinceName(since, purchase.day))
                     },
-                    value = amountAndCode(purchase.amount, currency),
+                    value = amountAndCode(
+                        purchase.amount,
+                        currency,
+                        transactionAmountKind(TransactionType.EXPENSE, purchase.title),
+                    ),
                     wrapsTitle = true,
                     onOpen = purchase.id?.let(links::purchase),
                     tall = true,
@@ -92,7 +101,7 @@ internal fun UnusualPanel(unusual: Unusual, currency: String, links: MonthLinks)
             }
             unusual.categories.forEach { item ->
                 val name = item.category?.name?.value ?: stringResource(R.string.unspecified)
-                val usual = approxAmount(item.usual)
+                val usual = approxAmount(item.usual, AmountKind.Spending)
                 InfoRow(
                     dot = categoryColor(item.category),
                     title = name,
@@ -107,7 +116,7 @@ internal fun UnusualPanel(unusual: Unusual, currency: String, links: MonthLinks)
                         else -> stringResource(R.string.month_usually_lower, usual, currency, item.beaten, item.months)
                     },
                     // A finding, higher or lower than usual: in the text's color, as money out is.
-                    value = amountAndCode(item.amount, currency),
+                    value = amountAndCode(item.amount, currency, item.kind),
                     wrapsTitle = true,
                     // Bills and subscriptions aren't what's out of the ordinary.
                     onOpen = links.category(FigureKind.Chosen, item.category, name).takeIf { item.amount > 0 },
@@ -129,8 +138,9 @@ private fun sinceName(since: YearMonth, day: LocalDate): String {
 /**
  * The habits as tiles, two a row, filling their rows: what was saved, how many purchases and the
  * typical one, the weekends against the weekdays, the days without spending, the top place and the
- * most used account, those the period has. Under them, by Saved, what the income leaves out of the
- * statistics, in grey at the page text's edge.
+ * most used account, those the period has. The share saved is hidden where it would tell the income or
+ * the spending, or, as over all time, the balance ([savedKind]). Under them, by Saved, what the income
+ * leaves out of the statistics, hidden by its own [leftOutKind], in grey at the page text's edge.
  */
 @Composable
 internal fun HabitTiles(
@@ -139,6 +149,8 @@ internal fun HabitTiles(
     leftOut: LeftOut,
     // Whether the period is a month: its wording says so.
     month: Boolean = true,
+    savedKind: AmountKind = AmountKind.Flow,
+    leftOutKind: AmountKind = AmountKind.Income,
 ) {
     StatTiles(
         modifier = Modifier.testTag("month_habit_tiles"),
@@ -146,7 +158,8 @@ internal fun HabitTiles(
         stats = buildList {
             habits.savedShare?.let {
                 val of = if (month) R.string.month_of_income else R.string.month_of_what_came_in
-                add(Stat(stringResource(R.string.month_saved), percent(it), stringResource(of)))
+                val share = if (AmountPrivacy.hidesHint(savedKind)) HiddenAmount else percent(it)
+                add(Stat(stringResource(R.string.month_saved), share, stringResource(of)))
             }
             add(
                 Stat(
@@ -164,8 +177,12 @@ internal fun HabitTiles(
                 add(
                     Stat(
                         stringResource(R.string.month_typical_purchase),
-                        amountAndCode(median, currency),
-                        stringResource(R.string.month_average_amount, average.format(currency), currency),
+                        amountAndCode(median, currency, habits.chosenKind),
+                        stringResource(
+                            R.string.month_average_amount,
+                            average.format(currency, habits.chosenKind),
+                            currency,
+                        ),
                     )
                 )
             }
@@ -217,7 +234,7 @@ internal fun HabitTiles(
     if (habits.savedShare != null && incomeLeftOut.isNotEmpty()) {
         Spacer(Modifier.height(12.dp))
         // The note's own 8 dp in, and 16 more: 24 dp from the screen's edge, as the page's text is.
-        LeftOutNote(incomeLeftOut, currency, Modifier.padding(horizontal = 16.dp))
+        LeftOutNote(incomeLeftOut, currency, Modifier.padding(horizontal = 16.dp), leftOutKind)
     }
 }
 
@@ -345,7 +362,7 @@ internal fun FixedFlexiblePanel(habits: Habits, currency: String, links: MonthLi
             dot = fixedColor,
             title = fixed,
             note = pluralStringResource(R.plurals.month_planned_payments, habits.fixed.count, habits.fixed.count),
-            value = amountAndCode(habits.fixed.amount, currency),
+            value = amountAndCode(habits.fixed.amount, currency, AmountKind.Spending),
             trailing = percentTenths(fixedTenths),
             wrapsTitle = true,
             onOpen = links.figure(FigureKind.Fixed, fixed).takeIf { habits.fixed.count > 0 },
@@ -355,7 +372,7 @@ internal fun FixedFlexiblePanel(habits: Habits, currency: String, links: MonthLi
             dot = flexibleColor,
             title = flexible,
             note = pluralStringResource(R.plurals.month_other_purchases, habits.flexible.count, habits.flexible.count),
-            value = amountAndCode(habits.flexible.amount, currency),
+            value = amountAndCode(habits.flexible.amount, currency, habits.chosenKind),
             trailing = percentTenths(flexibleTenths),
             wrapsTitle = true,
             onOpen = links.figure(FigureKind.Chosen, flexible).takeIf { habits.flexible.count > 0 },
@@ -383,7 +400,7 @@ internal fun CategoriesPanel(habits: Habits, currency: String, previous: Pace?, 
             InfoRow(
                 dot = categoryColor(change.category),
                 title = name,
-                value = amountAndCode(change.amount, currency),
+                value = amountAndCode(change.amount, currency, change.kind),
                 trailing = when {
                     previous == null -> null
                     change.change == null -> stringResource(R.string.month_new)

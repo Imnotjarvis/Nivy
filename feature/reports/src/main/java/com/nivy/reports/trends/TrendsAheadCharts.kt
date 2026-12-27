@@ -42,6 +42,7 @@ import com.nivy.wallet.ui.component.LabelRoom
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.drawLabel
 import com.nivy.wallet.ui.component.placeLabels
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 
 /**
@@ -152,7 +153,7 @@ private fun DrawScope.targetWall(layout: RidgeLayout, target: Double, label: Tex
     val cut = layout.x(target, back)
     val wall = (base - layout.tall - WallGap.toPx()).coerceAtLeast(label.size.height + LabelGap.toPx())
     drawLine(color, Offset(cut, base), Offset(cut, wall), TargetWidth.toPx())
-    if (AmountPrivacy.hidden) return
+    if (AmountPrivacy.hides(AmountKind.Mixed)) return
     val left = (cut - label.size.width / 2f).coerceIn(0f, (size.width - label.size.width).coerceAtLeast(0f))
     drawText(label, topLeft = Offset(left, wall - label.size.height - LabelGap.toPx()))
 }
@@ -241,7 +242,7 @@ internal fun FaceChart(
         // The target under the amounts: one it crosses is written on a patch of the panel.
         val targetLine = listOf(Offset(cut, base), Offset(cut, top - LabelGap.toPx()))
         drawLine(text, targetLine[0], targetLine[1], TargetWidth.toPx())
-        if (AmountPrivacy.hidden) return@Canvas
+        if (AmountPrivacy.hides(AmountKind.Mixed)) return@Canvas
         val gap = LabelGap.toPx()
         val labels = marks.map { (amount, label) ->
             val mx = x(amount)

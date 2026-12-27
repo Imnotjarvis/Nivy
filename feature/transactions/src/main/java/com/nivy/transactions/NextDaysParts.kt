@@ -34,18 +34,29 @@ import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.holdPoints
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.HiddenAmount
+import com.nivy.wallet.utils.amountKind
 import com.nivy.wallet.utils.format
 import kotlin.math.roundToInt
 
 // The parts of an account's next days that its page and an answer draw alike: the strip of the days,
-// its labels, and the notes on them.
+// its labels, and the notes on them. What a day closes at is a balance ahead, which mixes every amount
+// (AmountKind.Mixed), as its amounts are when nothing else is said.
 
 /**
- * The days [ahead] as a strip of cells, today first: red where the balance closes below zero, else a
- * neutral tone apart from the panel's, and a dot under each day something counts on, red under a
- * red day. Today's cell is outlined, or the [held] one. With [onHold], a finger on the strip, and
- * moving along it, a tick a day, tells it the day under it; one moving up or down scrolls the page.
- * Without, the strip stands still.
+ * Whether a day's [close] shows as below zero, in red or in words: not while only some amounts are hidden, as
+ * the payments that show and the day they take it there would tell the balance, or the other way round.
+ */
+internal fun showsBelowZero(close: Double): Boolean = close < 0 && !AmountPrivacy.hidesSign(AmountKind.Mixed)
+
+/**
+ * The days [ahead] as a strip of cells, today first: red where the balance closes below zero, if that
+ * shows ([showsBelowZero]), else a neutral tone apart from the panel's, and a dot under each day
+ * something counts on, red under a red day. Today's cell is outlined, or the [held] one. With [onHold],
+ * a finger on the strip, and moving along it, a tick a day, tells it the day under it; one moving up or
+ * down scrolls the page. Without, the strip stands still.
  */
 @Composable
 internal fun DayStrip(ahead: DaysAhead, held: Int? = null, onHold: ((Int?) -> Unit)? = null) {
@@ -69,15 +80,16 @@ internal fun DayStrip(ahead: DaysAhead, held: Int? = null, onHold: ((Int?) -> Un
                 val corner = minOf(cell * (radius / CornerScale), cell / 2)
                 ahead.closes.forEachIndexed { index, close ->
                     val left = index * (cell + gap)
+                    val below = showsBelowZero(close)
                     drawRoundRect(
-                        color = if (close < 0) red else calm,
+                        color = if (below) red else calm,
                         topLeft = Offset(left, 0f),
                         size = Size(cell, height),
                         cornerRadius = CornerRadius(corner),
                     )
                     if (index in ahead.marked) {
                         drawCircle(
-                            color = if (close < 0) red else dot,
+                            color = if (below) red else dot,
                             radius = DotSize.toPx() / 2,
                             center = Offset(left + cell / 2, height + DotGap.toPx() + DotSize.toPx() / 2),
                         )
@@ -173,20 +185,30 @@ internal fun NextDaysNotes(notes: DaysNotes) {
  * What the days [ahead] come to: below zero, the first day it is, what's needed by then, the low it's
  * needed for when that's a later day, and what's due that day; else the lowest point and what's due
  * that day. Then the overdue income, which isn't counted. Once the day they start on is [past], what's
- * said of today goes by its date. With [dueFirst], what's due comes before the low of a later day, so
- * that "that day" can only be the one the notes tell of.
+ * said of today goes by its date. [lent] to an answer, what's due comes before the low of a later day, so
+ * that "that day" can only be the one the notes tell of, and every amount hides once any does.
+ *
+ * While only some amounts are hidden, the day they'd tell of comes from both those and the ones that show:
+ * there's a lowest point, and neither when nor what's due then.
  */
 @Composable
 @ReadOnlyComposable
-internal fun daysNotes(ahead: DaysAhead, past: Boolean = false, dueFirst: Boolean = false): DaysNotes {
+internal fun daysNotes(ahead: DaysAhead, past: Boolean = false, lent: Boolean = false): DaysNotes {
     val currency = ahead.currency
+    val income = ahead.overdueIn?.let { overdueInNote(it, currency, lent) }
+    if (AmountPrivacy.hidesHint(AmountKind.Mixed)) {
+        return DaysNotes(
+            finding = stringResource(R.string.month_lowest_point, HiddenAmount, currency, HiddenAmount),
+            needed = null,
+            more = listOfNotNull(income),
+        )
+    }
     val day = dayLabel(ahead.day(ahead.noted))
     val close = ahead.closes[ahead.noted].format(currency)
     val need = ahead.need?.format(currency)
     val today = ahead.noted == 0 && !past
     val low = fallsTo(ahead)
     val due = ahead.due?.let { dueNote(it, currency, today) }
-    val income = ahead.overdueIn?.let { overdueInNote(it, currency) }
     return DaysNotes(
         finding = when {
             need == null -> stringResource(R.string.month_lowest_point, close, currency, day)
@@ -198,7 +220,7 @@ internal fun daysNotes(ahead: DaysAhead, past: Boolean = false, dueFirst: Boolea
             today -> stringResource(R.string.account_next_days_needs_today, need, currency)
             else -> stringResource(R.string.account_next_days_needs_by, need, currency, day)
         },
-        more = if (dueFirst) listOfNotNull(due, low, income) else listOfNotNull(low, due, income),
+        more = if (lent) listOfNotNull(due, low, income) else listOfNotNull(low, due, income),
     )
 }
 
@@ -237,16 +259,17 @@ private fun dueNote(due: DueOut, currency: String, today: Boolean): String {
     }
 }
 
-// The overdue income left out: the one by its title and amount, or how many there are.
+// The overdue income left out: the one by its title and amount, or how many there are. [lent] to an answer,
+// its amount hides with any.
 @Composable
 @ReadOnlyComposable
-private fun overdueInNote(overdueIn: OverdueIn, currency: String): String {
+private fun overdueInNote(overdueIn: OverdueIn, currency: String, lent: Boolean): String {
     val only = overdueIn.only
         ?: return stringResource(R.string.account_next_days_overdue_in_count, overdueIn.count)
     return stringResource(
         R.string.account_next_days_overdue_in,
         paymentTitle(only.title, only.type),
-        only.amount.format(currency),
+        only.amount.format(currency, if (lent) AmountKind.Mixed else only.type.amountKind),
         currency,
     )
 }

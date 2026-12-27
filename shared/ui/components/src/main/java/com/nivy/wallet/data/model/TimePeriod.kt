@@ -6,6 +6,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.res.stringResource
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.endOfMonth
 import com.nivy.wallet.utils.formatLocal
 import com.nivy.wallet.utils.startOfMonth
@@ -75,6 +76,14 @@ data class TimePeriod(
      */
     val isAllTime: Boolean
         get() = fromToRange != null && fromToRange.from == null && fromToRange.to?.nano != LocalTime.MAX.nano
+
+    /**
+     * What a total of this [kind] over the period is, on a page that shows what came in, what went out and
+     * what they come to: since the first transaction, over [allTime] or up to a day picked with no first one,
+     * that's a balance too, so any of them would tell one.
+     */
+    fun totalKind(kind: AmountKind): AmountKind =
+        if (fromToRange != null && fromToRange.from == null) AmountKind.Mixed else kind
 
     fun isValid(): Boolean =
         month != null || fromToRange != null || lastNRange != null && lastNRange.periodN > 0

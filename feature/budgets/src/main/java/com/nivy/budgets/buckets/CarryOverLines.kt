@@ -25,6 +25,7 @@ import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.monthLabel
 import com.nivy.wallet.ui.component.monthsSpan
 import com.nivy.wallet.ui.theme.wallet.figureAndCode
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.formatAmount
@@ -47,11 +48,11 @@ internal fun LeftLines(split: MonthSplit, reading: LeftReading?, currency: Strin
     val aDay = leftADayUnderLeft(split)?.takeIf { held == null }
     if (aDay != null) {
         Spacer(Modifier.height(16.dp))
-        PanelNote(stringResource(R.string.buckets_a_day, amountAndCode(aDay, currency)))
+        PanelNote(stringResource(R.string.buckets_a_day, amountAndCode(aDay, currency, AmountKind.Flow)))
     }
     chargedBeforeItStarts(split)?.let {
         Spacer(Modifier.height(if (aDay != null) 4.dp else 12.dp))
-        ContextNote(stringResource(R.string.buckets_charged_later, amountAndCode(it, currency)))
+        ContextNote(stringResource(R.string.buckets_charged_later, amountAndCode(it, currency, AmountKind.Spending)))
     }
 }
 
@@ -61,10 +62,13 @@ internal fun LeftLines(split: MonthSplit, reading: LeftReading?, currency: Strin
  */
 @Composable
 @ReadOnlyComposable
-internal fun ofTheMonthText(split: MonthSplit, currency: String): String = if (split.current) {
-    stringResource(R.string.buckets_of_this_month, amountAndCode(split.free, currency))
-} else {
-    stringResource(R.string.buckets_of_month, amountAndCode(split.free, currency), splitMonthName(split))
+internal fun ofTheMonthText(split: MonthSplit, currency: String): String {
+    val free = amountAndCode(split.free, currency, AmountKind.Flow)
+    return if (split.current) {
+        stringResource(R.string.buckets_of_this_month, free)
+    } else {
+        stringResource(R.string.buckets_of_month, free, splitMonthName(split))
+    }
 }
 
 /** The month [split] splits by its name, as its pill writes it: "December", another year's "December 2025". */
@@ -78,49 +82,66 @@ internal fun splitMonthName(split: MonthSplit): String = monthLabel(YearMonth.fr
  * words, "Over in all" once it's below zero, as its red does. Under it, what they carried, then this
  * month's own on a bar, of all that was [free], as the chart and its pace keep to it. A day held,
  * [reading], is named in the label's place, its amount what this month had left after it, as the
- * chart reads it, so that the panel stays as tall.
+ * chart reads it, so that the panel stays as tall. While only some amounts are hidden
+ * ([BucketKinds.hidesHints]), nothing says whether any of it is over: what the months before carried and
+ * the bar are left out.
  */
 @Composable
-internal fun InAllLeft(left: Double, free: Double, carry: CarryLines, reading: LeftReading?, currency: String) {
+internal fun InAllLeft(
+    left: Double,
+    free: Double,
+    carry: CarryLines,
+    reading: LeftReading?,
+    currency: String,
+    kinds: BucketKinds = BucketKinds.OnTab,
+) {
     val red = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
     val amount = reading?.left ?: carry.inAll
     Text(
         modifier = Modifier.padding(horizontal = 8.dp),
-        text = reading?.let { stringResource(R.string.buckets_left_on, dayLabel(it.day)) } ?: inAllLabel(carry),
+        text = reading?.let { stringResource(R.string.buckets_left_on, dayLabel(it.day)) } ?: inAllLabel(carry, kinds),
         style = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Normal),
     )
     Spacer(Modifier.height(4.dp))
     Text(
         modifier = Modifier.padding(horizontal = 8.dp),
-        text = reading?.let { figureAndCode(it.left.format(currency), currency) } ?: inAllAmount(carry, currency),
+        text = reading?.let { figureAndCode(it.left.format(currency, kinds.flow), currency) }
+            ?: inAllAmount(carry, currency, kinds),
         style = MaterialTheme.typography.numberHeadlineMedium.copy(
-            color = if (amount < 0) red else MaterialTheme.colorScheme.onSurface,
+            color = if (kinds.showsOver(amount)) red else MaterialTheme.colorScheme.onSurface,
         ),
     )
-    Spacer(Modifier.height(4.dp))
-    CarriedLine(carry, currency)
+    if (!kinds.hidesHints) {
+        Spacer(Modifier.height(4.dp))
+        CarriedLine(carry, currency)
+    }
     Spacer(Modifier.height(12.dp))
     PanelNote(
-        text = thisMonthText(left, free, currency),
-        color = if (left < 0) red else MaterialTheme.colorScheme.onSurface,
+        text = thisMonthText(left, free, currency, kinds),
+        color = if (kinds.showsOver(left)) red else MaterialTheme.colorScheme.onSurface,
         fontWeight = FontWeight.Normal,
     )
-    Spacer(Modifier.height(8.dp))
-    ProgressBar(
-        fraction = if (free > 0) left / free else 0.0,
-        color = bucketColor(Bucket.SpendingMoney),
-    )
+    if (!kinds.hidesHints) {
+        Spacer(Modifier.height(8.dp))
+        ProgressBar(
+            fraction = if (free > 0) left / free else 0.0,
+            color = bucketColor(Bucket.SpendingMoney),
+        )
+    }
 }
 
-/** The label over all there is in all: "In all", or "Over in all" once it's below zero. */
+/** The label over all there is in all: "In all", or "Over in all" once it's below zero, where that shows. */
 @Composable
 @ReadOnlyComposable
-internal fun inAllLabel(lines: CarryLines): String =
-    stringResource(if (lines.inAll < 0) R.string.buckets_over_in_all else R.string.buckets_in_all)
+internal fun inAllLabel(lines: CarryLines, kinds: BucketKinds = BucketKinds.OnTab): String =
+    stringResource(if (kinds.showsOver(lines.inAll)) R.string.buckets_over_in_all else R.string.buckets_in_all)
 
 /** All there is in all, under its label: without a minus once it's over, as the label says so. */
-internal fun inAllAmount(lines: CarryLines, currency: String): AnnotatedString =
-    figureAndCode(abs(lines.inAll).format(currency), currency)
+internal fun inAllAmount(
+    lines: CarryLines,
+    currency: String,
+    kinds: BucketKinds = BucketKinds.OnTab,
+): AnnotatedString = figureAndCode(abs(lines.inAll).format(currency, kinds.flow), currency)
 
 // What the months before carried, under all there is: what they saved in the text's color, a figure
 // of its own as a cushion is; how far they went over grey, as what all there is is less by.
@@ -139,39 +160,56 @@ private fun CarriedLine(lines: CarryLines, currency: String) {
 internal fun carriedText(lines: CarryLines, currency: String): String {
     val months = monthsSpan(lines.first, lines.last)
     return if (lines.carried >= 0) {
-        stringResource(R.string.buckets_saved_from, amountAndCode(lines.carried, currency), months)
+        stringResource(R.string.buckets_saved_from, amountAndCode(lines.carried, currency, AmountKind.Flow), months)
     } else {
-        stringResource(R.string.buckets_over_in, amountAndCode(-lines.carried, currency), months)
+        stringResource(R.string.buckets_over_in, amountAndCode(-lines.carried, currency, AmountKind.Flow), months)
     }
 }
 
-/** This month's own spending money, [left] of [free], "520.80 of 740.00 EUR left this month", or how far it's over. */
+/**
+ * This month's own spending money, [left] of [free], "520.80 of 740.00 EUR left this month", or how far it's
+ * over, where that shows.
+ */
 @Composable
 @ReadOnlyComposable
-internal fun thisMonthText(left: Double, free: Double, currency: String): String = if (left >= 0) {
+internal fun thisMonthText(
+    left: Double,
+    free: Double,
+    currency: String,
+    kinds: BucketKinds = BucketKinds.OnTab,
+): String = if (kinds.showsOver(left)) {
+    stringResource(R.string.buckets_over_this_month, amountAndCode(-left, currency, kinds.flow))
+} else {
     stringResource(
         R.string.buckets_left_of_this_month,
-        formatAmount(left, currency),
-        keptAmount(free, currency),
+        formatAmount(left, currency, kind = kinds.flow),
+        keptAmount(free, currency, kinds.flow),
     )
-} else {
-    stringResource(R.string.buckets_over_this_month, amountAndCode(-left, currency))
 }
 
 /**
  * The "Left a day" tile while earlier months carry over, as [carried] says: what's left a day, or
  * "Nothing", in red, once it's below zero. Under it, this month's own a day where what they went over
- * counts, or that it's this month's money where what they saved doesn't.
+ * counts, or that it's this month's money where what they saved doesn't. While only some amounts are
+ * hidden ([BucketKinds.hidesHints]), neither that it's nothing nor which of the two counts is said.
  */
 @Composable
 @ReadOnlyComposable
-internal fun carriedADayStat(carried: CarriedADay, currency: String): Stat = Stat(
-    label = stringResource(R.string.buckets_left_a_day),
-    value = if (carried.aDay < 0) stringResource(R.string.buckets_nothing) else amountAndCode(carried.aDay, currency),
-    note = if (carried.inAll) {
-        stringResource(R.string.buckets_a_day_this_month, keptAmount(carried.own, currency))
-    } else {
-        stringResource(R.string.buckets_this_months_money)
-    },
-    valueColor = expenseRed(MaterialTheme.colorScheme.surfaceVariant).takeIf { carried.aDay < 0 },
-)
+internal fun carriedADayStat(carried: CarriedADay, currency: String): Stat {
+    val nothing = BucketKinds.OnTab.showsOver(carried.aDay)
+    return Stat(
+        label = stringResource(R.string.buckets_left_a_day),
+        value = if (nothing) {
+            stringResource(R.string.buckets_nothing)
+        } else {
+            amountAndCode(carried.aDay, currency, AmountKind.Flow)
+        },
+        note = when {
+            BucketKinds.OnTab.hidesHints -> ""
+            carried.inAll ->
+                stringResource(R.string.buckets_a_day_this_month, keptAmount(carried.own, currency, AmountKind.Flow))
+            else -> stringResource(R.string.buckets_this_months_money)
+        },
+        valueColor = expenseRed(MaterialTheme.colorScheme.surfaceVariant).takeIf { nothing },
+    )
+}

@@ -42,8 +42,11 @@ import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.data.AppBaseData
+import com.nivy.wallet.domain.pure.transaction.amountKind
 import com.nivy.wallet.ui.theme.components.NivyButton
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.amountKind
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.time.LocalDateTime
@@ -183,11 +186,14 @@ private fun RowAmount(transaction: Transaction) {
             type = type,
             amount = value.amount.value,
             currency = value.asset.code,
-            color = amountColor(type, dueDate)
+            color = amountColor(type, dueDate),
+            kind = transaction.amountKind,
         )
         if (transaction is Transfer && transaction.toValue.asset.code != value.asset.code) {
             Text(
-                text = amountAndCode(transaction.toValue.amount.value, transaction.toValue.asset.code),
+                text = transaction.toValue.let {
+                    amountAndCode(it.amount.value, it.asset.code, transaction.amountKind)
+                },
                 style = MaterialTheme.typography.labelMedium.copy(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Normal,
@@ -201,7 +207,7 @@ private fun RowAmount(transaction: Transaction) {
 /**
  * An amount as a row shows it at the end of its title's first line, a transaction's or a planned
  * payment's: the sign of its [type] ([amountPrefix]), then the amount with its currency's code
- * ("-750.00 EUR"), in [color].
+ * ("-750.00 EUR"), in [color], hidden by its [kind].
  */
 @Composable
 fun SignedAmount(
@@ -210,10 +216,11 @@ fun SignedAmount(
     currency: String,
     color: Color,
     modifier: Modifier = Modifier,
+    kind: AmountKind = type.amountKind,
 ) {
     Text(
         modifier = modifier,
-        text = amountPrefix(type) + amountAndCode(amount, currency),
+        text = amountPrefix(type) + amountAndCode(amount, currency, kind),
         style = MaterialTheme.typography.numberBodyLarge.copy(
             color = color,
             fontWeight = FontWeight.Bold,

@@ -9,10 +9,12 @@ import com.nivy.wallet.domain.pure.spending.chosen
 import com.nivy.wallet.domain.pure.spending.fixed
 import com.nivy.wallet.domain.pure.spending.median
 import com.nivy.wallet.domain.pure.spending.noSpendDays
+import com.nivy.wallet.domain.pure.spending.totalKind
 import com.nivy.wallet.domain.pure.spending.trackedSince
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.domain.pure.util.SmallPurchaseEdgeIndex
 import com.nivy.wallet.ui.component.tenthsOfWhole
+import com.nivy.wallet.utils.AmountKind
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.time.DayOfWeek
@@ -74,6 +76,8 @@ internal fun habits(
         fixed = Portion(fixed.sumOf { it.amount } + plannedFixed.sum(), fixed.size + plannedFixed.size),
         flexible = Portion(chosenSpent, chosen.size),
         categories = categoryChanges(spends, previous).toImmutableList(),
+        spentKind = spends.totalKind(AmountKind.Spending),
+        chosenKind = chosen.totalKind(AmountKind.Spending),
     )
 }
 
@@ -126,7 +130,8 @@ private fun categoryChanges(spends: List<Flow>, previous: Map<Category?, Double>
         .map { (category, inCategory) ->
             val amount = inCategory.sumOf { it.amount }
             val before = previous[category]
-            CategoryChange(category, amount, if (before != null && before > 0) (amount - before) / before else null)
+            val change = if (before != null && before > 0) (amount - before) / before else null
+            CategoryChange(category, amount, change, inCategory.totalKind(AmountKind.Spending))
         }
         .sortedByDescending { it.amount }
         .take(ListedCategories)

@@ -70,6 +70,14 @@ class RangeChartsTest {
     }
 
     @Test
+    fun `with the salary hidden, the bars are of what went out alone`() {
+        SalaryBar(salary = 2_000.0, stack = listOf(560.0, 300.0, 400.0, 219.2)).outOnly() shouldBe
+            SalaryBar(salary = 0.0, stack = listOf(560.0, 300.0, 0.0, 219.2))
+        SoFarBar(invested = 300.0, setAside = 400.0, notSpent = -180.0).investedOnly() shouldBe
+            SoFarBar(invested = 300.0, setAside = 0.0, notSpent = 0.0)
+    }
+
+    @Test
     fun `the buckets so far stand on the bottom while none went below zero`() {
         // given June and July of the mock-ups' sample, and a month still to come
         val scale = soFarScale(listOf(SoFarBar(300.0, 420.0, 180.0), SoFarBar(600.0, 830.0, 100.0), null), Tall, Sliver)

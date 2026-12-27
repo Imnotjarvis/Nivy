@@ -49,6 +49,7 @@ import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.dialogOpening
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.unbroken
 import kotlinx.collections.immutable.ImmutableList
@@ -165,7 +166,7 @@ private fun AccountRows(
     val accountChosen = shown.creditCard == null && account.id == shown.account?.id
     SheetRow(
         name = account.name.value,
-        end = choice.balance?.let { amountAndCode(it, account.asset.code) },
+        end = choice.balance?.let { amountAndCode(it, account.asset.code, AmountKind.Balance) },
         chosen = accountChosen,
         reportChosen = reportChosen,
         onClick = { if (accountChosen) onKeep() else onPick(cardOfTappedAccount(choice.ownCard, shown.creditCard)) },

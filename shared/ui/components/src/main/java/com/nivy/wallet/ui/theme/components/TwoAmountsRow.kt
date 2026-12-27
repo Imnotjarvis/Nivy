@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.typography.numberTitleLarge
 import com.nivy.wallet.ui.theme.wallet.figureAndCode
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 
@@ -31,7 +32,7 @@ import com.nivy.wallet.utils.format
  * investment cost and what it made. Each is under its label, or under its glyph ([startIcon],
  * [endIcon]) where the period the labels name is said once above a list of these rows: in the
  * label's place, so that a row is as wide as its amounts either way. TalkBack still says the
- * label before the amount.
+ * label before the amount. Each hides by its kind, [startKind] and [endKind].
  */
 @Composable
 fun TwoAmountsRow(
@@ -45,6 +46,8 @@ fun TwoAmountsRow(
     endColor: Color = MaterialTheme.colorScheme.onSurface,
     @DrawableRes startIcon: Int? = null,
     @DrawableRes endIcon: Int? = null,
+    startKind: AmountKind = AmountKind.Mixed,
+    endKind: AmountKind = AmountKind.Mixed,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -58,6 +61,7 @@ fun TwoAmountsRow(
             amount = startAmount,
             currency = currency,
             amountColor = startColor,
+            kind = startKind,
         )
 
         Spacer(Modifier.weight(1f))
@@ -79,6 +83,7 @@ fun TwoAmountsRow(
             amount = endAmount,
             currency = currency,
             amountColor = endColor,
+            kind = endKind,
         )
 
         Spacer(Modifier.weight(1f))
@@ -94,10 +99,11 @@ private fun LabeledAmount(
     amount: Double,
     currency: String,
     amountColor: Color,
+    kind: AmountKind,
 ) {
     Column(
         modifier = if (icon != null) {
-            val said = "$label, ${amountAndCode(amount, currency)}"
+            val said = "$label, ${amountAndCode(amount, currency, kind)}"
             Modifier.clearAndSetSemantics { contentDescription = said }
         } else {
             Modifier
@@ -124,7 +130,7 @@ private fun LabeledAmount(
         Spacer(Modifier.height(4.dp))
 
         Text(
-            text = figureAndCode(amount.format(currency), currency),
+            text = figureAndCode(amount.format(currency, kind), currency),
             style = MaterialTheme.typography.numberTitleLarge.copy(color = amountColor),
             textAlign = TextAlign.Center,
         )

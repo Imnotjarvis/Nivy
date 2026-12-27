@@ -275,12 +275,12 @@ class BackupDataUseCaseTest : BackupTestSetup {
         preferences.salary() shouldBe 2_000.0
         preferences.setAsideShare() shouldBe 0.075
         // All of them are as in the file but the lock, which it has on: it's never taken from a file;
-        // and Hide amounts, in the place of the two settings the file has for it.
+        // and Hide amounts, in the place of the two settings the file has for it, with what it hides.
         preferences.isAppLockEnabled() shouldBe false
         settings(backup.generateJsonBackup()) shouldBe
             settings(testResource("backups/nivy-2026-11.json").readText()) -
             setOf("hide_current_balance", "hide_income") +
-            mapOf("hide_amounts" to "true", "lock_app" to "false")
+            mapOf("hide_amounts" to "true", "amounts_to_hide" to "BALANCES,INCOME,SPENDING", "lock_app" to "false")
         NivyBackupBalances.forEach { (account, expected) -> balance(account) shouldBe expected }
     }
 

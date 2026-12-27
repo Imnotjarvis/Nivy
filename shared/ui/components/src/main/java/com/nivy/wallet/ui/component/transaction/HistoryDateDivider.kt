@@ -18,23 +18,27 @@ import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.ui.component.nearDayName
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountAndCode
-import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.formatLocal
+import com.nivy.wallet.utils.plusSign
 import java.time.LocalDate
 
 /**
  * A day's header, on the page above the day's panel: its date and weekday, and what the day came to
  * at the end, as the rows' amounts are, above zero in green with its "+", below it in the text's
  * color with its minus. A day with neither income nor expenses, only transfers or what's left out
- * of the statistics, shows no total. Days are 24 dp apart, the panel 12 dp under its header.
+ * of the statistics, shows no total. Hidden by its [kind], where that hides its sign too it has
+ * neither the sign nor the green. Days are 24 dp apart, the panel 12 dp under its header.
  */
 @Composable
 internal fun HistoryDateDivider(
     date: LocalDate,
     baseCurrency: String,
     income: Double,
-    expenses: Double
+    expenses: Double,
+    kind: AmountKind,
 ) {
     Spacer(Modifier.height(24.dp))
 
@@ -72,10 +76,10 @@ internal fun HistoryDateDivider(
         val cashflow = dayTotal(income = income, expenses = expenses)
         if (cashflow != null) {
             Text(
-                text = (if (cashflow > 0) "+" else "") + amountAndCode(cashflow, baseCurrency),
+                text = plusSign(cashflow, kind) + amountAndCode(cashflow, baseCurrency, kind),
                 style = MaterialTheme.typography.numberBodyLarge.copy(
                     // Readable on light pages.
-                    color = if (cashflow > 0) {
+                    color = if (cashflow > 0 && !AmountPrivacy.hidesSign(kind)) {
                         incomeGreen(MaterialTheme.colorScheme.background)
                     } else {
                         MaterialTheme.colorScheme.onSurface

@@ -3,6 +3,7 @@ package com.nivy.home
 import androidx.compose.runtime.Composable
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.TransactionType
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.NavigationRoot
@@ -11,6 +12,8 @@ import com.nivy.navigation.Screen
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
@@ -20,8 +23,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Home with its amounts hidden: none can be read, the eye beside the balance hides and shows them,
- * and what a tap on the balance or on a total opens is the same as while they show.
+ * Home with its amounts hidden: none can be read, or, with only some of them hidden, just the others;
+ * the eye beside the balance hides and shows them, and what a tap on the balance or on a total opens is
+ * the same as while they show.
  */
 @RunWith(TestParameterInjector::class)
 class HomeHiddenAmountsTest : HiddenAmountsTest() {
@@ -47,6 +51,71 @@ class HomeHiddenAmountsTest : HiddenAmountsTest() {
             "+**** EUR",
             "January salary",
         )
+    }
+
+    @Test
+    fun `with only the balances hidden, all that came in and went out can be read`() {
+        // when
+        val left = amountsLeftOn(hiding = setOf(AmountGroup.BALANCES)) { Home(home) }
+
+        // then
+        left shouldBe Income + Spending + setOf("Cashflow: +1,212.35 EUR", "Left a day: 34.72 EUR")
+    }
+
+    @Test
+    fun `with the income hidden, what's left of it hides too, without the sign that would tell it`() {
+        // when
+        val left = amountsLeftOn(hiding = setOf(AmountGroup.INCOME)) { Home(home) }
+
+        // then
+        left shouldBe Spending + Balance
+        said shouldContainAll FlowHidden + "+**** EUR"
+    }
+
+    @Test
+    fun `with the spending hidden, the income and the balance can be read`() {
+        // when
+        val left = amountsLeftOn(hiding = setOf(AmountGroup.SPENDING)) { Home(home) }
+
+        // then
+        left shouldBe Income + Balance
+        said shouldContainAll FlowHidden + "-**** EUR"
+    }
+
+    @Test
+    fun `with the balances and the income hidden, only the spending can be read`() {
+        // when
+        val left = amountsLeftOn(hiding = setOf(AmountGroup.BALANCES, AmountGroup.INCOME)) { Home(home) }
+
+        // then
+        left shouldBe Spending
+        said shouldContainAll FlowHidden + "Hidden"
+    }
+
+    @Test
+    fun `over all time, the totals tell the balance and hide with it`() {
+        // given: the balance is what came in less what went out
+        val allTime = home.copy(period = TimePeriod.allTime(FullHomeDay), leftADay = null)
+
+        // when
+        val left = amountsLeftOn(hiding = setOf(AmountGroup.BALANCES)) { Home(allTime) }
+
+        // then: the rows and the days' totals stay
+        left shouldBe Income - "2,400.00 EUR" + Spending - "1,187.65 EUR"
+        said shouldContain FlowHidden.first()
+    }
+
+    @Test
+    fun `in the month an account was added, an income that's only its balance hides with it`() {
+        // given
+        val firstMonth = home.copy(stats = home.stats.copy(incomeKind = AmountKind.Mixed))
+
+        // when
+        val left = amountsLeftOn(hiding = setOf(AmountGroup.BALANCES)) { Home(firstMonth) }
+
+        // then
+        left shouldBe Income - "2,400.00 EUR" + Spending
+        said shouldContainAll FlowHidden
     }
 
     @Test
@@ -122,5 +191,23 @@ class HomeHiddenAmountsTest : HiddenAmountsTest() {
         const val NoBreakSpace = '\u00A0'
 
         val Amount = Regex("""\d[ $NoBreakSpace]EUR""")
+
+        // What Home says of each group, in its totals, its sections, its days and its rows.
+        val Balance = setOf("4,812.35 EUR")
+        val Income = setOf("2,400.00 EUR", "120.00 EUR", "+120.00 EUR", "+2,400.00 EUR")
+        val Spending = setOf(
+            "1,187.65 EUR",
+            "45.00 EUR",
+            "-45.00 EUR",
+            "9.99 EUR",
+            "-9.99 EUR",
+            "-56.50 EUR",
+            "-42.50 EUR",
+            "-14.00 EUR",
+            "300.00 EUR",
+        )
+
+        // What the month comes to while its income or its spending is hidden.
+        val FlowHidden = listOf("Cashflow: ****${NoBreakSpace}EUR", "Left a day: ****${NoBreakSpace}EUR")
     }
 }

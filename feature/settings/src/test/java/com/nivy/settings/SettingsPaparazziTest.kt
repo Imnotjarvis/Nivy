@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.backup.WeeklyBackup
@@ -29,11 +30,11 @@ import java.time.LocalDateTime
 /**
  * The Settings screen: its top, the whole page, from the title to the last row, with Lock app on,
  * and the top on a phone 360 dp wide, where the longer names wrap, in light and dark, in both color
- * modes; the Insights section with a key added, between the sections around it; and Your data with
- * the weekly backup off, on and failing. The page has it on, and some of its other
- * switches on, some off. Drawn at twice the size of a dp on a phone as wide as a Pixel 6 Pro, as
- * the budgets' whole pages are: the whole page is one frame as tall as it, which scaled down to fit
- * would be too small to read.
+ * modes; the Insights section with a key added, between the sections around it; Privacy with only
+ * some amounts to hide, on that narrow phone; and Your data with the weekly backup off, on and
+ * failing. The page has it on, and some of its other switches on, some off. Drawn at twice the size
+ * of a dp on a phone as wide as a Pixel 6 Pro, as the budgets' whole pages are: the whole page is
+ * one frame as tall as it, which scaled down to fit would be too small to read.
  */
 @RunWith(TestParameterInjector::class)
 class SettingsPaparazziTest(
@@ -67,7 +68,12 @@ class SettingsPaparazziTest(
                         .background(MaterialTheme.colorScheme.background)
                         .padding(top = 8.dp)
                 ) {
-                    PrivacySection(SampleSettingsState, onEvent = {}, onChooseLockDelay = {})
+                    PrivacySection(
+                        state = SampleSettingsState,
+                        onEvent = {},
+                        onChooseLockDelay = {},
+                        onChooseAmountsToHide = {},
+                    )
                     InsightsSection(
                         keyAdded = true,
                         model = InsightsSettings.DefaultModel,
@@ -76,6 +82,35 @@ class SettingsPaparazziTest(
                         onChooseModel = {},
                     )
                     NotificationsSection(SampleSettingsState, onEvent = {})
+                }
+            }
+        }
+    }
+
+    // Only balances hidden, then all but them, the longest of what the row under Hide amounts can say.
+    @Test
+    fun `snapshot Privacy with some amounts to hide, on a narrow phone`() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x(width = Narrow))
+        val dark = theme == PaparazziTheme.Dark
+        snapshot(theme, minimal = colors == Colors.Minimal) {
+            NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = FixedTime) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(top = 8.dp)
+                ) {
+                    listOf(
+                        persistentSetOf(AmountGroup.BALANCES),
+                        persistentSetOf(AmountGroup.INCOME, AmountGroup.SPENDING),
+                    ).forEach { toHide ->
+                        PrivacySection(
+                            state = SampleSettingsState.copy(hideAmounts = true, amountsToHide = toHide),
+                            onEvent = {},
+                            onChooseLockDelay = {},
+                            onChooseAmountsToHide = {},
+                        )
+                    }
                 }
             }
         }

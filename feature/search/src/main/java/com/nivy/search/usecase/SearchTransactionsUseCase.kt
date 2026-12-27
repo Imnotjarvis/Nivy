@@ -34,7 +34,7 @@ class SearchTransactionsUseCase @Inject constructor(
         if (typed.isEmpty()) return@withContext emptyList()
 
         val categoryIds = categories.filter { it.name.contains(typed) }.map { it.id }.toSet()
-        val accountIds = accounts.filter { it.name.contains(typed) }.map { it.id }.toSet()
+        val accountIds = accounts.filter { it.hasInName(typed) }.map { it.id }.toSet()
         val tagged = taggedWith(typed.removePrefix("#"))
         val amount = SearchedAmount.from(typed)
         transactions.filter {
@@ -69,3 +69,6 @@ class SearchTransactionsUseCase @Inject constructor(
     private fun NotBlankTrimmedString?.contains(typed: String): Boolean =
         this?.value?.contains(typed, ignoreCase = true) == true
 }
+
+/** Whether what's [typed] is in this account's name, which finds all of its transactions. */
+internal fun Account.hasInName(typed: String): Boolean = name.value.contains(typed, ignoreCase = true)

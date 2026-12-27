@@ -1,5 +1,6 @@
 package com.nivy.data.backup
 
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.ColorPalette
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.HideAmountsNamesBefore
@@ -20,6 +21,9 @@ internal class SettingsInBackup(private val preferences: AppPreferences) {
             // Whether payments are read from notifications is never in a backup: only a person turns it on.
             flag("tell_payments", ::tellPayments, ::setTellPayments),
             flag(HideAmounts, { hideAmounts.first() }, ::setHideAmounts),
+            Setting("amounts_to_hide", { amountsToHide.first().sorted().joinToString(",") { it.name } }) { text ->
+                AmountGroup.stored(text.split(','))?.let { setAmountsToHide(it) }
+            },
             flag("transfers_as_inc_exp", ::transfersAsIncomeExpense, ::setTransfersAsIncomeExpense),
             flag("minimal_colors", { minimalColors.first() }, ::setMinimalColors),
             flag("pie_chart_by_account", ::pieChartByAccount, ::setPieChartByAccount),

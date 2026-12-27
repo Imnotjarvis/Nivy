@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
@@ -73,6 +74,23 @@ class SettingsDialogsPaparazziTest(
     @Test
     fun `snapshot the lock delay dialog`() = shot {
         ChooseLockDelayModal(visible = true, selected = AppLockDelay.ONE_MINUTE, dismiss = {}, onSelect = {})
+    }
+
+    // What the eye hides until some are chosen: every amount, with nothing to say under the switches.
+    @Test
+    fun `snapshot the dialog of what the eye hides, everything`() = amountsToHideShot(AmountGroup.All)
+
+    // Only balances: percentages and charts that would tell them hide too.
+    @Test
+    fun `snapshot the dialog of what the eye hides, only balances`() =
+        amountsToHideShot(setOf(AmountGroup.BALANCES))
+
+    // Only income, the balances still showing, which tell it as they change.
+    @Test
+    fun `snapshot the dialog of what the eye hides, only income`() = amountsToHideShot(setOf(AmountGroup.INCOME))
+
+    private fun amountsToHideShot(hidden: Set<AmountGroup>) = shot {
+        AmountsToHideModal(visible = true, hidden = hidden, dismiss = {}, onChange = {})
     }
 
     @Test

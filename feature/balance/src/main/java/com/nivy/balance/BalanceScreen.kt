@@ -48,8 +48,10 @@ import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.HalfCent
-import com.nivy.wallet.utils.format
+import com.nivy.wallet.utils.signedAmount
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -147,7 +149,7 @@ private fun ActiveBalance(
 
         Spacer(Modifier.height(4.dp))
 
-        BalanceRow(currency = currency, balance = currentBalance)
+        BalanceRow(currency = currency, balance = currentBalance, kind = AmountKind.Balance)
     }
 }
 
@@ -184,7 +186,7 @@ private fun ColumnScope.MonthContent(
 }
 
 // How the balance moved since the month began, while it's the current month: under the current
-// balance, at the page text's edge.
+// balance, at the page text's edge. In the text's color where its sign hides.
 @Composable
 private fun SinceStart(
     currency: String,
@@ -201,12 +203,16 @@ private fun SinceStart(
                 .testTag("balance_since_start"),
             text = stringResource(
                 R.string.month_since,
-                (if (change >= 0) "+" else "-") + abs(change).format(currency),
+                signedAmount(change, currency, AmountKind.Mixed),
                 currency,
                 dayLabel(firstDay),
             ),
             style = MaterialTheme.typography.bodyMedium.copy(
-                color = if (change >= 0) incomeGreen(page) else expenseRed(page),
+                color = when {
+                    AmountPrivacy.hidesSign(AmountKind.Mixed) -> MaterialTheme.colorScheme.onSurface
+                    change >= 0 -> incomeGreen(page)
+                    else -> expenseRed(page)
+                },
                 fontWeight = FontWeight.Bold,
             ),
         )
@@ -246,16 +252,17 @@ internal fun BalanceAfterPlannedPayments(
 }
 
 // What's planned by [day], what comes in less what goes out, with its sign: "-688.54 EUR planned by
-// Nov 30", a + when more comes in. An amount that would read as 0.00 is nothing planned.
+// Nov 30", a + when more comes in. An amount that would read as 0.00 is nothing planned, said only where
+// it wouldn't tell what comes in from what goes out, or the other way round.
 @Composable
 @ReadOnlyComposable
 private fun plannedText(amount: Double, currency: String, day: LocalDate): String =
-    if (abs(amount) < HalfCent) {
+    if (abs(amount) < HalfCent && !AmountPrivacy.hidesHint(AmountKind.Flow)) {
         stringResource(R.string.balance_nothing_planned_by, dayLabel(day))
     } else {
         stringResource(
             R.string.balance_planned_by,
-            (if (amount > 0) "+" else "-") + abs(amount).format(currency),
+            signedAmount(amount, currency, AmountKind.Flow),
             currency,
             dayLabel(day),
         )

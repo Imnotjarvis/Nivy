@@ -15,7 +15,12 @@ import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedValue
 import com.nivy.domain.usecase.insights.cents
 import com.nivy.insights.answer.savedAmount
+import com.nivy.insights.answer.writtenShare
+import com.nivy.insights.answer.writtenTimes
 import com.nivy.insights.shownAmount
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.HiddenAmount
 import kotlin.math.abs
 
 // How a panel's parts write their words and amounts: no word or amount is ever cut, or broken over two lines,
@@ -25,12 +30,21 @@ import kotlin.math.abs
  * This value as it's written in full, also while the app hides amounts: what a chart is laid out by, so that
  * hiding them doesn't move it. It's never drawn.
  */
-internal fun SavedValue.inFull(currency: String): String =
-    if (measure == SavedMeasure.Amount) savedAmount(value, currency).written else written
+internal fun SavedValue.inFull(currency: String): String = when (measure) {
+    SavedMeasure.Amount -> savedAmount(value, currency).written
+    SavedMeasure.Share -> writtenShare(value)
+    // Only one worked out to its tenth hides.
+    SavedMeasure.Count -> if (written == HiddenAmount) writtenTimes(value) else written
+}
 
-/** A change of an amount as it's shown: "+144.00 EUR", "-12.00 EUR", "0.00 EUR" for none. */
-internal fun shownChange(value: Double, currency: String): String =
-    signOf(value) + shownAmount(abs(value), currency)
+/**
+ * A change of an amount as it's shown: "+144.00 EUR", "-12.00 EUR", "0.00 EUR" for none; hidden while others show,
+ * without its sign.
+ */
+internal fun shownChange(value: Double, currency: String): String {
+    val sign = if (AmountPrivacy.hidesSign(AmountKind.Mixed)) "" else signOf(value)
+    return sign + shownAmount(abs(value), currency)
+}
 
 /** The sign a change of [value] is written with: none where it comes to nothing, to the cent. */
 internal fun signOf(value: Double): String = when {

@@ -76,6 +76,8 @@ class AccountDataUseCase @Inject constructor(
             creditCards = creditCards,
             gain = output.gain?.toDouble(),
             cash = output.cash?.toDouble(),
+            expensesKind = incomeExpensePair.expenseKind,
+            incomeKind = incomeExpensePair.incomeKind,
         )
     }
 

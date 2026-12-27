@@ -18,6 +18,7 @@ import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.previewTransaction
+import com.nivy.wallet.utils.AmountKind
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
@@ -105,6 +106,7 @@ internal object FigureSample {
             total = (paid + planned).sumOf { it.amount },
             count = (paid + planned).size,
             biggest = (paid + planned).maxByOrNull { it.amount },
+            biggestKind = AmountKind.Spending,
             planned = planned.toImmutableList(),
             history = paid.groupBy { it.day }.flatMap { (day, ofDay) ->
                 listOf(TransactionHistoryDateDivider(day, income = 0.0, expenses = ofDay.sumOf { it.amount })) +

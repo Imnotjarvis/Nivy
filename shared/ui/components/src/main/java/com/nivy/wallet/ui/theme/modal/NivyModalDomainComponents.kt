@@ -18,12 +18,13 @@ import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.NivyDividerLine
 import androidx.compose.material3.MaterialTheme
+import com.nivy.wallet.utils.AmountKind
 
 /**
  * A dialog's amount: its [label] over it, and the amount, which a tap opens to change. At the
  * dialog's bottom a line sets it off from what's above; with [divider] false, as at the dialog's
- * top under its title, there's none. While amounts are hidden, one that's still the one the dialog
- * was opened with, [saved], is hidden too, and one typed in it shows ([hiddenInForm]).
+ * top under its title, there's none. While amounts of its [kind] are hidden, one that's still the one the
+ * dialog was opened with, [saved], is hidden too, and one typed in it shows ([hiddenInForm]).
  */
 @Composable
 fun ModalAmountSection(
@@ -36,6 +37,7 @@ fun ModalAmountSection(
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
     divider: Boolean = true,
+    kind: AmountKind = AmountKind.Mixed,
     showAmountModal: () -> Unit
 ) {
     Column(
@@ -69,7 +71,8 @@ fun ModalAmountSection(
 
             balanceFontSize = 40.sp,
 
-            hiddenMode = hiddenInForm(amount, saved, currency),
+            kind = kind,
+            hiddenMode = hiddenInForm(amount, saved, currency, kind),
         )
 
         Spacer(Modifier.height(amountPaddingBottom))

@@ -41,7 +41,6 @@ import com.nivy.design.utils.thenIf
 import com.nivy.simulator.MonthsPerYear
 import com.nivy.simulator.SimulatorEvent
 import com.nivy.simulator.ratePercent
-import com.nivy.simulator.sharePercent
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.monthName
 import com.nivy.wallet.ui.component.monthYear
@@ -310,7 +309,8 @@ private fun FinancingFields(
 
 // What the item would do: a one-off's month, a repeating amount's month by month and its busiest
 // month, a financing's payment, its final payment if any, and what it costs. While amounts are hidden,
-// what comes from the item's own [amounts] shows as they do, and what the month leaves never does.
+// what comes from the item's own [amounts] shows as they do, what the month leaves never does, nor the
+// share of its income going out beside an amount that shows.
 @Composable
 private fun Result(
     draft: ItemDraft,
@@ -384,7 +384,11 @@ private fun Result(
                 )
                 preview.shareBefore?.let {
                     Line(
-                        stringResource(R.string.simulator_share_that_month, sharePercent(month.share), sharePercent(it))
+                        stringResource(
+                            R.string.simulator_share_that_month,
+                            amounts.share(month.share),
+                            amounts.share(it),
+                        )
                     )
                 }
                 val left = month.change
@@ -427,7 +431,7 @@ private fun Result(
                     ResultRow(
                         stringResource(R.string.simulator_busiest_month),
                         monthYear(month.month),
-                        stringResource(R.string.simulator_of_income, sharePercent(month.share)),
+                        stringResource(R.string.simulator_of_income, amounts.share(month.share)),
                     )
                 }
             }

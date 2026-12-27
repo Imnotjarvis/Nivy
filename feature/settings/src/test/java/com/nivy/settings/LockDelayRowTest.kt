@@ -127,6 +127,7 @@ class LockDelayRowTest {
                     state = SampleSettingsState.copy(lockApp = lockApp, loaded = loaded),
                     onEvent = {},
                     onChooseLockDelay = {},
+                    onChooseAmountsToHide = {},
                 )
                 NotificationsSection(SampleSettingsState, onEvent = {})
             }

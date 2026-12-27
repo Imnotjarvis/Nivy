@@ -2,6 +2,7 @@ package com.nivy.reports.trends
 
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.utils.signedAmount
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
@@ -38,7 +39,7 @@ class NetWorthSummaryTest : PageTapTest() {
 
         // then
         said() shouldContain "Over 3 months"
-        said() shouldContain "${signed(detail.months.last().netWorth - august.netWorth, "EUR")} EUR"
+        said() shouldContain "${signedAmount(detail.months.last().netWorth - august.netWorth, "EUR")} EUR"
         said().filter { "djusted" in it }.shouldBeEmpty()
     }
 

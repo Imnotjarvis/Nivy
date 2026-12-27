@@ -27,6 +27,8 @@ import com.nivy.wallet.ui.component.categoryColor
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.monthLabel
 import com.nivy.wallet.ui.theme.components.EmptyState
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.amountKind
 import com.nivy.wallet.utils.keptAmount
 import com.nivy.wallet.utils.unbroken
 import kotlinx.collections.immutable.toImmutableList
@@ -93,7 +95,8 @@ private fun CategoryShares(
         most = if (income) R.string.shares_brought_in_the_most else R.string.shares_took_the_most,
         picked = picked,
         onPick = onPick,
-        note = state.change?.let { changeNote(it, state.baseCurrency) },
+        note = state.change?.let { changeNote(it, state.baseCurrency, state.transactionType.amountKind) },
+        kind = state.transactionType.amountKind,
         onOpen = { index ->
             val opened = amounts[index]
             nav.navigateTo(
@@ -130,7 +133,8 @@ private fun AccountShares(
         most = if (income) R.string.shares_received_the_most else R.string.shares_paid_the_most,
         picked = picked,
         onPick = onPick,
-        note = state.change?.let { changeNote(it, state.baseCurrency) },
+        note = state.change?.let { changeNote(it, state.baseCurrency, state.transactionType.amountKind) },
+        kind = state.transactionType.amountKind,
         onOpen = { index -> nav.navigateTo(TransactionsScreen(accountId = amounts[index].account.id.value)) },
     )
 }
@@ -138,14 +142,19 @@ private fun AccountShares(
 /**
  * How the page's month compares with the one before, [change], in [currency]: "86.00 EUR more than in
  * October", or, while it runs, "86.00 EUR more than by Oct 9". One that starts on another day than the 1st
- * has no name, and is "the month before". The amount stays with its code, and the day with its month.
+ * has no name, and is "the month before". The amount, hidden by its [kind], stays with its code, and the
+ * day with its month.
  */
 @Composable
 @ReadOnlyComposable
-internal fun changeNote(change: ChangeFromBefore, currency: String): String {
+internal fun changeNote(
+    change: ChangeFromBefore,
+    currency: String,
+    kind: AmountKind = AmountKind.Mixed,
+): String {
     val sameDay = change.sameDay
     val more = change.amount > 0
-    val amount = keptAmount(abs(change.amount), currency)
+    val amount = keptAmount(abs(change.amount), currency, kind)
     return when {
         sameDay != null -> stringResource(
             if (more) R.string.piechart_more_than_by else R.string.piechart_less_than_by,

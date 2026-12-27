@@ -12,6 +12,7 @@ import com.nivy.reports.trends.accountSeries
 import com.nivy.reports.trends.owedSeries
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.domain.pure.forecast.SpreadPoints
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
@@ -262,8 +263,10 @@ class TrendsShownTest {
         // September 28th is 133 days on; from November 10th on, the days are still to come.
         shown.amounts[133] shouldBe 119.0
         shown.amounts.takeLast(6) shouldBe List(6) { null }
-        // As the page has it, once it's drawn.
-        shown.calendar() shouldBe year.calendar
+        // As the page has it, once it's drawn, its amount hiding with any as an answer's do.
+        val calendar = year.calendar.shouldNotBeNull()
+        val top = calendar.top.shouldNotBeNull().copy(kind = AmountKind.Mixed)
+        shown.calendar() shouldBe calendar.copy(top = top)
     }
 
     @Test

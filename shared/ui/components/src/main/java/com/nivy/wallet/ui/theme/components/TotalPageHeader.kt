@@ -24,13 +24,14 @@ import com.nivy.design.system.motion.ChangingContent
 import com.nivy.design.system.motion.InPlace
 import com.nivy.design.system.typography.numberHeadlineLarge
 import com.nivy.wallet.ui.theme.wallet.figureAndCode
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.shortenAmount
 
 /**
  * The header of a page led by a total, which stays as the page scrolls: its [title], and, once the big
  * total has scrolled away ([folded]), that total in its place, after a grey [label] that says what it
- * is: "Expenses 1.23m EUR". It changes with the page's, as [change] does. [end] is the page's own round
- * buttons.
+ * is: "Expenses 1.23m EUR", hidden by its [kind]. It changes with the page's, as [change] does. [end] is the
+ * page's own round buttons.
  */
 @Composable
 fun TotalPageHeader(
@@ -42,6 +43,7 @@ fun TotalPageHeader(
     change: ChangingContent<*>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    kind: AmountKind = AmountKind.Mixed,
     end: @Composable RowScope.() -> Unit = {},
 ) {
     PageHeader(
@@ -72,6 +74,7 @@ fun TotalPageHeader(
                             .alignByBaseline(),
                         currency = currency,
                         amount = amount,
+                        kind = kind,
                     )
                 }
             }
@@ -87,19 +90,20 @@ fun TotalPageHeader(
 private fun FittingBalanceMini(
     currency: String,
     amount: Double,
+    kind: AmountKind,
     modifier: Modifier = Modifier,
 ) {
     SubcomposeLayout(modifier) { constraints ->
         val loose = constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity)
         val full = subcompose("full") {
-            BalanceRow(currency = currency, balance = amount, balanceFontSize = 22.sp)
+            BalanceRow(currency = currency, balance = amount, balanceFontSize = 22.sp, kind = kind)
         }.map { it.measure(loose) }
         val placeables = if (full.maxOf { it.width } <= constraints.maxWidth) {
             full
         } else {
             subcompose("short") {
                 Text(
-                    text = figureAndCode(shortenAmount(amount), currency),
+                    text = figureAndCode(shortenAmount(amount, kind), currency),
                     style = MaterialTheme.typography.numberHeadlineLarge.copy(
                         color = MaterialTheme.colorScheme.onSurface,
                     ),

@@ -54,6 +54,7 @@ import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.component.shareTenths
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.keptAmount
 import kotlinx.collections.immutable.ImmutableList
@@ -157,7 +158,8 @@ internal fun bucketName(bucket: Bucket): String = stringResource(
 /**
  * The spending money left; while what earlier months didn't spend carries over, [carry], all there
  * is in all, with this month's own under it. While a day is [held], by a finger or given, what was
- * left after it.
+ * left after it. While only some amounts are hidden there's no chart, which would tell what's left from
+ * what was spent, nor is it said that nothing is left: only what's charged later.
  */
 @Composable
 internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: CarryLines?, held: Int? = null) {
@@ -187,7 +189,10 @@ internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: 
             if (split.spent > 0) {
                 Spacer(Modifier.height(4.dp))
                 PanelNote(
-                    text = stringResource(R.string.buckets_spent_amount, amountAndCode(split.spent, currency)),
+                    text = stringResource(
+                        R.string.buckets_spent_amount,
+                        amountAndCode(split.spent, currency, AmountKind.Spending),
+                    ),
                     fontWeight = FontWeight.Normal,
                 )
             }
@@ -201,7 +206,12 @@ internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: 
             LeftLines(split, reading, currency)
         }
         // A month that hasn't started has nothing to chart or say yet.
-        if (showsChart(split)) {
+        if (BucketKinds.OnTab.hidesHints) {
+            chargedLaterOnChart(split)?.let {
+                Spacer(Modifier.height(12.dp))
+                ChargedLaterNote(it, currency, AmountKind.Spending)
+            }
+        } else if (showsChart(split)) {
             val byDay = remember(split) { leftByDay(split) }
             Spacer(Modifier.height(20.dp))
             LeftChart(byDay, held ?: touched) { touched = it }
@@ -226,7 +236,8 @@ private fun todayLabel(split: MonthSplit): String? {
  * The month's figures, as tiles: while days are left, what's left a day, what was spent so far, what
  * was spent a day on average, and what was put away; once none is, the three last, the third the
  * whole row. While what earlier months didn't spend carries over, [carry], "Left a day" says what it
- * counts of it. What was spent names the whole its share is of, this month's spending money.
+ * counts of it. What was spent names the whole its share is of, this month's spending money, alone where
+ * the share would tell it.
  */
 @Composable
 private fun BucketTiles(tiles: TileFigures, split: MonthSplit, carry: CarryLines?, currency: String) {
@@ -235,33 +246,33 @@ private fun BucketTiles(tiles: TileFigures, split: MonthSplit, carry: CarryLines
         carried != null -> carriedADayStat(carried, currency)
         tiles.perDay != null -> Stat(
             label = stringResource(R.string.buckets_left_a_day),
-            value = amountAndCode(tiles.perDay, currency),
+            value = amountAndCode(tiles.perDay, currency, AmountKind.Flow),
             note = pluralStringResource(R.plurals.buckets_for_days, tiles.perDayDays, tiles.perDayDays),
         )
         else -> null
     }
+    val free = keptAmount(split.free, currency, AmountKind.Flow)
     StatTiles(
         listOfNotNull(
             leftADay,
             Stat(
                 label = stringResource(if (tiles.ongoing) R.string.buckets_spent_so_far else R.string.buckets_spent),
-                value = amountAndCode(tiles.spent, currency),
-                note = tiles.spentShare?.let {
-                    stringResource(
-                        R.string.buckets_share_of,
-                        percentTenths(shareTenths(it)),
-                        keptAmount(split.free, currency),
-                    )
-                }.orEmpty(),
+                value = amountAndCode(tiles.spent, currency, AmountKind.Spending),
+                note = when {
+                    BucketKinds.OnTab.hidesHints -> stringResource(R.string.buckets_of, free)
+                    tiles.spentShare == null -> ""
+                    else ->
+                        stringResource(R.string.buckets_share_of, percentTenths(shareTenths(tiles.spentShare)), free)
+                },
             ),
             Stat(
                 label = stringResource(R.string.buckets_spent_a_day),
-                value = amountAndCode(tiles.spentADay, currency),
+                value = amountAndCode(tiles.spentADay, currency, AmountKind.Spending),
                 note = pluralStringResource(R.plurals.buckets_on_average_days, tiles.daysGone, tiles.daysGone),
             ),
             Stat(
                 label = stringResource(R.string.buckets_put_away),
-                value = amountAndCode(tiles.putAway, currency),
+                value = amountAndCode(tiles.putAway, currency, AmountKind.Flow),
                 note = stringResource(R.string.buckets_put_away_note),
             ),
         ),
@@ -273,7 +284,7 @@ private fun BucketTiles(tiles: TileFigures, split: MonthSplit, carry: CarryLines
 private fun BillsDuePanel(split: MonthSplit, currency: String) {
     ChartPanel(
         title = stringResource(R.string.buckets_bills_due),
-        legend = { LegendText(amountAndCode(split.bills.stillDue, currency)) },
+        legend = { LegendText(amountAndCode(split.bills.stillDue, currency, AmountKind.Spending)) },
     ) {
         InfoRows(split.bills.due) { bill ->
             InfoRow(
@@ -281,7 +292,7 @@ private fun BillsDuePanel(split: MonthSplit, currency: String) {
                 title = bill.title ?: stringResource(R.string.buckets_planned_payment),
                 note = bill.account,
                 // Money out, in the text's color, its minus sign kept.
-                value = "-${amountAndCode(bill.amount, currency)}",
+                value = "-${amountAndCode(bill.amount, currency, AmountKind.Spending)}",
             )
         }
     }
@@ -292,7 +303,10 @@ private fun BillsDuePanel(split: MonthSplit, currency: String) {
 internal fun WhereItWentPanel(split: MonthSplit, currency: String) {
     ChartPanel(
         title = stringResource(R.string.buckets_where_it_went),
-        legend = { LegendText(stringResource(R.string.buckets_spent_amount, amountAndCode(split.spent, currency))) },
+        legend = {
+            val spent = amountAndCode(split.spent, currency, AmountKind.Spending)
+            LegendText(stringResource(R.string.buckets_spent_amount, spent))
+        },
     ) {
         // Everything spent may have been left out: then only that is said.
         if (split.spent > 0) WhereItWentRows(whereItWent(split), currency)
@@ -327,8 +341,11 @@ internal fun WhereItWentRows(rows: List<SpendRow>, currency: String) {
             PairRow(
                 dot = spendColor(row),
                 title = title,
-                value = amountAndCode(row.amount, currency),
-                note = stringResource(R.string.buckets_a_month, amountAndCode(aMonth, currency)),
+                value = amountAndCode(row.amount, currency, AmountKind.Spending),
+                note = stringResource(
+                    R.string.buckets_a_month,
+                    amountAndCode(aMonth, currency, AmountKind.Spending),
+                ),
                 trailing = percentTenths(row.tenths),
             )
         } else {
@@ -336,7 +353,7 @@ internal fun WhereItWentRows(rows: List<SpendRow>, currency: String) {
             InfoRow(
                 dot = spendColor(row),
                 title = title,
-                value = amountAndCode(row.amount, currency),
+                value = amountAndCode(row.amount, currency, AmountKind.Spending),
                 trailing = percentTenths(row.tenths),
                 wrapsTitle = true,
             )

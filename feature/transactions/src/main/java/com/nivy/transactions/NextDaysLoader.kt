@@ -18,6 +18,7 @@ import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
+import com.nivy.wallet.domain.pure.transaction.amountKind
 import com.nivy.wallet.domain.pure.transaction.startOfToday
 import com.nivy.wallet.utils.nivyMinTime
 import kotlinx.coroutines.withContext
@@ -118,6 +119,7 @@ class NextDaysLoader @Inject constructor(
                 transaction.settled -> NextDayKind.Entered
                 else -> NextDayKind.Planned
             },
+            amountKind = transaction.amountKind,
         )
     }
 

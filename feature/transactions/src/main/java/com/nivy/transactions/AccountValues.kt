@@ -25,12 +25,15 @@ import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.formatGainPercent
 
 /**
  * A value entered: its day, the money invested by then and its cash, if entered; what the
- * investments were worth and the gain on the money invested.
+ * investments were worth and the gain on the money invested. The value and its cash are another day's, so
+ * they hide with any amount (AmountKind.Mixed), and the gain's percentage with them.
  */
 @Composable
 internal fun ValueEntryRow(
@@ -63,7 +66,10 @@ internal fun ValueEntryRow(
                 )
             )
             Text(
-                text = stringResource(R.string.invested_amount, amountAndCode(entry.invested, currency)),
+                text = stringResource(
+                    R.string.invested_amount,
+                    amountAndCode(entry.invested, currency, AmountKind.Invested),
+                ),
                 style = MaterialTheme.typography.bodySmall.copy(color = Gray, fontWeight = FontWeight.SemiBold)
             )
             entry.value.cash?.let {
@@ -85,7 +91,7 @@ internal fun ValueEntryRow(
                     fontWeight = FontWeight.ExtraBold
                 )
             )
-            formatGainPercent(gain, entry.invested)?.let {
+            formatGainPercent(gain, entry.invested)?.takeUnless { AmountPrivacy.hidesHint(AmountKind.Mixed) }?.let {
                 // Green for a gain, red for a loss, below zero, also in minimal colors.
                 val panel = MaterialTheme.colorScheme.surfaceVariant
                 Text(

@@ -27,11 +27,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.base.model.TransactionType
+import com.nivy.data.model.countedInStats
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.ui.component.IncomeExpensesCards
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.HalfCent
 import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.flowKind
+import com.nivy.wallet.utils.plusSign
 import com.nivy.wallet.ui.edit.core.SwitchChip
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.design.utils.clickableNoIndication
@@ -41,6 +45,7 @@ import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
+import com.nivy.wallet.domain.pure.transaction.netKind
 import com.nivy.design.system.colors.Gray
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
@@ -212,6 +217,7 @@ private fun ReportFigures(
     onEventHandler: (ReportScreenEvent) -> Unit
 ) {
     val nav = navigation()
+    val cashFlowKind = state.totalKind(state.cashFlowKind)
 
     Spacer(Modifier.height(12.dp))
 
@@ -229,10 +235,8 @@ private fun ReportFigures(
         textColor = MaterialTheme.colorScheme.onSurface,
         currency = state.baseCurrency,
         balance = state.balance,
-        balanceAmountPrefix = when {
-            state.balance > 0 -> "+"
-            else -> null
-        }
+        balanceAmountPrefix = plusSign(state.balance, cashFlowKind),
+        kind = cashFlowKind,
     )
 
     val transfersLine = transfersLine(state)
@@ -261,6 +265,8 @@ private fun ReportFigures(
         } else {
             emptySet()
         },
+        incomeKind = state.totalKind(AmountKind.Income),
+        expensesKind = state.totalKind(AmountKind.Spending),
         incomeHeaderCardClicked = {
             if (state.transactions.isNotEmpty()) {
                 nav.navigateTo(
@@ -308,6 +314,13 @@ private fun ReportFigures(
     }
 }
 
+// What the report's net is, to hide it by: with nothing on one side, the other's alone, as a day's total is.
+// With transfers in it, which can be on either side, it's of both.
+private val ReportScreenState.cashFlowKind: AmountKind
+    get() = transactions.countedInStats().netKind(
+        if (moved(transfersIn) || moved(transfersOut)) AmountKind.Flow else flowKind(income, expenses)
+    )
+
 /**
  * What the transfers moved into the report's accounts and out of them, while the cards leave them
  * out and the net counts them: "Including 300.00 EUR transferred out". With the cards counting
@@ -317,8 +330,9 @@ private fun ReportFigures(
 @ReadOnlyComposable
 private fun transfersLine(state: ReportScreenState): String? {
     if (state.treatTransfersAsIncExp) return null
-    val transferredIn = amountAndCode(state.transfersIn, state.baseCurrency)
-    val transferredOut = amountAndCode(state.transfersOut, state.baseCurrency)
+    val kind = state.totalKind(AmountKind.Spending)
+    val transferredIn = amountAndCode(state.transfersIn, state.baseCurrency, kind)
+    val transferredOut = amountAndCode(state.transfersOut, state.baseCurrency, kind)
     return when {
         moved(state.transfersIn) && moved(state.transfersOut) ->
             stringResource(R.string.report_including_transferred_in_and_out, transferredIn, transferredOut)

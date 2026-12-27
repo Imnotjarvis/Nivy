@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nivy.base.model.LoanRecordType
 import com.nivy.data.model.Account
 import com.nivy.data.model.Loan
 import com.nivy.design.system.colors.Nivy
@@ -50,6 +51,8 @@ import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.ProgressBar
 import com.nivy.wallet.ui.theme.wallet.figureAndCode
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 
@@ -109,6 +112,7 @@ internal fun Header(
         PaidBackPanel(
             baseCurrency = baseCurrency,
             progress = progress,
+            paidKind = paymentKind(loan.type, LoanRecordType.DECREASE),
             selectedLoanAccount = selectedLoanAccount,
             onAddRecord = onAddRecord
         )
@@ -118,8 +122,8 @@ internal fun Header(
 }
 
 /**
- * The loan's [figure], a page's, with the [word] that says what it is after it, on its baseline, in
- * [wordColor]: "1,100.00 EUR left".
+ * What's left of the loan, a page's [figure], with the [word] that says what it is after it, on its
+ * baseline, in [wordColor]: "1,100.00 EUR left".
  */
 @Composable
 private fun FigureAndWord(
@@ -136,6 +140,7 @@ private fun FigureAndWord(
             textColor = figureColor,
             currency = currency,
             balance = figure,
+            kind = AmountKind.Balance,
         )
 
         Spacer(Modifier.width(8.dp))
@@ -220,12 +225,15 @@ private fun LoanItem(
  * What was paid back of the loan, on a panel in the page's color, 16 dp from the screen's sides:
  * "Paid back" in grey with the loan's account at the row's end, which opens its transactions; the
  * amount; its bar; and its share of the loan in grey. Then, when some was paid, the interest the
- * same way, with no bar; and the main action, Add payment.
+ * same way, with no bar; and the main action, Add payment. What was paid, the interest too, hides by
+ * its [paidKind]. While only some amounts are hidden, the bar and the line under it are left out: the
+ * share would tell what's left from what was paid, and the loan's amount hides with any.
  */
 @Composable
 private fun PaidBackPanel(
     baseCurrency: String,
     progress: LoanProgress,
+    paidKind: AmountKind,
     selectedLoanAccount: Account?,
 
     onAddRecord: () -> Unit
@@ -233,7 +241,6 @@ private fun PaidBackPanel(
     val panel = MaterialTheme.colorScheme.surface
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
     val nav = navigation()
-    val total = amountAndCode(progress.total, baseCurrency)
 
     Column(
         modifier = Modifier
@@ -272,25 +279,32 @@ private fun PaidBackPanel(
             modifier = Modifier.testTag("amount_paid"),
             amount = progress.paid,
             currency = baseCurrency,
+            kind = paidKind,
         )
 
-        Spacer(Modifier.height(12.dp))
+        if (!AmountPrivacy.hidesHint(AmountKind.Mixed)) {
+            Spacer(Modifier.height(12.dp))
 
-        ProgressBar(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            notFilledColor = MaterialTheme.colorScheme.surfaceVariant,
-            percent = progress.percentPaid
-        )
+            ProgressBar(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                notFilledColor = MaterialTheme.colorScheme.surfaceVariant,
+                percent = progress.percentPaid
+            )
 
-        Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(8.dp))
 
-        Text(
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .testTag("percent_paid"),
-            text = stringResource(R.string.loan_share_of, percent(progress.percentPaid), total),
-            style = MaterialTheme.typography.labelMedium.copy(color = grey, fontWeight = FontWeight.Normal)
-        )
+            Text(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .testTag("percent_paid"),
+                text = stringResource(
+                    R.string.loan_share_of,
+                    percent(progress.percentPaid),
+                    amountAndCode(progress.total, baseCurrency)
+                ),
+                style = MaterialTheme.typography.labelMedium.copy(color = grey, fontWeight = FontWeight.Normal)
+            )
+        }
 
         if (progress.interestPaid > 0.0) {
             Spacer(Modifier.height(24.dp))
@@ -306,6 +320,7 @@ private fun PaidBackPanel(
                 modifier = Modifier.testTag("interest_paid"),
                 amount = progress.interestPaid,
                 currency = baseCurrency,
+                kind = paidKind,
             )
 
             Spacer(Modifier.height(4.dp))
@@ -355,12 +370,13 @@ private fun PanelLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-// A figure with its code, as a tile's: the number bold, the code not, in the text's color.
+// A figure with its code, as a tile's: the number bold, the code not, in the text's color. It hides
+// by its [kind].
 @Composable
-private fun PanelFigure(amount: Double, currency: String, modifier: Modifier = Modifier) {
+private fun PanelFigure(amount: Double, currency: String, kind: AmountKind, modifier: Modifier = Modifier) {
     Text(
         modifier = modifier.padding(horizontal = 16.dp),
-        text = figureAndCode(amount.format(currency), currency),
+        text = figureAndCode(amount.format(currency, kind), currency),
         style = MaterialTheme.typography.numberTitleLarge.copy(
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Normal

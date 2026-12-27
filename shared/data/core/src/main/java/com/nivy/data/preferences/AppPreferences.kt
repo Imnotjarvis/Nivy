@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
@@ -104,9 +105,9 @@ class AppPreferences @Inject constructor(
     suspend fun setShowNotifications(show: Boolean) = set(ShowNotifications, show)
 
     /**
-     * Whether every amount in the app and the widget is hidden (see AmountPrivacy), as it changes.
-     * Until it's set, it's on when Hide balance or Hide income was, the two settings it took the
-     * place of: what they hid stays hidden.
+     * Whether the app, the widget and the notifications hide amounts, those of [amountsToHide] (see
+     * AmountPrivacy), as it changes. Until it's set, it's on when Hide balance or Hide income was, the
+     * two settings it took the place of: what they hid stays hidden.
      */
     val hideAmounts: Flow<Boolean> = dataStore.data.map { it.hidesAmounts() }.distinctUntilChanged()
     suspend fun setHideAmounts(hide: Boolean) {
@@ -117,9 +118,18 @@ class AppPreferences @Inject constructor(
     }
 
     /**
+     * Which amounts are hidden while [hideAmounts] is on, as it changes: all of them until some are chosen,
+     * and never none, or Hide amounts would do nothing.
+     */
+    val amountsToHide: Flow<Set<AmountGroup>> = dataStore.data
+        .map { prefs -> AmountGroup.stored(prefs[AmountsToHide]) ?: AmountGroup.All }
+        .distinctUntilChanged()
+    suspend fun setAmountsToHide(groups: Set<AmountGroup>) = set(AmountsToHide, groups.map { it.name }.toSet())
+
+    /**
      * Each change of a setting the balance widget draws with: the theme, the palette, minimal
-     * colors, the hidden amounts, the number format, the lock, and the start day and date format that
-     * name its month. The app redraws the widget on it.
+     * colors, whether amounts are hidden and which, the number format, the lock, and the start day and
+     * date format that name its month. The app redraws the widget on it.
      */
     val balanceWidgetChanges: Flow<Unit> = dataStore.data
         .map { prefs -> BalanceWidgetSettings.map { prefs[it] } + prefs.hidesAmounts() }
@@ -289,6 +299,7 @@ class AppPreferences @Inject constructor(
         private val BottomBarStyleName = stringPreferencesKey("bottom_bar_style")
         private val ShowNotifications = booleanPreferencesKey("show_notifications")
         private val HideAmounts = booleanPreferencesKey("hide_amounts")
+        private val AmountsToHide = stringSetPreferencesKey("amounts_to_hide")
 
         // Hide balance and Hide income, as phones that had them keep them until Hide amounts is set.
         private val HideAmountsBefore = HideAmountsNamesBefore.map(::booleanPreferencesKey)
@@ -330,6 +341,7 @@ class AppPreferences @Inject constructor(
             StartDayOfMonth,
             DateFormat,
             NumberFormat,
+            AmountsToHide,
         )
 
         // The names backups use for the buckets (see SettingsInBackup for the settings).

@@ -13,7 +13,10 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 @Immutable
-internal data class SoFarBar(val invested: Double, val setAside: Double, val notSpent: Double)
+internal data class SoFarBar(val invested: Double, val setAside: Double, val notSpent: Double) {
+    /** What was [invested] alone. */
+    fun investedOnly(): SoFarBar = SoFarBar(invested, setAside = 0.0, notSpent = 0.0)
+}
 
 /**
  * The buckets so far, worked out a month at a time whatever the range's parts: a bar a part, the

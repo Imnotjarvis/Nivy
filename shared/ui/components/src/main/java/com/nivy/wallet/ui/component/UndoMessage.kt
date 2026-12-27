@@ -22,10 +22,12 @@ import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.ui.time.TimeFormatter
+import com.nivy.wallet.domain.pure.transaction.amountKind
 import com.nivy.wallet.ui.component.transaction.label
 import com.nivy.wallet.ui.theme.components.BottomBarMessage
 import com.nivy.wallet.ui.theme.components.PageFoot
 import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.amountKind
 import com.nivy.wallet.utils.unbroken
 import kotlinx.collections.immutable.ImmutableList
 import java.time.Instant
@@ -77,7 +79,7 @@ private fun Undoable.text(categories: List<Category>): String = when (this) {
         stringResource(R.string.undo_deleted, transaction.nameAndAmount(categories))
     is Undoable.DeletedPlannedPayment -> {
         val name = rule.title?.value ?: categories.nameOf(rule.category)
-        val amount = currency?.let { amountAndCode(rule.amount.value, it.code) }
+        val amount = currency?.let { amountAndCode(rule.amount.value, it.code, rule.type.amountKind) }
         stringResource(
             R.string.undo_deleted_planned_payment,
             listOfNotNull(name, amount).joinToString().ifEmpty { stringResource(rule.type.label()) },
@@ -91,7 +93,7 @@ private fun Undoable.text(categories: List<Category>): String = when (this) {
     is Undoable.DeletedLoanPayment -> stringResource(
         R.string.undo_deleted_loan_payment,
         record.dateTime.day(),
-        amountAndCode(record.amount.value, currency.code),
+        amountAndCode(record.amount.value, currency.code, kind),
     )
     is Undoable.DeletedSimulation -> stringResource(R.string.undo_deleted_simulation, simulation.name.value)
     is Undoable.DeletedSimulationItem -> stringResource(R.string.undo_deleted, item.title.value)
@@ -142,4 +144,4 @@ private fun Transaction.name(categories: List<Category>): String? =
 private fun List<Category>.nameOf(id: CategoryId?): String? = find { it.id == id }?.name?.value
 
 private fun Transaction.amount(): String =
-    getFromValue().let { amountAndCode(it.amount.value, it.asset.code) }
+    getFromValue().let { amountAndCode(it.amount.value, it.asset.code, amountKind) }

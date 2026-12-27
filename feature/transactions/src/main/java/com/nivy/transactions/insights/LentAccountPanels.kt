@@ -27,13 +27,16 @@ import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.evenly
 import com.nivy.wallet.ui.component.pointLabel
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountsUnbroken
 import com.nivy.wallet.utils.keptAmount
 import com.nivy.wallet.utils.showsAsZero
 import kotlin.math.abs
 
 // The account page's panels in an answer: its own strip, chart and notes over what the answer kept,
-// standing still, under the account's name.
+// standing still, under the account's name. An answer hides all its amounts once any is hidden, so these don't
+// say their kind.
 
 /**
  * An account's next 30 days, as its page's panel draws them, without the list of what's scheduled. The
@@ -68,8 +71,10 @@ internal fun LentAccountValue(shown: AccountValueShown) {
             optional = (names.lastIndex - 1 downTo 0 step 2).toSet(),
         )
         Spacer(Modifier.height(12.dp))
-        PanelNote(worthText(shown))
-        Spacer(Modifier.height(4.dp))
+        worthText(shown)?.let {
+            PanelNote(it)
+            Spacer(Modifier.height(4.dp))
+        }
         ContextNote(
             stringResource(
                 R.string.insights_now_and_put_in,
@@ -88,7 +93,7 @@ internal fun LentAccountValue(shown: AccountValueShown) {
 @Composable
 @ReadOnlyComposable
 internal fun lentNotes(days: DaysAhead, past: Boolean): DaysNotes {
-    val notes = daysNotes(days, past, dueFirst = true)
+    val notes = daysNotes(days, past, lent = true)
     return DaysNotes(
         finding = notes.finding.amountsUnbroken(days.currency),
         needed = notes.needed?.amountsUnbroken(days.currency),
@@ -98,11 +103,13 @@ internal fun lentNotes(days: DaysAhead, past: Boolean): DaysNotes {
 
 /**
  * What an investment is worth against the money put in, "Worth 820.00 EUR more than the money
- * invested": the same while what's between them is too small to show ([showsAsZero]).
+ * invested": the same while what's between them is too small to show ([showsAsZero]). Null while only some
+ * amounts are hidden, as more, less or the same would tell those.
  */
 @Composable
 @ReadOnlyComposable
-internal fun worthText(shown: AccountValueShown): String {
+internal fun worthText(shown: AccountValueShown): String? {
+    if (AmountPrivacy.hidesHint(AmountKind.Mixed)) return null
     val more = shown.now - shown.putIn
     val between = keptAmount(abs(more), shown.currency)
     return when {

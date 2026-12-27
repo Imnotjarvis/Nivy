@@ -52,6 +52,8 @@ import com.nivy.wallet.ui.component.transaction.TransferAccounts
 import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.getCustomIconIdS
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.amountKind
 import com.nivy.wallet.utils.keptAmount
 import com.nivy.wallet.utils.unbroken
 import kotlinx.collections.immutable.ImmutableList
@@ -178,6 +180,7 @@ private fun DateNotes(plan: ListedPlan, currency: String) {
             interval = interval,
             aMonth = plan.rule.monthlyAmount().takeIf { interval.type != IntervalType.MONTH || interval.n.value != 1 },
             currency = currency,
+            kind = plan.rule.type.amountKind,
             style = style,
         )
         plan.rule.endDate?.let {
@@ -198,13 +201,15 @@ private fun DateNote(text: String, style: TextStyle) {
 }
 
 // "Next on Nov 27, every month", the date in orange, or how often alone with nothing left to pay; at
-// the end [aMonth], what the plan comes to a month, or under it where the two don't fit side by side.
+// the end [aMonth], what the plan comes to a month, or under it where the two don't fit side by side. It
+// hides by the plan's [kind], as its amount does.
 @Composable
 private fun RepeatsLine(
     next: Instant?,
     interval: PlannedPaymentInterval,
     aMonth: Double?,
     currency: String,
+    kind: AmountKind,
     style: TextStyle,
 ) {
     val orange = upcomingOrange(MaterialTheme.colorScheme.surfaceVariant)
@@ -229,7 +234,7 @@ private fun RepeatsLine(
     } else {
         EndsLine(
             start = repeats,
-            end = { Text(stringResource(R.string.buckets_a_month, keptAmount(aMonth, currency)), style = style) },
+            end = { Text(stringResource(R.string.buckets_a_month, keptAmount(aMonth, currency, kind)), style = style) },
             linesApart = NotesApart,
         )
     }

@@ -41,6 +41,9 @@ import com.nivy.wallet.ui.component.accountColor
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.component.periodName
 import com.nivy.wallet.ui.component.tenthsOfWhole
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.HiddenAmount
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.formatDecimals
@@ -112,7 +115,14 @@ internal fun ColumnScope.MonthSections(
             UnusualPanel(it, currency, links)
             Spacer(Modifier.height(16.dp))
         }
-        HabitTiles(habits, currency, detail.leftOut, month = month != null)
+        HabitTiles(
+            habits = habits,
+            currency = currency,
+            leftOut = detail.leftOut,
+            month = month != null,
+            savedKind = period.totalKind(detail.savedKind),
+            leftOutKind = detail.incomeLeftOutKind,
+        )
         Spacer(Modifier.height(16.dp))
         WhenYouSpendPanel(habits)
         Spacer(Modifier.height(16.dp))
@@ -184,15 +194,19 @@ private fun OwnAndOwePanel(holdings: Holdings, currency: String) {
             val colors = holdings.assets.map { accountColor(it.account) }
             // Rounded together, so the accounts' shares come to 100.0%.
             val tenths = tenthsOfWhole(holdings.assets.map { it.amount / owned })
-            SplitBar(holdings.assets.zip(colors) { holding, color -> holding.amount to color })
-            Spacer(Modifier.height(16.dp))
+            // From one account's balance, which its transactions add up to, its share would tell the others'.
+            val showsShares = !AmountPrivacy.hidesHint(AmountKind.Balance)
+            if (showsShares) {
+                SplitBar(holdings.assets.zip(colors) { holding, color -> holding.amount to color })
+                Spacer(Modifier.height(16.dp))
+            }
             InfoRows(holdings.assets.indices.toList()) { index ->
                 val holding = holdings.assets[index]
                 InfoRow(
                     dot = colors[index],
                     title = holding.account.name.value,
-                    value = amountAndCode(holding.amount, currency),
-                    trailing = percentTenths(tenths[index]),
+                    value = amountAndCode(holding.amount, currency, AmountKind.Balance),
+                    trailing = percentTenths(tenths[index]).takeIf { showsShares },
                 )
             }
         }
@@ -203,7 +217,7 @@ private fun OwnAndOwePanel(holdings: Holdings, currency: String) {
                 InfoRow(
                     dot = expenseRed(panel),
                     title = holding.account.name.value,
-                    value = "-${amountAndCode(-holding.amount, currency)}",
+                    value = "-${amountAndCode(-holding.amount, currency, AmountKind.Balance)}",
                     valueColor = expenseRed(panel),
                 )
             }
@@ -213,7 +227,7 @@ private fun OwnAndOwePanel(holdings: Holdings, currency: String) {
         Row(modifier = Modifier.padding(horizontal = 8.dp)) {
             Text(text = stringResource(R.string.active_balance), style = totalStyle())
             Spacer(Modifier.weight(1f))
-            Text(text = amountAndCode(holdings.balance, currency), style = totalStyle())
+            Text(text = amountAndCode(holdings.balance, currency, AmountKind.Balance), style = totalStyle())
         }
     }
 }
@@ -225,13 +239,18 @@ private fun totalStyle() = MaterialTheme.typography.bodyMedium.copy(
     fontWeight = FontWeight.ExtraBold,
 )
 
-/** How long the balance lasts, in whole months or, from two years on, in years, at what goes out a month. */
+/**
+ * How long the balance lasts, in whole months or, from two years on, in years, at what goes out a month:
+ * hidden while either of the two is and some amounts show, as it tells the one from the other.
+ */
 @Composable
 internal fun RunwayPanel(runway: Runway, currency: String) {
     ChartPanel(title = stringResource(R.string.month_money_lasts), legend = {}) {
         val months = floor(runway.months).toInt()
         BigNumber(
             when {
+                // Its groups are the balances and the spending, the two this comes from.
+                AmountPrivacy.hidesHint(AmountKind.Invested) -> HiddenAmount
                 months < 1 -> stringResource(R.string.month_less_than_a_month)
                 months < YearsFrom -> pluralStringResource(R.plurals.month_months, months, months)
                 else -> stringResource(R.string.month_years, (runway.months / MonthsInYear).formatDecimals(1))
@@ -239,7 +258,7 @@ internal fun RunwayPanel(runway: Runway, currency: String) {
         )
         // The spending it lasts at, then where that comes from, a line each.
         Spacer(Modifier.height(4.dp))
-        Subtext(stringResource(R.string.month_lasts_at, runway.monthly.format(currency), currency))
+        Subtext(stringResource(R.string.month_lasts_at, runway.monthly.format(currency, AmountKind.Spending), currency))
         Spacer(Modifier.height(4.dp))
         Subtext(pluralStringResource(R.plurals.month_lasts_average, runway.over, runway.over))
     }

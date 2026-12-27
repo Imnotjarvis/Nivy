@@ -32,10 +32,12 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.incomeGreen
+import com.nivy.insights.hidesHints
 import com.nivy.insights.scene.ScenePart.Hundred
 import com.nivy.insights.scene.Tone
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.EndsLine
+import com.nivy.wallet.utils.HiddenAmount
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -96,13 +98,13 @@ private fun List<Hundred.Item>.colors(): List<Color> {
 }
 
 // A part's name with its amount [beside] it, over how many of the squares are its; or, where one of the rows has no
-// room for that, the amount beside those.
+// room for that, the amount beside those. How many is a share of the whole, and hidden as one.
 @Composable
 private fun HundredRow(part: Hundred.Item, count: Int, color: Color, currency: String, beside: Boolean) {
-    val share = if (count == 0 && part.value.value > 0) {
-        stringResource(R.string.insights_under_one_of_hundred, currency)
-    } else {
-        stringResource(R.string.insights_of_every_hundred, count, currency)
+    val share = when {
+        hidesHints -> HiddenAmount
+        count == 0 && part.value.value > 0 -> stringResource(R.string.insights_under_one_of_hundred, currency)
+        else -> stringResource(R.string.insights_of_every_hundred, count, currency)
     }
     val name = @Composable { RowName(part.label, picked = part.tone == Tone.Picked) }
     val amount = @Composable { RowAmount(part.value.written) }

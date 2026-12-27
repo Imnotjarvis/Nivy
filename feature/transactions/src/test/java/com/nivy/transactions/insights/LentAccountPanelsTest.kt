@@ -2,6 +2,7 @@ package com.nivy.transactions.insights
 
 import androidx.compose.runtime.Composable
 import app.cash.paparazzi.Paparazzi
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.transactions.DaysNotes
@@ -52,6 +53,7 @@ class LentAccountPanelsTest {
     @After
     fun showAmounts() {
         AmountPrivacy.hidden = false
+        AmountPrivacy.groups = AmountGroup.All
     }
 
     @Test
@@ -217,6 +219,17 @@ class LentAccountPanelsTest {
     }
 
     @Test
+    fun `with only some amounts hidden, neither more nor less nor the same is told`() {
+        AmountPrivacy.hidden = true
+
+        AmountGroup.entries.forEach { group ->
+            AmountPrivacy.groups = setOf(group)
+
+            listOf(7_820.0, 7_000.0, 6_999.99).forEach { now -> worth(now, putIn = 7_000.0) shouldBe null }
+        }
+    }
+
+    @Test
     fun `six months at most are named, every other one of more, and always the last`() {
         // given: from January on
         val year = (1..12).map { MonthValue(YearMonth.of(2026, it), value = 1_000.0, invested = 1_000.0) }
@@ -240,7 +253,7 @@ class LentAccountPanelsTest {
         stripLabels(daysAhead(BelowTomorrow), past = on.localDateNow() != BelowTomorrow.today).map { it.second }
     }
 
-    private fun worth(now: Double, putIn: Double, currency: String = "EUR"): String =
+    private fun worth(now: Double, putIn: Double, currency: String = "EUR"): String? =
         words { worthText(AccountValueShown("Broker", currency, BrokerMonths, now, putIn)) }
 
     // What [text] says, read in the app's resources and dates [on] a day.

@@ -120,6 +120,8 @@ class SettingsViewModel @Inject constructor(
             showNotifications = showNotifications.value,
             // As it changes, from Home's eye too; from the first frame as the app already has it.
             hideAmounts = appPreferences.hideAmounts.collectAsState(initial = AmountPrivacy.hidden).value,
+            amountsToHide = appPreferences.amountsToHide.collectAsState(initial = AmountPrivacy.groups).value
+                .toImmutableSet(),
             treatTransfersAsIncomeExpense = treatTransfersAsIncomeExpense.value,
             startDateOfMonth = startDateOfMonth.intValue,
             dateFormat = dateFormatState.format,
@@ -219,6 +221,9 @@ class SettingsViewModel @Inject constructor(
 
             // Saved; the root view model hides or shows the amounts, and the balance widget is drawn again.
             is SettingsEvent.SetHideAmounts -> viewModelScope.launch { appPreferences.setHideAmounts(event.hide) }
+            is SettingsEvent.SetAmountsToHide -> viewModelScope.launch {
+                appPreferences.setAmountsToHide(event.groups)
+            }
 
             is SettingsEvent.SetTransfersAsIncomeExpense -> setTransfersAsIncomeExpense(
                 event.treatTransfersAsIncomeExpense

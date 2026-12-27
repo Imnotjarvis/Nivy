@@ -37,6 +37,7 @@ import com.nivy.domain.Undoable
 import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase.Handled
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -202,7 +203,7 @@ class DeleteWithUndoUseCaseTest {
         coEvery { transactionRepository.findLoanRecordTransaction(record.id.value) } returns added
 
         // when
-        useCase.loanPayment(record.id, Eur)
+        useCase.loanPayment(record.id, Eur, AmountKind.Spending)
 
         // then
         coVerify { loanTransactionsUseCase.deleteRecord(record.id) }

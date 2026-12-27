@@ -13,6 +13,7 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.repository.ConsumerPrices
 import com.nivy.design.system.colors.Palette
+import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase.Companion.AdjustTitle
 import com.nivy.domain.usecase.simulator.SimulationSummary
 import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.data.model.Month
@@ -21,6 +22,7 @@ import com.nivy.wallet.data.model.period
 import com.nivy.wallet.domain.pure.simulator.Pressure
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.ui.previewCategory
+import com.nivy.wallet.utils.AmountKind
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -217,11 +219,40 @@ internal object TrendsSample {
         ),
     )
 
+    /**
+     * Three months of trends, October marked, the app in use since its 1st: its accounts were added then with
+     * the 8,000 they held and, on the evening of the 8th, a card with the 3,000 it owed. That's all October
+     * has, or, with [more], its salary and a lunch too.
+     */
+    fun accountsAdded(more: Boolean): TrendsState {
+        val first = LocalDate.of(2026, 10, 1)
+        val added = listOf(income(first, 8_000.0), spend(first.plusDays(7), 20, AdjustTitle, null, 3_000.0))
+            .map { it.copy(title = AdjustTitle, kind = AmountKind.Mixed) }
+        val paid = listOf(income(first.plusDays(1), 1_650.0), spend(first.plusDays(8), 13, "Lunch", EatingOut, 12.0))
+        return TrendsState(
+            baseCurrency = "EUR",
+            range = TrendsRange.ThreeMonths,
+            detail = trends(
+                range = TrendsRange.ThreeMonths,
+                months = Months.takeLast(3),
+                changeMonths = ChangeMonths,
+                flows = if (more) added + paid else added,
+                netWorth = listOf(0.0, 5_000.0, 5_000.0),
+                balances = emptyList(),
+                today = Today,
+                trackedSince = first,
+                smallEdge = 15.0,
+            ),
+            selectedIndex = 1,
+            simulations = null,
+        )
+    }
+
     private fun spend(
         day: LocalDate,
         hour: Int,
         title: String,
-        category: Category,
+        category: Category?,
         amount: Double,
         recurring: Boolean = false,
     ) = Flow(
@@ -278,7 +309,8 @@ internal fun TrendsState.over(range: TrendsRange): TrendsState {
             range = range,
             months = detail.months.last(count),
             accounts = detail.accounts.map { it.copy(values = it.values.last(count)) }.toImmutableList(),
-            categories = detail.categories.map { it.copy(values = it.values.last(count)) }.toImmutableList(),
+            categories = detail.categories
+                .map { it.copy(values = it.values.last(count), kinds = it.kinds.last(count)) }.toImmutableList(),
             start = RangeStart(before.period, before.netWorth),
             adjustedNetWorth = null,
         ),

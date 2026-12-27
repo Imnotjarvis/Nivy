@@ -41,6 +41,7 @@ import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.springBounce
 
 /**
@@ -112,6 +113,7 @@ internal fun BoxWithConstraintsScope.UI(
                 amount = shown?.spent ?: 0.0,
                 change = month,
                 onBack = { nav.back() },
+                kind = AmountKind.Spending,
                 end = {
                     CircleButtonFilled(
                         icon = R.drawable.ic_edit,

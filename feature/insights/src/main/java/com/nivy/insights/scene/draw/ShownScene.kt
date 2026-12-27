@@ -5,6 +5,7 @@ import com.nivy.data.insights.SavedValue
 import com.nivy.insights.amountsHidden
 import com.nivy.insights.answer.TypedAmounts
 import com.nivy.insights.asShown
+import com.nivy.insights.hidesHints
 import com.nivy.insights.reworded
 import com.nivy.insights.scene.Scene
 import com.nivy.insights.scene.ScenePanel
@@ -17,6 +18,7 @@ import com.nivy.insights.scene.ScenePart.Figures
 import com.nivy.insights.scene.ScenePart.Flow
 import com.nivy.insights.scene.ScenePart.Hundred
 import com.nivy.insights.scene.ScenePart.Slider
+import com.nivy.insights.signsHidden
 import com.nivy.wallet.utils.AmountPrivacy
 
 // A scene is worked out with its amounts in full. What the page and its panels show of it is made here, so
@@ -25,7 +27,8 @@ import com.nivy.wallet.utils.AmountPrivacy
 /**
  * What the person gave by a turn of a chat, by the [turns] up to it: the amounts typed in the questions, and
  * where sliders were as each was asked. An answer's words repeat them, with a currency or without one; while
- * the app hides amounts, they're hidden too, with those in [currency].
+ * the app hides amounts, they're hidden too, with those in [currency]. While it hides only some, so is what
+ * would tell one from another that shows: each percent, a sign, and how long the balance lasts.
  */
 internal class GivenAmounts(turns: List<SavedTurn>, val currency: String) {
     // A full stop between two questions, so that no number is read across them.
@@ -34,12 +37,21 @@ internal class GivenAmounts(turns: List<SavedTurn>, val currency: String) {
             question = turns.mapNotNull { it.question }.joinToString(".\n"),
             currency = currency,
             set = turns.flatMap { turn -> turn.set.map { it.amount } },
+            months = turns.mapNotNull { it.totals?.figures?.get(MonthsCovered)?.value },
         )
     }
 
     /** These [words], a question's or an answer's, as they're shown: as they are, or with no amount left in them. */
-    fun shown(words: String): String =
-        if (AmountPrivacy.hidden) typed.hiddenIn(words).amountsHidden(currency) else words
+    fun shown(words: String): String = when {
+        !AmountPrivacy.hidden -> words
+        hidesHints -> typed.hiddenIn(words, hints = true).amountsHidden(currency).signsHidden()
+        else -> typed.hiddenIn(words).amountsHidden(currency)
+    }
+
+    private companion object {
+        // The id of how many months the balance lasts, among the totals.
+        const val MonthsCovered = "balance.monthsCovered"
+    }
 }
 
 /**

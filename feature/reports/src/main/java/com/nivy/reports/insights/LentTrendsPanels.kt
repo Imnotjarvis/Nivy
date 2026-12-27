@@ -28,7 +28,6 @@ import com.nivy.reports.trends.monthName
 import com.nivy.reports.trends.monthYear
 import com.nivy.reports.trends.rangePhrase
 import com.nivy.reports.trends.sidesText
-import com.nivy.reports.trends.signed
 import com.nivy.reports.trends.signedPercent
 import com.nivy.reports.trends.simulationsText
 import com.nivy.ui.R
@@ -40,8 +39,11 @@ import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountsUnbroken
 import com.nivy.wallet.utils.keptAmount
+import com.nivy.wallet.utils.signedAmount
 import java.time.YearMonth
 
 // The panels Trends lends an answer that say more, or do less, than its own: its charts, labels and
@@ -92,21 +94,21 @@ internal fun LentNetWorth(shown: NetWorthShown) {
 
 /**
  * The net worth's [change] from what it was at the [start], over the months its [phrase] says: how much,
- * and of how much, when it started above nothing.
+ * and of how much, when it started above nothing and that doesn't hide with it.
  */
 @Composable
 @ReadOnlyComposable
 private fun netWorthChange(start: Double, change: Double, currency: String, phrase: String): String =
-    if (start > 0) {
+    if (start > 0 && !AmountPrivacy.hidesHint(AmountKind.Mixed)) {
         stringResource(
             R.string.trends_change,
-            signed(change, currency),
+            signedAmount(change, currency),
             currency,
             phrase,
             signedPercent(change / start)
         )
     } else {
-        stringResource(R.string.trends_change_amount, signed(change, currency), currency, phrase)
+        stringResource(R.string.trends_change_amount, signedAmount(change, currency), currency, phrase)
     }
 
 @Composable

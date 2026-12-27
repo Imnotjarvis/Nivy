@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import com.nivy.data.insights.PanelFiller
 import com.nivy.data.insights.PanelKind
 import com.nivy.data.insights.SavedItem
-import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedOver
 import com.nivy.data.insights.SavedPanel
 import com.nivy.data.insights.SavedSplitParts
@@ -51,16 +50,16 @@ import com.nivy.wallet.ui.component.SplitBar
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.StatTiles
 import com.nivy.wallet.ui.component.monthsSpan
-import com.nivy.wallet.ui.component.percentTenths
-import com.nivy.wallet.ui.component.shareTenths
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.HiddenAmount
 import com.nivy.wallet.utils.formatDecimals
 import kotlin.math.roundToInt
 
 // An answer's panels, each drawn as its kind is: the title, with a legend beside it where the kind
 // has one, the chart, then the finding and its notes. The words are as they were when the answer was
 // read; every value is written as it's drawn, in the number format chosen by then, in the answer's
-// currency, an amount hidden while the app hides them.
+// currency, an amount hidden while the app hides any, and what hints at one while it hides only some.
 
 /**
  * One [panel] of an answer, its words as they're shown, 16 dp under what's above it. One of a kind
@@ -206,10 +205,8 @@ private fun ItemBarsPanel(panel: SavedPanel, inFull: List<SavedItem>) {
     }
 }
 
-// What's written under this value's bar: hidden amounts leave their line empty, rather than fill it with
-// asterisks.
-private val SavedValue.underBar: String
-    get() = if (AmountPrivacy.hidden && measure == SavedMeasure.Amount) "" else written
+// What's written under this value's bar: hidden ones leave their line empty, rather than fill it with asterisks.
+private val SavedValue.underBar: String get() = if (isHidden) "" else written
 
 // Whether each item's label and value fit a [slot] of that many pixels, 8 dp to spare, as the
 // labels under bars write them: the [highlight]ed label bolder.
@@ -226,7 +223,7 @@ private fun fitsSlots(items: List<SavedItem>, highlight: Int?, slot: Int): Boole
 }
 
 // Parts of a whole, each its label over its amount, a bar of its share of the whole and the share,
-// in the text's color, the whole in the legend.
+// in the text's color, the whole in the legend; the bars alone while the shares are hidden.
 @Composable
 private fun SharesPanel(panel: SavedPanel, whole: SavedValue) {
     ChartPanel(
@@ -237,6 +234,7 @@ private fun SharesPanel(panel: SavedPanel, whole: SavedValue) {
             rows = panel.items.map { ShareRow(it.label, it.value.written, it.value.value / whole.value) },
             color = MaterialTheme.colorScheme.onSurface,
             highlight = panel.highlight,
+            showsShares = !hidesHints,
         )
         Finding(panel, top = 16.dp)
     }
@@ -268,7 +266,8 @@ private fun SplitPanel(panel: SavedPanel, now: SavedSplitParts) {
 /**
  * A row a bucket, its dot beside it, each as [shown], with what it is [now] under it where that
  * differs; then what's left this month, in line with the buckets' names, and under it how far
- * earlier months went over, where it counts them. An amount below zero is red, whichever row it's on.
+ * earlier months went over, where it counts them. An amount below zero is red, whichever row it's on, but
+ * for one that hides its sign.
  */
 @Composable
 internal fun SplitRows(shown: SavedSplitParts, now: SavedSplitParts?) {
@@ -313,13 +312,14 @@ private fun SplitRow(
     val panel = MaterialTheme.colorScheme.surfaceVariant
     val was = now?.takeIf { it.value != shown.value }
     val lines = listOfNotNull(was?.let { stringResource(R.string.insights_now_amount, it.written) }, counting)
+    val below = shown.value < 0 && !AmountPrivacy.hidesSign(AmountKind.Mixed)
     AnswerRow(
         title = title,
         value = shown.written,
         note = lines.joinToString("\n").ifEmpty { null },
         modifier = modifier,
         dot = dot,
-        valueColor = if (shown.value < 0) expenseRed(panel) else MaterialTheme.colorScheme.onSurface,
+        valueColor = if (below) expenseRed(panel) else MaterialTheme.colorScheme.onSurface,
     )
 }
 
@@ -328,8 +328,12 @@ internal fun barParts(parts: SavedSplitParts): List<Pair<Double, Color>> =
     listOf(parts.bills, parts.investments, parts.setAside, parts.spendingMoney)
         .zip(BucketShade.entries) { part, shade -> part.value.coerceAtLeast(0.0) to shade.shown }
 
-/** The share of the salary a question asked about, [rate], as it was typed: "40%", "12.5%", "12.25%". */
+/**
+ * The share of the salary a question asked about, [rate], as it was typed: "40%", "12.5%", "12.25%"; hidden as
+ * any other share is.
+ */
 internal fun ratePercent(rate: Double): String {
+    if (hidesHints) return HiddenAmount
     val hundredths = (rate * TenThousand).roundToInt()
     val digits = when {
         hundredths % Hundred == 0 -> 0
@@ -347,7 +351,14 @@ private fun BudgetsPanel(panel: SavedPanel, currency: String) {
     ChartPanel(title = panel.title, legend = { month?.let { LegendText(it.name) } }) {
         panel.budgets.forEachIndexed { index, budget ->
             if (index > 0) Spacer(Modifier.height(16.dp))
-            BudgetRow(name = budget.name, spent = budget.spent.value, limit = budget.limit.value, currency = currency)
+            BudgetRow(
+                name = budget.name,
+                spent = budget.spent.value,
+                limit = budget.limit.value,
+                currency = currency,
+                // An answer hides all its amounts once any is hidden.
+                kind = AmountKind.Mixed,
+            )
         }
         Finding(panel, top = 16.dp)
     }
@@ -371,7 +382,7 @@ private fun ProgressPanel(panel: SavedPanel, item: SavedItem, goal: SavedValue) 
             },
             end = {
                 Text(
-                    text = percentTenths(shareTenths(share)),
+                    text = shownShare(share),
                     style = style.copy(color = MaterialTheme.colorScheme.onSurface),
                 )
             },

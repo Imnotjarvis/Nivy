@@ -128,7 +128,7 @@ class WalletBalanceWidgetWallpaperTest {
             income = 20.0,
             expense = 10.0,
             period = "December",
-            hideAmounts = false,
+            hidden = emptySet(),
             numberFormat = NumberDisplayFormat.PHONE,
             theme = Theme.AUTO,
             palette = ColorPalette.WALLPAPER,
