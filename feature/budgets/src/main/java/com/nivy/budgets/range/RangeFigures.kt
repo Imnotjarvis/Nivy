@@ -45,6 +45,16 @@ internal fun leftOverall(range: BudgetRange): Double = range.parts.sumOf { it.le
 /** All the range's spending money, the parts still to come too. */
 internal fun freeOverall(range: BudgetRange): Double = range.parts.sumOf { it.free }
 
+/** The range's months whose salary is known: all but those that wait for their income. */
+private fun withSalary(range: BudgetRange): List<RangePart> = range.months.filter { !it.awaitsIncome }
+
+/**
+ * The months the salary's rows, and the tiles beside them, count: those [withSalary], so that what the
+ * buckets took and what's left are all of the salary; or, while no month's is known, all of them, for what
+ * went out before any came in.
+ */
+private fun ofSalary(range: BudgetRange): List<RangePart> = withSalary(range).ifEmpty { range.months }
+
 /** A whole part and what it had left: below zero when it went over. */
 internal data class PartLeft(val part: RangePart, val left: Double)
 
@@ -60,7 +70,8 @@ internal data class BudgetsKept(val kept: Int, val of: Int, val budgets: Int, va
  * and the one that kept the least, with two of them or more; the bills a month, and their share of
  * the salary; how often the budgets were kept. Null where there's nothing to say. The two shares
  * are as the salary's rows write them, in tenths of a percent ([salaryTenths]): what was put away
- * is the investments' row and the set aside one together, so a tile and its rows always agree.
+ * is the investments' row and the set aside one together, so a tile and its rows always agree. The
+ * amounts are of the rows' months too ([ofSalary]).
  */
 internal data class RangeTiles(
     val spentAMonth: Double?,
@@ -75,21 +86,19 @@ internal data class RangeTiles(
 )
 
 internal fun rangeTiles(range: BudgetRange): RangeTiles {
-    val parts = range.parts
-    val months = parts.sumOf { it.months }
+    val months = ofSalary(range)
+    val withSalary = withSalary(range)
     val tenths = salaryTenths(range)
-    val putAway = parts.sumOf { it.investments + it.setAside }
-    val bills = parts.sumOf { it.bills }
-    val whole = parts.filter { it.whole }.map { PartLeft(it, it.left) }
+    val whole = range.parts.filter { it.whole }.map { PartLeft(it, it.left) }
     val figures = budgetFigures(range)
     return RangeTiles(
-        spentAMonth = aMonth(parts.sumOf { it.spent }, parts.sumOf { it.elapsed }),
-        toSpendAMonth = aMonth(freeOverall(range), months),
-        putAway = putAway,
+        spentAMonth = aMonth(months.sumOf { it.spent }, months.sumOf { it.elapsed }),
+        toSpendAMonth = aMonth(withSalary.sumOf { it.free }, withSalary.sumOf { it.months }),
+        putAway = months.sumOf { it.investments + it.setAside },
         putAwayTenths = tenths?.let { it[Bucket.Investments.ordinal] + it[Bucket.SetAside.ordinal] },
         best = whole.takeIf { it.size >= 2 }?.maxBy { it.left },
         tightest = whole.takeIf { it.size >= 2 }?.minBy { it.left },
-        billsAMonth = aMonth(bills, months),
+        billsAMonth = aMonth(months.sumOf { it.bills }, months.sumOf { it.months }),
         billsTenths = tenths?.get(Bucket.Bills.ordinal),
         budgetsKept = figures.takeIf { budgets -> budgets.any { it.whole > 0 } }?.let { budgets ->
             BudgetsKept(
@@ -115,12 +124,12 @@ internal data class BucketTotal(
 )
 
 /**
- * The buckets over the range, in the order they come out of the salary. The spending money's is
- * what was spent of it, a month so far; the others are a month over all the range, what's still
- * due or planned in it counted as on a month's page.
+ * The buckets over the range's months [ofSalary], in the order they come out of it. The spending
+ * money's is what was spent of it, a month so far; the others are a month over all of them, what's
+ * still due or planned in them counted as on a month's page.
  */
 internal fun bucketTotals(range: BudgetRange): List<BucketTotal> {
-    val parts = range.parts
+    val parts = ofSalary(range)
     val months = parts.sumOf { it.months }
     val salary = parts.sumOf { it.salary }
     val tenths = salaryTenths(range)
@@ -169,7 +178,7 @@ internal fun notSpent(range: BudgetRange): NotSpent {
  * None without a salary.
  */
 internal fun salaryTenths(range: BudgetRange): List<Int>? {
-    val parts = range.parts
+    val parts = ofSalary(range)
     val salary = parts.sumOf { it.salary }.takeIf { it > 0 } ?: return null
     val amounts = listOf(
         parts.sumOf { it.bills },

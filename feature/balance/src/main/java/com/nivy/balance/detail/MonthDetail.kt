@@ -162,7 +162,8 @@ data class Upcoming(
 
 /**
  * What was spent by each day so far, and by each day of the month before, added up; the day of the
- * month before that today compares with.
+ * month before that it's compared to: as far into it as today, or its last once this month is finished.
+ * None when a shorter month before has no such day and a forecast says where the spending is heading.
  */
 @Immutable
 data class Pace(
@@ -179,8 +180,8 @@ data class Habits(
     val spent: Double,
     // The purchases made by choice's, which the habit tiles' shares are of.
     val chosenSpent: Double,
-    val days: Int,
-    // The days so far from the first paid transaction's, which the no-spend days count over.
+    // The days so far from the first paid transaction's, which the averages a day and the no-spend
+    // days count over.
     val trackedDays: Int,
     // Of what came in, the share not spent; null when nothing came in.
     val savedShare: Double?,
@@ -204,7 +205,7 @@ data class Habits(
     val flexible: Portion,
     val categories: ImmutableList<CategoryChange>,
 ) {
-    val perDay: Double get() = if (days > 0) spent / days else 0.0
+    val perDay: Double get() = if (trackedDays > 0) spent / trackedDays else 0.0
 }
 
 /** The purchases [under] an amount: how many. */
@@ -225,7 +226,7 @@ data class SizeBand(val from: Double, val to: Double?, val count: Int, val share
 @Immutable
 data class Portion(val amount: Double, val count: Int)
 
-/** A category's spending so far, and its change from as many days the month before; null if new. */
+/** A category's spending so far, and its change from what's compared of the month before; null if new. */
 @Immutable
 data class CategoryChange(val category: Category?, val amount: Double, val change: Double?)
 

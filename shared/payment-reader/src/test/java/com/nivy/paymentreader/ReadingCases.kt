@@ -30,6 +30,13 @@ internal fun wallet(title: String?, text: String) = NotificationText(
     text = text,
 )
 
+internal fun samsung(title: String?, text: String) = NotificationText(
+    packageName = PaymentNotificationReader.SamsungWallet,
+    appName = "Samsung Wallet",
+    title = title,
+    text = text,
+)
+
 // A bank's app, its name as its title, unless the notification has one of its own.
 internal fun bank(app: String, text: String) = bank(app, app, text)
 

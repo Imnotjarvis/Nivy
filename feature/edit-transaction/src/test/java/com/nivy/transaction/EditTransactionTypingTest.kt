@@ -130,6 +130,105 @@ class EditTransactionTypingTest : EditorTapTest() {
     }
 
     @Test
+    fun `a title passed over with Enter isn't asked for again after the category, chosen or left at none`() {
+        listOf("Groceries", "Done").forEach { choice ->
+            withClue(choice) {
+                // when
+                open(
+                    NewExpense.copy(amount = 0.0),
+                    *keys("7"),
+                    tap("Enter"),
+                    pressDone(Title),
+                    look,
+                    tap(choice),
+                    lookAtTitle,
+                    screen = New,
+                )
+
+                // then
+                seen shouldContain "Choose category"
+                words shouldNotContain "Choose category"
+                typedInTitle shouldBe false
+            }
+        }
+    }
+
+    @Test
+    fun `nor is it once the amount is typed again`() {
+        // when
+        open(
+            NewExpense.copy(amount = 0.0),
+            *keys("7"),
+            tap("Enter"),
+            pressDone(Title),
+            tap("Groceries"),
+            tap("7.00 EUR"),
+            *keys("8"),
+            tap("Enter"),
+            lookAtTitle,
+            screen = New,
+        )
+
+        // then
+        typedInTitle shouldBe false
+        words shouldContain "8.00 EUR"
+    }
+
+    @Test
+    fun `another category for a saved expense without a title doesn't ask for the title`() {
+        // when
+        open(SampleExpense.copy(initialTitle = null, category = null), tap("Category"), tap("Groceries"), lookAtTitle)
+
+        // then
+        events shouldBe listOf(OnCategoryChanged(SampleGroceries))
+        typedInTitle shouldBe false
+    }
+
+    @Test
+    fun `once the app is unlocked, the page has its title, and its keys with what's typed on them`() {
+        // when
+        open(
+            NewExpense.copy(amount = 0.0),
+            type("Milk", field = Title),
+            tap("0 EUR"),
+            *keys("12.50+30"),
+            lock(true),
+            look,
+            lock(false),
+            screen = New,
+        )
+
+        // then: nothing of it shows while it's locked
+        seen.shouldBeEmpty()
+        words shouldContainAll listOf("Milk", "12.50+30", "= 42.50 EUR", "Enter")
+        events shouldBe listOf(OnTitleChanged("Milk"))
+    }
+
+    @Test
+    fun `nor does it ask again for what it had asked for`() {
+        // when
+        open(
+            NewExpense.copy(amount = 0.0),
+            *keys("7"),
+            tap("Enter"),
+            pressDone(Title),
+            lock(true),
+            lock(false),
+            look,
+            tap("Category"),
+            tap("Groceries"),
+            lookAtTitle,
+            screen = New,
+        )
+
+        // then: the list that was open is closed, and the title was passed over
+        seen shouldContain "7.00 EUR"
+        seen shouldNotContain "Enter"
+        seen shouldNotContain "Choose category"
+        typedInTitle shouldBe false
+    }
+
+    @Test
     fun `Enter doesn't take what isn't an amount, and the keys stay`() {
         // Nothing typed, a sum divided by zero, and one below zero.
         mapOf("" to "0 EUR", "12÷0" to "12÷0", "2−5" to "= -3.00 EUR").forEach { (typed, shown) ->

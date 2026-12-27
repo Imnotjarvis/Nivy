@@ -11,6 +11,7 @@ import com.nivy.reports.trends.SpendingCalendar
 import com.nivy.reports.trends.TrendsDetail
 import com.nivy.reports.trends.TrendsRange
 import com.nivy.reports.trends.accountSides
+import com.nivy.reports.trends.changeSince
 import com.nivy.reports.trends.defaultTarget
 import com.nivy.reports.trends.row
 import com.nivy.reports.trends.yearMonth
@@ -26,6 +27,7 @@ import java.math.BigDecimal
 import java.math.MathContext
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 
 // What each panel Trends lends an answer shows: all it draws, as the answer keeps it, taken from the
 // page's own detail of a range of months.
@@ -33,7 +35,8 @@ import java.time.YearMonth
 /**
  * The net worth at each month's end, [worth], from the month [from] on, over one of Trends' ranges; and
  * the months [ahead] as likely, none with too few months past to forecast from. [adjusted] is the net
- * worth adjusted for inflation, null where Trends has none.
+ * worth adjusted for inflation, null where Trends has none. Its change is counted from the end of the
+ * month [since], when it's a later one than the first.
  */
 @Serializable
 @Immutable
@@ -44,10 +47,18 @@ internal data class NetWorthShown(
     val worth: List<Double>,
     val ahead: List<Band> = emptyList(),
     val adjusted: List<Double>? = null,
+    @Serializable(with = KSerializerYearMonth::class) val since: YearMonth? = null,
 ) {
     init {
         require(worth.size >= MinMonths) { "A line runs between $MinMonths months or more" }
+        require(startAt in worth.indices) { "Its change is counted from one of its months" }
     }
+
+    /** The net worth its change is counted from. */
+    val start: Double get() = worth[startAt]
+
+    // The month its change is counted from, by its place among them.
+    private val startAt: Int get() = from.until(since ?: from, ChronoUnit.MONTHS).toInt()
 }
 
 /** What the accounts held and owed at each month's end, their [sides], from the month [from] on. */
@@ -150,6 +161,7 @@ internal fun netWorthShown(detail: TrendsDetail, currency: String): NetWorthShow
         worth = worth,
         ahead = detail.outlook?.months.orEmpty(),
         adjusted = detail.adjustedNetWorth,
+        since = changeSince(detail.months)?.yearMonth(),
     )
 }
 

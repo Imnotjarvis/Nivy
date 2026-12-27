@@ -3,11 +3,13 @@
 # new user does: from the welcome screen through every onboarding step (Get started, Start fresh,
 # the currency, skipping accounts and categories, which adds the starter ones) to Home,
 # allowing the notifications Home asks for. From there it opens Cash's page, from Accounts, and
-# swipes it down, which goes back to Accounts. Then it opens the app the way app shortcuts do
+# swipes it down, which goes back to Accounts. Then it asks the open app for a transaction to add
 # (straight on the add-transaction screen, waiting for its keypad) and presses back twice, which
 # goes through the OnBackPressedDispatcher: Android 16 no longer calls Activity.onBackPressed()
-# for apps targeting it. Last it sets up the payments from notifications and tries them out. It
-# fails if the app process dies, the crash log names the app, or a screen it waits for doesn't show.
+# for apps targeting it. It asks for one again as the widgets do, which starts the app anew, and
+# opens the app by its icon: it has to be as it was left, not a second one over it. Last it sets up
+# the payments from notifications and tries them out. It fails if the app process dies, the crash
+# log names the app, or a screen it waits for doesn't show.
 # Screenshots of each step go to build/smoke/ for a visual check.
 # Usage: scripts/smokeTestApks.sh path/to/app-debug.apk [more.apk ...]
 set -u
@@ -229,7 +231,15 @@ for apk in "$@"; do
     sleep 3
     check "$name" back || { fail=1; continue; }
 
-    # From nothing, as the widgets open the app: under the page just left, the app is still there.
+    # Only the page the widget opened has the keypad: a second copy of the app would be on Home.
+    adb shell am start -W -n "$PACKAGE/$ACTIVITY" -a "$ADD_TRANSACTION_ACTION" \
+        --es add_transaction_type_extra EXPENSE --activity-clear-task
+    step "$name" 8a-from-a-widget "Enter" || { fail=1; continue; }
+    adb shell am start -W -n "$PACKAGE/$ACTIVITY" -a android.intent.action.MAIN \
+        -c android.intent.category.LAUNCHER
+    step "$name" 8b-from-its-icon "Enter" || { fail=1; continue; }
+
+    # From nothing, as the balance widget opens the app: on Home, not on the page just left.
     adb shell am start -W -n "$PACKAGE/$ACTIVITY" --activity-clear-task
     try_payments "$name" || fail=1
 done

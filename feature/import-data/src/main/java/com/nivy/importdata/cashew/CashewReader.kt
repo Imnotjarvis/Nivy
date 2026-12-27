@@ -55,6 +55,7 @@ private fun Row.wallet() = CashewWallet(
     iconName = textOrNull("icon_name"),
     order = long("order").toInt(),
     currency = textOrNull("currency"),
+    created = instantOrNull("date_created"),
 )
 
 private fun Row.category() = CashewCategory(
@@ -64,6 +65,7 @@ private fun Row.category() = CashewCategory(
     iconName = textOrNull("icon_name"),
     order = long("order").toInt(),
     mainCategoryPk = textOrNull("main_category_pk"),
+    created = instantOrNull("date_created"),
 )
 
 private fun Row.transaction() = CashewTransaction(

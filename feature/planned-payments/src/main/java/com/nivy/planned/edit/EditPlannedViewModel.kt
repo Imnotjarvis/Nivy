@@ -13,6 +13,7 @@ import arrow.core.raise.ensureNotNull
 import com.nivy.base.model.IntervalType
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.TimeConverter
+import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
@@ -72,6 +73,7 @@ class EditPlannedViewModel @Inject constructor(
     private val categoryCreator: CategoryCreator,
     private val accountCreator: AccountCreator,
     private val transactionRepository: TransactionRepository,
+    private val databaseTransaction: DatabaseTransaction,
     private val timeConverter: TimeConverter,
     creditCardRepository: CreditCardRepository,
     shownBalancesUseCase: ShownBalancesUseCase,
@@ -161,7 +163,7 @@ class EditPlannedViewModel @Inject constructor(
         }
     }
 
-    fun start(screen: EditPlannedScreen) = reading.read {
+    fun start(screen: EditPlannedScreen) = reading.read(screen, showAgain = { initialTitle = title }) {
         editMode = screen.plannedPaymentRuleId != null
         repeatedTransaction = screen.repeatedTransactionId?.let(::TransactionId)
 
@@ -296,16 +298,19 @@ class EditPlannedViewModel @Inject constructor(
             // them again, so overlapping runs would leave duplicates: one run at a time, in order.
             val saved = saveMutex.withLock {
                 userWrites.save(R.string.msg_change_not_saved, byButton = closeScreen) {
-                    // The rule as it was, so that the payments already skipped stay so; one with nothing
-                    // left to pay ended with its last save.
+                    // The rule as it was, so that the payments already skipped stay so, and what was
+                    // changed on one by hand; one with nothing left to pay ended with its last save.
                     val previous = plannedPaymentRuleRepository.findById(rule.id)
                         ?: lastSaved?.takeIf { it.id == rule.id }
-                    // Cut short before it plans, it still knows what it had planned.
+                    // The form doesn't have the last date it planned.
                     val saving = rule.copy(plannedUntil = previous?.plannedUntil)
-                    plannedPaymentRuleRepository.save(saving)
-                    repeatedTransaction?.let { transactionRepository.findById(it) }
-                        ?.let { transactionRepository.save(it.firstPaymentOf(rule)) }
-                    lastSaved = plannedPaymentsGenerator.generate(saving, previous = previous)
+                    // One database transaction: a payment that isn't as the rule has it was changed by hand.
+                    lastSaved = databaseTransaction.run {
+                        plannedPaymentRuleRepository.save(saving)
+                        repeatedTransaction?.let { transactionRepository.findById(it) }
+                            ?.let { transactionRepository.save(it.firstPaymentOf(rule)) }
+                        plannedPaymentsGenerator.generate(saving, previous = previous)
+                    }
                 }
             }
 

@@ -42,6 +42,8 @@ data class TransactionsScreen(
     val unspecifiedCategory: Boolean = false,
     val accountIdFilterList: List<UUID> = persistentListOf(),
     val transactions: List<Transaction> = persistentListOf(),
+    // Opened from a search's or a report's Expenses or Income: its transactions are of no one period.
+    val withoutPeriod: Boolean = false,
     // Opened from a budget's page: what it shows is the budget's, over its range.
     val budgetPage: BudgetPage? = null,
 ) : Screen
@@ -50,6 +52,7 @@ data class PieChartStatisticScreen(
     val type: TransactionType,
     val accountList: ImmutableList<UUID> = persistentListOf(),
     val transactions: ImmutableList<Transaction> = persistentListOf(),
+    // Whether the total it's opened from counts transfers: a report's by its own switch, an account's by the setting.
     val treatTransfersAsIncomeExpense: Boolean = false,
 ) : Screen
 

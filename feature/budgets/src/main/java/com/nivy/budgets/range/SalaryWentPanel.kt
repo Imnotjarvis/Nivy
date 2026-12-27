@@ -27,8 +27,9 @@ import kotlin.math.abs
 /**
  * Where the salary went over the parts of [times]: a bar a part, the buckets stacked in the order
  * they come out of the salary, under the salary's line, dashed across; then a row a bucket, and what
- * no bucket took and wasn't spent, with what of it the parts not finished yet have; or, in red, how
- * far the spending went over the salary. Under them, a row each as the month's Salary split has them
+ * no bucket took and wasn't spent, with what of it the parts not finished yet have, or that nothing
+ * has come in yet, while the running month waits for its income; or, in red, how far the spending
+ * went over the salary. Under them, a row each as the month's Salary split has them
  * ([LeftOutRows]), what was left out of the statistics: the income while the salary is taken from it,
  * the bills, and what was moved to investments and taken out of them. An answer's finding goes at its
  * [foot]; on the page there's none. A row's note too long for its line is cut there; in an answer,
@@ -70,7 +71,8 @@ internal fun SalaryWentPanel(
             title = stringResource(if (over) R.string.buckets_over_legend else R.string.buckets_not_spent),
             // How far it went over, as "X over" says it.
             value = amountAndCode(abs(notSpent.amount), currency),
-            note = notSpent.notOver?.let { notOverText(it, times.years, currency) },
+            note = notSpent.notOver?.let { notOverText(it, times.years, currency) }
+                ?: stringResource(R.string.buckets_no_income_yet).takeIf { notSpent.awaitsIncome },
             trailing = notSpent.tenths?.let { percentTenths(it) },
             valueColor = if (over) red else MaterialTheme.colorScheme.onSurface,
             // The longer note, with an amount in the thousands, takes two lines rather than being cut.

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ import com.nivy.design.utils.thenIf
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
+import com.nivy.wallet.data.model.TimePeriod
 import androidx.compose.foundation.lazy.items
 import com.nivy.design.system.colors.Nivy
 import com.nivy.wallet.ui.component.transaction.RowsMotion
@@ -101,7 +103,6 @@ internal fun BoxWithConstraintsScope.UI(
     val currency = shown.currency
     val balance = shown.balance
     val investment = shown.investment
-    val periodState = LocalPeriodState.current
     val screenSize = LocalScreenSize.current
     val pickedColor = account?.let { accountColor(it.color.value) }
         ?: category?.let { categoryColor(it.color.value) } ?: Gray
@@ -155,19 +156,8 @@ internal fun BoxWithConstraintsScope.UI(
         val surface = MaterialTheme.colorScheme.surface
         val density = LocalDensity.current
 
-        val timeProvider = LocalTimeProvider.current
-        val timeConverter = LocalTimeConverter.current
-        val timeFormatter = LocalTimeFormatter.current
         val emptyStateTitle = stringResource(R.string.no_transactions)
-        val emptyStateText = stringResource(
-            R.string.no_transactions_for_period,
-            shown.period.toDisplayLong(
-                startDateOfMonth = periodState.startDayOfMonth,
-                timeProvider = timeProvider,
-                timeConverter = timeConverter,
-                timeFormatter = timeFormatter,
-            )
-        )
+        val emptyStateText = emptyText(screen, shown.period)
 
         LazyColumn(
             modifier = Modifier
@@ -244,13 +234,17 @@ internal fun BoxWithConstraintsScope.UI(
 
             nextDaysItem(shown.nextDays, screen.accountId, itemColor) { chartFolding = it }
 
-            choosePeriodModal(
-                period = state.period,
-                initWithTransactions = shown.initWithTransactions,
-                // After the values or the next days the surface has started: no header color behind its corners.
-                itemColor = if (valuesShown || shown.nextDays != null) surface else itemColor,
-                onEvent = onEvent,
-            )
+            if (screen.withoutPeriod) {
+                item { RoundedTopJoin(itemColor) }
+            } else {
+                choosePeriodModal(
+                    period = state.period,
+                    initWithTransactions = shown.initWithTransactions,
+                    // After the values or the next days the surface has started: no header color behind its corners.
+                    itemColor = if (valuesShown || shown.nextDays != null) surface else itemColor,
+                    onEvent = onEvent,
+                )
+            }
 
             if (shown.periodChart != null) {
                 item(key = "period_chart") {
@@ -374,6 +368,24 @@ internal fun AccountModalData.balanceToSave(edited: Account, balance: Double): D
 // come before it's done.
 private fun rowsMotion(month: ChangingContent<TransactionsState>, folding: Boolean): RowsMotion =
     if (month.changing || folding) RowsMotion.InPlace else RowsMotion.Each
+
+// Under "No transactions": the [period] that has none and how to add one. A page without a period was given
+// some, so without any it had them until a moment ago.
+@Composable
+@ReadOnlyComposable
+private fun emptyText(screen: TransactionsScreen, period: TimePeriod): String = if (screen.withoutPeriod) {
+    stringResource(R.string.figure_none_left)
+} else {
+    stringResource(
+        R.string.no_transactions_for_period,
+        period.toDisplayLong(
+            startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
+            timeProvider = LocalTimeProvider.current,
+            timeConverter = LocalTimeConverter.current,
+            timeFormatter = LocalTimeFormatter.current,
+        )
+    )
+}
 
 // Rounded corners top effect: the list's surface starts under the header, its corners over the
 // header's color.

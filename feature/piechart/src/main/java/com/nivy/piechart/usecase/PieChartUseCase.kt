@@ -21,11 +21,11 @@ import com.nivy.domain.usecase.category.CategoryIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsInRangeUseCase
 import com.nivy.wallet.data.model.FromToTimeRange
+import com.nivy.wallet.data.model.MonthBefore
 import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.piechart.AccountAmount
 import com.nivy.piechart.CategoryAmount
 import com.nivy.piechart.ChangeFromBefore
-import com.nivy.piechart.MonthBefore
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.domain.pure.account.filterExcluded

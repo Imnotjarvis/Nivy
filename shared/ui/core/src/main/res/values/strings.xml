@@ -33,6 +33,7 @@
     <string name="cashew_category_limits">Budgets without their limits per category</string>
     <string name="cashew_budget_without_rate">Budgets in a currency without an exchange rate</string>
     <string name="cashew_loan_payment_without_rate">Loan payments in another currency, counted without a rate</string>
+    <string name="cashew_in_nivy_already">Already in Nivy</string>
     <string name="importing_the_csv_file">Importing the CSV file</string>
     <string name="finish">Finish</string>
     <string name="add_description">Add description</string>
@@ -410,6 +411,7 @@
     <string name="loan_paid_from">Paid from</string>
     <string name="loan_also_add_to_account">Also add it to %1$s\'s transactions</string>
     <string name="loan_also_add_to_the_account">Also add it to the account\'s transactions</string>
+    <string name="loan_no_date">No date</string>
     <string name="loan_color">Color</string>
     <string name="loan_new_payment">New payment</string>
     <string name="loan_edit_payment">Edit payment</string>
@@ -435,7 +437,8 @@
          the biggest of them: "Biggest: Laptop, 1,240.00 EUR" -->
     <string name="figure_biggest">Biggest: %1$s, %2$s</string>
     <string name="figure_still_planned">%1$s of it is still planned</string>
-    <!-- Under "No transactions", back from the last of them -->
+    <!-- Under "No transactions", back from the last of them, there and on a category's page opened from a
+         search or a report -->
     <string name="figure_none_left">They were changed or deleted</string>
     <plurals name="figure_transactions">
         <item quantity="one">%1$d transaction</item>
@@ -631,6 +634,7 @@
         <item quantity="one">%d month</item>
         <item quantity="other">%d months</item>
     </plurals>
+    <string name="month_less_than_a_month">Less than a month</string>
     <string name="month_years">%1$s years</string>
     <string name="month_lasts_at">At %1$s %2$s a month</string>
     <plurals name="month_lasts_average">
@@ -879,6 +883,8 @@
     <string name="add_date">Add date</string>
     <string name="or_in_the_last">or in the last</string>
     <string name="all_time">All time</string>
+    <!-- After "in", as in "Nothing spent in all time" -->
+    <string name="all_time_in_a_sentence">all time</string>
     <string name="start_day_of_month">Start day of the month</string>
     <string name="start_day_calendar_months">Months are calendar months</string>
     <string name="start_day_from_to">Months run from the %1$s to the %2$s</string>
@@ -1227,6 +1233,7 @@
     <string name="simulator_banks_third">Banks allow %1$s</string>
     <string name="simulator_footnote_money_in">Money in is your planned income</string>
     <string name="simulator_footnote_money_in_median">Money in is your median month of the last\u00A012</string>
+    <string name="simulator_footnote_money_in_both">Money in is your planned income and median month of the last\u00A012</string>
     <string name="simulator_footnote_spending">Spending is your planned payments and median month of the last\u00A012</string>
     <string name="simulator_footnote_spending_charged">Spending is your planned payments, card purchases charged later and median month of the last\u00A012</string>
     <string name="simulator_footnote_pressure">Pressure is the share of income going out: low\u00A0up\u00A0to\u00A0%1$s, moderate\u00A0up\u00A0to\u00A0%2$s, high\u00A0above</string>

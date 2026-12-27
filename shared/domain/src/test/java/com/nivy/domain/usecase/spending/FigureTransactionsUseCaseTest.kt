@@ -6,6 +6,7 @@ import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
+import com.nivy.data.model.CreditCard
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
@@ -29,6 +30,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 /** The transactions a tapped figure lists, seen on November 15th. */
@@ -38,6 +40,7 @@ class FigureTransactionsUseCaseTest {
 
     private val useCase = FigureTransactionsUseCase(
         transactionRepository = home.transactions,
+        countedDueUseCase = home.countedDue,
         accountRepository = home.accounts,
         categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns listOf(Food) },
         appPreferences = mockk<AppPreferences> { coEvery { startDayOfMonth() } answers { startDay } },
@@ -121,7 +124,7 @@ class FigureTransactionsUseCaseTest {
     }
 
     @Test
-    fun `the fixed costs are the bills paid and those still due in the range, soonest first`() = runTest {
+    fun `the fixed costs are the bills of the balance's accounts, paid and still due, soonest first`() = runTest {
         // given
         val bank = home.account("Bank")
         val rent = bill(bank, 550.0, on = Nov3)
@@ -129,6 +132,7 @@ class FigureTransactionsUseCaseTest {
         val phone = bill(bank, 25.0, on = Instant.parse("2026-11-20T09:00:00Z"), paid = false)
         val overdue = bill(bank, 15.0, on = Nov3, paid = false)
         bill(bank, 35.0, on = Instant.parse("2026-12-02T09:00:00Z"), paid = false)
+        bill(home.account("Savings box", included = false), 200.0, on = Nov25, paid = false)
         home.expense(bank, 12.0)
 
         // when
@@ -161,6 +165,42 @@ class FigureTransactionsUseCaseTest {
     }
 
     @Test
+    fun `a bill on a card is among those of the month the card charges it in, on its due day`() = runTest {
+        // given: one due in October, charged on November 5th, and one due in November, charged in December
+        val bank = home.account("Bank")
+        val card = home.card(bank, chargeDay = 5)
+        val october = bill(bank, 40.0, on = Oct20, paid = false, card = card)
+        val november = bill(bank, 25.0, on = Nov25, paid = false, card = card)
+
+        // when
+        val found = useCase.transactions(Figure(FigureKind.Fixed, November), Eur)
+        val next = useCase.transactions(Figure(FigureKind.Fixed, December), Eur)
+
+        // then
+        found.planned.map { it.id?.value to it.day } shouldBe listOf(october to LocalDate.of(2026, 10, 20))
+        found.total shouldBe 40.0
+        next.planned.map { it.id?.value to it.day } shouldBe listOf(november to LocalDate.of(2026, 11, 25))
+    }
+
+    @Test
+    fun `a paid bill its card charges later in the month is among the fixed costs, not among the purchases`() =
+        runTest {
+            // given: October's, bought by card and charged on November 25th
+            val bank = home.account("Bank")
+            val rent = bill(bank, 550.0, on = Nov3)
+            val phone = bill(bank, 40.0, on = Nov25, card = home.card(bank, chargeDay = 25))
+
+            // when
+            val found = useCase.transactions(Figure(FigureKind.Fixed, November), Eur)
+
+            // then
+            found.paid.map { it.id.value } shouldBe listOf(phone, rent)
+            found.planned shouldBe emptyList()
+            found.total shouldBe 590.0
+            useCase.transactions(Figure(FigureKind.Purchases, November), Eur).total shouldBe 550.0
+        }
+
+    @Test
     fun `without any, there's no biggest and it comes to nothing`() = runTest {
         useCase.transactions(Figure(FigureKind.Income, November), Eur) shouldBe FigureTransactions(
             paid = emptyList(),
@@ -172,8 +212,14 @@ class FigureTransactionsUseCaseTest {
 
     private fun purchasesIn(categories: FigureCategories) = Figure(FigureKind.Purchases, November, categories)
 
-    // A planned payment's expense: paid [on] a day, or due on it.
-    private suspend fun bill(account: Account, amount: Double, on: Instant, paid: Boolean = true): UUID {
+    // A planned payment's expense: paid [on] a day, or due on it, to pay with [card].
+    private suspend fun bill(
+        account: Account,
+        amount: Double,
+        on: Instant,
+        paid: Boolean = true,
+        card: CreditCard? = null,
+    ): UUID {
         val entity = TransactionEntity(
             accountId = account.id.value,
             type = TransactionType.EXPENSE,
@@ -181,6 +227,7 @@ class FigureTransactionsUseCaseTest {
             dateTime = on.takeIf { paid },
             dueDate = on.takeIf { !paid },
             recurringRuleId = UUID(8L, 8L),
+            creditCardId = card?.id?.value,
         )
         home.transactionDao.save(entity)
         return entity.id
@@ -190,6 +237,10 @@ class FigureTransactionsUseCaseTest {
         const val Cent = 0.01
         val Eur = AssetCode.EUR
         val November = ClosedTimeRange(Nov1, Nov30)
+        val December = ClosedTimeRange(
+            from = Instant.parse("2026-12-01T00:00:00Z"),
+            to = Instant.parse("2026-12-31T23:59:59Z"),
+        )
         val Nov25: Instant = Instant.parse("2026-11-25T09:00:00Z")
         val Food = Category(
             id = CategoryId(UUID(9L, 1L)),

@@ -84,7 +84,7 @@ class EditTransactionHapticsTest : EditTransactionViewModelFixture() {
         viewModel.onEvent(EditTransactionViewEvent.OnPayPlannedPayment)
 
         // then
-        verify { nav.back() }
+        verify { nav.backOrMain() }
         clicksOnce(saved = true)
     }
 
@@ -151,7 +151,7 @@ class EditTransactionHapticsTest : EditTransactionViewModelFixture() {
 
         // then
         coVerify(exactly = 1) { deleteWithUndo.transaction(lunch.id) }
-        verify(exactly = 1) { nav.back() }
+        verify(exactly = 1) { nav.backOrMain() }
         verify { saveHaptics wasNot Called }
     }
 

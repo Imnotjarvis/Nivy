@@ -24,6 +24,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
+import io.mockk.every
 import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
@@ -51,7 +52,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         expense.title?.value shouldBe "Lunch"
         expense.time shouldBe FixedTime.utcNow()
         expense.settled shouldBe true
-        verify { nav.back() }
+        verify { nav.backOrMain() }
     }
 
     @Test
@@ -88,7 +89,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         val transfer = saved().shouldBeInstanceOf<Transfer>()
         transfer.fromValue shouldBe PositiveValue(PositiveDouble.unsafe(100.0), Eur)
         transfer.toValue shouldBe PositiveValue(PositiveDouble.unsafe(200.0), Usd)
-        verify(exactly = 1) { nav.back() }
+        verify(exactly = 1) { nav.backOrMain() }
     }
 
     @Test
@@ -147,7 +148,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         coVerifyOrder {
             paymentNotificationActions.addedAs(notification, expense.id, any())
             transactionRepo.save(expense)
-            nav.back()
+            nav.backOrMain()
         }
         coVerify(exactly = 1) { paymentNotificationActions.addedAs(any(), any(), any()) }
     }
@@ -167,7 +168,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
 
         // then
         coVerify { toaster.show(R.string.msg_transaction_not_saved, any()) }
-        verify(exactly = 0) { nav.back() }
+        verify(exactly = 0) { nav.backOrMain() }
 
         // when
         coEvery { paymentNotificationActions.addedAs(any(), any(), any()) } coAnswers {
@@ -179,7 +180,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         val saves = mutableListOf<Transaction>()
         coVerify(exactly = 2) { transactionRepo.save(capture(saves)) }
         saves.distinctBy { it.id }.size shouldBe 1
-        verify(exactly = 1) { nav.back() }
+        verify(exactly = 1) { nav.backOrMain() }
     }
 
     @Test
@@ -261,7 +262,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
 
         coVerify(exactly = 0) { transactionRepo.save(any()) }
-        verify(exactly = 0) { nav.back() }
+        verify(exactly = 0) { nav.backOrMain() }
     }
 
     @Test
@@ -274,7 +275,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
 
         saved() shouldBe original.copy(value = PositiveValue(PositiveDouble.unsafe(30.0), Eur))
         // Still open: each change is saved as it's made.
-        verify(exactly = 0) { nav.back() }
+        verify(exactly = 0) { nav.backOrMain() }
     }
 
     @Test
@@ -308,7 +309,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
 
         coVerify { toaster.show(R.string.msg_transaction_not_saved, any()) }
-        verify(exactly = 0) { nav.back() }
+        verify(exactly = 0) { nav.backOrMain() }
     }
 
     @Test
@@ -392,7 +393,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
 
         coVerify(exactly = 0) { transactionRepo.save(any()) }
         coVerify { toaster.show(R.string.msg_transaction_not_saved, any()) }
-        verify(exactly = 0) { nav.back() }
+        verify(exactly = 0) { nav.backOrMain() }
     }
 
     @Test
@@ -407,7 +408,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         written.complete(Unit)
 
         coVerify(exactly = 1) { transactionRepo.save(any()) }
-        verify(exactly = 1) { nav.back() }
+        verify(exactly = 1) { nav.backOrMain() }
     }
 
     @Test
@@ -420,7 +421,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.onEvent(EditTransactionViewEvent.Duplicate)
 
         coVerify { toaster.show(R.string.msg_transaction_not_saved, any()) }
-        verify(exactly = 0) { nav.back() }
+        verify(exactly = 0) { nav.backOrMain() }
     }
 
     @Test
@@ -433,7 +434,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.onEvent(EditTransactionViewEvent.OnPayPlannedPayment)
 
         coVerify { toaster.show(R.string.msg_change_not_saved, any()) }
-        verify(exactly = 0) { nav.back() }
+        verify(exactly = 0) { nav.backOrMain() }
     }
 
     @Test
@@ -659,13 +660,70 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
     }
 
     @Test
+    fun `an edited transfer whose card was removed still arrives when it was made and leaves when charged`() {
+        val transfer = onRemovedCard()
+
+        viewModel.onEvent(EditTransactionViewEvent.OnTitleChanged("Holidays"))
+
+        saved() shouldBe transfer.copy(title = NotBlankTrimmedString.unsafe("Holidays"))
+    }
+
+    @Test
+    fun `a transfer whose card was removed leaves and arrives on the date it's moved to`() {
+        val transfer = onRemovedCard()
+        every { dateTimePicker.pickDate(any<Instant>(), any()) } answers {
+            secondArg<(LocalDate) -> Unit>()(LocalDate.of(2026, 11, 12))
+        }
+
+        viewModel.onEvent(EditTransactionViewEvent.OnChangeDate)
+
+        saved() shouldBe transfer.copy(
+            time = Instant.parse("2026-11-12T12:00:00Z"),
+            metadata = transfer.metadata.copy(purchaseDateTime = null),
+        )
+    }
+
+    @Test
+    fun `a duplicate of a transfer whose card was removed is made now, on both its accounts`() {
+        onRemovedCard()
+
+        viewModel.onEvent(EditTransactionViewEvent.Duplicate)
+
+        saved().time shouldBe FixedTime.utcNow()
+        saved().metadata.purchaseDateTime shouldBe null
+    }
+
+    // The editor, opened on a transfer made on November 10th with a card that's gone, charged on the 15th of
+    // December.
+    private fun onRemovedCard(): Transfer {
+        val lunch = lunch()
+        val transfer = Transfer(
+            id = lunch.id,
+            title = null,
+            description = null,
+            category = null,
+            time = Instant.parse("2026-12-15T12:00:00Z"),
+            settled = true,
+            metadata = lunch.metadata.copy(purchaseDateTime = Instant.parse("2026-11-10T12:00:00Z")),
+            fromAccount = bank.id,
+            fromValue = lunch.value,
+            toAccount = wallet.id,
+            toValue = lunch.value,
+        )
+        coEvery { transactionRepo.findById(transfer.id) } returns transfer
+        viewModel.start(EditTransactionScreen(initialTransactionId = lunch.id.value, type = TransactionType.TRANSFER))
+        return transfer
+    }
+
+    @Test
     fun `deleted, it isn't saved again as its title leaves the screen`() {
         // given
         val lunch = lunch()
         open(lunch)
 
-        // when: the title's field says its text once more as the editor closes
+        // when: the title's field says its text once more as the editor closes, after a change still on its way
         viewModel.onEvent(EditTransactionViewEvent.Delete)
+        viewModel.onEvent(EditTransactionViewEvent.OnLeftOutChanged(true))
         viewModel.onEvent(EditTransactionViewEvent.OnTitleChanged("Lunch"))
 
         // then

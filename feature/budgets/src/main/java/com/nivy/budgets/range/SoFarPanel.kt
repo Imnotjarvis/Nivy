@@ -78,20 +78,21 @@ internal fun CarriesOverNotes() {
 // The spending money not spent so far, the running month's too, in red below zero, where it comes
 // out of what's set aside; and on a line of its own the running month's part in it, as Where the
 // salary went says it, or, when it isn't part of it, what the running month has left or how far
-// it's over, in a range of years too. Its note takes up to [noteLines].
+// it's over, in a range of years too; or that nothing has come in yet, while it waits for its income.
+// Its note takes up to [noteLines].
 @Composable
 private fun NotSpentRow(soFar: SoFar, currency: String, noteLines: Int) {
     val red = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
     val notSpent = soFar.notSpent
     val over = notSpent < 0
-    val now = soFar.leftNow?.let { left ->
-        val amount = keptAmount(abs(left), currency)
-        when {
-            left > 0 && left <= notSpent -> stringResource(R.string.buckets_of_it_this_month, amount)
-            left > 0 -> stringResource(R.string.buckets_left_this_month, amount)
-            left < 0 -> stringResource(R.string.buckets_over_this_month, amount)
-            else -> null
-        }
+    val left = soFar.leftNow ?: 0.0
+    val amount = keptAmount(abs(left), currency)
+    val now = when {
+        soFar.awaitsIncome -> stringResource(R.string.buckets_no_income_yet)
+        left > 0 && left <= notSpent -> stringResource(R.string.buckets_of_it_this_month, amount)
+        left > 0 -> stringResource(R.string.buckets_left_this_month, amount)
+        left < 0 -> stringResource(R.string.buckets_over_this_month, amount)
+        else -> null
     }
     val carried = stringResource(if (over) R.string.buckets_over_from_set_aside else R.string.buckets_not_spent_carried)
     PairRow(

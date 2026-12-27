@@ -6,6 +6,7 @@ import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Account
 import com.nivy.data.model.CreditCard
+import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
@@ -14,24 +15,25 @@ import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
-import com.nivy.wallet.domain.pure.transaction.filterOverdue
-import com.nivy.wallet.domain.pure.transaction.filterUpcoming
+import com.nivy.wallet.domain.pure.transaction.startOfToday
 import com.nivy.wallet.utils.nivyMinTime
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import javax.inject.Inject
 
 /**
- * Reads what's scheduled on an account for its page's [NextDays]: its planned payments not paid,
- * the transfers planned to it, and what's paid but dated after now, a card's charges on a day as
- * one. None of it depends on the period the page shows.
+ * Reads what's scheduled on an account for its page's [NextDays]: its planned payments not paid, one
+ * on a card on the day the card charges it, the transfers planned to it, and what's paid but dated
+ * after now, a card's charges on a day as one. None of it depends on the period the page shows.
  */
 class NextDaysLoader @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
     private val creditCardRepository: CreditCardRepository,
+    private val creditCardChargeUseCase: CreditCardChargeUseCase,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
     private val dispatchers: DispatchersProvider,
@@ -45,39 +47,47 @@ class NextDaysLoader @Inject constructor(
         return withContext(dispatchers.io) {
             val today = timeProvider.localDateNow()
             val end = with(timeConverter) { today.plusDays(NextDaysCount.toLong()).atStartOfDay().toUTC() }
-            // Its own and the transfers planned to it, the overdue ones too.
-            val due = transactionRepository.findAllDueToBetweenByAccount(nivyMinTime(), end, account.id)
-            val planned = due.filterUpcoming(timeProvider).map { it.time to entry(account, it, it.time) }
+            // Its own and the transfers planned to it, the overdue ones too, each with when it moves the
+            // balance: a card's own payment when the card charges it, a transfer in when it's due.
+            val unpaid = transactionRepository.findAllDueToBetweenByAccount(nivyMinTime(), end, account.id)
+                .filter { !it.settled }
+            val (overdue, planned) = creditCardChargeUseCase.oncePaid(unpaid)
+                .map { (if (it.isTo(account)) it.made() else it.time) to it }
+                .partition { (time, _) -> time.isBefore(startOfToday(timeProvider)) }
+            val cards = creditCardRepository.findByAccount(account.id).associateBy { it.id }
+            val ahead = planned.map { (time, payment) ->
+                time to entry(account, payment, time).copy(card = payment.chargedBy(cards)?.name?.value)
+            }
             nextDays(
                 currency = account.asset.code,
                 today = today,
                 balance = balance,
-                scheduled = (planned + datedAhead(account, end)).sortedBy { it.first }.map { it.second },
-                overdue = due.filterOverdue(timeProvider).map { entry(account, it, it.time) },
+                scheduled = (ahead + datedAhead(account, cards, end)).sortedBy { it.first }.map { it.second },
+                overdue = overdue.map { (_, payment) -> entry(account, payment, payment.made()) },
             )
         }
     }
 
     /**
      * What's paid and dated after now, to [end], each with when it comes: what the balance doesn't
-     * have yet. A card's charges are one a day; a transfer paid with another account's card is in the
-     * [account] from when it was made, as its balance counts it.
+     * have yet. The charges of each of its [cards] are one a day; a transfer paid with another account's
+     * card is in the [account] from when it was made, as its balance counts it.
      */
-    private suspend fun datedAhead(account: Account, end: Instant): List<Pair<Instant, NextDayEntry>> {
+    private suspend fun datedAhead(
+        account: Account,
+        cards: Map<CreditCardId, CreditCard>,
+        end: Instant,
+    ): List<Pair<Instant, NextDayEntry>> {
         val after = timeProvider.utcNow().plusMillis(1)
         val own = transactionRepository.findAllByAccountAndBetween(account.id, after, end).filter { it.settled }
         val received = transactionRepository.findAllToAccountAndBetween(account.id, after, end)
-            .filter { it.settled && it is Transfer && it.toAccount == account.id }
-        val cards = creditCardRepository.findByAccount(account.id).associateBy { it.id }
-        val (charged, others) = own.partition { it !is Income && it.metadata.creditCard?.let(cards::get) != null }
+            .filter { it.settled && it.isTo(account) }
+        val (charged, others) = own.partition { it.chargedBy(cards) != null }
         val charges = charged.groupBy { it.metadata.creditCard to it.time.localDate() }
             .mapNotNull { (cardAndDay, purchases) ->
                 cards[cardAndDay.first]?.let { card -> purchases.first().time to charge(account, card, purchases) }
             }
-        val transfersIn = received.map { transfer ->
-            val made = transfer.metadata.purchaseDateTime ?: transfer.time
-            made to entry(account, transfer, made)
-        }
+        val transfersIn = received.map { it.made() to entry(account, it, it.made()) }
         return others.map { it.time to entry(account, it, it.time) } + transfersIn + charges
     }
 
@@ -109,6 +119,15 @@ class NextDaysLoader @Inject constructor(
             },
         )
     }
+
+    // The one of an account's [cards] that charges it; null when none does.
+    private fun Transaction.chargedBy(cards: Map<CreditCardId, CreditCard>): CreditCard? =
+        metadata.creditCard?.takeIf { this !is Income }?.let(cards::get)
+
+    private fun Transaction.isTo(account: Account) = this is Transfer && toAccount == account.id
+
+    // When it was made, or is due: a card charges it later.
+    private fun Transaction.made(): Instant = metadata.purchaseDateTime ?: time
 
     private fun Instant.localDate() = with(timeConverter) { toLocalDate() }
 }

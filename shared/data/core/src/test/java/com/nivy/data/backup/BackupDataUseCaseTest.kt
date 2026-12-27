@@ -203,9 +203,10 @@ class BackupDataUseCaseTest : BackupTestSetup {
     /** A wallet on fakes: the backup use case, and what the wallet holds. */
     private inner class Wallet {
         private val accounts = FakeAccountDao()
-        private val categories = FakeCategoryDao()
         private val transactions = FakeTransactionDao(accounts)
         private val plannedPayments = FakePlannedPaymentDao()
+        private val quickAdds = FakeQuickAddDao()
+        private val categories = FakeCategoryDao(transactions, plannedPayments, quickAdds)
         private val budgets = FakeBudgetDao()
         private val loans = FakeLoanDao()
         private val loanRecords = FakeLoanRecordDao()
@@ -214,7 +215,6 @@ class BackupDataUseCaseTest : BackupTestSetup {
         private val creditCards = FakeCreditCardDao()
         private val accountValues = FakeAccountValueDao()
         private val exchangeRates = FakeExchangeRatesDao()
-        private val quickAdds = FakeQuickAddDao()
         private val simulations = FakeSimulationDao()
         private val paymentSources = FakePaymentSourceDao()
         private val knownShops = FakeKnownShopDao()

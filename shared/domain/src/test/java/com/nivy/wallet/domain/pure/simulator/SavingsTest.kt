@@ -77,7 +77,7 @@ class SavingsTest {
     @Test
     fun `the first car's savings are lowest in March 2027, likely where its months add up to`() {
         // given the sample year with the first car
-        val usual = usualMonths(SimulatorSample.Past, SimulatorSample.YearMonths, SimulatorSample.Planned, false)
+        val usual = usualMonths(SimulatorSample.Past, SimulatorSample.YearMonths, SimulatorSample.Planned)
         val months = simulate(usual.shouldNotBeNull(), SimulatorSample.FirstCar)
 
         // when

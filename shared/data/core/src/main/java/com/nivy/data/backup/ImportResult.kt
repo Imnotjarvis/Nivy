@@ -1,6 +1,9 @@
 package com.nivy.data.backup
 
+import com.nivy.data.model.AccountId
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
 
 data class ImportResult(
     val rowsFound: Int,
@@ -10,6 +13,11 @@ data class ImportResult(
     val failedRows: ImmutableList<CSVRow>,
     /** Why nothing was imported, when the import failed as a whole. */
     val error: String? = null,
+    /**
+     * Whether a CSV file says the currency of each account made for it: without one, an account is in
+     * the base currency. One that was there before is here only when the file says the currency it has.
+     */
+    val currencyStated: ImmutableMap<AccountId, Boolean> = persistentMapOf(),
 ) {
     /**
      * Whether the import went well: more than half the rows came in. The result page says so, and

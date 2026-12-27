@@ -26,6 +26,7 @@ import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.data.model.MonthBefore
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.Breakdown
 import com.nivy.wallet.ui.previewAccount
@@ -56,11 +57,13 @@ class PieChartStatisticViewModelTest {
     private val bank = AccountId(UUID.randomUUID())
     private val groceries = CategoryId(UUID.randomUUID())
 
-    // The month the page asked last to be compared with.
+    // The month the page asked last to be compared with, and whether transfers were to count.
     private var comparedWith: MonthBefore? = null
+    private var transfersCounted: Boolean? = null
     private val pieChartUseCase = mockk<PieChartUseCase> {
         coEvery { pieChart(any(), any(), any(), any(), any(), any(), any()) } answers {
             comparedWith = arg(6)
+            transfersCounted = arg(4)
             NothingSpent
         }
     }
@@ -69,7 +72,6 @@ class PieChartStatisticViewModelTest {
         coEvery { findByIds(any()) } answers { stored.filter { it.id in firstArg<List<TransactionId>>() } }
     }
     private val appPreferences = mockk<AppPreferences> {
-        coEvery { transfersAsIncomeExpense() } returns false
         coEvery { pieChartByAccount() } returns false
         coEvery { setPieChartByAccount(any()) } just Runs
     }
@@ -232,6 +234,29 @@ class PieChartStatisticViewModelTest {
         viewModel.runTest(events = listOf(PieChartStatisticEvent.OnStart(given))) { comparedWith shouldBe null }
         viewModel.runTest(events = listOf(start, PieChartStatisticEvent.OnSetPeriod(range))) {
             comparedWith shouldBe null
+        }
+    }
+
+    @Test
+    fun `transfers count as in the total the page is opened from, whatever the setting for accounts says`() {
+        // given: a report's Expenses, transfers counted there or not
+        val expense = previewTransaction(TransactionType.EXPENSE, previewAccount("Bank", Color.Blue), 25.0)
+        fun report(countsTransfers: Boolean) = PieChartStatisticScreen(
+            type = TransactionType.EXPENSE,
+            accountList = persistentListOf(bank.value),
+            transactions = persistentListOf(expense),
+            treatTransfersAsIncomeExpense = countsTransfers,
+        )
+
+        for (setting in listOf(false, true)) {
+            coEvery { appPreferences.transfersAsIncomeExpense() } returns setting
+            for (inReport in listOf(true, false)) {
+                // when
+                viewModel.runTest(events = listOf(PieChartStatisticEvent.OnStart(report(inReport)))) {
+                    // then
+                    transfersCounted shouldBe inReport
+                }
+            }
         }
     }
 

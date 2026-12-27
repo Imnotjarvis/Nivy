@@ -18,7 +18,7 @@ import java.util.UUID
  * A new transaction of [value] on [account]: a transfer when what arrives on [toAccount] is
  * known, else an income or an expense, as [type] says.
  */
-internal fun newTransaction(
+fun newTransaction(
     type: TransactionType,
     account: AccountId,
     value: PositiveValue,

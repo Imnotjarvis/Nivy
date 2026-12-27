@@ -1,11 +1,13 @@
 package com.nivy.domain.usecase.planned
 
 import arrow.core.Some
+import com.nivy.base.model.AccountType
 import com.nivy.base.model.IntervalType
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.db.DatabaseTransaction
+import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.PlannedPaymentInterval
@@ -21,10 +23,12 @@ import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.AssociationId
+import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.model.primitive.PositiveInt
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.TagRepository
@@ -34,7 +38,6 @@ import com.nivy.domain.Undoable
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase.Handled
-import com.nivy.domain.usecase.transaction.TransactionAmountsUseCase
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
@@ -61,13 +64,14 @@ class DueTransactionsUseCaseTest {
         coEvery { findByAssociatedId(any<List<AssociationId>>()) } returns emptyMap()
     }
     private val currencyRepository = mockk<CurrencyRepository>()
-    private val transactionAmountsUseCase = mockk<TransactionAmountsUseCase>()
+    private val accountRepository = mockk<AccountRepository>()
     private val plannedPaymentsGenerator = mockk<PlannedPaymentsGenerator> {
         coEvery { topUp(any(), any()) } returns emptyList()
     }
     private val creditCardChargeUseCase = mockk<CreditCardChargeUseCase> {
         coEvery { dated(any()) } answers { firstArg() }
     }
+    private val countedDueUseCase = mockk<CountedDueUseCase>()
 
     // The day's rate from euros to dollars: 1.25.
     private val exchangeUseCase = mockk<ExchangeUseCase> {
@@ -103,9 +107,10 @@ class DueTransactionsUseCaseTest {
         plannedPaymentRuleRepository = plannedPaymentRuleRepository,
         tagRepository = tagRepository,
         currencyRepository = currencyRepository,
-        transactionAmountsUseCase = transactionAmountsUseCase,
+        accountRepository = accountRepository,
         plannedPaymentsGenerator = plannedPaymentsGenerator,
         creditCardChargeUseCase = creditCardChargeUseCase,
+        countedDueUseCase = countedDueUseCase,
         exchangeUseCase = exchangeUseCase,
         appPreferences = appPreferences,
         // 2 October 2026, 10:00, in UTC.
@@ -443,19 +448,33 @@ class DueTransactionsUseCaseTest {
     }
 
     @Test
-    fun `the due balance is in the base currency`() = runTest {
+    fun `the due balance is what they move the accounts in the balance by`() = runTest {
         // given
-        val due = listOf(expense(rule = MonthlyRule.id, settled = false))
-        coEvery { transactionRepository.findAllDueToBetween(DueTime, Now) } returns due
+        val due = expense(rule = MonthlyRule.id, settled = false)
         coEvery { currencyRepository.getBaseCurrency() } returns Usd
-        coEvery { transactionAmountsUseCase.balance(due, Usd) } returns -42.0
+        coEvery { accountRepository.findAll() } returns listOf(account(Account), account(Savings, inBalance = false))
+        val startOfToday = Instant.parse("2026-10-02T00:00:00Z")
+        coEvery { countedDueUseCase.balanceMovesBy(Now, DueTime, startOfToday, setOf(Account), any()) } returns
+            listOf(DueMove(due, DueTime, -50.0), DueMove(due, Now, 8.0))
 
         // when
-        val balance = useCase.dueBalance(from = DueTime, to = Now)
+        val balance = useCase.dueBalance(monthStart = DueTime, to = Now)
 
         // then
         balance shouldBe -42.0
     }
+
+    private fun account(id: AccountId, inBalance: Boolean = true) = Account(
+        id = id,
+        name = NotBlankTrimmedString.unsafe("Account"),
+        asset = Usd,
+        color = ColorInt(0),
+        icon = null,
+        includeInBalance = inBalance,
+        type = AccountType.BANK,
+        archived = false,
+        orderNum = 0.0,
+    )
 
     private suspend fun undo() = undoOffers.accept(undoOffers.current.value!!)
 
@@ -483,6 +502,7 @@ class DueTransactionsUseCaseTest {
     private companion object {
         val Usd = AssetCode.unsafe("USD")
         val Account = AccountId(UUID.randomUUID())
+        val Savings = AccountId(UUID.randomUUID())
         val DueTime: Instant = Instant.parse("2026-10-01T09:00:00Z")
         val Now: Instant = Instant.parse("2026-10-02T10:00:00Z")
         val OneTimeRule = rule(interval = null)

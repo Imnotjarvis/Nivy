@@ -71,6 +71,7 @@ abstract class InsightsPayloadFixture {
     protected fun useCase(today: TimeProvider): InsightsPayloadUseCase {
         val monthSplitUseCase = MonthSplitUseCase(
             transactionRepository = numbers.transactions,
+            countedDueUseCase = numbers.countedDue,
             exchangeUseCase = numbers.exchange,
             appPreferences = preferences,
             timeProvider = today,
@@ -79,6 +80,7 @@ abstract class InsightsPayloadFixture {
         )
         return InsightsPayloadUseCase(
             transactionRepository = numbers.transactions,
+            countedDueUseCase = numbers.countedDue,
             accountRepository = numbers.accounts,
             categoryRepository = CategoryRepository(
                 mapper = CategoryMapper(),

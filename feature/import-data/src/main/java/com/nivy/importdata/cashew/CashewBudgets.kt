@@ -8,7 +8,6 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.importdata.cashew.LeftOut.Reason
-import java.util.UUID
 
 /**
  * Cashew's budgets that a Nivy budget can be: monthly, of what's spent in their categories and
@@ -30,7 +29,7 @@ private fun CashewPlanner.budget(cashew: CashewBudget, order: Double): Budget? {
         !kept -> null.also { leave(Reason.Budget, item) }
         amount == null -> null.also { leave(Reason.BudgetWithoutRate, item) }
         else -> Budget(
-            id = BudgetId(UUID.randomUUID()),
+            id = BudgetId(cashewId("budgets", cashew.pk)),
             name = NotBlankTrimmedString.unsafe(name),
             amount = amount,
             categories = categories,

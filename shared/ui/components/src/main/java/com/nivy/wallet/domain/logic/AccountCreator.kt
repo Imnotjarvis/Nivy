@@ -10,9 +10,9 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.IconAsset
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.repository.AccountRepository
-import com.nivy.data.repository.CreditCardRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase
+import com.nivy.domain.usecase.creditcard.AccountCardsUseCase
 import com.nivy.ui.R
 import com.nivy.wallet.utils.ioThread
 import com.nivy.wallet.domain.logic.model.CreateAccountData
@@ -23,7 +23,7 @@ import javax.inject.Inject
 class AccountCreator @Inject constructor(
     private val adjustAccountBalanceUseCase: AdjustAccountBalanceUseCase,
     private val accountRepository: AccountRepository,
-    private val creditCardRepository: CreditCardRepository,
+    private val accountCardsUseCase: AccountCardsUseCase,
     private val userWrites: UserWrites,
 ) {
 
@@ -45,7 +45,7 @@ class AccountCreator @Inject constructor(
             )
         }.getOrNull() ?: return@saving
         accountRepository.save(account)
-        creditCardRepository.saveAccountCards(
+        accountCardsUseCase.save(
             accountId = account.id,
             cards = data.creditCards.map { it.copy(account = account.id) },
         )
@@ -65,7 +65,7 @@ class AccountCreator @Inject constructor(
         onRefreshUI: suspend () -> Unit
     ) = saving(onRefreshUI) {
         accountRepository.save(account)
-        creditCards?.let { creditCardRepository.saveAccountCards(account.id, it) }
+        creditCards?.let { accountCardsUseCase.save(account.id, it) }
         newBalance?.let { adjustAccountBalanceUseCase.adjust(account = account, newBalance = it) }
     }
 

@@ -72,7 +72,7 @@ class PaymentNotificationsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            // Any of them changes something here: a payment, an account or its balance, an app.
+            // Any of them but new exchange rates changes something here: a payment, an account or its balance, an app.
             dataObserver.writeEvents.collect { read() }
         }
     }

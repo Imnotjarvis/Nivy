@@ -6,13 +6,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.TextFieldValue
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Category
 import com.nivy.design.utils.hideKeyboard
@@ -30,6 +29,7 @@ import com.nivy.wallet.ui.edit.core.EditorPage
 import com.nivy.wallet.ui.edit.core.Title
 import com.nivy.wallet.ui.edit.core.Toolbar
 import com.nivy.wallet.ui.edit.core.rememberAmountTyping
+import com.nivy.wallet.ui.edit.core.typedTitle
 import com.nivy.wallet.ui.theme.modal.ModalAdd
 import com.nivy.wallet.ui.theme.modal.ModalCheck
 import com.nivy.wallet.ui.theme.modal.ModalSave
@@ -62,21 +62,23 @@ internal fun BoxWithConstraintsScope.UI(
     val open = remember { OpenModals() }
     val typing = rememberTransactionTyping(screen, state, onEvent)
 
-    var titleTextFieldValue by remember(state.initialTitle) {
-        mutableStateOf(TextFieldValue(state.initialTitle ?: ""))
-    }
+    var titleTextFieldValue by retain(state.initialTitle) { typedTitle(state.initialTitle) }
     val titleFocus = remember { FocusRequester() }
+
+    val steps = retain { EditorSteps(isNew = screen.initialTransactionId == null) }
+    val ask = { next: Next ->
+        when (next) {
+            Next.Amount -> typing.open()
+            Next.Title -> titleFocus.requestFocus()
+            Next.Category -> open.chooseCategory = true
+            Next.None -> Unit
+        }
+    }
 
     EditorPage(
         typing = typing,
         scrollState = scrollState,
-        onEnter = {
-            when (afterAmount(titleTextFieldValue.text, state.transactionType, state.category)) {
-                Next.Title -> titleFocus.requestFocus()
-                Next.Category -> open.chooseCategory = true
-                Next.None -> Unit
-            }
-        },
+        onEnter = { ask(steps.afterAmount(titleTextFieldValue.text, state.transactionType, state.category)) },
         toolbar = {
             Toolbar(
                 type = state.transactionType,
@@ -98,7 +100,10 @@ internal fun BoxWithConstraintsScope.UI(
                 suggestions = state.titleSuggestions,
                 scrollState = scrollState,
                 onTitleChanged = { onEvent(EditTransactionViewEvent.OnTitleChanged(it)) },
-                onDone = { titleDone(state.category, suggested = it, onEvent) { open.chooseCategory = true } },
+                onDone = {
+                    steps.onTitleDone()
+                    titleDone(state.category, suggested = it, onEvent) { ask(Next.Category) }
+                },
             )
             DescriptionLine(description = state.description, onClick = typing.closing { open.description = true })
         },
@@ -114,11 +119,7 @@ internal fun BoxWithConstraintsScope.UI(
     }
 
     EditTransactionModals(open = open, screen = screen, state = state, onEvent = onEvent) {
-        if (shouldFocusTitle(titleTextFieldValue, state.transactionType)) {
-            titleFocus.requestFocus()
-        } else if (shouldFocusAmount(amount = state.amount)) {
-            typing.open()
-        }
+        ask(steps.afterCategory(titleTextFieldValue.text, state.transactionType, state.amount))
     }
 }
 
@@ -171,8 +172,8 @@ private fun toolbarMenu(
 }
 
 // Closes the editor for [screen], the transaction's own in another editor.
-private fun leave(nav: Navigation, screen: Screen) {
-    nav.back()
+internal fun leave(nav: Navigation, screen: Screen) {
+    nav.backOrMain()
     nav.navigateTo(screen)
 }
 
@@ -259,10 +260,3 @@ private fun titleDone(
         AfterTitle.Keep -> Unit
     }
 }
-
-private fun shouldFocusTitle(
-    titleTextFieldValue: TextFieldValue,
-    type: TransactionType
-): Boolean = titleTextFieldValue.text.isBlank() && type != TransactionType.TRANSFER
-
-private fun shouldFocusAmount(amount: Double) = amount == 0.0

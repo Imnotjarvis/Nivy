@@ -54,17 +54,22 @@ deleted. Nivy gets into that folder alone, without a storage permission.
   was.
 - Rows an older version marked as deleted (`isDeleted`, for its cloud sync) are left out.
 - An account or category with the same name as one already in the app (and, for an account, the
-  same currency) is merged into it.
+  same currency) is merged into it, unless the backup and the app both know either of them by its
+  id: one they both know is updated, whatever its name is by now, and never merged with another.
 - An account without a currency takes the backup's base currency.
 - A tag's link to a transaction the backup doesn't hold is left out.
+- What names a category that's in neither the backup nor the app comes in without one, as when a
+  category is deleted: a budget counts the others it has, and one that counted no other stays out.
 - An app or a card that payments are read for takes the backup's account, and is left out when that
   account is in neither the backup nor the app.
 - A shop takes the backup's last payment, title and category. One the backup doesn't have stays.
 - A backup from before credit cards had their own table gets one card per credit-card account, as
   the database migration does (`LegacyCreditCards.kt`).
 - A repeating planned payment keeps the later of the last dates it has planned (`plannedUntil`), the
-  backup's or the app's, as the payments planned since the backup stay. A backup from before that date
-  was kept gets the latest of its payments, as the database migration does.
+  backup's or the app's, as the payments planned since the backup stay. Those still to pay follow
+  the plan as the backup has it, but for what was changed on them by hand, and one the backup has
+  under another id, for the same day, is the backup's. A backup from before that date was kept gets
+  the latest of its payments, as the database migration does.
 - A planned payment whose days were changed since the backup (its start, repeat or end) goes back to the
   backup's, and its payments still to pay with it. The paid ones stay.
 - A transfer to or from an account that's in neither the backup nor the app becomes a plain expense

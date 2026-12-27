@@ -61,12 +61,13 @@ class CashewReaderTest {
         val data = readCashew(file.tables)
 
         // then
+        val created = Instant.parse("2026-01-10T09:00:00Z")
         data.wallets shouldBe listOf(
-            CashewWallet(pk = "w1", name = "Bank", colour = "0xff2196f3", iconName = null, order = 1, currency = "eur")
+            CashewWallet("w1", "Bank", "0xff2196f3", iconName = null, order = 1, currency = "eur", created = created)
         )
         data.categories shouldBe listOf(
-            CashewCategory("c1", "Dining", "0xffe91e63", "cutlery.png", order = 2, mainCategoryPk = null),
-            CashewCategory("c2", "Coffee", "0xff4caf50", "cutlery.png", order = 0, mainCategoryPk = "c1"),
+            CashewCategory("c1", "Dining", "0xffe91e63", "cutlery.png", order = 2, mainCategoryPk = null, created),
+            CashewCategory("c2", "Coffee", "0xff4caf50", "cutlery.png", order = 0, mainCategoryPk = "c1", created),
         )
         data.transactions.first() shouldBe CashewTransaction(
             pk = "t1", pairedPk = null, name = "Lunch", amount = -4.125, note = "With Anna", categoryPk = "c1",

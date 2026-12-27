@@ -103,4 +103,5 @@ private fun Reason.text(): Int = when (this) {
     Reason.CategoryLimits -> R.string.cashew_category_limits
     Reason.BudgetWithoutRate -> R.string.cashew_budget_without_rate
     Reason.LoanPaymentWithoutRate -> R.string.cashew_loan_payment_without_rate
+    Reason.InNivyAlready -> R.string.cashew_in_nivy_already
 }

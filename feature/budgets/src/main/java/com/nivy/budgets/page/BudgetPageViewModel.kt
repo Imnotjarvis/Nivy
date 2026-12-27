@@ -6,7 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
-import com.nivy.base.time.TimeProvider
 import com.nivy.budgets.BudgetModalData
 import com.nivy.budgets.BudgetsPeriod
 import com.nivy.data.model.Budget
@@ -45,7 +44,6 @@ class BudgetPageViewModel @Inject constructor(
     private val currencyRepository: CurrencyRepository,
     private val appPreferences: AppPreferences,
     private val periodState: PeriodState,
-    private val timeProvider: TimeProvider,
     private val userWrites: UserWrites,
     private val features: Features,
     private val nav: Navigation,
@@ -65,7 +63,7 @@ class BudgetPageViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): BudgetPageState {
-        val period = budgetsPeriod.selected ?: thisMonth()
+        val period = budgetsPeriod.selected ?: budgetsPeriod.thisMonth
         return BudgetPageState(
             screen = screen,
             budget = budget,
@@ -119,7 +117,7 @@ class BudgetPageViewModel @Inject constructor(
             first()
             val read = budgetRepository.findAll().find { it.id == opened.budget.id } ?: return@launch closeGone(opened)
             val startDay = appPreferences.startDayOfMonth().also(periodState::setStartDayOfMonth)
-            val period = budgetsPeriod.selected ?: thisMonth().also(budgetsPeriod::select)
+            val period = budgetsPeriod.toLoad().also(budgetsPeriod::show)
             val loaded = budgetPageUseCase.content(
                 budget = read,
                 period = period,
@@ -143,8 +141,6 @@ class BudgetPageViewModel @Inject constructor(
         budgetsPeriod.select(picked)
         load()
     }
-
-    private fun thisMonth() = TimePeriod.currentMonth(periodState.startDayOfMonth, timeProvider)
 
     // The split the page opens with next time too, and Expenses.
     private fun split(by: Breakdown) {

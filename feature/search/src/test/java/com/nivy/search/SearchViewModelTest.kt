@@ -1,5 +1,9 @@
 package com.nivy.search
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withCompositionLocals
 import arrow.core.Some
 import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
@@ -33,7 +37,9 @@ import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.SearchScreen
 import com.nivy.search.usecase.SearchTransactionsUseCase
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.testing.ComposeViewModelTest
+import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
 import com.nivy.wallet.ui.previewAccount
@@ -46,6 +52,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -164,6 +171,32 @@ class SearchViewModelTest : ComposeViewModelTest() {
         }
         searched.captured shouldBe listOf(coffee)
         coVerify(exactly = 1) { transactionRepository.findAll() }
+    }
+
+    @Test
+    fun `what's typed is what's searched as the page is read again, though what it finds isn't here yet`() {
+        // given: what there is to search comes once this completes
+        val read = CompletableDeferred<Unit>()
+        coEvery { transactionRepository.findAll() } coAnswers {
+            read.await()
+            listOf(coffee, rent)
+        }
+        var changes by mutableIntStateOf(0)
+
+        runComposeTest(
+            present = { withCompositionLocals(LocalOutsideChanges provides changes) { viewModel.uiState() } },
+            // when
+            actions = {
+                viewModel.onEvent(SearchEvent.Search("coffee"))
+                changes++
+                read.complete(Unit)
+            },
+        ) {
+            // then
+            searchQuery shouldBe "coffee"
+            transactions shouldBe results
+        }
+        searched.captured shouldBe listOf(coffee)
     }
 
     @Test

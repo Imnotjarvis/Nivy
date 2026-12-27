@@ -40,6 +40,7 @@ import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.db.hasCurrency
 import com.nivy.data.db.keepTransfersOfDeletedAccounts
 import com.nivy.data.file.FileSystem
+import com.nivy.data.model.CategoryId
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
 import com.nivy.data.preferences.yearMonthOrNull
@@ -337,8 +338,9 @@ class BackupDataUseCase @Inject constructor(
             // the app that wrote it showed it, not whatever the base currency is when it's read.
             val currency = completeData.settings.firstOrNull()?.currency ?: appPreferences.baseCurrency()
             accountWriter.saveMany(completeData.accounts.map { it.withCurrency(currency) })
-            budgetWriter.saveMany(completeData.budgets)
             categoryWriter.saveMany(completeData.categories)
+            val categories = categoryDao.findAll().mapTo(mutableSetOf()) { CategoryId(it.id) }
+            budgetWriter.saveMany(completeData.budgets.withoutMissing(categories))
             onProgress(ImportProgress.BUDGETS_AND_CATEGORIES_SAVED)
 
             loanWriter.saveMany(completeData.loans)
@@ -359,6 +361,8 @@ class BackupDataUseCase @Inject constructor(
             // Backups from before deleting an account kept its transfers still carry the ones
             // left behind: they're kept as the database keeps them.
             keepTransfersOfDeletedAccounts(accountDao, transactionDao, transactionWriter)
+            // Ivy Wallet deleted a category alone, and its backups still name it where it was used.
+            categoryWriter.uncategorizeMissing()
             onProgress(ImportProgress.EVERYTHING_SAVED)
         }
     }
@@ -367,17 +371,23 @@ class BackupDataUseCase @Inject constructor(
      * The backup's planned payments, each taking the place of the one here, with the last date it has
      * planned, in the backup or here: the payments planned here since the backup stay, and aren't to be
      * planned again. Without that date, as in a backup from before it was kept, it's the latest of its
-     * payments, as the database migration has it.
+     * payments, as the database migration has it. Those still to pay are as the backup's plan has them, but
+     * for what was changed on them by hand ([onBackupPlan]).
      *
      * One whose dates were changed here since is back on the backup's: its payments still to pay go, as
      * they do when its dates are changed in the app, and the backup has its own.
      */
     private suspend fun inPlaceOfThoseHere(backup: NivyCompleteData): List<PlannedPaymentRuleEntity> {
         val payments = backup.transactions.groupBy { it.recurringRuleId }
+        val currencies = accountDao.findAll().associate { it.id to it.currency }
         return backup.plannedPaymentRules.map { rule ->
             val here = plannedPaymentRuleDao.findById(rule.id)
             val changed = here != null && here.dates() != rule.dates()
-            if (changed) transactionWriter.deletedByRecurringRuleIdAndNoDateTime(rule.id)
+            if (changed) {
+                transactionWriter.deletedByRecurringRuleIdAndNoDateTime(rule.id)
+            } else if (here != null) {
+                bringOntoBackup(rule, here, payments[rule.id].orEmpty(), currencies)
+            }
             if (rule.oneTime) return@map rule
             val inBackup = rule.plannedUntil ?: payments[rule.id]?.latestDueDate()
             val plannedHere = here?.plannedUntil?.takeUnless { changed }
@@ -386,13 +396,31 @@ class BackupDataUseCase @Inject constructor(
         }
     }
 
+    // The payments still to pay of the plan [here], as the backup's [rule] has them. One planned again since, as
+    // when the plan's dates were changed and changed back, has another id in the backup, which brings its own: it goes.
+    private suspend fun bringOntoBackup(
+        rule: PlannedPaymentRuleEntity,
+        here: PlannedPaymentRuleEntity,
+        inBackup: List<TransactionEntity>,
+        currencies: Map<UUID, String?>,
+    ) {
+        val payments = transactionDao.findAllByRecurringRuleId(rule.id)
+        val ids = payments.mapTo(HashSet()) { it.id }
+        val comingBack = inBackup.filter { it.id !in ids }.mapTo(HashSet()) { it.plannedFor() }
+        val (again, since) = payments.filter { it.dateTime == null }.partition { it.dueDate in comingBack }
+        again.forEach { transactionWriter.deleteById(it.id) }
+        val due = inBackup.filter { it.dateTime == null }
+        transactionWriter.saveMany(since.map { it.onBackupPlan(rule, here, planned = due, currencies) })
+    }
+
     // What the days a plan's payments fall on come from.
     private fun PlannedPaymentRuleEntity.dates(): List<Any?> =
         listOf(startDate, intervalN, intervalType, oneTime, endDate)
 
     // A paid one keeps the date it was planned for.
-    private fun List<TransactionEntity>.latestDueDate(): Instant? =
-        mapNotNull { it.paidForDateTime ?: it.dueDate ?: it.dateTime }.maxOrNull()
+    private fun TransactionEntity.plannedFor(): Instant? = paidForDateTime ?: dueDate ?: dateTime
+
+    private fun List<TransactionEntity>.latestDueDate(): Instant? = mapNotNull { it.plannedFor() }.maxOrNull()
 
     private fun AccountEntity.withCurrency(currency: String?): AccountEntity =
         if (currency == null || hasCurrency()) this else copy(currency = currency)
@@ -435,26 +463,31 @@ class BackupDataUseCase @Inject constructor(
      * Pairs each account and category in the backup with the existing one of the same name, so
      * that the backup's rows, and every transaction pointing at them, land on the existing row
      * instead of adding a duplicate. A name that occurs more than once on either side is left
-     * alone: those are distinct rows, whether in the backup or in the wallet. Accounts pair only
-     * in the same currency.
+     * alone: those are distinct rows, whether in the backup or in the wallet. So is one of a row
+     * that both sides have by its id: that's the row it lands on, however either was renamed.
+     * Accounts pair only in the same currency.
      *
      * Returns (id in the backup, id it is replaced with).
      */
     private suspend fun getReplacementPairs(
         completeData: NivyCompleteData
     ): List<Pair<UUID, UUID>> = withContext(dispatchersProvider.io) {
-        val existingAccounts = accountDao.findAll().uniqueBy { it.name }
-        val existingCategories = categoryDao.findAll().uniqueBy { it.name }
+        val existingAccounts = accountDao.findAll()
+        val existingCategories = categoryDao.findAll()
+        val existingIds = (existingAccounts.map { it.id } + existingCategories.map { it.id }).toSet()
+        val backupIds = (completeData.accounts.map { it.id } + completeData.categories.map { it.id }).toSet()
 
+        val accountsByName = existingAccounts.uniqueBy { it.name }
         val accounts = completeData.accounts.uniqueBy { it.name }.values.mapNotNull { backup ->
-            existingAccounts[backup.name]
-                ?.takeIf { it.id != backup.id && it.currency == backup.currency }
-                ?.let { backup.id to it.id }
+            accountsByName[backup.name]?.takeIf { it.currency == backup.currency }?.let { backup.id to it.id }
         }
+        val categoriesByName = existingCategories.uniqueBy { it.name }
         val categories = completeData.categories.uniqueBy { it.name }.values.mapNotNull { backup ->
-            existingCategories[backup.name]?.takeIf { it.id != backup.id }?.let { backup.id to it.id }
+            categoriesByName[backup.name]?.let { backup.id to it.id }
         }
-        accounts + categories
+        (accounts + categories).filter { (backupId, existingId) ->
+            backupId !in existingIds && existingId !in backupIds
+        }
     }
 
     /** The rows whose key no other row shares, by that key. */

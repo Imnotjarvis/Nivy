@@ -29,12 +29,29 @@ class CreditCardChargeUseCase @Inject constructor(
         if (!transaction.settled) return transaction
         val card = transaction.metadata.creditCard?.let { creditCardRepository.findById(it) }
             ?: return transaction
-        val purchase = transaction.metadata.purchaseDateTime ?: transaction.time
-        val charge = with(timeConverter) {
-            card.chargeDateTime(purchase.toLocalDateTime(), transaction.metadata.chargeShift).toUTC()
+        return transaction.chargedBy(card)
+    }
+
+    /**
+     * The [unpaid] planned payments, each as [dated] has it once it's paid on its due day: one on a
+     * credit card on the day the card charges it, its due day kept as the purchase date.
+     */
+    suspend fun oncePaid(unpaid: List<Transaction>): List<Transaction> {
+        val cards = creditCardRepository.findAll().associateBy { it.id }
+        return unpaid.map { payment ->
+            payment.metadata.creditCard?.let(cards::get)?.let { payment.chargedBy(it) } ?: payment
         }
-        val metadata = transaction.metadata.copy(purchaseDateTime = purchase)
-        return if (transaction is Income) transaction else transaction.copy(time = charge, metadata = metadata)
+    }
+
+    private fun Transaction.chargedBy(card: CreditCard): Transaction {
+        if (this is Income) return this
+        val purchase = metadata.purchaseDateTime ?: time
+        return copy(
+            time = with(timeConverter) {
+                card.chargeDateTime(purchase.toLocalDateTime(), metadata.chargeShift).toUTC()
+            },
+            metadata = metadata.copy(purchaseDateTime = purchase),
+        )
     }
 }
 

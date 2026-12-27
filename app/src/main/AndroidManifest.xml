@@ -40,10 +40,13 @@
         <!-- Components the system stores by class name keep their com.ivy names, written in full:
              a short ".Name" would resolve against the com.nivy.wallet namespace. -->
 
-        <!-- The phone layouts are portrait-only; Android 16 ignores the lock on tablets. -->
+        <!-- The phone layouts are portrait-only; Android 16 ignores the lock on tablets.
+             singleTop: opened from its icon after a widget opened it, by another intent, Nivy comes
+             back as it was left, rather than as a second one over it. -->
         <activity
             android:name="com.ivy.wallet.RootActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.Nivy.Starting"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden"

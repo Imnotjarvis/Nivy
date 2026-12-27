@@ -38,6 +38,7 @@ import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.domain.pure.util.nextOrderNum
 import com.nivy.design.system.colors.Palette
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import java.util.UUID
 import javax.inject.Inject
 import com.nivy.importdata.csv.CSVRow as CSVRowNew
@@ -61,6 +62,9 @@ class CSVImporterV2 @Inject constructor(
     private var newCategoryColorIndex = 0
     private var newAccountColorIndex = 0
 
+    // As ImportResult has it.
+    private val currencyStated = mutableMapOf<AccountId, Boolean>()
+
     /**
      * Imports the rows of [csv] after its header, all of it or nothing: the accounts and
      * categories made for the rows are written in the same database transaction, so that an
@@ -78,6 +82,7 @@ class CSVImporterV2 @Inject constructor(
 
         newCategoryColorIndex = 0
         newAccountColorIndex = 0
+        currencyStated.clear()
 
         accounts = accountRepository.findAll()
         val initialAccountsCount = accounts.size
@@ -139,7 +144,8 @@ class CSVImporterV2 @Inject constructor(
             transactionsImported = transactions.size,
             accountsImported = accounts.size - initialAccountsCount,
             categoriesImported = categories.size - initialCategoriesCount,
-            failedRows = failedRows.toImmutableList()
+            failedRows = failedRows.toImmutableList(),
+            currencyStated = currencyStated.toImmutableMap(),
         )
     }
 
@@ -324,7 +330,9 @@ class CSVImporterV2 @Inject constructor(
         if (accountNameString == null || accountNameString.isBlank()) return null
 
         val existingAccount = accounts.firstOrNull { nameKey(accountNameString) == nameKey(it.name.value) }
+        val stated = currencyRawString?.let(NivyCurrency::fromCode)?.code
         if (existingAccount != null) {
+            if (stated == existingAccount.asset.code) currencyStated[existingAccount.id] = true
             return existingAccount
         }
 
@@ -361,6 +369,7 @@ class CSVImporterV2 @Inject constructor(
         }.getOrNull() ?: return null
         accountRepository.save(newAccount)
         accounts = accountRepository.findAll()
+        currencyStated[newAccount.id] = stated != null
 
         return newAccount
     }

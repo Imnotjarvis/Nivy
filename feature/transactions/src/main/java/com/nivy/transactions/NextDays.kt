@@ -36,7 +36,7 @@ sealed interface NextDayKind {
 /**
  * What moves an account's balance on [day]: [amount], in above zero and out below, in its
  * currency. It goes by its [title], its category's name when it has none; with neither, by its
- * [type].
+ * [type]. One not paid yet that a card charges that day has the [card]'s name.
  */
 @Immutable
 data class NextDayEntry(
@@ -45,12 +45,14 @@ data class NextDayEntry(
     val title: String?,
     val type: TransactionType,
     val kind: NextDayKind,
+    val card: String? = null,
 )
 
 /**
  * An account's balance over its next days, in its [currency]: each day's [closes] from [today],
- * as what's [scheduled] moves it, and what's [overdue], due before today and not paid. Of that, what
- * goes out counts today; what comes in doesn't, as it could make a bill look covered.
+ * as what's [scheduled] moves it, and what's [overdue]: not paid, though it was due before today, and
+ * on a card, charged before today too. Of that, what goes out counts today; what comes in doesn't, as
+ * it could make a bill look covered.
  */
 @Immutable
 data class NextDays(

@@ -32,10 +32,13 @@ import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CategoryRepository
+import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
+import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
@@ -146,11 +149,20 @@ class MonthDetailUseCaseTest {
         }
     }
 
+    private val countedDueUseCase = CountedDueUseCase(
+        transactionRepository = transactionRepository,
+        creditCardChargeUseCase = CreditCardChargeUseCase(
+            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns emptyList() },
+            timeConverter = TestTimeConverter(),
+        ),
+    )
+
     private val useCase = useCase(FixedTime)
 
     // The detail as seen at [time]: the month's split is worked out from the same fakes.
     private fun useCase(time: FixedTimeProvider) = MonthDetailUseCase(
         transactionRepository = transactionRepository,
+        countedDueUseCase = countedDueUseCase,
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } answers { accounts.toList() } },
         categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns listOf(Shopping, Groceries) },
         budgetRepository = mockk<BudgetRepository> { coEvery { findAll() } answers { budgets.toList() } },
@@ -158,6 +170,7 @@ class MonthDetailUseCaseTest {
         accountBalanceUseCase = accountBalanceUseCase,
         monthSplitUseCase = MonthSplitUseCase(
             transactionRepository = transactionRepository,
+            countedDueUseCase = countedDueUseCase,
             exchangeUseCase = exchangeUseCase,
             appPreferences = appPreferences,
             timeProvider = time,
@@ -191,6 +204,41 @@ class MonthDetailUseCaseTest {
         detail.sinceStart!! shouldBe (1_199.70 plusOrMinus Cent)
         detail.lowest!!.day shouldBe LocalDate.of(2026, 11, 25)
         detail.lowest.amount shouldBe (10_449.70 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `what's planned on an account out of the balance never moves it, and coming up still has it`() = runTest {
+        // given
+        val without = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+        transactions += expense(20, 200.0, "Kept apart", account = Hidden, paid = false, recurring = true)
+
+        // when
+        val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+
+        // then
+        detail.balances shouldBe without.balances
+        detail.lowest shouldBe without.lowest
+        detail.outlook shouldBe without.outlook
+        detail.habits!!.fixed shouldBe without.habits!!.fixed
+        detail.plannedDays shouldBe without.plannedDays
+        detail.comingUp.map { it.title } shouldBe listOf("Gym", "Refund", "Kept apart", "Card bill")
+    }
+
+    @Test
+    fun `a planned transfer out of the balance lowers it from its day, one within it doesn't`() = runTest {
+        // given
+        val without = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+        transactions += transfer(day = 28, from = Bank, to = Hidden, amount = 300.0, paid = false)
+        transactions += transfer(day = 12, from = Bank, to = Card, amount = 50.0, paid = false)
+
+        // when
+        val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+
+        // then
+        detail.balances.take(27) shouldBe without.balances.take(27)
+        detail.balances.drop(27).forEach { it shouldBe (10_149.70 plusOrMinus Cent) }
+        detail.lowest!!.day shouldBe LocalDate.of(2026, 11, 28)
+        detail.habits!!.fixed shouldBe without.habits!!.fixed
     }
 
     @Test
@@ -376,6 +424,9 @@ class MonthDetailUseCaseTest {
 
     @Test
     fun `what's owned and owed, and how long it lasts at the last months' spending`() = runTest {
+        // given October tracked from its first day, by what's kept apart
+        transactions += expense(day = 1, month = 10, amount = 99.0, title = "Kept apart", account = Hidden)
+
         // when
         val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
 
@@ -467,6 +518,32 @@ class MonthDetailUseCaseTest {
         detail.habits.shouldBeNull()
         detail.pace.shouldBeNull()
         detail.freeToSpend.shouldBeNull()
+    }
+
+    @Test
+    fun `a month ahead has coming up what's due in it, not what's due before it`() = runTest {
+        // given November's payments, and seven of December's
+        transactions += (4..10).map { day ->
+            expense(day = day, month = 12, amount = 35.0, title = "December $day", paid = false)
+        }
+
+        // when
+        val detail = useCase.detail(December, startDayOfMonth = 1, baseCurrency = "EUR")
+
+        // then
+        detail.comingUp.map { it.title } shouldBe (4..8).map { "December $it" }
+        detail.moreComingUp shouldBe 2
+        // The balance steps from what November's leave, all the same.
+        detail.balances.first() shouldBe (10_449.70 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `a range of days ahead has coming up what's due in it`() = runTest {
+        // when, seen on November 9th
+        val detail = useCase.detail(range(start(11, 15), end(11, 22)), startDayOfMonth = 1, baseCurrency = "EUR")
+
+        // then neither the gym on the 10th nor the card's bill on the 25th
+        detail.comingUp.map { it.title } shouldBe listOf("Refund")
     }
 
     @Test
@@ -763,13 +840,13 @@ class MonthDetailUseCaseTest {
             account = Bank.id,
         )
 
-        fun transfer(day: Int, from: Account, to: Account, amount: Double) = Transfer(
+        fun transfer(day: Int, from: Account, to: Account, amount: Double, paid: Boolean = true) = Transfer(
             id = TransactionId(UUID.randomUUID()),
             title = null,
             description = null,
             category = null,
             time = at(day, 9),
-            settled = true,
+            settled = paid,
             metadata = Metadata,
             fromAccount = from.id,
             fromValue = PositiveValue(PositiveDouble.unsafe(amount), from.asset),

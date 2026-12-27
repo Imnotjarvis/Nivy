@@ -373,6 +373,27 @@ class SimulatorViewModelTest {
     }
 
     @Test
+    fun `a simulation deleted, then brought back after another change, shows again`() {
+        // given: the second of two
+        val second = SimulatorSample.Car.copy(id = SimulationId(UUID.randomUUID()), orderNum = 5.0)
+        simulations += second
+
+        runComposeTest(
+            present = { viewModel.uiState() },
+            // when: exchange rates come meanwhile
+            actions = {
+                viewModel.start(SimulatorScreen(simulationId = second.id.value))
+                viewModel.onEvent(SimulatorEvent.Delete)
+                viewModel.reload()
+                undo()
+            },
+        ) {
+            // then
+            simulation shouldBe second
+        }
+    }
+
+    @Test
     fun `an item deleted and brought back is there again, the simulation and the month shown the same`() =
         runComposeTest(
             present = { viewModel.uiState() },
@@ -390,6 +411,27 @@ class SimulatorViewModelTest {
             items.map { it.item }.toSet() shouldBe SimulatorSample.Items.toSet()
             selectedMonth shouldBe 5
         }
+
+    @Test
+    fun `read again once another month began, the months ahead have the same one picked`() {
+        // given: May, the sixth month ahead of November
+        val fromJanuary = SimulatorSample.Ahead.run { copy(first = first.plusMonths(1), months = months?.drop(1)) }
+
+        runComposeTest(
+            present = { viewModel.uiState() },
+            // when
+            actions = {
+                viewModel.start(SimulatorScreen())
+                viewModel.onEvent(SimulatorEvent.SelectMonth(5))
+                coEvery { simulatorUseCase.monthsAhead(any(), any()) } returns fromJanuary
+                viewModel.reload()
+            },
+        ) {
+            // then
+            selectedMonth shouldBe 4
+            projection?.months?.get(4)?.month shouldBe YearMonth.of(2027, 5)
+        }
+    }
 
     @Test
     fun `adding as planned payments starts from the first account, with the items switched on`() =

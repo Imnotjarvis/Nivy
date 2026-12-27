@@ -64,6 +64,19 @@ class ItemDraftTest {
     }
 
     @Test
+    fun `typing the payment of a loan at no interest keeps it at 0 percent`() {
+        // given a phone at the rate a new financing starts with
+        val phone = draft.copy(type = ItemType.Financing, title = "Phone", price = 1_200.0, payments = 12)
+
+        // when
+        val typed = phone.typingPayment()
+
+        // then
+        typed.payment shouldBe 100.0
+        typed.kind() shouldBe phone.kind()
+    }
+
+    @Test
     fun `typing the rate again keeps the one the payment works out to`() {
         val loan = ItemDraft.of(SimulatorSample.Items.first()).copy(payment = 230.0)
 

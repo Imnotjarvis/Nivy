@@ -59,20 +59,20 @@ internal fun BoxWithConstraintsScope.FilterSheet(
     onTagSearch: (String) -> Unit,
     scrollState: ScrollState = rememberScrollState(),
 ) {
+    // A new id each time the sheet opens, kept as it closes: it starts again from the page's
+    // filter, and shows what it showed while it goes.
+    val sheetId = dialogOpening(visible)
     // A new filter starts from everything: every type, account and category, in this month as the
     // app counts it, from the month's start day. It applies at once; one only narrows it.
     val periodState = LocalPeriodState.current
     val timeProvider = LocalTimeProvider.current
-    val startingFilter = remember(accounts, categories, periodState.startDayOfMonth, timeProvider) {
+    val startingFilter = remember(sheetId, accounts, categories, periodState.startDayOfMonth, timeProvider) {
         ReportFilter.everything(
             accounts = accounts,
             categories = categories,
             period = TimePeriod.currentMonth(periodState.startDayOfMonth, timeProvider),
         )
     }
-    // A new id each time the sheet opens, kept as it closes: it starts again from the page's
-    // filter, and shows what it showed while it goes.
-    val sheetId = dialogOpening(visible)
     val pageFilter = dialogData(filter, visible)
     var localFilter by remember(sheetId, pageFilter, startingFilter) {
         mutableStateOf(pageFilter ?: startingFilter)

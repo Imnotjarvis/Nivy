@@ -95,7 +95,8 @@ internal fun ColumnScope.MonthSections(
         DayByDayPanel(detail, currency)
         if (detail.comingUp.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            ComingUpPanel(detail, currency, lastDay = detail.days.last().takeIf { month == null })
+            val thisMonth = month != null && detail.today != null
+            ComingUpPanel(detail, currency, lastDay = detail.days.last().takeUnless { thisMonth })
         }
         if (detail.actualPoints > 0) {
             Spacer(Modifier.height(16.dp))
@@ -226,15 +227,16 @@ private fun totalStyle() = MaterialTheme.typography.bodyMedium.copy(
     fontWeight = FontWeight.ExtraBold,
 )
 
+/** How long the balance lasts, in whole months or, from two years on, in years, at what goes out a month. */
 @Composable
-private fun RunwayPanel(runway: Runway, currency: String) {
+internal fun RunwayPanel(runway: Runway, currency: String) {
     ChartPanel(title = stringResource(R.string.month_money_lasts), legend = {}) {
         val months = floor(runway.months).toInt()
         BigNumber(
-            if (months < YearsFrom) {
-                pluralStringResource(R.plurals.month_months, months.coerceAtLeast(1), months.coerceAtLeast(1))
-            } else {
-                stringResource(R.string.month_years, (runway.months / MonthsInYear).formatDecimals(1))
+            when {
+                months < 1 -> stringResource(R.string.month_less_than_a_month)
+                months < YearsFrom -> pluralStringResource(R.plurals.month_months, months, months)
+                else -> stringResource(R.string.month_years, (runway.months / MonthsInYear).formatDecimals(1))
             }
         )
         // The spending it lasts at, then where that comes from, a line each.

@@ -1,8 +1,6 @@
-package com.nivy.exchangerates
+package com.nivy.wallet.utils
 
 import com.nivy.base.model.NumberDisplayFormat
-import com.nivy.wallet.utils.AppNumberFormat
-import com.nivy.wallet.utils.amountToDoubleOrNull
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import org.junit.After

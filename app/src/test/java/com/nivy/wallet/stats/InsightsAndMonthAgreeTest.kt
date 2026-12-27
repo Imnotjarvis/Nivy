@@ -18,10 +18,12 @@ import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.ConsumerPrices
 import com.nivy.data.repository.ConsumerPricesRepository
+import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.LoanRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
+import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.insights.FigureValue
 import com.nivy.domain.usecase.insights.InsightsGrouping
@@ -29,6 +31,7 @@ import com.nivy.domain.usecase.insights.InsightsPayloadUseCase
 import com.nivy.domain.usecase.insights.LowestBalance
 import com.nivy.domain.usecase.insights.MonthsOver
 import com.nivy.domain.usecase.insights.cents
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
@@ -138,13 +141,16 @@ class InsightsAndMonthAgreeTest {
         expense(day = 22, amount = 45.0, month = 11),
     )
 
-    // Planned and unpaid: a payment overdue since November 10th, the rent on the 18th and income on
-    // the 25th; one overdue since October and one due in December aren't November's.
+    // Planned and unpaid: a payment overdue since November 10th, the rent on the 18th, one on a card,
+    // due in October and charged on November 20th, and income on the 25th; one overdue since October,
+    // one a card charges in December and one due in December aren't November's.
     private val plannedInNovember = listOf(
         expense(day = 10, amount = 20.0, month = 11, settled = false),
         expense(day = 18, amount = 1_800.0, month = 11, settled = false),
         income(day = 25, amount = 1_500.0, month = 11, settled = false),
+        expense(day = 25, amount = 70.0, settled = false, card = Visa),
         expense(day = 28, amount = 50.0, settled = false),
+        expense(day = 19, amount = 90.0, month = 11, settled = false, card = Visa),
         expense(day = 2, amount = 300.0, month = 12, settled = false),
     )
 
@@ -223,9 +229,18 @@ class InsightsAndMonthAgreeTest {
         coEvery { carrySince() } answers { carrySince }
     }
 
+    private val countedDueUseCase = CountedDueUseCase(
+        transactionRepository = transactionRepository,
+        creditCardChargeUseCase = CreditCardChargeUseCase(
+            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(Visa) },
+            timeConverter = TestTimeConverter(),
+        ),
+    )
+
     // The running month's split, which the screen's Free to spend and what Insights sends count from.
     private val monthSplit = MonthSplitUseCase(
         transactionRepository = transactionRepository,
+        countedDueUseCase = countedDueUseCase,
         exchangeUseCase = exchangeUseCase,
         appPreferences = preferences,
         timeProvider = FixedTime,
@@ -243,6 +258,7 @@ class InsightsAndMonthAgreeTest {
 
     private val month = MonthDetailUseCase(
         transactionRepository = transactionRepository,
+        countedDueUseCase = countedDueUseCase,
         accountRepository = accountRepository,
         categoryRepository = categoryRepository,
         budgetRepository = budgetRepository,
@@ -257,6 +273,7 @@ class InsightsAndMonthAgreeTest {
     )
     private val insights = InsightsPayloadUseCase(
         transactionRepository = transactionRepository,
+        countedDueUseCase = countedDueUseCase,
         accountRepository = accountRepository,
         categoryRepository = categoryRepository,
         budgetRepository = budgetRepository,
@@ -449,31 +466,31 @@ class InsightsAndMonthAgreeTest {
 
             // then what's spent of the spending money and what's left are Free to spend's: the
             // purchases by choice out of the bank, 40, 85.50, 12 and 30 today, and the card's 45
-            // charged on the 22nd, of the salary less the bill paid and the 2 still due, 1,580.00
+            // charged on the 22nd, of the salary less the bill paid and the 3 still due, 1,510.00
             val free = onMonth.freeToSpend!!
             val split = sent.split!!
             split.spent shouldBe cents(free.spent)
             split.left shouldBe cents(free.left)
             split.daysLeft shouldBe free.daysLeft
             split.leftADay shouldBe cents(free.perDay)
-            split.spendingMoney shouldBe 1_580.0
+            split.spendingMoney shouldBe 1_510.0
             split.spent shouldBe 212.5
             split.chargedLater shouldBe 45.0
-            split.left shouldBe 1_367.5
+            split.left shouldBe 1_297.5
             split.daysLeft shouldBe 15
-            split.leftADay shouldBe 91.17
+            split.leftADay shouldBe 86.5
             // and the balance ahead is the screen's month's, a day at a time: down by what's dated
-            // later today, the payment overdue, the rent and the card's purchase, to 1,217.50 on the
-            // 22nd, then up by the income planned for the 25th, to 2,717.50 on the month's last day
+            // later today, the payment overdue, the rent and what the card charges, to 1,147.50 on the
+            // 22nd, then up by the income planned for the 25th, to 2,647.50 on the month's last day
             onMonth.balances.size shouldBe 30
             val ahead = sent.ahead!!
             ahead.until shouldBe "Nov 30"
             ahead.end shouldBe cents(onMonth.balances.last())
-            ahead.end shouldBe 2_717.5
+            ahead.end shouldBe 2_647.5
             val lowest = onMonth.lowest!!
             ahead.lowest shouldBe LowestBalance(cents(lowest.amount), "Nov 22")
             lowest.day shouldBe LocalDate.of(2026, 11, 22)
-            lowest.amount shouldBe (1_217.5 plusOrMinus Tiny)
+            lowest.amount shouldBe (1_147.5 plusOrMinus Tiny)
         }
 
     @Test
@@ -494,13 +511,13 @@ class InsightsAndMonthAgreeTest {
             val grouping = InsightsGrouping.of(period.days)
             val split = insights.payload(period, grouping, startDayOfMonth = 1, baseCurrency = "EUR").split!!
 
-            // then: 250.00 less than November's own 1,367.50, over the 15 days left
+            // then: 250.00 less than November's own 1,297.50, over the 15 days left
             free.over shouldBe EarlierOver(amount = 250.0, first = october, last = october)
             split.over shouldBe MonthsOver(amount = 250.0, first = october, last = october, name = "October")
             split.left shouldBe cents(free.left)
-            split.left shouldBe 1_117.5
+            split.left shouldBe 1_047.5
             split.leftADay shouldBe cents(free.perDay)
-            split.leftADay shouldBe 74.5
+            split.leftADay shouldBe 69.83
         }
 
     @Test

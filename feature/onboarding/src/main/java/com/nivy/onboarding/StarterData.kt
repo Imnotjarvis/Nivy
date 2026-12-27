@@ -31,12 +31,13 @@ class StarterData @Inject constructor(
     private val currencyRepository: CurrencyRepository,
     private val resourceProvider: ResourceProvider,
 ) {
-    suspend fun preloadAccounts() {
+    /** Makes the accounts of a wallet started without any, in the base currency, and returns them. */
+    suspend fun preloadAccounts(): List<Account> {
         val baseCurrency = currencyRepository.getBaseCurrency()
-        listOf(
+        return listOf(
             Triple(R.string.cash, Palette.Green, "cash"),
             Triple(R.string.bank, Palette.NivyDark, "bank"),
-        ).forEachIndexed { index, (name, color, icon) ->
+        ).mapIndexedNotNull { index, (name, color, icon) ->
             either {
                 Account(
                     id = AccountId(UUID.randomUUID()),
@@ -49,7 +50,7 @@ class StarterData @Inject constructor(
                     archived = false,
                     orderNum = index.toDouble(),
                 )
-            }.getOrNull()?.let { accountRepository.save(it) }
+            }.getOrNull()?.also { accountRepository.save(it) }
         }
     }
 

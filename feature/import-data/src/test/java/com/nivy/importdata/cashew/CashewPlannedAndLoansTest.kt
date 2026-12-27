@@ -16,6 +16,7 @@ import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
 
 class CashewPlannedAndLoansTest {
 
@@ -249,6 +250,65 @@ class CashewPlannedAndLoansTest {
         plan.transactions.first().title?.value shouldBe "Anna"
         (plan.transactions[1] is Income) shouldBe true
     }
+
+    @Test
+    fun `what's still to be paid back of a long-term loan is planned, as any payment to come`() {
+        // given money lent to Anna: a monthly instalment paid, the next one and the last of it to come
+        val plan = plan {
+            wallet("w1", "Bank")
+            category("c1", "Loans")
+            objective("o1", "Anna", loan = true, income = true)
+            transaction("r1", -500.0, loan = "o1", date = "2026-06-01T10:00:00Z")
+            instalment("r2", date = "2026-10-01T10:00:00Z")
+            instalment("r2::predict::1", date = "2026-11-01T10:00:00Z", paid = false)
+            transaction(
+                "r3",
+                300.0,
+                name = "The rest",
+                type = CashewType.Upcoming,
+                paid = false,
+                loan = "o1",
+                date = "2027-01-01T10:00:00Z",
+            )
+        }
+
+        // then
+        val (monthly, rest) = plan.plannedPayments
+        monthly.type shouldBe TransactionType.INCOME
+        monthly.amount.value shouldBe 100.0
+        monthly.startDate shouldBe Instant.parse("2026-11-01T10:00:00Z")
+        monthly.interval?.type shouldBe IntervalType.MONTH
+        rest.title?.value shouldBe "The rest"
+        rest.startDate shouldBe Instant.parse("2027-01-01T10:00:00Z")
+        rest.interval shouldBe null
+        plan.loanRecords.single().amount.value shouldBe 100.0
+        plan.leftOut.shouldBeEmpty()
+    }
+
+    @Test
+    fun `a long-term loan with nothing paid yet is planned, or listed`() {
+        // when
+        val plan = plan {
+            wallet("w1", "Bank")
+            category("c1", "Loans")
+            objective("o1", "Anna", loan = true, income = true)
+            instalment("r1", date = "2026-12-01T10:00:00Z", paid = false)
+            transaction("r2", -20.0, name = "Not paid", paid = false, loan = "o1", date = "2026-10-05T10:00:00Z")
+        }
+
+        // then
+        plan.loans.shouldBeEmpty()
+        plan.plannedPayments.single().startDate shouldBe Instant.parse("2026-12-01T10:00:00Z")
+        plan.leftOut shouldBe listOf(
+            LeftOut(Reason.NotPaid, listOf(LeftOut.Item("Not paid", LocalDate.of(2026, 10, 5)))),
+        )
+    }
+
+    // A month's 100 that Anna pays back.
+    private fun CashewFile.instalment(pk: String, date: String, paid: Boolean = true) = transaction(
+        pk, 100.0, name = "Instalment", type = CashewType.Repetitive, repeat = CashewRepeat.Monthly,
+        repeatEvery = 1, date = date, paid = paid, loan = "o1",
+    )
 
     @Test
     fun `a loan payment in another currency is converted at Cashew's rates`() {

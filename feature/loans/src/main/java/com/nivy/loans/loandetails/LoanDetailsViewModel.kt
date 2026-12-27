@@ -232,7 +232,10 @@ class LoanDetailsViewModel @Inject constructor(
         loading?.cancel()
         val screen = screen
         loading = viewModelScope.launch {
-            dateTime.value = timeProvider.utcNow()
+            // The date picked in a dialog that's open stays.
+            if (loanModalData.value == null && loanRecordModalData.value == null) {
+                dateTime.value = timeProvider.utcNow()
+            }
 
             val all = accountRepository.findAll().toImmutableList()
             accounts.value = all

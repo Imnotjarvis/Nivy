@@ -138,6 +138,7 @@ class LeftADayUseCaseTest {
     ): LeftADay? {
         val monthSplitUseCase = MonthSplitUseCase(
             transactionRepository = transactions,
+            countedDueUseCase = numbers.countedDue,
             exchangeUseCase = numbers.exchange,
             appPreferences = appPreferences,
             timeProvider = today,

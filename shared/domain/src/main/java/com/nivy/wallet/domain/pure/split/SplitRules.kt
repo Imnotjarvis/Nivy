@@ -18,10 +18,11 @@ internal data class Move(val from: Account?, val to: Account?, val sent: Double?
 /**
  * The split of the month of [days], seen [today], amounts in the base currency. [paid] are the
  * month's paid flows of every account, and [moves] its paid transfers; [due] are the flows still
- * due in it, and [planned] the transfers. Only what's paid, or due, out of the accounts in the
- * balance counts: a bill counts the same before and after it's paid. The [salary] is a fixed amount,
- * or, [fromIncome], the month's [incomes] into those accounts, paid or still planned, a loan's money
- * left out by the caller. What's set aside is [setAside], or the [setAsideShare] of the salary.
+ * due that count in it, and [planned] the transfers due in it. Only what's paid, or due, out of the
+ * accounts in the balance counts: a bill counts the same before and after it's paid. The [salary] is
+ * a fixed amount, or, [fromIncome], the month's [incomes] into those accounts, paid or still planned,
+ * a loan's money left out by the caller. What's set aside is [setAside], or the [setAsideShare] of
+ * the salary.
  */
 internal fun monthSplit(
     salary: Double,

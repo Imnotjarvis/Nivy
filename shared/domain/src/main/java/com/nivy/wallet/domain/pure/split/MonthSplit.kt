@@ -85,14 +85,17 @@ data class MonthSplit(
     val putAway: Double get() = investments.total + setAside
 }
 
-/** The month's bills: what planned payments [paid] so far, and the ones still [due] in it. */
+/** The month's bills: what planned payments [paid] so far, and the ones still [due] that count in it. */
 @Immutable
 data class Bills(val paid: Double, val due: ImmutableList<DueBill>) {
     val stillDue: Double get() = due.sumOf { it.amount }
     val total: Double get() = paid + stillDue
 }
 
-/** A planned payment still due in the month: its [title], or its category's name when it has none. */
+/**
+ * A planned payment still due, on the [day] it counts on, in the month: a card's on the day it's charged.
+ * It has its [title], or its category's name when it has none.
+ */
 @Immutable
 data class DueBill(val day: LocalDate, val title: String?, val account: String?, val amount: Double)
 

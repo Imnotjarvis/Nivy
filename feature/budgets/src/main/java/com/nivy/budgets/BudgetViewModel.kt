@@ -174,10 +174,7 @@ class BudgetViewModel @Inject constructor(
             val baseCurrency = currencyRepository.getBaseCurrency()
             val startDateOfMonth = appPreferences.startDayOfMonth().also(periodState::setStartDayOfMonth)
             // The period picked here or on a budget's page; the current month until one is.
-            val selectedPeriod = budgetsPeriod.selected ?: TimePeriod.currentMonth(
-                startDayOfMonth = startDateOfMonth,
-                timeProvider = timeProvider,
-            )
+            val selectedPeriod = budgetsPeriod.toLoad()
             val budgets = budgetRepository.findAll()
             val since = appPreferences.carrySince()
             // A month has its split; any other period, a range, the last N, all time, its months'.
@@ -198,8 +195,8 @@ class BudgetViewModel @Inject constructor(
             carrySince.value = since
             firstMonth.value = first
             this@BudgetViewModel.baseCurrency.value = baseCurrency.code
-            // The first load names the month Budgets opens on; one picked while a load ran stays.
-            if (budgetsPeriod.selected == null) budgetsPeriod.select(selectedPeriod)
+            // Names the month Budgets opens on, or moves on to; one picked while a load ran stays.
+            budgetsPeriod.show(selectedPeriod)
             this@BudgetViewModel.content.value = content
         }
     }
@@ -313,7 +310,7 @@ class BudgetViewModel @Inject constructor(
 
     // The current month again, as Budgets shows until the user goes to another.
     private fun selectThisMonth() {
-        show(TimePeriod.currentMonth(startDayOfMonth = periodState.startDayOfMonth, timeProvider = timeProvider))
+        show(budgetsPeriod.thisMonth)
     }
 
     // The period picked: its name at once, its content once it's loaded.

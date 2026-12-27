@@ -153,7 +153,8 @@ class LoanViewModel @Inject constructor(
 
     private fun start() {
         viewModelScope.launch(dispatchers.default) {
-            dateTime = timeProvider.utcNow()
+            // The date picked in a dialog that's open stays.
+            if (loanModalData == null) dateTime = timeProvider.utcNow()
 
             defaultCurrencyCode = ioThread {
                 currencyRepository.getBaseCurrency().code

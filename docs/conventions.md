@@ -79,19 +79,43 @@ One that looks smaller than those around it gives way to another drawing, as
 ## One rule per number
 
 - **No exchange rate:** a total leaves out an amount it can't convert, counting it as 0. Never
-  add amounts in different currencies (`ExchangeUseCase`'s documentation).
+  add amounts in different currencies (`ExchangeUseCase`'s documentation). Once rates have been
+  downloaded, whatever started it, a page with totals on screen loads again
+  (`DataWriteEvent.ExchangeRatesChanged`), and keeps what's typed or picked on it, and its place.
 - **An amount with no currency of its own** is in the base currency: a budget's, the salary, what's
   set aside, and a loan's or its record's without an account. `BaseCurrencyAmountsUseCase` converts
   them when that currency changes, and a loan's when its account is deleted; a new one goes there.
+  With no rate kept for a change of currency it downloads them first; with none to be had the
+  numbers stay as they are, and a message says so. At the first start another currency chosen
+  meanwhile takes its place: the last one is the wallet's.
+- **An account nobody chose a currency for** at the first start, a starter one or one of a CSV file
+  that doesn't say, takes the base currency chosen on the next page, and again if it's changed
+  there, until the account is edited (`OnboardingViewModel`), whatever import fails in between. Its
+  amounts stay: it's a correction, not a conversion.
 - **The day a planned payment counts on:** its due day, however late it's paid, by a tap or by
   itself, so that it counts in the month it was planned for; paid before then, the day it's paid.
   With a credit card, it's the day the card charges that purchase
-  (`DueTransactionsUseCase.settle`).
+  (`DueTransactionsUseCase.settle`). It holds before it's paid too: what sums what's due by month or
+  by day asks `CountedDueUseCase`, or `CreditCardChargeUseCase.oncePaid` for an account's next days,
+  which date each payment as it will be once paid on its due day. A transfer into investments counts
+  in the month it's made or due. A list of what's due, as Upcoming or Coming up, keeps the due day;
+  Bills still due, in Budgets, has each bill where its total counts it.
 - **What a repeating plan has planned:** its payments up to the date it remembers (`plannedUntil`).
   One gone from before then was paid, skipped, deleted or moved to another day, which leaves no trace
   of it, so it isn't planned again (`PlannedPaymentsGenerator`). Paid, skipped, deleted from its page,
   or gone with an account it was moved to, one is the same to its plan (`DueTransactionsUseCase`): the
-  next is planned after it, and a plan with nothing left to pay, as one paid once, goes.
+  next is planned after it, and a plan with nothing left to pay, as one paid once, goes. One changed
+  to one time has a payment on its day, unless that day's is paid.
+- **A planned payment changed by hand:** what was changed on its page stays when its plan is saved,
+  and the rest follows the plan: each field is compared with what the plan gave it, the account and
+  its card as one (`PlannedPaymentsGenerator`). So a plan and its payments change in one database
+  transaction. A plan saved as it was changes none of them. A backup restored over the wallet
+  changes the payments planned since it was made the same way (`onBackupPlan`).
+- **What a planned transfer into another currency brings:** the planned amount is an estimate, at
+  the rate of the day it was planned. Paid, from a list or by itself, it brings what the day's rate
+  makes of it (`DueTransactionsUseCase`), so its page opens at that rate too (`RateCard`) and saves
+  what it shows: paid there, a rate typed since it opened wins. With no rate to be had, the estimate
+  stands.
 - **A payment read from a notification:** it's added once, whatever tells of it: the same
   notification again, a wallet's and the bank's, one entered by hand or a planned one. The rules are
   `NotificationDecisions` (`shared:domain`), and what they keep out is listed with why, to be added by
@@ -99,22 +123,82 @@ One that looks smaller than those around it gives way to another drawing, as
   notification change together, one payment at a time (`OneAtATime`). A payment gets the title and
   category that the last one from its shop has by then, however the person changed them
   (`KnownShops`). What comes in from there is kept apart from what's paid, and PayPal's own name is
-  no shop's.
+  no shop's. What's still to be paid and what was spent in all, over a month or a day, are no
+  payment, but what a bank says of either after a payment leaves it one, and so does a word that it
+  was made ("approved and will be taken"). A sign or a code that says whose dollars they are counts
+  (`HK$500.00`, `$20.00 CAD`): only a `$` alone can be the account's.
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.
 - **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many
   times, as Balance's month and Trends draw, `AccountBalanceUseCase.balances` adds up what moved
   them, read once (`TransactionDao.balanceChanges`): both queries count by the same SQL, and their
   copy in `FakeTransactionDao` passes the same `BalanceCases` as they do.
+- **What's planned in the balance:** what `CountedDueUseCase.balanceMoves` says it moves the balance
+  by, as the balance counts it once it's paid: the incomes and expenses of the accounts in it, and
+  the transfers that leave them for another account, at what's sent, or reach them from one, at what
+  arrives. A transfer on a card leaves on the day the card charges it and arrives on its due day;
+  one due before the month and charged in it arrives as the month starts, so that between two
+  accounts in the balance it comes to nothing. By the end of a period that's over, nothing is
+  planned. Balance's after planned payments, its month's days ahead, outlook and Fixed, the page
+  Fixed opens, Insights' balance ahead and the simulator all ask there; Coming up lists every
+  account's.
+- **What a card has charged:** a card's new charge or closing day leaves it on its day, and dates
+  again only what the card is still to charge, as those days have it, a day gone by too, in the
+  card's own database transaction (`AccountCardsUseCase`). A purchase edited after that is dated by
+  the card's days as they are then. A card removed leaves what it paid on the day it's charged, and
+  a transfer keeps when it was made too, from when the account it went to has the money
+  (`WriteCreditCardDao`), until the person changes its date.
 - **A category's page opened from a total:** it counts the accounts that total counts, in the
   month before and in what's due too: from Expenses those in the balance, from a budget the
   budget's own, however few of them paid. The page that opens it hands them over
   (`TransactionsScreen.accountIdFilterList`), or none where it counts every account, as Categories.
+  A search's or a report's transactions are of no one period: Expenses and Income opened from them
+  have no month bar and no month before. A category's page opened from those has no month bar, no
+  chart and nothing due (`TransactionsScreen.withoutPeriod`): only its total, its tiles and its
+  list, which says "They were changed or deleted" once none is left.
+- **The usual pay in What if:** the repeating planned incomes that have started by a month take the
+  place of the past's median money in, for good, once together they bring three quarters of it or
+  more in an ordinary month (two salaries that make up the pay, a raise, pay every two or four
+  weeks), and with less (a side job, a rent received, a yearly income) both count, each payment once
+  (`usualMonths`). Until the second of two such salaries starts, the first takes its own part's
+  place; and beside a planned income, what a repeating plan brought before it ended isn't usual pay,
+  so a lower pay planned after another comes in alone. The rest of the running month goes by it too,
+  and so do Trends' What if and an answer's.
+- **What a simulation comes to:** how much more or less there is without it, by a month, is what its
+  items pay and bring until then (`withoutRow`), never the distance to the likely end, which moves
+  with each day's draws.
+- **The month before a page's:** `monthBefore` (`shared:ui:components`) has it for Expenses, Income,
+  a category's page and Balance's Compared with and categories alike: that month's own days, from
+  the day months start on, a day past a month's end being its last. All of them count once the
+  page's month is finished, however many days each has, and while it runs those up to the day as far
+  into them as today, or all of them where it has no such day: Balance then says where the spending
+  is heading instead, while it can. What Balance lends an answer is compared as its page says
+  (`Pace.comparedTo`). A range of days, as a budget's page gives a category's its month, has the one
+  before it (`periodBefore`): as many months, each its own days, where it's whole months, else as
+  many days, up to the day as far into them, finished or not.
+- **Transfers in a total:** a report's totals count them by its own switch, an account's by the
+  setting for accounts. The page a total opens counts them when that total does, as what opens it
+  says (`PieChartStatisticScreen.treatTransfersAsIncomeExpense`), and never asks the setting itself.
 - **Many amounts in the base currency:** `BaseCurrencyRates`, which reads each currency's rate
   once and leaves out what has no rate, as above.
 - **Spending stats:** which purchases a habit tile counts, what's fixed, and which days are
   tracked or without spending are in `Spending.kt` (`shared:domain`). The Balance page's month
   and Trends both count by them; `MonthAndTrendsAgreeTest`, in `app`, puts one month through both.
+  Balance's averages a day, of what's spent and of purchases, and its weekends against weekdays
+  count the tracked days alone: those before the first paid transaction say nothing.
+- **How long the balance lasts:** `runway` (`shared:domain`), for Balance's Your money lasts and
+  Insights alike, at the average spending of the last 3 months. A month that began before the first
+  paid transaction isn't one of them (`trackedWhole`), so there's no figure until a month is tracked
+  whole. Under a month it says "Less than a month".
+- **What's paid but dated later in the month,** as a card's purchases are until it charges them,
+  isn't spent yet: on Balance, what was spent, the categories and Flexible leave it out until its
+  day. Where the spending is heading and the balances ahead have it on that day, and expect of what
+  cards usually charge only what's beyond it. A card charges once a month, so what one charged in
+  the month up to a day isn't expected again by then: a usual bill counts once, before it's charged
+  and after. Fixed, and the page it opens, has its bills with those still due, so paying one changes
+  neither.
+- **A range with only a first day** ends today, or on that day when it's still to come, in Balance's
+  header as in its panels (`lastMoment`).
 - **The transactions behind a figure:** a tap on an amount of Trends or Balance lists what it counts,
   and they come to it: the amount says it as a `Figure` (its kind, its dates, its categories), which
   counts by `Spending.kt`'s rules, and `FigureTransactionsUseCase` finds them. A new amount to tap is
@@ -123,7 +207,14 @@ One that looks smaller than those around it gives way to another drawing, as
 - **A budget over a period:** it allows its amount for each of the period's months, counted from
   the day months start on, a month the period only partly covers for the share of its days in it
   (`monthsIn`, `shared:domain`): 600.00 EUR for a 100.00 EUR budget from June to November. Budgets'
-  range splits a period into the same months (`periodMonths`).
+  range splits a period into the same months (`periodMonths`), but for those before the first
+  recorded one, which nothing is known of: they're left out, on the tab and in a budget's page's
+  chart. The last N and all time run to the running month's end, so that it counts whole.
+- **A range's month that waits for its income,** as its own page says (`awaitsIncome`), has nothing
+  left and isn't over until it comes in. Until then the tiles and the rows of Where the salary went
+  don't count it, so that the rows and their shares still come to the salary, and a line under them
+  says that nothing has come in yet. What it invested and set aside so far is in Buckets so far, and
+  what it spent in Where it went.
 - **Left a day:** a month's spending money still left, for each day still to come
   (`MonthSplit.leftADayWith`), for Budgets' tile, Home's line, Balance's Spending money left and
   Insights alike. Where Budgets carries earlier months over, what they went over takes from it in
@@ -588,7 +679,18 @@ One that looks smaller than those around it gives way to another drawing, as
   1st is named by its first and last days ("Oct 25 - Nov 24"). A range of days has its year at both
   ends whenever its first day has one ("Jan 1, 2017 - Dec 31, 2026"; this year's "Jun 1 - Nov 30"),
   the balance widget's too, and a range of a single day is that day, once ("Nov 3"). A month of
-  another year written whole has no comma ("November 2025").
+  another year written whole has no comma ("November 2025"). All time is "All time", and "all time"
+  in a sentence, never the day it runs to; only a page opened from a budget's goes by the days that
+  one covers. Until another period is picked, a page is on this month, whichever it is as the page
+  loads (`PeriodState`, and `BudgetsPeriod` for Budgets'); a period picked stays.
+- **Another day:** the app can stay open for days. Back on screen on another day than its pages
+  loaded on, they load again (`UndoViewModel.onAppShown`), as after Undo: "Today", what's due and
+  this month are the new day's, and a period picked, a search or what's typed stays. The balance
+  widget draws itself again as the next month starts, and as a transaction paid ahead of its date
+  comes into the balance.
+- **Opened from outside:** Nivy's icon and its notifications open it where it was left
+  (`AppStarter.openIntent`); its widgets, shortcuts and tile open it anew, on their page. An editor
+  opened so has no page under it: its × and its Save lead to the main page (`backOrMain`).
 - **A shared period:** where a list's figures are all of one period, as the account and category
   cards' this month, the period is said once, in a small grey label over the list at the page
   text's edge, not on each row. A figure then has a glyph for what it is, as Home's income and
@@ -603,6 +705,7 @@ One that looks smaller than those around it gives way to another drawing, as
   figure says what it is in grey ("+11.7% return"). Where the totals count transfers, as Reports'
   can, so do the counts: one into the report's accounts is income, one out of them an expense.
   Home's tiles have no count, and shorten a total from 100k on (`IncomeExpensesTotals`).
+  A category's tiles and an investment's open nothing, so only their buttons take a tap.
 - **Figures that add up:** where a page's net counts what its tiles leave out, as Reports' cash
   flow counts the transfers its totals may not, a grey line under the net says what that was
   ("Including 300.00 EUR transferred out"), so the net follows from the figures beside it. A
@@ -617,6 +720,10 @@ One that looks smaller than those around it gives way to another drawing, as
   title says it ("Over the year"), but its first month short ("Since Sep 2025"), so that both changes
   fit a 360 dp phone. In larger text, or with amounts too wide for that, the second goes under the
   first: nothing is cut or made smaller.
+- **A change over a range,** in a sentence, is said by the range's length ("in a year") only when
+  its first month is a full one. Else it's counted from the first full month, or with none yet from
+  the first finished one the app was used in, and says so, as over All ("since October 2026";
+  `changeSince`).
 - **Left out:** what the salary's split leaves out of the statistics, on the month's Salary split
   and the range's Where the salary went, is a row each under the buckets (`LeftOutRows`): a grey
   name, as it's context, that wraps rather than being cut, and the amount at the end, as in
@@ -637,12 +744,14 @@ One that looks smaller than those around it gives way to another drawing, as
   tags ("#Holiday #Family"); and, while it's due, Skip and Pay or Get. No glyph for the type: the
   sign and the color say it. A transfer into another currency has what it arrives as in grey
   under its amount.
-- **Day panels:** a day's rows are pieces of one panel (`PanelPiece`), 16 dp from the screen's
-  sides and rounded only at its ends, with neither a gap nor a line between rows. Upcoming and
-  Overdue are a panel each, their header, which folds them, the first piece and Overdue's Skip all
-  the next. The header's totals are on one line, a dot between them, or, where they don't fit, the
-  income under the expenses. A date is 24 dp under the panel before it, and its panel 12 dp under
-  it. Compact rows make panels the same way.
+- **Day panels:** a day's rows are pieces of one panel (`PanelPiece`), 16 dp from the screen's sides
+  and rounded only at its ends, with neither a gap nor a line between rows. Upcoming and Overdue are
+  a panel each, their header, which folds them, the first piece and Overdue's Skip all the next.
+  Overdue has everything still to pay from before today, however long ago, up to the end of the
+  period shown, on Home and on an account's and a category's page alike. The header's totals are on
+  one line, a dot between them, or, where they don't fit, the income under the expenses. A date is
+  24 dp under the panel before it, and its panel 12 dp under it. Compact rows make panels the same
+  way.
 - **Planned payments:** the plans' list is made as Upcoming is: One-time payments, then Recurring
   payments, a panel each, its folding header the first piece, the plan due soonest first; those due
   on the same day go by amount, the largest first. Under a section's title is what its plans come
@@ -665,6 +774,17 @@ One that looks smaller than those around it gives way to another drawing, as
   main action is alone at the foot, over the phone's keyboard while the title is typed, and the last
   row scrolls clear of it. The page can be tapped from its first frame: what's tapped before its
   item is read waits for it (`EditorReading`).
+- **An editor drawn anew:** what's being filled in stays while the app is locked, and as Android
+  recreates the page for dark mode, another text size or language, or as the phone is turned. The
+  item is the one its view model holds for as long as it's the same screen (`EditorReading`), and
+  what the page has of its own, like the number keys and what's typed on them, it keeps with
+  `retain`, not `remember`: `RootActivity` holds that while the app is locked and has no page. Only
+  a number half typed goes, once the new language writes numbers otherwise. A sheet that was open is
+  closed, and nothing is asked for again by itself. A saved transaction that isn't stored any more
+  as the editor last read or saved it, as once another notification of its payment changed it, is
+  read again, but for a title typed and not saved yet; one that's gone, as with that notification's
+  Undo, closes the editor. Nothing changes a planned payment or a quick add behind its editor. Once
+  the app's process ends, nothing of it is left: Nivy opens on Home.
 - **An editor's rows:** each names what it holds (`EditorRow`), always in the same order. A
   transaction's are "Pay with" ("Add money to" for an income, "From" for a transfer), a transfer's
   "To" and "Rate", "Loan", "Category", "Planned for", "Date", "Tags" and "Leave out of statistics";
@@ -686,8 +806,10 @@ One that looks smaller than those around it gives way to another drawing, as
   typed is kept if it's an amount, and dropped if it isn't. Only the toolbar's × leaves without
   taking it. The keys are never up with the phone's keyboard, or under a sheet.
 - **What an editor asks for:** once a transaction's amount is in, its title, then its category; a
-  transfer's title isn't asked for. A new planned payment or quick add is asked for what it lacks,
-  one thing after the other: its type, the amount, the category, a plan's schedule, the title
+  transfer's title isn't asked for. A new one whose category is chosen first goes on to its title,
+  once, or to its amount (`EditorSteps`). A title passed over with Enter isn't asked for again, nor
+  is a saved one's as its category changes. A new planned payment or quick add is asked for what it
+  lacks, one thing after the other: its type, the amount, the category, a plan's schedule, the title
   (`NewItemSteps`). What it's opened with isn't asked for, as when it's made from a transaction, nor
   again what's left empty on purpose, with Enter or Done. A saved one is asked for nothing.
 - **Accounts to pick:** an editor's row of an account opens the account sheet (`AccountSheet`),
@@ -714,8 +836,9 @@ One that looks smaller than those around it gives way to another drawing, as
   the note, and the amount in the text's color, with "Counts as" under one in another currency. The
   dialogs start with the amount; the account is "Paid into" or "Paid from", as the money goes, with
   "Also add it to X's transactions" under it; a payment back can be ticked "This is interest"; the
-  color is a row that opens the picker. A delete names what it deletes, and a wait has no close
-  button.
+  color is a row that opens the picker. A loan with no date, as older backups have, reads "No date"
+  there and keeps none, nor does its transaction's date move, until a day is picked. A delete names
+  what it deletes, and a wait has no close button.
 - **Search:** it finds a transaction by its title, its note, its amount, and the name of its
   category, its account, either account of a transfer or one of its tags, with or without the #. An
   amount is found by the digits typed, however its thousands and decimals are set apart: "24" finds
@@ -730,8 +853,8 @@ One that looks smaller than those around it gives way to another drawing, as
   (`rateText`). A tap opens it on the amount keypad, where one set by hand can go "Back to the
   market rate", an outlined chip that says what comes instead, not a bin. Add rate asks for the
   currency first, of all those Nivy knows but the base, then opens the same keypad. A transfer's
-  rate opens on it too, from its editor's page, and can always go back to the market's
-  (`RateHeader`).
+  rate, in its editor, reads as a downloaded one does, however small, opens on that keypad too, and
+  can always go back to the market's (`RateHeader`).
 - **Pages of panels:** an import's pages and those of the payments from notifications are
   `PanelPage`s: a header that stays, a grey note under it where there's something to say of the whole
   page, panels of `PanelRow`s, or of `SettingRow`s where they're settings, and the main action, if
@@ -857,7 +980,8 @@ One that looks smaller than those around it gives way to another drawing, as
   period, above). Then Month by month: the six months that end in the one shown, none before the
   first recorded one, each a bar against its limit, the shown one's name in bold; the finding counts
   the finished ones ("Within its limit in 4 of the last 5 months"), and their average is in grey.
-  Over any other period, the bars are its own months, or its years.
+  Over any other period, the bars are its own months, or its years, none before the first recorded
+  month either.
 - **Budgets:** a month's Spending money left ends in its finding: while the month runs, how it keeps
   to an even pace; before it starts, what's left a day ("20.65 EUR a day"); once it's finished,
   "440.00 EUR not spent" or, in red, "280.00 EUR over". A month that isn't this one is named

@@ -73,7 +73,8 @@ data class TransactionEntity(
     @SerialName("loanRecordId")
     @Serializable(with = KSerializerUUID::class)
     val loanRecordId: UUID? = null,
-    // When a credit card expense was bought; dateTime is then the date the card charges it.
+    // When a credit card expense was bought; dateTime is then the date the card charges it. A transfer
+    // keeps it once its card is removed.
     @SerialName("purchaseDateTime")
     @Serializable(with = KSerializerInstant::class)
     val purchaseDateTime: Instant? = null,

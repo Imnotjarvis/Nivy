@@ -2,13 +2,17 @@ package com.nivy.simulator
 
 import androidx.compose.runtime.Composable
 import app.cash.paparazzi.Paparazzi
+import com.nivy.simulator.usecase.MonthsAhead
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.domain.pure.simulator.LowestSavings
 import com.nivy.wallet.domain.pure.simulator.MostMonths
+import com.nivy.wallet.domain.pure.simulator.PastMonth
 import com.nivy.wallet.domain.pure.simulator.SavingsAhead
 import com.nivy.wallet.domain.pure.simulator.SimulatedMonth
 import com.nivy.wallet.domain.pure.simulator.UsualMonth
+import com.nivy.wallet.domain.pure.simulator.WhatIf
+import com.nivy.wallet.domain.pure.simulator.usualMonths
 import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Before
@@ -16,6 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.YearMonth
 import java.util.Locale
+import kotlin.random.Random
 
 /**
  * What the savings' rows and the money pressure's lines say, one fact each, in the app's words: a
@@ -72,9 +77,9 @@ class SavingsTextTest {
 
     @Test
     fun `without the simulation, the row says where the savings end, and how much more or less that is`() {
-        // given the savings ending at 8,160 with it
-        val more = projection(without = 16_090.0)
-        val less = projection(without = 6_000.0)
+        // given 360 more spent each month with it, and 360 more coming in
+        val more = projection(spent = 360.0, without = 16_090.0)
+        val less = projection(spent = 0.0, received = 360.0, without = 6_000.0)
 
         // when
         val moreRow = words { withoutRow(more, "EUR") }
@@ -82,8 +87,34 @@ class SavingsTextTest {
 
         // then
         // "by Nov 2027" kept together, for a narrow phone to wrap the name before it
-        moreRow shouldBe SavingsRowText("Without it, by\u00A0Nov\u00A02027", "16,090 EUR", "7,930 EUR more")
-        lessRow shouldBe SavingsRowText("Without it, by\u00A0Nov\u00A02027", "6,000 EUR", "2,160 EUR less")
+        moreRow shouldBe SavingsRowText("Without it, by\u00A0Nov\u00A02027", "16,090 EUR", "4,320 EUR more")
+        lessRow shouldBe SavingsRowText("Without it, by\u00A0Nov\u00A02027", "6,000 EUR", "4,320 EUR less")
+    }
+
+    @Test
+    fun `without a small expense there's as much more as it costs, whatever the day's draws`() {
+        // given a past whose everyday spending goes from 650 to 1,300 a month, and 10 a month to try
+        val everyday = listOf(700, 900, 650, 1_000, 720, 690, 840, 710, 1_180, 660, 730, 1_300)
+        val past = everyday.mapIndexed { index, amount ->
+            PastMonth(YearMonth.of(2026, 1).plusMonths(index.toLong()), income = 2_000.0, everyday = amount.toDouble())
+        }
+        val first = YearMonth.of(2027, 1)
+        val ahead = MonthsAhead(
+            first = first,
+            months = usualMonths(past, List(60) { first.plusMonths(it.toLong()) }, planned = emptyMap()),
+            past = past,
+            now = 10_000.0,
+            start = 10_000.0,
+            incomeRepeats = false,
+        )
+        val subscription = listOf(WhatIf.Repeating(10.0, months = 1, from = first))
+        fun notes(range: SimulatorRange) = (20_805L..20_814L).mapNotNull { day ->
+            project(ahead, subscription, range, Random(day))?.let { words { withoutRow(it, "EUR") }.note }
+        }
+
+        // then, on each of ten days
+        notes(SimulatorRange.OneYear) shouldBe List(10) { "120 EUR more" }
+        notes(SimulatorRange.FiveYears) shouldBe List(10) { "600 EUR more" }
     }
 
     @Test
@@ -120,17 +151,18 @@ class SavingsTextTest {
         return said.single()
     }
 
-    // The year with what the simulation [spent] each month on top of the usual 1,480: the savings
-    // likely [likely] month by month, as low as [low] in a busier month, and [without] it at the end.
+    // The year with what the simulation [spent] each month on top of the usual 1,480 and [received]: the
+    // savings likely [likely] month by month, as low as [low] in a busier month, and [without] it at the end.
     private fun projection(
         spent: Double = 360.0,
+        received: Double = 0.0,
         low: Double = 5_520.0,
         likely: List<Double> = List(Months) { 8_160.0 },
         without: Double = 16_090.0,
     ): Projection {
         val months = (0L until Months).map { YearMonth.of(2026, 12).plusMonths(it) }.map { month ->
             val usual = UsualMonth(month, income = 0.0, plannedIncome = 1_980.0, planned = 760.0, everyday = 720.0)
-            SimulatedMonth(usual, spent = spent, received = 0.0)
+            SimulatedMonth(usual, spent = spent, received = received)
         }
         val lowest = likely.indices.minBy { likely[it] }
         return Projection(

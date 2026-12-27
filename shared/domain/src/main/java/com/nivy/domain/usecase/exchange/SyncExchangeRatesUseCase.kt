@@ -5,6 +5,8 @@ import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.right
 import com.nivy.base.time.TimeProvider
+import com.nivy.data.DataObserver
+import com.nivy.data.DataWriteEvent
 import com.nivy.data.model.ExchangeRate
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.PositiveDouble
@@ -18,6 +20,7 @@ class SyncExchangeRatesUseCase @Inject constructor(
     private val repository: ExchangeRatesRepository,
     private val appPreferences: AppPreferences,
     private val timeProvider: TimeProvider,
+    private val dataObserver: DataObserver,
 ) {
     /**
      * Downloads the rates unless they were downloaded for [baseCurrency] less than a day ago: they
@@ -31,6 +34,7 @@ class SyncExchangeRatesUseCase @Inject constructor(
         return if (due) sync(baseCurrency) else Unit.right()
     }
 
+    /** Downloads the rates for [baseCurrency], and tells the page on screen once they're saved. */
     suspend fun sync(baseCurrency: AssetCode): Either<String, Unit> = either {
         val eurRates = repository.fetchEurExchangeRates().bind()
             .associateBy(ExchangeRate::currency)
@@ -69,6 +73,8 @@ class SyncExchangeRatesUseCase @Inject constructor(
         }
         repository.saveManyRates(newRatesToSave)
         appPreferences.setExchangeRatesSynced(baseCurrency.code, timeProvider.utcNow())
+        // Last: Home loads again on it, and then syncs what's due, which this no longer is.
+        if (newRatesToSave.isNotEmpty()) dataObserver.post(DataWriteEvent.ExchangeRatesChanged)
     }
 
     private fun ExchangeRate.identifier(): AssetCodeId = AssetCodeId(

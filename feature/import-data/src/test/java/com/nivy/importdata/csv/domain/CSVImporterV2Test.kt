@@ -175,6 +175,37 @@ class CSVImporterV2Test {
     }
 
     @Test
+    fun `the accounts made say whether the file gave their currency, and those there before stay unsaid`() = runTest {
+        // given: Wallet's comes with its second row, Travel's is none that's known, and Dollars is there in USD
+        val header = listOf("Date", "Type", "Amount", "Account", "Currency", "To Account", "Receive Currency")
+        val file = listOf(
+            header,
+            listOf("2026-10-05", "Expense", "10", "Cash", "", "", ""),
+            listOf("2026-10-05", "Expense", "10", "Wallet", "", "", ""),
+            listOf("2026-10-06", "Expense", "10", "Wallet", "EUR", "", ""),
+            listOf("2026-10-06", "Expense", "10", "Travel", "money", "", ""),
+            listOf("2026-10-07", "Transfer", "10", "Bank", "", "Brokerage", "EUR"),
+            listOf("2026-10-07", "Transfer", "10", "Savings", "", "Pension", ""),
+            listOf("2026-10-08", "Expense", "10", "Dollars", "USD", "", ""),
+            listOf("2026-10-08", "Expense", "10", "Savings", "GBP", "", ""),
+        )
+
+        // when
+        val result = import(file, toAmount = "To Amount")
+
+        // then
+        result.failedRows shouldBe emptyList()
+        result.currencyStated.mapKeys { (id, _) -> accounts.single { it.id == id }.name.value } shouldBe mapOf(
+            "Cash" to false,
+            "Wallet" to true,
+            "Travel" to false,
+            "Brokerage" to true,
+            "Pension" to false,
+            "Dollars" to true,
+        )
+    }
+
+    @Test
     fun `a file written as Cashew writes it imports, dates to the millisecond and three decimals after a point`() =
         runTest {
             val result = import(
@@ -184,6 +215,26 @@ class CSVImporterV2Test {
 
             result.transactionsImported shouldBe 2
             saved.map { (it as Expense).value.amount.value } shouldBe listOf(12.0, 4.125)
+        }
+
+    @Test
+    fun `a file whose amounts tell the type brings those below zero in as expenses, however they're written`() =
+        runTest {
+            // given
+            val amounts = listOf("-12.50 EUR", "\u221212,50", "(12.50)", "12.50-", "12.50 EUR")
+            val rows = amounts.map { listOf("5.10.2026", it, it, "Bank") }
+
+            // when
+            val result = import(
+                file = listOf(listOf("Date", "Type", "Amount", "Account")) + rows,
+                toAmount = "To Amount",
+                words = TrnTypeMetadata(income = "", expense = "", transfer = null),
+            )
+
+            // then
+            result.failedRows shouldBe emptyList()
+            saved.filterIsInstance<Expense>().map { it.value.amount.value } shouldBe List(4) { 12.5 }
+            saved.filterIsInstance<Income>().map { it.value.amount.value } shouldBe listOf(12.5)
         }
 
     @Test
@@ -390,7 +441,11 @@ class CSVImporterV2Test {
     private suspend fun import(vararg rows: List<String>) = import(listOf(Header) + rows, toAmount = "To Amount")
 
     /** Imports a [file] whose first row is its header, each field from the column of its name. */
-    private suspend fun import(file: List<List<String>>, toAmount: String): ImportResult {
+    private suspend fun import(
+        file: List<List<String>>,
+        toAmount: String,
+        words: TrnTypeMetadata = TrnTypeMetadata("Income", "Expense", "Transfer"),
+    ): ImportResult {
         fun <M> column(name: String, metadata: M): ColumnMapping<M> {
             val index = file.first().indexOf(name)
             return ColumnMapping(name = name, index = if (index == -1) NoColumn else index, metadata = metadata)
@@ -400,7 +455,7 @@ class CSVImporterV2Test {
             importantFields = ImportantFields(
                 amount = column("Amount", metadata = 1),
                 amountStatus = Ok,
-                type = column("Type", metadata = TrnTypeMetadata("Income", "Expense", "Transfer")),
+                type = column("Type", metadata = words),
                 typeStatus = Ok,
                 date = column("Date", metadata = DateMetadata.DateFirst),
                 dateStatus = Ok,

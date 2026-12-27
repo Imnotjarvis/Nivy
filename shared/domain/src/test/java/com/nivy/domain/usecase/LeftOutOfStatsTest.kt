@@ -15,7 +15,7 @@ import com.nivy.domain.usecase.HomeNumbers.Companion.Today
 import com.nivy.domain.usecase.HomeNumbers.Companion.timeConverter
 import com.nivy.domain.usecase.account.AccountIncomeExpenseUseCase
 import com.nivy.domain.usecase.category.CategoryIncomeExpenseUseCase
-import com.nivy.domain.usecase.transaction.TransactionAmountsUseCase
+import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
@@ -131,7 +131,8 @@ class LeftOutOfStatsTest {
 
         // when
         val dueTotals = transactionsIncomeExpense.incomeExpense(due, Euros, listOf(bank), countLeftOut = true)
-        val dueBalance = TransactionAmountsUseCase(home.exchange).balance(due, AssetCode.EUR)
+        val rates = BaseCurrencyRates(home.exchange, AssetCode.EUR)
+        val dueBalance = home.countedDue.balanceMoves(Nov1, Nov30, setOf(bank.id), rates).sumOf { it.amount }
 
         // then
         dueTotals.expense.toDouble() shouldBe (10_300.0 plusOrMinus Cent)

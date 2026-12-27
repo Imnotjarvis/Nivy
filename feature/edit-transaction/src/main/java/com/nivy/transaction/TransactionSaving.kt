@@ -110,13 +110,13 @@ class TransactionSaving @Inject constructor(
 
     /**
      * Saves [draft] on its card's charge date, after its loan, which [loanUpdating] is told about,
-     * then runs [linkTags], in one database transaction; false when it isn't a valid transaction. A new
+     * then runs [afterSave], in one database transaction; false when it isn't a valid transaction. A new
      * one that's the payment of the notification [paymentNotificationId] is kept as such in it too.
      */
     internal suspend fun save(
         draft: TransactionDraft,
         paymentNotificationId: UUID?,
-        linkTags: suspend () -> Unit,
+        afterSave: suspend () -> Unit,
         loanUpdating: (Boolean) -> Unit,
     ): Boolean {
         val transaction = draft.toDomain(transactionMapper) ?: return false
@@ -130,7 +130,7 @@ class TransactionSaving @Inject constructor(
                 }
             }
             transactionRepo.save(creditCardChargeUseCase.dated(transaction))
-            linkTags()
+            afterSave()
         }
         if (paymentNotificationId == null) {
             databaseTransaction.run(save)
@@ -146,6 +146,7 @@ class TransactionSaving @Inject constructor(
             .copy(
                 id = id,
                 dateTime = timeProvider.utcNow(),
+                chargedAt = null,
                 // Not another payment of the planned rule, nor part of the loan.
                 dueDate = null,
                 recurringRuleId = null,

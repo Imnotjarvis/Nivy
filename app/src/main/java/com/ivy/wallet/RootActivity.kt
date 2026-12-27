@@ -26,6 +26,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.retain.LocalRetainedValuesStoreProvider
+import androidx.compose.runtime.retain.retainManagedRetainedValuesStore
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -112,6 +114,7 @@ class RootActivity : ComponentActivity(), RootScreen {
     private var notificationPermissionAsked = false
 
     private val viewModel: RootViewModel by viewModels()
+    private val undoViewModel: UndoViewModel by viewModels()
 
     // Registered with the activity, not as the app asks to unlock: the prompt stays open while
     // Android recreates the activity under it (a theme change), and answers the new one.
@@ -166,6 +169,9 @@ class RootActivity : ComponentActivity(), RootScreen {
             }
 
             val appLocked by viewModel.appLocked.collectAsState()
+            // The pages aren't there while the app is locked: what they retain is kept, so that they come back
+            // as they were left.
+            val keptPages = retainManagedRetainedValuesStore()
             when (appLocked) {
                 null -> { // display nothing
                 }
@@ -190,8 +196,7 @@ class RootActivity : ComponentActivity(), RootScreen {
                     }
                 }
 
-                false -> {
-                    val undoViewModel: UndoViewModel = viewModel()
+                false -> LocalRetainedValuesStoreProvider(keptPages) {
                     // Around the pages too, for what parts one going back from the one behind it.
                     NivyMaterial3Theme(dark = dark) {
                         NavigationRoot(navigation = navigation) { screen ->
@@ -234,6 +239,14 @@ class RootActivity : ComponentActivity(), RootScreen {
                 dateTimePicker.Content()
             }
         }
+    }
+
+    // The app is asked for while it's open, or was until Android closed it: then it starts anew, with
+    // this intent rather than the one it was first opened with.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        viewModel.openAgain(intent)
     }
 
     private fun setupApp() {
@@ -379,6 +392,7 @@ class RootActivity : ComponentActivity(), RootScreen {
     override fun onStart() {
         super.onStart()
         viewModel.onAppShown()
+        undoViewModel.onAppShown()
     }
 
     override fun onStop() {

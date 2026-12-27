@@ -25,6 +25,7 @@ import com.nivy.simulator.usecase.plannedPayments
 import com.nivy.wallet.domain.pure.simulator.KnownMonth
 import com.nivy.wallet.domain.pure.simulator.PastMonth
 import com.nivy.wallet.domain.pure.simulator.PlannedMonth
+import com.nivy.wallet.domain.pure.simulator.RepeatingIncome
 import com.nivy.wallet.domain.pure.simulator.usualMonths
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -79,7 +80,7 @@ internal object SimulatorSample {
         }
         val known = mapOf(First to KnownMonth(cash = 600.0, income = 600.0, everyday = 0.0, card = 0.0))
         Ahead.copy(
-            months = usualMonths(Past, months, planned, incomeRepeats = false, known = known),
+            months = usualMonths(Past, months, planned, known = known),
             incomeRepeats = false,
             datedAhead = true,
         )
@@ -93,7 +94,7 @@ internal object SimulatorSample {
         }
         return MonthsAhead(
             first = First,
-            months = usualMonths(Past, months, planned, incomeRepeats = true, known = known),
+            months = usualMonths(Past, months, planned, listOf(RepeatingIncome(First, 1_980.0)), known),
             past = Past,
             now = 8_109.55,
             start = 8_109.55,

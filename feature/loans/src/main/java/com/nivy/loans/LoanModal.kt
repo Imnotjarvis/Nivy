@@ -108,9 +108,8 @@ fun BoxWithConstraintsScope.LoanModal(
     }
     // Closing sets the page's date back to now: the dialog keeps the one picked.
     val pickedTime = dialogData(dateTime, visible = modal != null)
-    val dateTime = shown?.loan?.dateTime ?: with(timeConverter) {
-        pickedTime.toLocalDateTime()
-    }
+    // A new loan's: a saved one has its own, the one picked for it, or none.
+    val dateTime = with(timeConverter) { pickedTime.toLocalDateTime() }
     var type by remember(shown?.id) {
         mutableStateOf(shown?.loan?.type ?: LoanType.BORROW)
     }
@@ -277,7 +276,7 @@ fun BoxWithConstraintsScope.LoanModal(
         Spacer(Modifier.height(24.dp))
 
         DateTimeRow(
-            dateTime = dateTime,
+            dateTime = if (loan != null) loan.dateTime else dateTime,
             onEditDate = onSetDate,
             onEditTime = onSetTime
         )
@@ -474,7 +473,6 @@ private fun save(
             onEditLoan(
                 loan.copy(
                     name = name,
-                    dateTime = dateTime,
                     note = NotBlankTrimmedString.from(noteTextFieldValue.text).getOrNull(),
                     type = type,
                     amount = positiveAmount,

@@ -21,7 +21,8 @@ internal data class SoFarBar(val invested: Double, val setAside: Double, val not
  * and what that comes to [investedAMonth] over the started months, and [setAside], up to the last
  * started month, the months the range cuts too. What isn't spent counts the months the range doesn't
  * cut: what the finished ones [carried], and what the running month has [leftNow], when one is
- * running and the range doesn't cut it; [notSpent] is the two together, as the last bar has it.
+ * running and the range doesn't cut it; [notSpent] is the two together, as the last bar has it. While
+ * the running month [awaitsIncome], it has nothing left to count, nor is it over.
  */
 @Serializable
 @Immutable
@@ -32,6 +33,7 @@ internal data class SoFar(
     val setAside: Double,
     val carried: Double,
     val leftNow: Double?,
+    val awaitsIncome: Boolean = false,
 ) {
     /** All that isn't spent so far, the running month's too: below zero once more went over than was kept. */
     val notSpent: Double get() = carried + (leftNow ?: 0.0)
@@ -59,6 +61,7 @@ internal fun soFar(range: BudgetRange): SoFar? {
         investedAMonth = aMonth(last.invested, started.sumOf { it.months }),
         setAside = last.setAside,
         carried = started.filter { it.whole }.sumOf { it.left },
-        leftNow = started.firstOrNull { it.running && !it.cut }?.left,
+        leftNow = started.firstOrNull { it.running && !it.cut && !it.awaitsIncome }?.left,
+        awaitsIncome = range.awaitsIncome,
     )
 }

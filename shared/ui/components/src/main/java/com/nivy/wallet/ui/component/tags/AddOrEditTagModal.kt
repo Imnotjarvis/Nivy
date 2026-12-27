@@ -58,7 +58,7 @@ fun BoxWithConstraintsScope.AddOrEditTagModal(
             // Add when the tag is new, Save when it's renamed.
             ModalAddSave(
                 item = tag,
-                enabled = name.text.isNotEmpty(),
+                enabled = name.text.isNotBlank(),
                 onClick = {
                     if (tag != null) {
                         val updatedTag = either {

@@ -3,13 +3,16 @@ package com.nivy.wallet.data.model
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.res.stringResource
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.wallet.utils.endOfMonth
 import com.nivy.wallet.utils.formatLocal
 import com.nivy.wallet.utils.startOfMonth
 import com.nivy.wallet.utils.withDayOfMonthSafe
+import com.nivy.ui.R
 import com.nivy.ui.time.TimeFormatter
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -57,11 +60,25 @@ data class TimePeriod(
                 year = periodDate.year
             )
         }
+
+        /** All time: a range with no first day, up to this time tomorrow, to take in what's dated later today. */
+        fun allTime(timeProvider: TimeProvider) = TimePeriod(fromToRange = allTimeRange(timeProvider))
+
+        private fun allTimeRange(timeProvider: TimeProvider) =
+            FromToTimeRange(from = null, to = timeProvider.utcNow().plus(Duration.ofDays(1)))
     }
+
+    /**
+     * Whether it's [allTime], whenever it was picked: a range with no first day, and no last one that anyone
+     * picked, as that's up to its day's last moment, in any time zone.
+     */
+    val isAllTime: Boolean
+        get() = fromToRange != null && fromToRange.from == null && fromToRange.to?.nano != LocalTime.MAX.nano
 
     fun isValid(): Boolean =
         month != null || fromToRange != null || lastNRange != null && lastNRange.periodN > 0
 
+    /** Its first and last moments: all time's end is a day from now, not from when it was picked. */
     fun toRange(
         startDateOfMonth: Int,
         timeConverter: TimeConverter,
@@ -84,6 +101,10 @@ data class TimePeriod(
                     from = from,
                     to = to
                 )
+            }
+
+            isAllTime -> {
+                allTimeRange(timeProvider)
             }
 
             fromToRange != null -> {
@@ -151,6 +172,10 @@ data class TimePeriod(
             }
         }
 
+        isAllTime -> {
+            stringResource(R.string.all_time)
+        }
+
         fromToRange != null -> {
             fromToRange.toDisplay(timeFormatter)
         }
@@ -181,6 +206,10 @@ data class TimePeriod(
                         timeProvider = timeProvider
                     ).toDisplay(timeFormatter)
                 }
+            }
+
+            isAllTime -> {
+                stringResource(R.string.all_time_in_a_sentence)
             }
 
             fromToRange != null -> {

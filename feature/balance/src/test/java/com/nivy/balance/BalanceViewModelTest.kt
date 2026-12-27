@@ -15,12 +15,14 @@ import com.nivy.navigation.SimulatorScreen
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
+import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
@@ -29,6 +31,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -47,10 +50,12 @@ class BalanceViewModelTest {
         coEvery { detail(any(), any(), any()) } returns MonthDetail.Empty
     }
 
+    private val dueTransactionsUseCase = mockk<DueTransactionsUseCase> {
+        coEvery { dueBalance(any(), any()) } returns -100.0
+    }
+
     private val viewModel = BalanceViewModel(
-        dueTransactionsUseCase = mockk<DueTransactionsUseCase> {
-            coEvery { dueBalance(any(), any()) } returns -100.0
-        },
+        dueTransactionsUseCase = dueTransactionsUseCase,
         periodState = periodState,
         currencyRepository = mockk<CurrencyRepository> {
             coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR")
@@ -86,6 +91,29 @@ class BalanceViewModelTest {
     fun `the planned payments are counted to the period's last day, which the screen names`() {
         viewModel.runTest {
             plannedBy shouldBe LocalDate.of(2026, 11, 30)
+        }
+    }
+
+    @Test
+    fun `a range with only a first day is planned by today, or by that day when it's still to come`() {
+        viewModel.runTest(events = listOf(BalanceEvent.OnSetPeriod(from("2026-10-05T00:00:00Z")))) {
+            plannedBy shouldBe LocalDate.of(2026, 11, 15)
+        }
+        coVerify {
+            dueTransactionsUseCase.dueBalance(
+                Instant.parse("2026-11-01T00:00:00Z"),
+                Instant.parse("2026-11-15T23:59:59.999999999Z"),
+            )
+        }
+
+        viewModel.runTest(events = listOf(BalanceEvent.OnSetPeriod(from("2026-12-10T00:00:00Z")))) {
+            plannedBy shouldBe LocalDate.of(2026, 12, 10)
+        }
+        coVerify {
+            dueTransactionsUseCase.dueBalance(
+                Instant.parse("2026-11-01T00:00:00Z"),
+                Instant.parse("2026-12-10T23:59:59.999999999Z"),
+            )
         }
     }
 
@@ -238,6 +266,9 @@ class BalanceViewModelTest {
             picked shouldBe null
         }
     }
+
+    private fun from(first: String) =
+        TimePeriod(fromToRange = FromToTimeRange(from = Instant.parse(first), to = null))
 
     private companion object {
         val FifthOfNovember: LocalDate = LocalDate.of(2026, 11, 5)

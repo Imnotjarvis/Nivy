@@ -1,5 +1,6 @@
 package com.nivy.wallet.data.model
 
+import com.nivy.base.model.IntervalType
 import com.nivy.base.resource.TestResourceProvider
 import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
@@ -60,6 +61,47 @@ class TimePeriodTest {
         )
 
         range.upcomingFrom(timeProvider(today)) shouldBe today.atStartOfDay().toInstant(ZoneOffset.UTC)
+    }
+
+    @Test
+    fun `all time is known whenever it was picked, and ends a day from now`() {
+        // given: picked on the 10th
+        val allTime = TimePeriod.allTime(timeProvider(LocalDate.of(2026, 10, 10)))
+
+        // when: read on the 15th
+        val range = allTime.toRange(startDateOfMonth = 1, converter, timeProvider(LocalDate.of(2026, 10, 15)))
+
+        // then
+        allTime.isAllTime shouldBe true
+        val noonOnThe16th = LocalDate.of(2026, 10, 16).atTime(12, 0).toInstant(ZoneOffset.UTC)
+        range shouldBe FromToTimeRange(from = null, to = noonOnThe16th)
+    }
+
+    @Test
+    fun `a range with only its last day picked isn't all time, wherever the phone is by then, and keeps that day`() {
+        // given: up to October 20th's last moment, in UTC and four hours east of it
+        val time = timeProvider(LocalDate.of(2026, 10, 15))
+        val ends = listOf(ZoneOffset.UTC, ZoneOffset.ofHours(4)).map {
+            LocalDate.of(2026, 10, 21).atStartOfDay().toInstant(it).minusNanos(1)
+        }
+
+        ends.map { FromToTimeRange(from = null, to = it) }.forEach { range ->
+            val period = TimePeriod(fromToRange = range)
+
+            // then
+            period.isAllTime shouldBe false
+            period.toRange(startDateOfMonth = 1, converter, time) shouldBe range
+        }
+    }
+
+    @Test
+    fun `a month, the last N and a range with a first day aren't all time`() {
+        listOf(
+            month(10, 2026),
+            TimePeriod(lastNRange = LastNTimeRange(periodN = 3, periodType = IntervalType.MONTH)),
+            TimePeriod(fromToRange = range("2026-06-01", "2026-11-30").copy(to = null)),
+            TimePeriod(),
+        ).forEach { it.isAllTime shouldBe false }
     }
 
     @Test

@@ -151,7 +151,10 @@ internal fun HabitTiles(
                 Stat(
                     stringResource(R.string.month_purchases),
                     "${habits.purchases}",
-                    stringResource(R.string.month_a_day, (habits.purchases.toDouble() / habits.days).formatDecimals(1)),
+                    stringResource(
+                        R.string.month_a_day,
+                        (habits.purchases.toDouble() / habits.trackedDays).formatDecimals(1),
+                    ),
                 )
             )
             val median = habits.median
@@ -317,7 +320,10 @@ internal fun PurchaseSizesPanel(habits: Habits, currency: String) {
     }
 }
 
-/** What planned payments took against the purchases by choice, each opening its transactions. */
+/**
+ * What planned payments took, and take still in the period, against the purchases by choice, each opening
+ * its transactions.
+ */
 @Composable
 internal fun FixedFlexiblePanel(habits: Habits, currency: String, links: MonthLinks) {
     val total = (habits.fixed.amount + habits.flexible.amount).takeIf { it > 0 } ?: 1.0
@@ -358,8 +364,8 @@ internal fun FixedFlexiblePanel(habits: Habits, currency: String, links: MonthLi
 }
 
 /**
- * What the biggest categories took, against as many days of the month before, with one to compare
- * with: each opens its transactions.
+ * What the biggest categories took, against the month before, all of it once this one is finished and
+ * as many days of it while it runs, with one to compare with: each opens its transactions.
  */
 @Composable
 internal fun CategoriesPanel(habits: Habits, currency: String, previous: Pace?, links: MonthLinks) {

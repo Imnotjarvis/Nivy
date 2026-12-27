@@ -64,6 +64,8 @@ import com.nivy.wallet.utils.unbroken
  * surface, which the tint stands off; on the page, the panels' surfaceVariant.
  * Where the totals count transfers, as Reports' can, [transfersCountedFor] names the accounts they
  * were counted for, and the counts take them in as the totals do (see [tileCounts]).
+ * A tile opens what it's given to, [incomeHeaderCardClicked] or [expenseHeaderCardClicked]; with
+ * none, as on a category's page, it takes no tap.
  */
 @Composable
 fun IncomeExpensesCards(
@@ -77,8 +79,8 @@ fun IncomeExpensesCards(
     modifier: Modifier = Modifier,
     transfersCountedFor: Set<AccountId> = emptySet(),
 
-    incomeHeaderCardClicked: () -> Unit = {},
-    expenseHeaderCardClicked: () -> Unit = {},
+    incomeHeaderCardClicked: (() -> Unit)? = null,
+    expenseHeaderCardClicked: (() -> Unit)? = null,
     onAddTransaction: (TransactionType) -> Unit = {},
 ) {
     val (incomeCount, expenseCount) = tileCounts(history, transfersCountedFor)
@@ -190,7 +192,8 @@ internal fun showsTile(hasAddButtons: Boolean, count: Int, total: Double): Boole
 /**
  * An investment account's tiles: the money invested, with the cash beside it (or the transfers in,
  * when its cash isn't entered) and a button to transfer more; and the gain on it, or a dash before a
- * value was entered, with a button to enter one, the page's main action. There's no glyph for them.
+ * value was entered, with a button to enter one, the page's main action. There's no glyph for them,
+ * and only their buttons take a tap.
  */
 @Composable
 fun InvestmentCards(
@@ -283,7 +286,6 @@ fun TotalsTiles(
                 figureColor = readableOn(tileColor),
                 detail = greyText(tile.count.unbroken(), grey),
                 tileColor = tileColor,
-                onClick = null,
             )
         }
     }
@@ -369,7 +371,7 @@ private fun Tile(
     addButtonText: String? = null,
     mainButton: Boolean = false,
     @DrawableRes glyph: Int? = null,
-    onClick: (() -> Unit)? = {},
+    onClick: (() -> Unit)? = null,
     onAddClick: () -> Unit = {},
 ) {
     val grey = MaterialTheme.colorScheme.onSurfaceVariant

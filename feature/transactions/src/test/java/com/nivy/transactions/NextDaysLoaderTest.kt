@@ -18,6 +18,7 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
 import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.copy
 import com.nivy.data.model.getFromAccount
 import com.nivy.data.model.getToAccount
 import com.nivy.data.model.primitive.AssetCode
@@ -29,6 +30,7 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
+import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -88,6 +90,8 @@ class NextDaysLoaderTest {
     }
     private val creditCardRepository = mockk<CreditCardRepository> {
         coEvery { findByAccount(Checking.id) } returns listOf(Visa, Amex)
+        coEvery { findAll() } returns listOf(Visa, Amex, SavingsVisa)
+        listOf(Visa, Amex, SavingsVisa).forEach { coEvery { findById(it.id) } returns it }
     }
 
     private fun loader() = NextDaysLoader(
@@ -95,10 +99,13 @@ class NextDaysLoaderTest {
         accountRepository = accountRepository,
         categoryRepository = categoryRepository,
         creditCardRepository = creditCardRepository,
+        creditCardChargeUseCase = charges(),
         timeProvider = clock,
         timeConverter = StandardTimeConverter(clock),
         dispatchers = TestDispatchersProvider,
     )
+
+    private fun charges() = CreditCardChargeUseCase(creditCardRepository, StandardTimeConverter(clock))
 
     // The balance as the account's page has it, to now.
     private suspend fun balanceNow(): Double =
@@ -232,6 +239,72 @@ class NextDaysLoaderTest {
     }
 
     @Test
+    fun `a planned payment on a card moves the balance the day the card charges it, before it's paid and after`() =
+        runTest {
+            // given: 100 now, 2,000 of pay due on January 5th, an insurance of 150 due today, which Amex
+            // charges on the 28th, and a trip of 500 due that day, which Visa charges on January 15th
+            val today = expense(150.0, at("2026-12-09T09:00:00Z"), settled = false, title = "Insurance", card = Amex)
+            val later = expense(500.0, at("2026-12-28T09:00:00Z"), settled = false, title = "Travel", card = Visa)
+            val pay = income(2_000.0, at("2027-01-05T09:00:00Z"), settled = false, title = "Pay")
+            rows = listOf(income(100.0, at("2026-12-01T09:00:00Z")), pay, today, later)
+            val planned = checkNotNull(load())
+
+            // when: today's is paid
+            val paid = charges().dated(today.copy(settled = true))
+            rows = rows - today + paid
+            val once = checkNotNull(load())
+
+            // then: the trip's charge is past the 30 days
+            planned.scheduled shouldBe listOf(
+                entry(dec(28), -150.0, "Insurance", TransactionType.EXPENSE, NextDayKind.Planned, card = "Amex"),
+                entry(jan(5), 2_000.0, "Pay", TransactionType.INCOME, NextDayKind.Planned),
+            )
+            planned.overdue shouldBe emptyList()
+            planned.closes[day(27)] shouldBe 100.0
+            planned.closes[day(28)] shouldBe -50.0
+            once.closes shouldBe planned.closes
+        }
+
+    @Test
+    fun `a card's payment due before today is overdue only once the day the card charges it is past`() = runTest {
+        // given: due on December 2nd and on November 2nd, which Amex charges on the 28th of the same month
+        rows = listOf(
+            expense(30.0, at("2026-12-02T09:00:00Z"), settled = false, title = "Cloud", card = Amex),
+            expense(20.0, at("2026-11-02T09:00:00Z"), settled = false, title = "Phone", card = Amex),
+        )
+
+        // when
+        val days = checkNotNull(loader().load(Checking, balance = 100.0))
+
+        // then
+        days.scheduled shouldBe
+            listOf(entry(dec(28), -30.0, "Cloud", TransactionType.EXPENSE, NextDayKind.Planned, card = "Amex"))
+        days.overdue shouldBe
+            listOf(entry(LocalDate.of(2026, 11, 2), -20.0, "Phone", TransactionType.EXPENSE, NextDayKind.Planned))
+        days.closes.first() shouldBe 80.0
+        days.closes[day(28)] shouldBe 50.0
+    }
+
+    @Test
+    fun `a transfer planned with a card leaves when the card charges it, and comes in on its due day`() = runTest {
+        // given: 70 in by Savings' card, 40 out by Amex, both due on the 10th and charged later
+        val due = at("2026-12-10T09:00:00Z")
+        rows = listOf(
+            transfer(from = Savings, to = Checking, sent = 70.0, received = 70.0, due, card = SavingsVisa),
+            transfer(from = Checking, to = Savings, sent = 40.0, received = 40.0, due, card = Amex),
+        )
+
+        // when
+        val days = checkNotNull(loader().load(Checking, balance = 100.0))
+
+        // then
+        days.scheduled shouldBe listOf(
+            entry(dec(10), 70.0, null, TransactionType.TRANSFER, NextDayKind.Transfer("Savings", out = false)),
+            entry(dec(28), -40.0, null, TransactionType.TRANSFER, NextDayKind.Transfer("Savings", out = true), "Amex"),
+        )
+    }
+
+    @Test
     fun `the days are the phone's, late on the last one in and just after it out`() = runTest {
         // given: in New York, where it's December 9 at noon; its days start at 05:00 in UTC
         clock = FixedTimeProvider(LocalDateTime.of(2026, 12, 9, 12, 0), ZoneId.of("America/New_York"))
@@ -295,8 +368,14 @@ class NextDaysLoaderTest {
 
     private fun day(dayOfMonth: Int): Int = dayOfMonth - 9
 
-    private fun entry(day: LocalDate, amount: Double, title: String?, type: TransactionType, kind: NextDayKind) =
-        NextDayEntry(day, amount, title, type, kind)
+    private fun entry(
+        day: LocalDate,
+        amount: Double,
+        title: String?,
+        type: TransactionType,
+        kind: NextDayKind,
+        card: String? = null,
+    ) = NextDayEntry(day, amount, title, type, kind, card)
 
     private fun income(amount: Double, time: Instant, settled: Boolean = true, title: String? = null) = Income(
         id = TransactionId(UUID.randomUUID()),
@@ -316,6 +395,7 @@ class NextDaysLoaderTest {
         settled: Boolean = true,
         title: String? = null,
         category: CategoryId? = null,
+        card: CreditCard? = null,
     ) = Expense(
         id = TransactionId(UUID.randomUUID()),
         title = title?.let(NotBlankTrimmedString::unsafe),
@@ -323,7 +403,7 @@ class NextDaysLoaderTest {
         category = category,
         time = time,
         settled = settled,
-        metadata = Metadata,
+        metadata = Metadata.copy(creditCard = card?.id),
         value = eur(amount),
         account = Checking.id,
     )
@@ -333,14 +413,21 @@ class NextDaysLoaderTest {
         expense(amount, charged).copy(metadata = Metadata.copy(purchaseDateTime = made, creditCard = card.id))
 
     // Planned, not paid.
-    private fun transfer(from: Account, to: Account, sent: Double, received: Double, time: Instant) = Transfer(
+    private fun transfer(
+        from: Account,
+        to: Account,
+        sent: Double,
+        received: Double,
+        time: Instant,
+        card: CreditCard? = null,
+    ) = Transfer(
         id = TransactionId(UUID.randomUUID()),
         title = null,
         description = null,
         category = null,
         time = time,
         settled = false,
-        metadata = Metadata,
+        metadata = Metadata.copy(creditCard = card?.id),
         fromAccount = from.id,
         fromValue = PositiveValue(PositiveDouble.unsafe(sent), from.asset),
         toAccount = to.id,
@@ -356,7 +443,10 @@ class NextDaysLoaderTest {
         val Savings = account("Savings", Eur)
         val Dollars = account("Dollars", AssetCode.unsafe("USD"))
         val Visa = card("Visa")
-        val Amex = card("Amex")
+
+        // Its statement closes on the 10th.
+        val Amex = card("Amex").copy(chargeDay = 28, statementClosingDay = 10)
+        val SavingsVisa = card("Savings Visa").copy(account = Savings.id)
         val Housing = Category(
             id = CategoryId(UUID.randomUUID()),
             name = NotBlankTrimmedString.unsafe("Housing"),

@@ -24,6 +24,7 @@ import com.nivy.data.repository.LoanRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.spending.paidBetween
 import com.nivy.domain.usecase.spending.toFlow
 import com.nivy.domain.usecase.split.Carried
@@ -47,6 +48,7 @@ import com.nivy.wallet.domain.pure.spending.median
 import com.nivy.wallet.domain.pure.spending.noSpendDays
 import com.nivy.wallet.domain.pure.spending.runway
 import com.nivy.wallet.domain.pure.spending.trackedSince
+import com.nivy.wallet.domain.pure.spending.trackedWhole
 import com.nivy.wallet.utils.withDayOfMonthSafe
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -74,6 +76,7 @@ import javax.inject.Inject
  */
 class InsightsPayloadUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
+    private val countedDueUseCase: CountedDueUseCase,
     private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
     private val budgetRepository: BudgetRepository,
@@ -153,7 +156,7 @@ class InsightsPayloadUseCase @Inject constructor(
             planned = context.planned(),
             ahead = context.ahead(now = balance),
             loans = context.loans(),
-            balance = Balance(now = cents(balance), runway = runway(balance, context.monthlySpending())),
+            balance = Balance(now = cents(balance), runway = runway(balance, context.monthlySpending(trackedFrom))),
         )
         // What had no rate, once every amount is counted.
         payload.copy(missingRates = context.missingRates(paid, buckets, grouping))
@@ -353,8 +356,8 @@ class InsightsPayloadUseCase @Inject constructor(
     }
 
     /**
-     * What's planned from tomorrow to this month's last day, as Balance counts what's planned by
-     * then; none when nothing is.
+     * What's planned from tomorrow to this month's last day, of every account, each payment by the
+     * day it counts on; none when nothing is.
      */
     private suspend fun Context.planned(): Planned? {
         val until = thisMonth().monthLast
@@ -363,7 +366,7 @@ class InsightsPayloadUseCase @Inject constructor(
         val due = if (tomorrow.isAfter(until)) {
             emptyList()
         } else {
-            transactionRepository.findAllDueToBetween(startOf(tomorrow), endOf(until)).filter { !it.settled }
+            countedDueUseCase.due(startOf(tomorrow), endOf(until))
         }
         val out = due.filterIsInstance<Expense>().mapNotNull { rates.inBaseOrNull(it.value) }
         val coming = due.filterIsInstance<Income>().mapNotNull { rates.inBaseOrNull(it.value) }
@@ -396,18 +399,16 @@ class InsightsPayloadUseCase @Inject constructor(
 
     /**
      * Each of the [days] ahead's balance at its end, as the Balance screen's month counts a day
-     * ahead: the wallet then, which holds what's paid but charged on a later day, with every planned
-     * payment still due from the [month]'s first day to then, those overdue too, income up and
-     * expenses down.
+     * ahead: the wallet then, which holds what's paid but charged on a later day, with what the planned
+     * payments still due that count from the [month]'s first day to then, those overdue too, move it by.
      */
     private suspend fun Context.balancesAhead(days: List<LocalDate>, month: PeriodMonth): List<Double> {
         if (days.isEmpty()) return emptyList()
-        val due = transactionRepository.findAllDueToBetween(startOf(month.monthFirst), endOf(month.monthLast))
-            .filter { !it.settled }
-            .map { it.time to rates.signed(it) }
+        val from = startOf(month.monthFirst)
+        val due = countedDueUseCase.balanceMoves(from, endOf(month.monthLast), inBalance, rates)
         val ends = days.map { endOf(it) }
         return walletBalanceUseCase.balances(baseCurrency, ends).zip(ends) { wallet, end ->
-            wallet + due.filter { (time, _) -> !time.isAfter(end) }.sumOf { (_, amount) -> amount }
+            wallet + due.filter { !it.time.isAfter(end) }.sumOf { it.amount }
         }
     }
 
@@ -467,11 +468,13 @@ class InsightsPayloadUseCase @Inject constructor(
         purchases(paidBetween(first, last)).sumOf { it.amount }
 
     /**
-     * What went out of the accounts in the balance in each of the [RunwayMonths] full months before
-     * this one, the latest first, as Balance's runway counts it: every expense, in the base currency.
+     * What went out of the accounts in the balance in each of the [RunwayMonths] months before this
+     * one, the latest first, as Balance's runway counts it: every expense, in the base currency, a month
+     * that began before tracking did, on [trackedFrom], left out.
      */
-    private suspend fun Context.monthlySpending(): List<Double> {
-        val months = monthsBefore(RunwayMonths)
+    private suspend fun Context.monthlySpending(trackedFrom: LocalDate?): List<Double> {
+        val months = monthsBefore(RunwayMonths).filter { trackedWhole(it.monthFirst, trackedFrom) }
+        if (months.isEmpty()) return emptyList()
         val expenses = paidBetween(months.first().monthFirst, months.last().monthLast).filterIsInstance<Expense>()
         return months.reversed().map { month ->
             expenses.filter { it.time.localDate() in month.monthFirst..month.monthLast }

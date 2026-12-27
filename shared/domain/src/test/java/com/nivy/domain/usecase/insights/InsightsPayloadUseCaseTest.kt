@@ -418,10 +418,9 @@ class InsightsPayloadUseCaseTest : InsightsPayloadFixture() {
         payload.accounts shouldBe AccountCounts(inBalance = 2, all = 3)
         val json = Json.parseToJsonElement(payload.toJson()).jsonObject
         json.getValue("accounts").jsonPrimitive.content shouldBe "2 of the 3 accounts are in the balance. " +
-            "The series and their averages and totals, habits, soFar, split and balance count only the accounts " +
-            "in the balance; budgets, their series too, count every account unless set to some; planned and " +
-            "loans count every account; ahead counts the accounts in the balance and what's planned of every " +
-            "account."
+            "The series and their averages and totals, habits, soFar, split, balance and ahead count only the " +
+            "accounts in the balance; budgets, their series too, count every account unless set to some; " +
+            "planned and loans count every account."
         listOf("Bank", "Savings").forEach { payload.toJson() shouldNotContain it }
     }
 

@@ -16,6 +16,7 @@ import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.Breakdown
+import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.previewTransaction
 import io.kotest.matchers.floats.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.shouldBe
@@ -74,6 +75,7 @@ class PieChartTapTest : FingerTest() {
                 ),
             ),
             accountIdFilterList = accounts,
+            showCloseButtonOnly = true,
         )
 
         // when
@@ -84,7 +86,39 @@ class PieChartTapTest : FingerTest() {
             unspecifiedCategory = true,
             accountIdFilterList = accounts,
             transactions = listOf(gift),
+            withoutPeriod = true,
         )
+    }
+
+    @Test
+    fun `an account's transfers open without a period from a report, and in the month from its own expenses`() {
+        // given
+        val toCard = previewTransaction(
+            type = TransactionType.TRANSFER,
+            account = PieChartSample.Cash,
+            amount = 45.0,
+            toAccount = PieChartSample.CreditCard,
+        )
+        val transfers = previewCategory("Account transfers")
+        val month = PieChartSample.State.copy(
+            categoryAmounts = persistentListOf(
+                CategoryAmount(category = PieChartSample.Groceries, amount = 520.0),
+                CategoryAmount(transfers, 45.0, listOf(toCard), isCategoryUnspecified = true),
+            ),
+        )
+
+        listOf(month, month.copy(showCloseButtonOnly = true)).forEach { state ->
+            // when
+            val opened = open(state) { part("Account transfers").center }
+
+            // then
+            opened shouldBe TransactionsScreen(
+                categoryId = transfers.id.value,
+                unspecifiedCategory = true,
+                transactions = listOf(toCard),
+                withoutPeriod = state.showCloseButtonOnly,
+            )
+        }
     }
 
     @Test

@@ -129,10 +129,11 @@ class SimulatorTextTest {
     }
 
     @Test
-    fun `the footnote gives a definition a line, the money in planned while an income repeats`() {
+    fun `the footnote gives a definition a line, the money in planned, the usual pay or both`() {
         // when
         val planned = words { footnoteLines(incomeRepeats = true) }
-        val median = words { footnoteLines(incomeRepeats = false) }
+        val median = words { footnoteLines(incomeRepeats = false, usualPay = true) }
+        val both = words { footnoteLines(incomeRepeats = true, usualPay = true) }
 
         // then
         planned shouldBe listOf(
@@ -143,6 +144,8 @@ class SimulatorTextTest {
         )
         median.first() shouldBe "Money in is your median month of the last\u00A012"
         median.drop(1) shouldBe planned.drop(1)
+        both.first() shouldBe "Money in is your planned income and median month of the last\u00A012"
+        both.drop(1) shouldBe planned.drop(1)
     }
 
     @Test

@@ -49,9 +49,15 @@ class PieChartEmptyMonthTest : PageTapTest() {
         // then
         words shouldContain "Nothing spent in the last 3 months"
 
-        // when: all time
-        val tomorrow = Instant.parse("2026-11-10T12:00:00Z")
-        readsOnce { state = nothingIn(TimePeriod(fromToRange = FromToTimeRange(from = null, to = tomorrow))) }
+        // when
+        readsOnce { state = nothingIn(TimePeriod.allTime(PieChartSample.November9)) }
+
+        // then
+        words shouldContain "Nothing spent in all time"
+
+        // when: up to November 20th
+        val lastDay = Instant.parse("2026-11-20T23:59:59.999999999Z")
+        readsOnce { state = nothingIn(TimePeriod(fromToRange = FromToTimeRange(from = null, to = lastDay))) }
 
         // then
         words shouldContain "Nothing spent in this period"

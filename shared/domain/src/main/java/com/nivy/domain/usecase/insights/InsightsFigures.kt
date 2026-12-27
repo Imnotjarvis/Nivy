@@ -59,10 +59,9 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
 
     /**
      * Which accounts the figures count, in words, with how many there are, never their names: the
-     * series and what's worked out from them, habits, so far, the salary split and the balance
-     * count those in the balance; budgets, their series too, count every account unless set to
-     * some, as Budgets does; planned payments and loans count every account; and the balance ahead
-     * counts those in the balance with what's planned of every account, as Balance does.
+     * series and what's worked out from them, habits, so far, the salary split, the balance and the
+     * balance ahead count those in the balance; budgets, their series too, count every account unless
+     * set to some, as Budgets does; and planned payments and loans count every account.
      */
     fun accounts(): String {
         val (inBalance, all) = payload.accounts
@@ -74,10 +73,9 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
                     "counts only those."
             else ->
                 "$inBalance of the $all accounts ${if (inBalance == 1) "is" else "are"} in the balance. " +
-                    "The series and their averages and totals, habits, soFar, split and balance count only the " +
-                    "accounts in the balance; budgets, their series too, count every account unless set to " +
-                    "some; planned and loans count every account; ahead counts the accounts in the balance " +
-                    "and what's planned of every account."
+                    "The series and their averages and totals, habits, soFar, split, balance and ahead count " +
+                    "only the accounts in the balance; budgets, their series too, count every account unless " +
+                    "set to some; planned and loans count every account."
         }
     }
 
@@ -271,9 +269,10 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
     private fun MutableMap<String, Figure>.planned() {
         val planned = payload.planned ?: return
         val time = "from tomorrow to ${planned.until}"
+        val onCard = "one on a card by the day it's charged"
         if (planned.outCount > 0) {
-            count("planned.out.count", "Planned payments out $time", planned.outCount)
-            amount("planned.out.total", "Planned payments out $time, in all", planned.outTotal)
+            count("planned.out.count", "Planned payments out $time, $onCard", planned.outCount)
+            amount("planned.out.total", "Planned payments out $time, in all, $onCard", planned.outTotal)
         }
         if (planned.inCount > 0) {
             count("planned.in.count", "Planned income $time", planned.inCount)
@@ -284,9 +283,9 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
     // The balance to the month's last day, as the Balance screen's month counts each day ahead.
     private fun MutableMap<String, Figure>.ahead() {
         val ahead = payload.ahead ?: return
-        val counts = "counting only the planned payments of every account due by then, those overdue this month " +
-            "too, and what's already spent but charged on a later day, as a card's purchase is: before any other " +
-            "spending to come"
+        val counts = "counting only the planned payments of those accounts due by then, or charged by then when " +
+            "on a card, those overdue this month and transfers to and from other accounts too, and what's already " +
+            "spent but charged on a later day, as a card's purchase is: before any other spending to come"
         text("ahead.until", "The month's last day, where the balance ahead ends", ahead.until)
         val end = "Balance of the accounts in the balance on ${ahead.until}, the month's last day, as the Balance " +
             "screen's month counts it: balance.now, $counts"
@@ -317,9 +316,10 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
         val runway = balance.runway ?: return
         val months = "the $RunwayMonths full months before this one"
         val monthly = "Spending a month, as the Balance screen counts it for how long the balance lasts: every " +
-            "expense out of the accounts in the balance in $months, on average over those with any"
+            "expense out of the accounts in the balance in $months, on average over those with any, one begun " +
+            "before the first transaction left out"
         amount("balance.monthlySpending", monthly, runway.monthly)
-        val averaged = "Months with spending of $months, which balance.monthlySpending is the average of"
+        val averaged = "Months of $months that balance.monthlySpending is the average of"
         count("balance.monthsAveraged", averaged, runway.over)
         val covered = "Months balance.now lasts at balance.monthlySpending, as the Balance screen counts it"
         put("balance.monthsCovered", Figure(covered, FigureValue.Tenths(runway.months)))

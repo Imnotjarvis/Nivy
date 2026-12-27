@@ -3,6 +3,8 @@ package com.nivy.budgets.range
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.budgets.buckets.awaitsIncome
+import com.nivy.budgets.buckets.noIncome
 import com.nivy.data.model.Account
 import com.nivy.data.model.Budget
 import com.nivy.data.model.Category
@@ -26,6 +28,7 @@ import com.nivy.wallet.domain.pure.data.PeriodMonth
 import com.nivy.wallet.domain.pure.data.monthOf
 import com.nivy.wallet.domain.pure.data.periodMonths
 import com.nivy.wallet.domain.pure.split.CategorySpend
+import com.nivy.wallet.domain.pure.split.MonthSplit
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.withContext
@@ -57,10 +60,23 @@ class BudgetRangeUseCase @Inject constructor(
         val range = period.toRange(startDayOfMonth, timeConverter, timeProvider)
         val today = timeProvider.localDateNow()
         val from = range.from ?: startOf(transactionRepository.findFirstPaidTime()?.localDate() ?: today)
-        val to = range.to.takeIf { period.lastNRange == null } ?: runningMonthEnd(startDayOfMonth)
+        val hasLastDay = period.lastNRange == null && !period.isAllTime
+        val to = range.to.takeIf { hasLastDay } ?: runningMonthEnd(startDayOfMonth)
         FromToTimeRange(from = from, to = maxOf(to, from))
     }
 
+    /**
+     * [range] from the first recorded month on: one that starts before it starts on that month's first day,
+     * as nothing is known of the months before. One that ends before it stays as it is, and so does any while
+     * nothing is recorded.
+     */
+    internal suspend fun fromFirstMonth(range: ClosedTimeRange, startDayOfMonth: Int): ClosedTimeRange {
+        val first = firstMonth(startDayOfMonth) ?: return range
+        val start = monthPeriod(first).toRange(startDayOfMonth, timeConverter, timeProvider).from()
+        return if (start in range.from..range.to) range.copy(from = start) else range
+    }
+
+    /** The [period]'s months, none of them before the first recorded one ([fromFirstMonth]). */
     suspend fun range(
         period: TimePeriod,
         startDayOfMonth: Int,
@@ -69,7 +85,7 @@ class BudgetRangeUseCase @Inject constructor(
         budgets: List<Budget>,
         baseCurrency: String,
     ): BudgetRange = withContext(dispatchers.io) {
-        val range = bounded(period, startDayOfMonth).toCloseTimeRange()
+        val range = fromFirstMonth(bounded(period, startDayOfMonth).toCloseTimeRange(), startDayOfMonth)
         val rates = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency))
         // Read once, then shared out among the months.
         val transactions = transactionRepository.findAllBetween(range.from, range.to)
@@ -79,6 +95,10 @@ class BudgetRangeUseCase @Inject constructor(
         val months = monthsOfRange.mapIndexed { index, (month, dates) ->
             val split = splits[index]
             val paid = transactions.filter { it.time in dates.from..dates.to }
+            // A month the range cuts may have had its income on a day the range leaves out.
+            val waits = noIncome(split) && awaitsIncome(
+                if (month.cut) splitOf(month.range(timeConverter), accounts, categories, baseCurrency) else split
+            )
             RangeMonth(
                 firstDay = month.monthFirst,
                 part = part(month).copy(
@@ -87,6 +107,7 @@ class BudgetRangeUseCase @Inject constructor(
                     investments = split.investments.total,
                     setAside = split.setAside,
                     spent = split.spent,
+                    freeBeforeIncome = split.spent.takeIf { waits },
                 ),
                 budgets = budgets.map { rates.spentOf(it, paid) },
             )
@@ -152,14 +173,8 @@ class BudgetRangeUseCase @Inject constructor(
         val oldest = maxOf(first, month.minusMonths(SalaryMonthsBack))
         var earlier = month.minusMonths(1)
         while (earlier >= oldest) {
-            val range = monthPeriod(earlier).toRange(startDayOfMonth, timeConverter, timeProvider).toCloseTimeRange()
-            val salary = monthSplitUseCase.split(
-                range = range,
-                paid = transactionRepository.findAllBetween(range.from, range.to),
-                accounts = accounts,
-                categories = categories,
-                baseCurrency = baseCurrency,
-            ).salary
+            val dates = monthPeriod(earlier).toRange(startDayOfMonth, timeConverter, timeProvider).toCloseTimeRange()
+            val salary = splitOf(dates, accounts, categories, baseCurrency).salary
             if (salary > 0) return@withContext EarlierSalary(earlier, salary)
             earlier = earlier.minusMonths(1)
         }
@@ -170,6 +185,20 @@ class BudgetRangeUseCase @Inject constructor(
     suspend fun firstMonth(startDayOfMonth: Int): YearMonth? = withContext(dispatchers.io) {
         transactionRepository.findFirstPaidTime()?.localDate()?.let { monthOf(it, startDayOfMonth) }
     }
+
+    // The month of these [dates] split as the Budget tab splits it, from its own transactions.
+    private suspend fun splitOf(
+        dates: ClosedTimeRange,
+        accounts: List<Account>,
+        categories: List<Category>,
+        baseCurrency: String,
+    ): MonthSplit = monthSplitUseCase.split(
+        range = dates,
+        paid = transactionRepository.findAllBetween(dates.from, dates.to),
+        accounts = accounts,
+        categories = categories,
+        baseCurrency = baseCurrency,
+    )
 
     // The end of the month running today, as the Budget tab counts its months.
     private fun runningMonthEnd(startDayOfMonth: Int): Instant = TimePeriod.currentMonth(startDayOfMonth, timeProvider)
@@ -274,6 +303,7 @@ internal fun byYear(months: List<RangeMonth>): List<RangeMonth> =
                 spent = parts.sumOf { it.spent },
                 running = parts.any { it.running },
                 cut = parts.any { it.cut },
+                freeBeforeIncome = parts.takeIf { months -> months.any { it.awaitsIncome } }?.sumOf { it.free },
             ),
             budgets = year.map { it.budgets }.reduce { sum, month -> sum.zip(month, Double::plus) },
         )

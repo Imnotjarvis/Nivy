@@ -63,7 +63,11 @@ fun BoxWithConstraintsScope.CSVScreen(screen: CSVScreen) {
     // Also as it goes from behind another page, or while the app's locked: it's still open then.
     val nav = navigation()
     DisposableEffect(screen) {
-        onDispose { if (!nav.isOpen(screen)) viewModel.onEvent(CSVEvent.Left) }
+        onDispose {
+            if (!nav.isOpen(screen)) {
+                viewModel.onEvent(CSVEvent.Left(screen.launchedFromOnboarding, onboardingViewModel))
+            }
+        }
     }
 
     val shown = whileOn(screen, state)

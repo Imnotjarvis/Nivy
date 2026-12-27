@@ -115,13 +115,26 @@ class OneBudgetUseCaseTest {
     @Test
     fun `all time is from the first recorded month to the running one's end`() = runTest {
         // when
-        val page = page(dates(null, null))
+        val page = page(TimePeriod.allTime(November12))
 
-        // then
+        // then: 21 of June's 30 days, and five whole months
         page.range.from shouldBe startOf("2026-06-10")
         page.range.to shouldBe endOf("2026-11-30")
+        page.limit shouldBe (2_280.0 plusOrMinus Cent)
         page.parts.parts.size shouldBe 6
     }
+
+    @Test
+    fun `none of a range's months before the first recorded one are there, but the limit is for all it covers`() =
+        runTest {
+            // when: the first is June, of eleven
+            val page = page(dates("2026-01-01", "2026-11-30"))
+
+            // then
+            page.parts.parts.map { YearMonth.from(it.first) } shouldBe months("2026-06", 6)
+            budgetFigures(page.parts).single().run { kept to whole } shouldBe (4 to 5)
+            page.limit shouldBe 4_400.0
+        }
 
     @Test
     fun `past three years, a part is a year`() = runTest {

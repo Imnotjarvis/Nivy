@@ -8,6 +8,7 @@ import com.nivy.data.model.TagId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
@@ -26,6 +27,7 @@ class ShowTagModalTapTest : PageTapTest() {
     private val named = mutableListOf<String>()
     private var open by mutableStateOf(true)
     private var search by mutableStateOf("")
+    private var pageIsThere by mutableStateOf(true)
 
     @Test
     fun `a tag that isn't on it is added, and one that is comes off`() {
@@ -69,6 +71,16 @@ class ShowTagModalTapTest : PageTapTest() {
     }
 
     @Test
+    fun `a tag needs a name to be added, more than a space`() {
+        // when
+        onTheSheet(tap("Add new"), type(" ", field = 1), tap("Add"))
+
+        // then: the dialog is still there
+        named shouldBe emptyList()
+        words shouldContain "Tag Name"
+    }
+
+    @Test
     fun `the sheet keeps what its search found as it closes, and opens again on every tag`() {
         // when
         onTheSheet(type("fam", field = 0), tap("Done"), { open = true })
@@ -81,6 +93,16 @@ class ShowTagModalTapTest : PageTapTest() {
         words shouldNotContain "fam"
     }
 
+    @Test
+    fun `gone with its page, as once the app locks, it opens again on every tag too`() {
+        // when
+        onTheSheet(type("fam", field = 0), { pageIsThere = false }, { pageIsThere = true })
+
+        // then
+        words shouldContainAll listOf("#Family", "#Holiday")
+        words shouldNotContain "fam"
+    }
+
     /** What the dialog with a tag's name read on the last frame it was there, as it faded out. */
     private fun lastOfItsDialog(): List<String> {
         words.filter { "Tag Name" in it } shouldBe emptyList()
@@ -89,6 +111,7 @@ class ShowTagModalTapTest : PageTapTest() {
 
     private fun onTheSheet(vararg steps: () -> Unit) = tapThrough(*steps) {
         NivyPreview {
+            if (!pageIsThere) return@NivyPreview
             ShowTagModal(
                 onDismiss = { open = false },
                 allTagList = listOf(Holiday, Family).filter { it.name.value.startsWith(search, ignoreCase = true) }

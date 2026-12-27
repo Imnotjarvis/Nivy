@@ -18,6 +18,7 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.spending.leftOutFlow
 import com.nivy.domain.usecase.spending.toFlow
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
@@ -36,6 +37,7 @@ import javax.inject.Inject
  */
 class MonthSplitUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
+    private val countedDueUseCase: CountedDueUseCase,
     private val exchangeUseCase: ExchangeUseCase,
     private val appPreferences: AppPreferences,
     private val timeProvider: TimeProvider,
@@ -44,11 +46,12 @@ class MonthSplitUseCase @Inject constructor(
 ) {
     /**
      * The split of the month [range] covers. [paid] are the transactions paid in it, of every
-     * account, as Budgets already read them; the planned ones still due in it are read here, and so
-     * are the transfers made in it, which the investments count, and the incomes received for it.
-     * With the salary taken from each month's income, it's what comes in for the month, received or
-     * still planned: one planned by when it was due. A transaction left out of the statistics counts
-     * in none of it: the split says what those would have counted, [MonthSplit.leftOut].
+     * account, as Budgets already read them; the planned ones still due that count in it are read
+     * here, and so are the transfers made or due in it, which the investments count, and the incomes
+     * received for it. With the salary taken from each month's income, it's what comes in for the
+     * month, received or still planned: one planned by when it was due. A transaction left out of the
+     * statistics counts in none of it: the split says what those would have counted,
+     * [MonthSplit.leftOut].
      */
     suspend fun split(
         range: ClosedTimeRange,
@@ -76,7 +79,8 @@ class MonthSplitUseCase @Inject constructor(
         val to = parts.last().dates.to
         val read = Read(
             paid = paid.filter { it.settled },
-            due = transactionRepository.findAllDueToBetween(from, to).filter { !it.settled },
+            due = countedDueUseCase.due(from, to),
+            planned = transactionRepository.findAllDueToBetween(from, to).filter { !it.settled },
             made = transactionRepository.findAllTransfersMadeBetween(from, to).filter { it.settled },
             received = transactionRepository.findAllIncomesPaidForBetween(from, to).filter { it.settled },
         )
@@ -102,7 +106,7 @@ class MonthSplitUseCase @Inject constructor(
             paid = flows(read.paid),
             due = flows(due.filterIsInstance<Expense>()),
             moves = moves(read.made.countedInStats()),
-            planned = moves(due.countedInStats()),
+            planned = moves(read.planned.countedInStats()),
             setAsideShare = appPreferences.setAsideShare(),
             fromIncome = appPreferences.salaryFromIncome(),
             incomes = flows(incomes),
@@ -112,7 +116,7 @@ class MonthSplitUseCase @Inject constructor(
                 due = leftOutFlows(due.filterIsInstance<Expense>()),
                 incomes = leftOutFlows(incomes),
                 moves = moves(read.made.leftOutOfStats()),
-                planned = moves(due.leftOutOfStats()),
+                planned = moves(read.planned.leftOutOfStats()),
             ),
         )
     }
@@ -137,13 +141,14 @@ class MonthSplitUseCase @Inject constructor(
             )
         }
 
-    // The transactions months are split from: [paid] and still [due] in them, the transfers [made] in them,
-    // and the incomes [received] for them.
+    // The transactions months are split from: [paid] in them and still [due], counting in them, the transfers
+    // [planned] and [made] in them, and the incomes [received] for them.
     private class Read(
         val paid: List<Transaction>,
         val due: List<Transaction>,
-        // What's moved to investments counts in the month it was made: one paid with a card is dated
-        // when the card charges it, a month later or more, as the statement falls.
+        // What's moved to investments counts in the month it's due, and then made: one paid with a card is
+        // dated when the card charges it, a month later or more, as the statement falls.
+        val planned: List<Transaction>,
         val made: List<Transaction>,
         // One planned counts in the month it was due, received or not: marked received, it's dated
         // the day it was.
@@ -155,6 +160,7 @@ class MonthSplitUseCase @Inject constructor(
             return Read(
                 paid = paid.filter { it.time in times },
                 due = due.filter { it.time in times },
+                planned = planned.filter { it.time in times },
                 made = made.filter { (it.metadata.purchaseDateTime ?: it.time) in times },
                 received = received.filter { (it.metadata.paidForDateTime ?: it.time) in times },
             )

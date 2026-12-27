@@ -47,6 +47,11 @@ private fun TransactionEntity.keptWith(accounts: Set<UUID>): TransactionEntity? 
             amount = toAmount?.takeIf { it > 0 && it.isFinite() } ?: amount,
             toAccountId = null,
             toAmount = null,
+            // The day it was made, not the one a card of the account that's gone charged it on.
+            dateTime = purchaseDateTime ?: dateTime,
+            purchaseDateTime = null,
+            chargeShift = 0,
+            creditCardId = null,
             description = description.withNote("Transfer from a deleted account"),
         )
 

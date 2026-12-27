@@ -5,6 +5,7 @@ import com.nivy.importdata.csv.CSVRow
 import com.nivy.importdata.csv.ColumnMapping
 import com.nivy.importdata.csv.DateMetadata
 import com.nivy.importdata.csv.TrnTypeMetadata
+import com.nivy.wallet.domain.data.NivyCurrency
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Month
@@ -63,7 +64,11 @@ fun parseAmount(
 fun decimalSeparatorOf(values: List<String>): Char? =
     values.mapNotNull { surelyDecimal(digitsAndSeparators(it)) }.distinct().singleOrNull()
 
-private fun digitsAndSeparators(string: String): String = string.filter { it.isDigit() || it == '.' || it == ',' }
+private fun digitsAndSeparators(string: String): String =
+    string.replace(DotOfLetters, "").filter { it.isDigit() || it == '.' || it == ',' }
+
+// The dot of a currency cut short, which is no separator: "12,50 kr.", "Rs. 500".
+private val DotOfLetters = Regex("""(?<=\p{L})\.""")
 
 /**
  * The last ',' or '.' of [number] when it can only be the decimal one: the other kind comes
@@ -124,20 +129,65 @@ fun parseTransactionType(
                 cleaned.contains("income", ignoreCase = true) -> TransactionType.INCOME
                 cleaned.contains("expense", ignoreCase = true) -> TransactionType.EXPENSE
                 cleaned.contains("transfer", ignoreCase = true) -> TransactionType.TRANSFER
-                cleaned.toDoubleOrNull()?.let { it > 0 } == true -> TransactionType.INCOME
-                cleaned.toDoubleOrNull()?.let { it < 0 } == true -> TransactionType.EXPENSE
-                else -> null
+                else -> typeOfSign(value)
             }
         }
     }
 }
 
+/**
+ * The type an [amount]'s sign tells: an expense with a minus before or after it, or in brackets, else an
+ * income. Null for zero, and for what isn't an amount alone or with its currency ("Card 4321").
+ */
+private fun typeOfSign(amount: String): TransactionType? {
+    val written = withoutCurrency(amount.replace(DotOfLetters, "")).replace(NoCents, "").replace(Minus, "-")
+    val number = written.filter { it.isLetterOrDigit() || it in "+-.," }
+    return when {
+        !number.matches(SignedNumber) || number.none { it in '1'..'9' } -> null
+        '-' in number || written.matches(InBrackets) -> TransactionType.EXPENSE
+        else -> TransactionType.INCOME
+    }
+}
+
+/** [amount] without the letters of its currency, before its number or after it. */
+private fun withoutCurrency(amount: String): String = amount.replace(Letters) { letters ->
+    val isBetweenNumbers = amount.take(letters.range.first).any(Char::isDigit) &&
+        amount.drop(letters.range.last + 1).any(Char::isDigit)
+    val isCurrency = letters.value.uppercase() in CurrencyCodes || letters.value.lowercase() in CurrencyLetters
+    if (isCurrency && !isBetweenNumbers) "" else letters.value
+}
+
+private val CurrencyCodes by lazy { NivyCurrency.getAvailable().mapTo(mutableSetOf()) { it.code } }
+
+// What currencies go by beside an amount where it isn't their code, or a sign alone: "US$", "R$".
+private val CurrencyLetters = setOf("kr", "zł", "kč", "ft", "lei", "лв", "tl", "fr", "f", "rs", "rp", "rm", "r", "us")
+
+private val Letters = Regex("""\p{L}+""")
+
+// A hyphen, a dash or the minus sign itself.
+private val Minus = Regex("""[\p{Pd}\u2212]""")
+
+// The dash of "12,-", or the two of "12,--", which are no minus.
+private val NoCents = Regex("""(?<=\d[.,])[\p{Pd}\u2212]{1,2}""")
+
+private val SignedNumber = Regex("""[+-]?[\d.,]*-?""")
+
+private val InBrackets = Regex("""\D*\([^()]*\)\D*""")
+
 // region Parse Date
+/**
+ * The date in [value], and its time, or the day's start without one: "05.10.2026", "5/10/26 9:30",
+ * "5 Oct 2026", "2026-10-05T09:30:00Z". Unless it starts with the year, [metadata] says whether the day
+ * or the month is first. The time is the one written, whatever its zone.
+ */
 fun parseDate(
     value: String,
     metadata: DateMetadata
 ): LocalDateTime? = tryParse {
     val cleanedValue = value.replace(FractionOfSecond, "$1").replace(DayThenTime, "$1 $2")
+        .replace(DotInDate, "/")
+        .replace(HalfOfDay) { "${it.groupValues[1]} ${it.groupValues[2].uppercase()}M" }
+        .replace(Zone, "$1")
         .replace(Word) { englishMonth(it.value) ?: it.value }
         .filter { it.isLetterOrDigit() || it == '-' || it == '/' || it == ':' || it == ' ' }
 
@@ -164,6 +214,16 @@ private val FractionOfSecond = Regex("""(\d:\d{2})[.,]\d{1,9}(?!\d)""")
 // "2026-10-05T10:00:00", as Nivy writes every date.
 private val DayThenTime = Regex("""(\d)T(\d)""")
 
+// "05.10.2026", but not "Sep. 2026".
+private val DotInDate = Regex("""(?<=\d)\.(?=\d)""")
+
+// "3:45 PM", "3:45pm" or "3:45 p.m.", whatever space is between them.
+private val HalfOfDay =
+    Regex("""(\d)[\s\p{Z}]*([AP])\.?[\s\p{Z}]?M\.?(?!\p{L})""", RegexOption.IGNORE_CASE)
+
+// What follows a time: "Z", "+02:00", "+0200", "CEST" or "GMT+2".
+private val Zone = Regex("""(:\d{2}|[AP]M) ?(?:Z|[A-Z]{3,4})?(?:[+-]\d{1,2}(?::?\d{2})?)?$""")
+
 // Long enough to name a month.
 private val Word = Regex("""\p{L}{3,}""")
 
@@ -182,21 +242,18 @@ private fun englishMonth(word: String): String? = listOf(Locale.ENGLISH, Locale.
     ?.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
 
 private fun possibleDateFormats(metadata: DateMetadata): List<String> = when (metadata) {
-    DateMetadata.DateFirst ->
-        withTimes("dd/MM/yyyy", "dd-MM-yyyy") + withTimes("d MMM yyyy") + "dd MMM yyyy" +
-            YearFirst + withTimes("yyyy d MMM") + "yyyy dd MMM"
-
-    DateMetadata.MonthFirst ->
-        withTimes("MM/dd/yyyy", "MM-dd-yyyy") + withTimes("MMM d yyyy") + "MMM dd yyyy" +
-            YearFirst + withTimes("yyyy MMM d") + "yyyy MMM dd"
-}
+    DateMetadata.DateFirst -> listOf("d/M/$Year", "d-M-$Year", "d MMM $Year") + YearFirst + "yyyy d MMM"
+    DateMetadata.MonthFirst -> listOf("M/d/$Year", "M-d-$Year", "MMM d $Year") + YearFirst + "yyyy MMM d"
+}.map { it + Time }
 
 // Year first is year-month-day (ISO), whichever order the file uses otherwise.
-private val YearFirst = withTimes("yyyy/MM/dd", "yyyy-MM-dd")
+private val YearFirst = listOf("yyyy/M/d", "yyyy-M-d")
 
-// The [dates] with a time to the second, then to the minute, then without one.
-private fun withTimes(vararg dates: String): List<String> =
-    listOf(" HH:mm:ss", " H:mm", " HH:mm", "").flatMap { time -> dates.map { it + time } }
+// Of four digits or, from 2000 to 2099, of its last two.
+private const val Year = "[yyyy][yy]"
+
+// To the second or to the minute, if there's one, with AM or PM or without.
+private const val Time = "[ h:mm[:ss] a][ H:mm[:ss]]"
 // endregion
 
 /** A text field (account, currency, category, title, description), trimmed; null when blank. */

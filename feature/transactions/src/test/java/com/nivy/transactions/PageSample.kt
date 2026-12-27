@@ -89,11 +89,15 @@ internal object PageSample {
     val Today24 = FixedTimeProvider(LocalDateTime.of(2026, 11, 24, 12, 0))
 }
 
-/** The page of [state]'s account, or category. */
+/** The page of [state]'s account, or category, [withoutPeriod] as a search or a report opens one. */
 @Composable
-internal fun BoxWithConstraintsScope.SamplePage(state: TransactionsState) {
+internal fun BoxWithConstraintsScope.SamplePage(state: TransactionsState, withoutPeriod: Boolean = false) {
     UI(
-        screen = TransactionsScreen(accountId = state.account?.id?.value, categoryId = state.category?.id?.value),
+        screen = TransactionsScreen(
+            accountId = state.account?.id?.value,
+            categoryId = state.category?.id?.value,
+            withoutPeriod = withoutPeriod,
+        ),
         state = state,
         onEvent = {},
     )

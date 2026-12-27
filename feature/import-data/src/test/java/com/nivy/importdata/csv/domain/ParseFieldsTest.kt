@@ -1,11 +1,14 @@
 package com.nivy.importdata.csv.domain
 
 import com.nivy.base.model.NumberDisplayFormat
+import com.nivy.base.model.TransactionType
 import com.nivy.importdata.csv.DateMetadata
+import com.nivy.importdata.csv.TrnTypeMetadata
 import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import org.junit.Test
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Locale
 
@@ -91,6 +94,53 @@ class ParseFieldsTest {
     }
 
     @Test
+    fun `an amount's sign tells its type, with its currency beside it or without`() {
+        listOf(
+            "-12.50", "-12,50 €", "-$12.50", "$-12.50", "- 1.234,56 €", "-12.50 EUR", "EUR -12.50", "-EUR 12.50",
+            "-12,50 kr", "-12,50 kr.", "-Rs. 500", "-12,50 TL", "-R$ 12,50", "-US$12.50", "-0.5 BTC",
+        ).forEach { typeOf(it, TransactionType.EXPENSE) }
+        listOf(
+            "12.50", "+12.50", "12,50 €", "1 234,56", "1'234.56", "12.50 EUR", "EUR 12.50", "+12,50 zł", "R$ 12,50",
+            "1500 F", "12,50 kr.", "12,-", "12.\u2013", "12,-- €",
+        ).forEach { typeOf(it, TransactionType.INCOME) }
+    }
+
+    @Test
+    fun `a typographic minus, one after the amount and brackets make an expense`() {
+        listOf(
+            "\u221212,50", "\u2212 12,50 €", "\u201312.50", "12.50-", "1.234,56- EUR", "12.50 EUR-", "(12.50)",
+            "($12.50)", "$(1,234.50)", "(12.50 EUR)", "EUR (12.50)", "(-12.50)",
+        ).forEach { typeOf(it, TransactionType.EXPENSE) }
+    }
+
+    @Test
+    fun `what isn't an amount alone, or is zero, has no sign to tell its type`() {
+        listOf(
+            "", "-", "0.00", "-0.00 EUR", "Card 4321", "Visa-4321", "-4321 Visa", "100.00 DR", "100.00 D",
+            "12-50", "10.00 USD (9.20 EUR)",
+        ).forEach { typeOf(it, null) }
+    }
+
+    @Test
+    fun `an amount whose sign tells its type is read whole beside it`() {
+        listOf("-12.50 EUR", "\u221212,50", "(12.50)", "12.50-", "-R$ 12,50", "12,50 kr").map(::amount) shouldBe
+            List(6) { 12.5 }
+        listOf("12,-", "12,--").map(::amount) shouldBe List(2) { 12.0 }
+    }
+
+    @Test
+    fun `the dot of a currency cut short isn't the amount's`() {
+        listOf("12,50 kr.", "-1.250,00 kr.", "Fr. 12.50", "Rs. 500", "Rs.1,234.50").map(::amount) shouldBe
+            listOf(12.5, 1_250.0, 12.5, 500.0, 1_234.5)
+        decimalSeparatorOf(listOf("1.250 kr.", "12,50 kr.")) shouldBe ','
+    }
+
+    /** Without words of the file's own, [value] reads as [type]. */
+    private fun typeOf(value: String, type: TransactionType?) = withClue(value) {
+        parseTransactionType(value, TrnTypeMetadata(income = "", expense = "", transfer = null)) shouldBe type
+    }
+
+    @Test
     fun `a time with fractions of a second is read to the second`() {
         // As Cashew writes every date
         parseDate("2026-10-05 13:00:00.000", DateMetadata.DateFirst) shouldBe LocalDateTime.of(2026, 10, 5, 13, 0)
@@ -124,6 +174,64 @@ class ParseFieldsTest {
         } finally {
             Locale.setDefault(language)
         }
+    }
+
+    private val fifthOfOctober = LocalDate.of(2026, 10, 5)
+
+    @Test
+    fun `a date is read with slashes, dots or hyphens, and with days and months of one digit`() {
+        listOf("05/10/2026", "05.10.2026", "05-10-2026", "5/10/2026", "5.10.2026", "5-10-2026").forEach { date ->
+            readsAs(fifthOfOctober.atStartOfDay(), date, DateMetadata.DateFirst)
+        }
+        listOf("10/05/2026", "10.05.2026", "10-05-2026", "10/5/2026", "10.5.2026", "10-5-2026").forEach { date ->
+            readsAs(fifthOfOctober.atStartOfDay(), date, DateMetadata.MonthFirst)
+        }
+        listOf("2026-10-05", "2026/10/05", "2026.10.05", "2026-10-5", "2026/10/5").forEach { date ->
+            DateMetadata.entries.forEach { order -> readsAs(fifthOfOctober.atStartOfDay(), date, order) }
+        }
+    }
+
+    @Test
+    fun `which of the day and the month comes first is as chosen, though only one of them can be`() {
+        parseDate("1/5/2026", DateMetadata.DateFirst) shouldBe LocalDateTime.of(2026, 5, 1, 0, 0)
+        parseDate("1/5/2026", DateMetadata.MonthFirst) shouldBe LocalDateTime.of(2026, 1, 5, 0, 0)
+        parseDate("15.10.2026", DateMetadata.MonthFirst) shouldBe null
+        parseDate("10/15/26", DateMetadata.DateFirst) shouldBe null
+    }
+
+    @Test
+    fun `a year of two digits is from 2000 to 2099`() {
+        listOf("05/10/26", "5.10.26", "05-10-26", "5 Oct 26").forEach { date ->
+            readsAs(fifthOfOctober.atStartOfDay(), date, DateMetadata.DateFirst)
+        }
+        parseDate("10/5/26 14:30", DateMetadata.MonthFirst) shouldBe fifthOfOctober.atTime(14, 30)
+        parseDate("01/01/00", DateMetadata.DateFirst) shouldBe LocalDateTime.of(2000, 1, 1, 0, 0)
+        parseDate("31/12/99", DateMetadata.DateFirst) shouldBe LocalDateTime.of(2099, 12, 31, 0, 0)
+    }
+
+    @Test
+    fun `a date's time is read to the minute or the second, with AM or PM or without`() {
+        val afternoon = fifthOfOctober.atTime(15, 45)
+        listOf("5.10.2026 15:45", "05/10/2026 15:45:00", "05/10/2026 3:45 PM", "5/10/26, 3:45:00 pm").forEach { date ->
+            readsAs(afternoon, date, DateMetadata.DateFirst)
+        }
+        listOf("10/05/2026 03:45 PM", "10/5/2026 3:45PM", "10/5/2026, 3:45:00\u202FPM", "Oct 5, 2026 3:45 p.m.")
+            .forEach { date -> readsAs(afternoon, date, DateMetadata.MonthFirst) }
+        parseDate("05/10/2026 9:30:15", DateMetadata.DateFirst) shouldBe fifthOfOctober.atTime(9, 30, 15)
+        parseDate("10/5/2026 12:05 AM", DateMetadata.MonthFirst) shouldBe fifthOfOctober.atTime(0, 5)
+    }
+
+    @Test
+    fun `a time is the one written, whatever zone follows it`() {
+        val zones = listOf("Z", "+02:00", "-0500", "+02", " UTC", " CEST", " GMT+2", " +0200")
+        zones.map { "2026-10-05T10:00:00$it" }.plus("2026-10-05T10:00:00.000Z").forEach { date ->
+            readsAs(fifthOfOctober.atTime(10, 0), date, DateMetadata.DateFirst)
+        }
+        parseDate("Oct 5, 2026 3:45:12 AM PDT", DateMetadata.MonthFirst) shouldBe fifthOfOctober.atTime(3, 45, 12)
+    }
+
+    private fun readsAs(dateTime: LocalDateTime, date: String, order: DateMetadata) = withClue("$date, $order") {
+        parseDate(date, order) shouldBe dateTime
     }
 
     @Test

@@ -10,6 +10,7 @@ import com.nivy.base.time.TimeProvider
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CurrencyRepository
+import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
 import com.nivy.wallet.data.model.TimePeriod
@@ -33,6 +34,7 @@ class WalletBalanceWidgetNumbers @Inject constructor(
     private val currencyRepository: CurrencyRepository,
     private val walletBalanceUseCase: WalletBalanceUseCase,
     private val accountRepository: AccountRepository,
+    private val transactionRepository: TransactionRepository,
     private val walletIncomeExpenseUseCase: WalletIncomeExpenseUseCase,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
@@ -82,14 +84,17 @@ class WalletBalanceWidgetNumbers @Inject constructor(
     }
 
     /**
-     * How long until the next month starts, by the person's start day: from then the widget's
-     * month and figures are the last month's until it's drawn again.
+     * How long until what the widget shows changes by itself: as the next month starts, by the
+     * person's start day, or before it, as a transaction paid ahead of its date comes into the
+     * balance. One dated now is in it already, so a redraw at its time doesn't wait for it again.
      */
-    suspend fun untilNextMonth(): Duration {
+    suspend fun untilNextRedraw(): Duration {
+        val now = timeProvider.utcNow()
         val startDayOfMonth = appPreferences.startDayOfMonth()
         val month = TimePeriod.currentMonth(startDayOfMonth, timeProvider).range(startDayOfMonth)
         val nextMonth = with(timeConverter) { month.to.toLocalDate().plusDays(1).atStartOfDay().toUTC() }
-        return Duration.between(timeProvider.utcNow(), nextMonth)
+        val comesIn = transactionRepository.balanceChanges(now, nextMonth).firstOrNull { it.time > now }?.time
+        return Duration.between(now, comesIn ?: nextMonth)
     }
 
     private fun TimePeriod.range(startDayOfMonth: Int): ClosedTimeRange = toRange(

@@ -3,6 +3,7 @@ package com.nivy.transactions
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.TransactionType
 import com.nivy.base.resource.ResourceProvider
+import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
@@ -25,6 +26,7 @@ import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.previewTransaction
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -36,6 +38,7 @@ import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.util.UUID
 
 class CategoryPeriodLoaderTest {
@@ -75,17 +78,20 @@ class CategoryPeriodLoaderTest {
     }
     private val currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } returns Eur }
 
-    private val loader = CategoryPeriodLoader(
-        periodState = PeriodState(FixedTime),
+    private val periodState = PeriodState(FixedTime)
+    private val loader = loader(FixedTime)
+
+    private fun loader(timeProvider: TimeProvider) = CategoryPeriodLoader(
+        periodState = periodState,
         categoryLogic = CategoryTransactionsLogic(
             transactionRepository = transactionRepository,
             currencyRepository = currencyRepository,
             transactionAmountsUseCase = amounts,
             transactionsWithDateDividersUseCase = mockk(relaxed = true),
-            timeProvider = FixedTime,
+            timeProvider = timeProvider,
         ),
         transactionsIncomeExpenseUseCase = mockk(relaxed = true),
-        timeProvider = FixedTime,
+        timeProvider = timeProvider,
         timeConverter = TestTimeConverter(),
         resourceProvider = mockk<ResourceProvider> { every { getString(any()) } returns "Account transfers" },
     )
@@ -119,6 +125,29 @@ class CategoryPeriodLoaderTest {
         content.upcoming.expenses shouldBe 55.0
         content.overdue.transactions shouldBe listOf(bankOverdue, cashOverdue)
         content.overdue.expenses shouldBe 65.0
+    }
+
+    @Test
+    fun `a category's page lists and totals what's overdue since before its month, as Home does`() = runTest {
+        // given: October's rent was never paid
+        val rent = expense(bank, 800.0, "2026-10-28T10:00:00Z")
+        coEvery { transactionRepository.findAllDueToBetweenByCategory(any(), any(), any()) } answers {
+            listOf(rent, bankOverdue, bankUpcoming).filter { it.time in firstArg<Instant>()..secondArg<Instant>() }
+        }
+
+        // when
+        val content = loader.forCategory(page, food, accountFilterList = emptyList())
+
+        // then
+        content.overdue.transactions shouldBe listOf(rent, bankOverdue)
+        content.overdue.expenses shouldBe 860.0
+        content.upcoming.transactions shouldBe listOf(bankUpcoming)
+
+        // when: in October
+        val october = page.copy(period = TimePeriod(month = Month.fromMonthValue(10), year = 2026))
+
+        // then: what was due by its end
+        loader.forCategory(october, food, accountFilterList = emptyList()).overdue.transactions shouldBe listOf(rent)
     }
 
     @Test
@@ -183,6 +212,78 @@ class CategoryPeriodLoaderTest {
     }
 
     @Test
+    fun `from a day some months don't have, a category's month before is the days that are that month's`() = runTest {
+        // given: months from the 31st, and it's November 15, in October's
+        periodState.setStartDayOfMonth(31)
+        stores(
+            spent(12.0, "2026-11-05T10:00:00Z"),
+            spent(20.0, "2026-09-30T10:00:00Z"),
+            spent(5.0, "2026-10-15T10:00:00Z"),
+            spent(8.0, "2026-10-16T10:00:00Z"),
+        )
+        val october = TimePeriod(month = Month.fromMonthValue(10), year = 2026)
+
+        // when: its page, and the one a budget's page opens, which says the month by its days
+        val byName = loader.forCategory(page.copy(period = october), food, emptyList()).chart!!.before!!
+        val days = TimePeriod(fromToRange = october.toRange(31, TestTimeConverter(), FixedTime))
+        val byDays = loader.forCategory(page.copy(period = days), food, emptyList()).chart!!.before!!
+
+        // then: from September 30, by October 15
+        byName.points.first() shouldBe LocalDate.of(2026, 9, 30)
+        byName.points.last() shouldBe LocalDate.of(2026, 10, 30)
+        byName.sameDay shouldBe LocalDate.of(2026, 10, 15)
+        byName.bySameDay shouldBe 25.0
+        byDays shouldBe byName
+    }
+
+    @Test
+    fun `from the 29th, the 30th or the 31st, a category's month before is that month's own range`() = runTest {
+        // given: a common year and a leap one, long finished
+        val later = FixedTimeProvider(LocalDateTime.of(2029, 6, 1, 12, 0))
+        val read = mutableListOf<Pair<Instant, Instant>>()
+        coEvery { transactionRepository.findAllByCategoryAndBetween(food.id.value, any(), any()) } answers {
+            read += secondArg<Instant>() to thirdArg<Instant>()
+            listOf(spent(1.0, secondArg<Instant>().toString()), spent(2.0, thirdArg<Instant>().toString()))
+        }
+
+        for (startDay in 29..31) {
+            periodState.setStartDayOfMonth(startDay)
+            for (month in (0L until 24L).map { YearMonth.of(2027, 1).plusMonths(it) }) {
+                fun range(of: YearMonth) = TimePeriod(month = Month.fromMonthValue(of.monthValue), year = of.year)
+                    .toRange(startDay, TestTimeConverter(), later)
+                val period = TimePeriod(month = Month.fromMonthValue(month.monthValue), year = month.year)
+                read.clear()
+
+                // when
+                val content = loader(later).forCategory(page.copy(period = period), food, emptyList())
+
+                // then: all of it counts, its first day and its last
+                val before = range(month.minusMonths(1))
+                withClue("$month from day $startDay") {
+                    read shouldBe listOf(range(month), before).map { it.from() to it.to() }
+                    content.chart!!.before!!.points shouldBe before.days(TestTimeConverter())
+                    content.chart.before.sameDay shouldBe before.days(TestTimeConverter()).last()
+                    content.chart.before.bySameDay shouldBe 3.0
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a finished month's category is set against all of a longer month before, as Expenses is`() = runTest {
+        // given: September and August 31
+        stores(spent(50.0, "2026-09-03T10:00:00Z"), spent(70.0, "2026-08-31T10:00:00Z"))
+        val september = TimePeriod(month = Month.fromMonthValue(9), year = 2026)
+
+        // when
+        val before = loader.forCategory(page.copy(period = september), food, emptyList()).chart!!.before!!
+
+        // then
+        before.sameDay shouldBe LocalDate.of(2026, 8, 31)
+        before.bySameDay shouldBe 70.0
+    }
+
+    @Test
     fun `a category's page reads its transactions in the period once, for its totals, history and chart`() = runTest {
         // given: it's November 15
         coEvery { transactionRepository.findAllByCategoryAndBetween(food.id.value, any(), any()) } returns
@@ -198,7 +299,7 @@ class CategoryPeriodLoaderTest {
     }
 
     @Test
-    fun `a category opened from Reports charts the transactions it was given, over the month before's`() = runTest {
+    fun `a category opened from a budget charts the transactions it was given, over the month before's`() = runTest {
         // given
         val given = listOf(spent(12.0, "2026-11-05T10:00:00Z")).also { stored = it }
         coEvery { transactionRepository.findAllByCategoryAndBetween(food.id.value, any(), any()) } returns
@@ -211,6 +312,42 @@ class CategoryPeriodLoaderTest {
         val chart = content.chart!!
         chart.expenses!!.last() shouldBe 12.0
         chart.before!!.bySameDay shouldBe 8.0
+    }
+
+    @Test
+    fun `a category opened from a search or a report is of what they found, with nothing of the month's`() = runTest {
+        // given: found this month and a year ago, while the category has more in October, and some due
+        val given = listOf(spent(12.0, "2026-11-05T10:00:00Z"), spent(2_000.0, "2025-03-05T10:00:00Z"))
+        stored = given
+        stores(spent(8.0, "2026-10-05T10:00:00Z"))
+
+        // when
+        val content = loader.forCategory(page, food, emptyList(), given, withoutPeriod = true)
+
+        // then
+        content.expenses shouldBe 2_012.0
+        content.category shouldBe food
+        content.chart shouldBe null
+        content.upcoming shouldBe Due()
+        content.overdue shouldBe Due()
+    }
+
+    @Test
+    fun `a search's or a report's slice without a category has nothing of the month's either`() = runTest {
+        // given
+        val given = listOf(spent(2_000.0, "2025-03-05T10:00:00Z").copy(category = null)).also { stored = it }
+        coEvery { transactionRepository.findAllUnspecifiedAndBetween(any(), any()) } returns emptyList()
+        coEvery { transactionRepository.findAllDueToBetweenByCategoryUnspecified(any(), any()) } returns
+            listOf(bankUpcoming, bankOverdue)
+
+        // when
+        val content = loader.forCategory(page, pageCategory = null, emptyList(), given, withoutPeriod = true)
+
+        // then
+        content.expenses shouldBe 2_000.0
+        content.chart shouldBe null
+        content.upcoming shouldBe Due()
+        content.overdue shouldBe Due()
     }
 
     @Test
@@ -316,6 +453,13 @@ class CategoryPeriodLoaderTest {
         // then
         transfers.upcoming shouldBe Due()
         transfers.overdue shouldBe Due()
+    }
+
+    // The category's [spent] transactions, each read with the days it's in.
+    private fun stores(vararg spent: Expense) {
+        coEvery { transactionRepository.findAllByCategoryAndBetween(food.id.value, any(), any()) } answers {
+            spent.filter { it.time in secondArg<Instant>()..thirdArg<Instant>() }
+        }
     }
 
     private fun Expense.leftOut(): Expense = copy(metadata = metadata.copy(leftOut = true))

@@ -21,6 +21,7 @@ import com.nivy.domain.UserWrites
 import com.nivy.domain.features.Features
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.LoadTimer
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.AccountData
@@ -61,7 +62,7 @@ class AccountsViewModel @Inject constructor(
             dataObserver.writeEvents.collectLatest { event ->
                 when (event) {
                     DataWriteEvent.AccountsChanged, DataWriteEvent.AllDataChange,
-                    DataWriteEvent.TransactionsChanged -> onStart()
+                    DataWriteEvent.TransactionsChanged, DataWriteEvent.ExchangeRatesChanged -> onStart()
                     DataWriteEvent.PaymentNotificationsChanged -> Unit
                 }
             }
@@ -70,7 +71,7 @@ class AccountsViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): AccountsState {
-        LaunchedEffect(Unit) {
+        LaunchedEffect(LocalOutsideChanges.current) {
             onStart()
         }
 

@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import com.nivy.balance.detail.MonthDetail
 import com.nivy.balance.usecase.MonthDetailUseCase
+import com.nivy.balance.usecase.lastMoment
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.repository.CurrencyRepository
@@ -108,10 +109,10 @@ class BalanceViewModel @Inject constructor(
             currentBalance = walletBalanceUseCase.balance(baseCurrencyCode).toDouble()
 
             val startDay = periodState.startDayOfMonth
-            val end = timePeriod.toRange(startDay, timeConverter, timeProvider).to()
+            val end = timePeriod.toRange(startDay, timeConverter, timeProvider).lastMoment(timeConverter, timeProvider)
             plannedPaymentsAmount = ioThread {
-                // What's due from the start of the current month to the end of the selected one:
-                // + positive if Income > Expenses else - negative
+                // What's planned from the start of the current month to the end of the selected one:
+                // above zero when it brings the balance more than it takes out, else below
                 val currentMonth = TimePeriod.currentMonth(startDay, timeProvider)
                     .toRange(startDay, timeConverter, timeProvider)
                 dueTransactionsUseCase.dueBalance(currentMonth.from(), end)

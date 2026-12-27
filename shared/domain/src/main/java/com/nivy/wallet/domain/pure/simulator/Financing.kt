@@ -1,6 +1,8 @@
 package com.nivy.wallet.domain.pure.simulator
 
+import kotlin.math.expm1
 import kotlin.math.floor
+import kotlin.math.ln1p
 import kotlin.math.pow
 import kotlin.math.round
 
@@ -73,18 +75,24 @@ data class Financing(
 /**
  * The nominal yearly rate (the TAN) at which [payments] monthly payments of [payment], its cost
  * apart, and a [finalPayment] a month after the last pay back [borrowed]; null when they don't,
- * even at 0%. Payments rounded to the cent, as offers state them, count as paying back.
+ * even at 0%. Payments rounded to the cent, as offers state them, count as paying back, and one that's
+ * the loan's at 0%, to the cent, has a rate of 0, not the tiny one the search would end on.
  */
 fun nominalRate(borrowed: Double, payments: Int, payment: Double, finalPayment: Double = 0.0): Double? {
     fun payingBack(monthly: Double) = levelPayment(borrowed, payments, monthly, finalPayment)
-    if (payingBack(0.0) > payment + HalfCent || payingBack(MaxMonthlyRate) < payment) return null
-    var low = 0.0
-    var high = MaxMonthlyRate
-    repeat(Steps) {
-        val middle = (low + high) / 2
-        if (payingBack(middle) < payment) low = middle else high = middle
+    return when {
+        cents(payingBack(0.0)) == cents(payment) -> 0.0
+        payingBack(0.0) > payment + HalfCent || payingBack(MaxMonthlyRate) < payment -> null
+        else -> {
+            var low = 0.0
+            var high = MaxMonthlyRate
+            repeat(Steps) {
+                val middle = (low + high) / 2
+                if (payingBack(middle) < payment) low = middle else high = middle
+            }
+            (low + high) / 2 * MonthsPerYear
+        }
     }
-    return (low + high) / 2 * MonthsPerYear
 }
 
 /**
@@ -110,16 +118,20 @@ fun effectiveRate(received: Double, flows: List<Pair<Int, Double>>): Double? {
 private fun levelPayment(owed: Double, payments: Int, monthly: Double, finalPayment: Double): Double {
     if (monthly == 0.0) return (owed - finalPayment) / payments
     val left = owed - finalPayment * (1 + monthly).pow(-(payments + 1))
-    return left * monthly / (1 - (1 + monthly).pow(-payments))
+    return left * monthly / discounted(monthly, payments)
 }
 
 // What a level [payment] pays back in [payments] months at [monthly] a month on what's still owed,
 // with [finalPayment] a month after the last: the other way round from levelPayment.
 private fun owedFor(payment: Double, payments: Int, monthly: Double, finalPayment: Double): Double {
     if (monthly == 0.0) return payment * payments + finalPayment
-    val left = payment * (1 - (1 + monthly).pow(-payments)) / monthly
+    val left = payment * discounted(monthly, payments) / monthly
     return left + finalPayment * (1 + monthly).pow(-(payments + 1))
 }
+
+// 1 - (1 + monthly) to the power of -payments, worked out so that a rate too small to change 1 when
+// added to it doesn't come to nothing, which the payment would then be divided by.
+private fun discounted(monthly: Double, payments: Int): Double = -expm1(-payments * ln1p(monthly))
 
 private fun cents(amount: Double): Double = round(amount * CentsPerUnit) / CentsPerUnit
 

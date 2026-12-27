@@ -18,6 +18,7 @@ import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.domain.pure.transaction.filterOverdue
 import com.nivy.wallet.domain.pure.transaction.filterUpcoming
 import com.nivy.wallet.domain.data.TransactionHistoryItem
+import com.nivy.wallet.utils.nivyMinTime
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -77,8 +78,9 @@ class CategoryTransactionsLogic @Inject constructor(
         due(category, from = range.upcomingFrom(timeProvider), to = range.to())
             .filterUpcoming(timeProvider).inAccounts(accounts)
 
+    /** All that's overdue, of the months before the [range] too, as Home lists it. */
     suspend fun overdue(category: Category?, range: FromToTimeRange, accounts: Set<UUID>): List<Transaction> =
-        due(category, from = range.from(), to = range.overdueTo(timeProvider))
+        due(category, from = nivyMinTime(), to = range.overdueTo(timeProvider))
             .filterOverdue(timeProvider).inAccounts(accounts)
 
     private suspend fun due(category: Category?, from: Instant, to: Instant): List<Transaction> = when (category) {

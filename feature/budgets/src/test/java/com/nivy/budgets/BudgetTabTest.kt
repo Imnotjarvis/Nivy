@@ -4,6 +4,7 @@ import arrow.core.Some
 import com.nivy.base.SaveHaptics
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.Theme
+import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.budgets.range.BudgetRange
@@ -41,7 +42,6 @@ import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.ui.testing.ComposeViewModelTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
-import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.toCloseTimeRange
@@ -51,6 +51,7 @@ import com.nivy.wallet.domain.pure.split.Bills
 import com.nivy.wallet.domain.pure.split.Investments
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
@@ -84,7 +85,12 @@ abstract class BudgetTabTest : ComposeViewModelTest() {
     protected var transactions = listOf<Transaction>()
 
     protected val saveHaptics = mockk<SaveHaptics>(relaxed = true)
-    protected val budgetsPeriod = BudgetsPeriod(FixedTime)
+
+    // The day the current month is counted from: a test moves it on, as the app stays open.
+    protected var today: LocalDate = FixedTime.localDateNow()
+    private val calendar = mockk<TimeProvider> { every { localDateNow() } answers { today } }
+    private val periodState = PeriodState(calendar)
+    protected val budgetsPeriod = BudgetsPeriod(periodState, calendar)
     protected lateinit var viewModel: BudgetViewModel
 
     @Before
@@ -116,7 +122,7 @@ abstract class BudgetTabTest : ComposeViewModelTest() {
             appPreferences = appPreferences,
             budgetRepository = budgetRepository,
             deleteWithUndo = deleteWithUndo,
-            periodState = PeriodState(FixedTime),
+            periodState = periodState,
             categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
             accountRepository = mockk<AccountRepository> {
                 coEvery { findAll() } returns listOf(bank, card, dollars, offBalance)
@@ -232,7 +238,7 @@ abstract class BudgetTabTest : ComposeViewModelTest() {
         /** November 15, 2026, noon, in UTC. */
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
 
-        val AllTime = TimePeriod(fromToRange = FromToTimeRange(from = null, to = null))
+        val AllTime = TimePeriod.allTime(FixedTime)
 
         // A range of September and October, each budget with 10 and 20 spent of it.
         fun sampleRange(budgets: List<Budget>) = BudgetRange(

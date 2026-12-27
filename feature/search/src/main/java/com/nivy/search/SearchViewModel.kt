@@ -67,6 +67,9 @@ class SearchViewModel @Inject constructor(
     private val categories = mutableStateOf<ImmutableList<Category>>(persistentListOf())
     private val searchQuery = mutableStateOf("")
 
+    // What's typed: [searchQuery] is that once what it found is here.
+    private var typedQuery = ""
+
     // What there is to search: read as the page opens and after a change, not at each letter typed.
     private var everything: List<Transaction>? = null
 
@@ -142,11 +145,12 @@ class SearchViewModel @Inject constructor(
 
     private fun searchAnew() {
         everything = null
-        search(searchQuery.value)
+        search(typedQuery)
     }
 
     private fun forgetSearch() {
         searchJob?.cancel()
+        typedQuery = ""
         searchQuery.value = ""
         found.value = Found()
         upcomingExpanded.value = false
@@ -154,6 +158,7 @@ class SearchViewModel @Inject constructor(
     }
 
     private fun search(query: String) {
+        typedQuery = query
         // Each keystroke searches again: stop the previous search, so that its results, which
         // may arrive later, can't replace the newer ones.
         searchJob?.cancel()

@@ -10,7 +10,12 @@ import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.file.FileSystem
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.Budget
+import com.nivy.data.model.Category
 import com.nivy.data.model.ExchangeRate
+import com.nivy.data.model.Loan
+import com.nivy.data.model.LoanRecord
+import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
@@ -28,7 +33,9 @@ import com.nivy.importdata.cashew.CashewFile
 import com.nivy.importdata.cashew.CashewFileReader
 import com.nivy.importdata.cashew.CashewRepeat
 import com.nivy.importdata.cashew.CashewType
+import com.nivy.importdata.cashew.LeftOut.Reason
 import com.nivy.importdata.cashew.Now
+import com.nivy.importdata.cashew.due
 import com.nivy.importdata.cashew.readCashew
 import com.nivy.ui.R
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -43,6 +50,7 @@ import org.junit.After
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 
@@ -58,11 +66,18 @@ class ImportCashewUseCaseTest {
         writes += if (inTransaction) name else "$name, outside the transaction"
     }
 
+    // What the wallet has: an import before may have brought it.
     private var existingAccounts = emptyList<Account>()
+    private val categories = mutableListOf<Category>()
+    private val planned = mutableListOf<PlannedPaymentRule>()
+    private val loans = mutableListOf<Loan>()
+    private val loanRecords = mutableListOf<LoanRecord>()
+    private val budgets = mutableListOf<Budget>()
     private var databaseFull = false
     private val savedTransactions = mutableListOf<List<Transaction>>()
     private val savedRates = mutableListOf<List<ExchangeRate>>()
     private val appPreferences = mockk<AppPreferences>(relaxUnitFun = true)
+    private val cashewFile = mockk<CashewFileReader> { every { read(any()) } answers { readCashew(cashew.tables) } }
 
     private val useCase = ImportCashewUseCase(
         context = mockk<Context> {
@@ -72,14 +87,20 @@ class ImportCashewUseCaseTest {
         fileSystem = mockk<FileSystem> {
             every { copy(uri, any()) } answers { secondArg<File>().writeText("Cashew's database") }
         },
-        cashewFile = mockk<CashewFileReader> { every { read(any()) } answers { readCashew(cashew.tables) } },
+        cashewFile = cashewFile,
         accountRepository = mockk {
             coEvery { findAll() } answers { existingAccounts }
-            coEvery { saveMany(any()) } answers { write("accounts") }
+            coEvery { saveMany(any()) } answers {
+                existingAccounts = existingAccounts + firstArg<List<Account>>()
+                write("accounts")
+            }
         },
         categoryRepository = mockk {
-            coEvery { findAll() } returns emptyList()
-            coEvery { save(any()) } answers { write("category") }
+            coEvery { findAll() } returns categories
+            coEvery { save(any()) } answers {
+                categories += firstArg<Category>()
+                write("category")
+            }
         },
         tagRepository = mockk<TagRepository> {
             coEvery { findAll() } returns emptyList()
@@ -87,6 +108,7 @@ class ImportCashewUseCaseTest {
             coEvery { associateMany(any()) } answers { write("tag links") }
         },
         transactionRepository = mockk<TransactionRepository> {
+            coEvery { findAll() } answers { savedTransactions.flatten() }
             coEvery { saveMany(any()) } answers {
                 check(!databaseFull) { "database or disk is full" }
                 savedTransactions += firstArg<List<Transaction>>()
@@ -94,22 +116,45 @@ class ImportCashewUseCaseTest {
             }
         },
         plannedPaymentRuleRepository = mockk<PlannedPaymentRuleRepository> {
-            coEvery { save(any()) } answers { write("planned payment") }
+            coEvery { findAllByOneTime(any()) } answers { planned.filter { (it.interval == null) == firstArg() } }
+            coEvery { save(any()) } answers {
+                planned += firstArg<PlannedPaymentRule>()
+                write("planned payment")
+            }
+            coEvery { deleteById(any()) } answers { write("planned payment over") }
         },
         plannedPaymentsGenerator = mockk<PlannedPaymentsGenerator> {
             coEvery { generate(any(), previous = null) } answers {
+                savedTransactions += listOf(due(rule = firstArg()))
                 write("its occurrences")
                 firstArg()
             }
+            // Those still due stay as they are, edits included.
+            coEvery { topUp(any(), handledUpTo = Instant.parse("2026-11-05T08:00:00Z")) } answers {
+                write("its occurrences after the one paid")
+                emptyList()
+            }
         },
         loanRepository = mockk<LoanRepository> {
+            coEvery { findAll() } returns loans
+            coEvery { findRecordsByLoanId(any()) } answers { loanRecords.filter { it.loan == loans.single().id } }
             coEvery { findMaxOrderNum() } returns 0.0
-            coEvery { saveMany(any()) } answers { write("loans") }
-            coEvery { saveRecord(any()) } answers { write("loan record") }
+            coEvery { saveMany(any()) } answers {
+                loans += firstArg<List<Loan>>()
+                write("loans")
+            }
+            coEvery { saveRecord(any()) } answers {
+                loanRecords += firstArg<LoanRecord>()
+                write("loan record")
+            }
         },
         budgetRepository = mockk<BudgetRepository> {
+            coEvery { findAll() } returns budgets
             coEvery { findMaxOrderNum() } returns 0.0
-            coEvery { saveMany(any()) } answers { write("budgets") }
+            coEvery { saveMany(any()) } answers {
+                budgets += firstArg<List<Budget>>()
+                write("budgets")
+            }
         },
         exchangeRatesRepository = mockk<ExchangeRatesRepository> {
             coEvery { findAllManuallyOverridden() } returns emptyList()
@@ -191,9 +236,72 @@ class ImportCashewUseCaseTest {
         imported.budgets shouldBe 1
         imported.tags shouldBe 1
         imported.leftOut.shouldBeEmpty()
-        savedTransactions.single().size shouldBe 2
+        savedTransactions.first().size shouldBe 2
         // The copy of the file is gone.
         cache.listFiles().orEmpty().toList().shouldBeEmpty()
+    }
+
+    @Test
+    fun `the same file again adds nothing, and the result says it's in Nivy already`() = runTest {
+        // given
+        cashew.apply {
+            wallet("w1", "Bank")
+            category("c1", "Dining")
+            transaction("t1", -3.5)
+            upcoming("u1", paid = false)
+            transaction("l1", -50.0, name = "Marco", type = CashewType.Credit, paid = false)
+            budget("b1", "Food", 300.0)
+        }
+        useCase.import(uri) {}
+        writes.clear()
+
+        // when
+        val again = useCase.import(uri) {}
+
+        // then
+        writes shouldBe listOf("accounts", "transactions", "tag links", "loans", "budgets", "rates")
+        savedTransactions.last().shouldBeEmpty()
+        listOf(existingAccounts, categories, planned, loans, loanRecords, budgets).forEach { it.size shouldBe 1 }
+        with(again.result) {
+            rowsFound shouldBe 1
+            transactionsImported shouldBe 0
+            accountsImported shouldBe 0
+            categoriesImported shouldBe 0
+        }
+        listOf(again.plannedPayments, again.loans, again.budgets) shouldBe listOf(0, 0, 0)
+        again.leftOut.single().reason shouldBe Reason.InNivyAlready
+        again.leftOut.single().items.map { it.name } shouldBe listOf("Dining", "Dentist", "Marco", "Food")
+    }
+
+    @Test
+    fun `a planned payment paid in Cashew since goes on from there in Nivy, or is over`() = runTest {
+        // given
+        cashew.apply {
+            wallet("w1", "Bank")
+            category("c1", "Dining")
+            subscription("s1", paid = false)
+            upcoming("u1", paid = false)
+        }
+        useCase.import(uri) {}
+        writes.clear()
+
+        // when both are paid in a newer file
+        val newer = CashewFile().use { file ->
+            file.wallet("w1", "Bank")
+            file.category("c1", "Dining")
+            file.subscription("s1", paid = true)
+            file.upcoming("u1", paid = true)
+            readCashew(file.tables)
+        }
+        every { cashewFile.read(any()) } returns newer
+        val again = useCase.import(uri) {}
+
+        // then
+        again.result.transactionsImported shouldBe 2
+        writes shouldBe listOf(
+            "accounts", "transactions", "tag links", "loans", "its occurrences after the one paid",
+            "planned payment over", "budgets", "rates",
+        )
     }
 
     @Test
@@ -271,6 +379,25 @@ class ImportCashewUseCaseTest {
         // then
         coVerify(exactly = 1) { appPreferences.setBaseCurrency(any()) }
     }
+
+    private fun CashewFile.subscription(pk: String, paid: Boolean) = transaction(
+        pk,
+        -9.99,
+        type = CashewType.Subscription,
+        repeat = CashewRepeat.Monthly,
+        repeatEvery = 1,
+        paid = paid,
+        date = "2026-11-05T08:00:00Z",
+    )
+
+    private fun CashewFile.upcoming(pk: String, paid: Boolean) = transaction(
+        pk,
+        -80.0,
+        name = "Dentist",
+        type = CashewType.Upcoming,
+        paid = paid,
+        date = "2026-12-01T08:00:00Z",
+    )
 
     private fun account(name: String) = Account(
         id = AccountId(UUID.randomUUID()),

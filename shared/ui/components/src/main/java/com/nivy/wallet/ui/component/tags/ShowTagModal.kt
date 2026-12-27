@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
@@ -53,12 +55,6 @@ fun BoxWithConstraintsScope.ShowTagModal(
     onTagDelete: (Tag) -> Unit = {},
     onTagSearch: (String) -> Unit
 ) {
-    // The search narrows the list its caller keeps: closed, the dialog leaves it whole for the next time.
-    val close = {
-        onDismiss()
-        onTagSearch("")
-    }
-
     var showTagAddModal by remember {
         mutableStateOf(false)
     }
@@ -78,15 +74,21 @@ fun BoxWithConstraintsScope.ShowTagModal(
     var searchQueryTextFieldValue by remember(dialogOpening(visible)) {
         mutableStateOf(selectEndTextFieldValue(""))
     }
+    // The search narrows the list its caller keeps: closed, or gone with its page as the app locks, the dialog
+    // leaves it whole for the next time.
+    val search by rememberUpdatedState(onTagSearch)
+    DisposableEffect(visible) {
+        onDispose { if (visible && searchQueryTextFieldValue.text.isNotEmpty()) search("") }
+    }
     // Closing makes the list whole again: the dialog keeps showing what the search left of it.
     val shownTags = dialogData(allTagList, visible)
 
     NivyModal(
         modifier = modifier,
         visible = visible,
-        dismiss = close,
+        dismiss = onDismiss,
         primaryAction = {
-            ModalDone(onClick = close)
+            ModalDone(onClick = onDismiss)
         },
         scrollState = null
     ) {

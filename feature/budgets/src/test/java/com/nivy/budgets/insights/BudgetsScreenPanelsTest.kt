@@ -28,8 +28,11 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
+import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
@@ -103,8 +106,16 @@ class BudgetsScreenPanelsTest {
         coEvery { settings() } returns
             AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 400.0)
     }
+    private val countedDueUseCase = CountedDueUseCase(
+        transactionRepository = transactionRepository,
+        creditCardChargeUseCase = CreditCardChargeUseCase(
+            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns emptyList() },
+            timeConverter = TestTimeConverter(),
+        ),
+    )
     private val monthSplitUseCase = MonthSplitUseCase(
         transactionRepository = transactionRepository,
+        countedDueUseCase = countedDueUseCase,
         exchangeUseCase = mockk<ExchangeUseCase>(),
         appPreferences = appPreferences,
         timeProvider = SampleToday,

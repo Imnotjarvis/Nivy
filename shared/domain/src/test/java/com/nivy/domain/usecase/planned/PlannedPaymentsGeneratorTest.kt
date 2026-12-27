@@ -182,6 +182,21 @@ class PlannedPaymentsGeneratorTest {
     }
 
     @Test
+    fun `a one-time rule that repeats a paid transaction plans its payment for a later day`() = runTest {
+        // given: the transaction is in the rule, paid for its own day
+        val rule = monthlyFrom(date(2026, 1, 1))
+        generator.generate(rule, previous = null)
+        pay(date(2026, 1, 1))
+        stored.removeAll { !it.settled }
+
+        // when
+        generator.generate(rule.copy(interval = null, startDate = date(2026, 2, 3)), previous = null)
+
+        // then
+        unpaidDates() shouldBe listOf(date(2026, 2, 3))
+    }
+
+    @Test
     fun `an edit cut short leaves the payments as they were`() = runTest {
         // given: a rule with its payments, and a database that takes only two more
         val rule = monthlyFrom(date(2026, 1, 1))

@@ -26,8 +26,7 @@ class InsightsPayloadAheadTest : InsightsPayloadFixture() {
         numbers.income(bank, 3_000.0, on = at("2026-11-01"))
         numbers.expense(bank, 200.0, on = at("2026-11-03"))
         // A card's purchase charged on the 18th, a payment due on the 20th, one on the 22nd from an
-        // account out of the balance, which counts as every account's planned payments do, and income
-        // planned for the 25th
+        // account out of the balance, which never leaves it, and income planned for the 25th
         numbers.expense(bank, 100.0, on = at("2026-11-18"))
         numbers.planned(bank, TransactionType.EXPENSE, 1_000.0, due = at("2026-11-20"))
         numbers.planned(hidden, TransactionType.EXPENSE, 50.0, due = at("2026-11-22"))
@@ -36,19 +35,37 @@ class InsightsPayloadAheadTest : InsightsPayloadFixture() {
         // when: whatever the period
         val payload = payload(from = at("2026-10-01"), to = at("2026-10-31"))
 
-        // then: down to 1,650.00 on the 22nd, then up to 3,150.00 by the month's last day
+        // then: down to 1,700.00 on the 20th, then up to 3,200.00 by the month's last day
         payload.balance.now shouldBe 2_800.0
-        payload.ahead shouldBe BalanceAhead(until = "Nov 30", end = 3_150.0, lowest = LowestBalance(1_650.0, "Nov 22"))
+        payload.ahead shouldBe BalanceAhead(until = "Nov 30", end = 3_200.0, lowest = LowestBalance(1_700.0, "Nov 20"))
         payload.lookup("ahead.until") shouldBe FigureValue.Text("Nov 30")
-        payload.lookup("ahead.end") shouldBe FigureValue.Amount(3_150.0)
-        payload.lookup("ahead.lowest") shouldBe FigureValue.Amount(1_650.0)
-        payload.lookup("ahead.lowestDay") shouldBe FigureValue.Text("Nov 22")
-        // Each says it counts only what's planned and charged later, and goes with today's figures
+        payload.lookup("ahead.end") shouldBe FigureValue.Amount(3_200.0)
+        payload.lookup("ahead.lowest") shouldBe FigureValue.Amount(1_700.0)
+        payload.lookup("ahead.lowestDay") shouldBe FigureValue.Text("Nov 20")
+        // Each says it counts only what's planned in those accounts and charged later, and goes with today's figures
         listOf("ahead.end", "ahead.lowest").forEach { id ->
+            payload.figures.getValue(id).what shouldContain "only the planned payments of those accounts"
             payload.figures.getValue(id).what shouldContain "before any other spending to come"
         }
         val now = Json.parseToJsonElement(payload.toJson()).jsonObject.getValue("now").jsonObject
         now.getValue("figures").jsonObject.keys shouldContain "ahead.lowestDay"
+    }
+
+    @Test
+    fun `the balance ahead has what planned transfers take out of it, and bring it`() = runTest {
+        // given: 300.00 to put aside on the 20th, 50.00 back on the 25th, and 40.00 to cash, in the balance too
+        val bank = numbers.account("Bank")
+        val hidden = numbers.account("Hidden", included = false)
+        numbers.income(bank, 1_000.0, on = at("2026-11-01"))
+        numbers.plannedTransfer(bank, hidden, 300.0, due = at("2026-11-20"))
+        numbers.plannedTransfer(bank, numbers.account("Cash"), 40.0, due = at("2026-11-22"))
+        numbers.plannedTransfer(hidden, bank, 50.0, due = at("2026-11-25"))
+
+        // when
+        val payload = payload(from = at("2026-11-01"), to = at("2026-11-30"))
+
+        // then
+        payload.ahead shouldBe BalanceAhead(until = "Nov 30", end = 750.0, lowest = LowestBalance(700.0, "Nov 20"))
     }
 
     @Test
@@ -90,6 +107,23 @@ class InsightsPayloadAheadTest : InsightsPayloadFixture() {
         // from tomorrow has none of it
         payload.ahead shouldBe BalanceAhead(until = "Nov 30", end = 1_700.0, lowest = LowestBalance(1_700.0, "Nov 16"))
         payload.planned.shouldBeNull()
+    }
+
+    @Test
+    fun `a planned payment on a card counts from the day the card charges it`() = runTest {
+        // given: due in October, charged on November 20th, and due in November, charged on December 20th
+        val bank = numbers.account("Bank")
+        val card = numbers.card(bank, chargeDay = 20)
+        numbers.income(bank, 2_000.0, on = at("2026-10-01"))
+        numbers.planned(bank, TransactionType.EXPENSE, 300.0, due = at("2026-10-28"), card = card)
+        numbers.planned(bank, TransactionType.EXPENSE, 80.0, due = at("2026-11-18"), card = card)
+
+        // when
+        val payload = payload(from = at("2026-11-01"), to = at("2026-11-30"))
+
+        // then
+        payload.ahead shouldBe BalanceAhead(until = "Nov 30", end = 1_700.0, lowest = LowestBalance(1_700.0, "Nov 20"))
+        payload.planned shouldBe Planned(until = "Nov 30", outCount = 1, outTotal = 300.0, inCount = 0, inTotal = 0.0)
     }
 
     @Test

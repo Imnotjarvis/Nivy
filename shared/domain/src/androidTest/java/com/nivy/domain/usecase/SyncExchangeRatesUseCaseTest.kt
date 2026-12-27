@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.di.KotlinxSerializationModule
 import com.nivy.base.time.impl.DeviceTimeProvider
+import com.nivy.data.DataObserver
 import com.nivy.data.db.NivyRoomDatabase
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
@@ -89,7 +90,7 @@ class SyncExchangeRatesUseCaseTest {
                 File(context.cacheDir, "sync-exchange-rates-test-${UUID.randomUUID()}.preferences_pb")
             }
         )
-        useCase = SyncExchangeRatesUseCase(repository, appPreferences, DeviceTimeProvider())
+        useCase = SyncExchangeRatesUseCase(repository, appPreferences, DeviceTimeProvider(), DataObserver())
     }
 
     @After

@@ -439,6 +439,7 @@ class LoanDetailsViewModelTest {
             // then
             loanModalData?.loan?.dateTime shouldBe LocalDateTime.of(2026, 11, 20, 12, 0)
         }
+        verify { dateTimePicker.pickDate(LocalDate.of(2026, 11, 15), any(), any(), any()) }
 
         // when
         viewModel.runTest(events = listOf(LoanModalEvent.OnChangeTime)) {
@@ -467,6 +468,18 @@ class LoanDetailsViewModelTest {
         ) {
             // then
             dateTime shouldBe Instant.parse("2026-11-15T12:00:00Z")
+        }
+    }
+
+    @Test
+    fun `a date picked for a new payment stays as the page loads again under its dialog`() {
+        // given
+        viewModel.runTest(events = listOf(LoanDetailsScreenEvent.OnAddRecord, LoanRecordModalEvent.OnChangeDate)) {}
+
+        // when
+        viewModel.runTest {
+            // then
+            dateTime shouldBe Instant.parse("2026-11-20T12:00:00Z")
         }
     }
 

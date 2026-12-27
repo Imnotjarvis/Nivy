@@ -37,7 +37,7 @@ fun categoryShifts(
     flows: List<Flow>,
     trackedSince: LocalDate? = null,
 ): List<CategoryShift> {
-    val tracked = months.filter { trackedSince == null || !it.first().isBefore(trackedSince) }
+    val tracked = months.filter { trackedWhole(it.first(), trackedSince) }
     if (tracked.size < 2 * ChangeMonths) return emptyList()
     val before = tracked.takeLast(2 * ChangeMonths).take(ChangeMonths).flatten().toSet()
     val after = tracked.takeLast(ChangeMonths).flatten().toSet()

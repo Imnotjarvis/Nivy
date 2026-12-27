@@ -1,11 +1,8 @@
-package com.nivy.piechart
+package com.nivy.wallet.data.model
 
 import com.nivy.base.model.IntervalType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
-import com.nivy.wallet.data.model.FromToTimeRange
-import com.nivy.wallet.data.model.LastNTimeRange
-import com.nivy.wallet.data.model.TimePeriod
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import java.time.Instant
@@ -79,6 +76,21 @@ class MonthBeforeTest {
         finished?.sameDay shouldBe null
         finished?.now?.days() shouldBe days("2026-10-25", "2026-11-24")
         finished?.then?.days() shouldBe days("2026-09-25", "2026-10-24")
+    }
+
+    @Test
+    fun `from a day some months don't have, a month is compared with the days that are the one before's`() {
+        // when: May, from its 31st to June 29, once finished and on its 30th day, and a January that ends in February
+        val finished = YearMonth.of(2027, 5).before(today = "2027-07-01", startDay = 31)
+        val running = YearMonth.of(2027, 5).before(today = "2027-06-29", startDay = 31)
+        val january = YearMonth.of(2027, 1).before(today = "2027-02-27", startDay = 31)
+
+        // then
+        finished?.then?.days() shouldBe days("2027-04-30", "2027-05-30")
+        running?.then?.days() shouldBe days("2027-04-30", "2027-05-29")
+        running?.whole shouldBe finished?.whole
+        january?.sameDay shouldBe day("2027-01-27")
+        january?.then?.days() shouldBe days("2026-12-31", "2027-01-27")
     }
 
     @Test

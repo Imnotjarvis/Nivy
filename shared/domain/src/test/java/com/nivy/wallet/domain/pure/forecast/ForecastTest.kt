@@ -112,6 +112,20 @@ class ForecastTest {
     }
 
     @Test
+    fun `a drift that comes to nothing ends at nothing, never below`() {
+        // given spending that tapered off by the 8th month, and one still going at the last
+        val gone = shift(listOf(300.0, 260.0, 200.0, 150.0, 110.0, 60.0, 20.0, 0.0, 0.0, 0.0, 0.0), 10.0)
+        val fading = shift((0..10).map { 300.0 - 20.0 * it }, 10.0)
+
+        // then
+        gone.shouldBeInstanceOf<Shift.Drift>()
+        gone.before shouldBe (260.45 plusOrMinus 0.01)
+        gone.after shouldBe 0.0
+        fading.shouldBeInstanceOf<Shift.Drift>()
+        fading.after shouldBe (100.0 plusOrMinus 1e-9)
+    }
+
+    @Test
     fun `noise, a one-off and small moves aren't shifts`() {
         // A month of a big purchase among months alike.
         shift(listOf(100.0, 120.0, 90.0, 110.0, 100.0, 95.0, 105.0, 100.0, 1_200.0, 100.0, 98.0, 102.0), 10.0)

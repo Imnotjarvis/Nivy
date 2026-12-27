@@ -159,6 +159,29 @@ class ImportViewModelTest {
     }
 
     @Test
+    fun `the same Cashew file again from onboarding finishes it too, though nothing's new in it`() {
+        // given
+        coEvery { importCashew.import(backup, any()) } returnsMany listOf(
+            fromCashew,
+            CashewImportResult(
+                result = restored.copy(rowsFound = 120, transactionsImported = 0),
+                leftOut = listOf(LeftOut(LeftOut.Reason.InNivyAlready, listOf(LeftOut.Item("Coffee")))),
+            ),
+        )
+        viewModel.chooseCashew()
+        viewModel.uploadFile(screen)
+
+        // when: back from the result, the file is picked again
+        viewModel.onBack()
+        viewModel.chooseCashew()
+        viewModel.uploadFile(screen)
+        viewModel.finish(ImportScreen(launchedFromOnboarding = true), onboarding)
+
+        // then
+        verify(exactly = 1) { onboarding.importFinished(success = true) }
+    }
+
+    @Test
     fun `an import starts from zero percent, wherever the one before it got to`() {
         // given
         coEvery { backupDataUseCase.importBackupFile(backup, any()) } coAnswers {

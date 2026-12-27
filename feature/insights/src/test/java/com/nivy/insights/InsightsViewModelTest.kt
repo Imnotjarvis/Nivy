@@ -20,6 +20,7 @@ import org.junit.Test
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneOffset
 
 /** Insights' page around its chat: the period and its totals, the kinds of panels offered, and its sheets. */
@@ -126,6 +127,14 @@ class InsightsViewModelTest : InsightsPageTest() {
         test(InsightsEvent.SetPeriod(allTime)) {
             period shouldBe allTime
             coVerify { payloadUseCase.period(from = null, to = now) }
+        }
+    }
+
+    @Test
+    fun `a range with only a last day, one still to come too, is sent up to it`() {
+        val lastDay = LocalDate.of(2026, 12, 31).atTime(LocalTime.MAX).toInstant(ZoneOffset.UTC)
+        test(InsightsEvent.SetPeriod(TimePeriod(fromToRange = FromToTimeRange(from = null, to = lastDay)))) {
+            coVerify { payloadUseCase.period(from = null, to = lastDay) }
         }
     }
 

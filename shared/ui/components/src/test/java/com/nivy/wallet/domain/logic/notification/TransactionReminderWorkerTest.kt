@@ -1,6 +1,7 @@
 package com.nivy.wallet.domain.logic.notification
 
 import android.app.PendingIntent
+import android.content.Intent
 import com.ivy.wallet.domain.logic.notification.TransactionReminderWorker
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
@@ -8,6 +9,7 @@ import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.db.dao.fake.FakeTransactionDao
 import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.domain.AppStarter
 import com.nivy.wallet.android.notification.NotificationService
 import io.mockk.coEvery
 import io.mockk.every
@@ -29,6 +31,7 @@ class TransactionReminderWorkerTest {
     private val preferences = mockk<AppPreferences> { coEvery { showNotifications() } answers { turnedOn } }
     private val notifications = mockk<NotificationService>(relaxed = true)
     private val scheduler = mockk<TransactionReminderScheduler>(relaxed = true)
+    private val opens = mockk<Intent>()
 
     @Before
     fun setUp() {
@@ -46,7 +49,7 @@ class TransactionReminderWorkerTest {
             transactionDao = transactionDao,
             notificationService = notifications,
             appPreferences = preferences,
-            appStarter = mockk(relaxed = true),
+            appStarter = mockk<AppStarter> { every { openIntent() } returns opens },
             scheduler = scheduler,
             timeProvider = FixedTimeProvider(LocalDateTime.parse(now)),
             timeConverter = TestTimeConverter(),
@@ -69,6 +72,15 @@ class TransactionReminderWorkerTest {
         // then
         reminds(times = 2)
         verify(exactly = 2) { scheduler.scheduleReminder() }
+    }
+
+    @Test
+    fun `a tap on the reminder opens Nivy as its icon does, where it was left`() = runTest {
+        // when
+        runAt("2026-11-10T20:00:00")
+
+        // then
+        verify(exactly = 1) { PendingIntent.getActivity(any(), any(), opens, any()) }
     }
 
     @Test
