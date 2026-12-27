@@ -85,7 +85,7 @@ object InsightsSample {
             chosen = listOf(370.4, 1_072.32, 842.57, 919.56, 1_232.66, 573.16),
         ),
         categories = listOf(
-            category("c.1", "Rent", Palette.Blue2Dark, listOf(750.0, 750.0, 750.0, 750.0, 750.0, 750.0)),
+            category("c.1", "Rent", Color(0xFF227373), listOf(750.0, 750.0, 750.0, 750.0, 750.0, 750.0)),
             category("c.2", "Groceries", Palette.Green2, listOf(210.5, 321.4, 298.1, 334.2, 332.5, 190.0)),
             category("c.3", "Shopping", Palette.Orange2, listOf(60.0, 230.0, 145.75, 281.0, 425.0, 120.0)),
         ),

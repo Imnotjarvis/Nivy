@@ -41,9 +41,11 @@ moduleGraphAssert {
     restricted = arrayOf(
         // Lower layers never depend on higher ones.
         ":shared:.* -X> :(app|feature|widget):.*",
-        ":shared:(?!ui:components)[a-z:-]+ -X> :shared:ui:components",
+        ":shared:(?!ui:(?:components|testing) )[a-z:-]+ -X> :shared:ui:components",
         ":widget:.* -X> :(app|feature):.*",
         ".* -X> :app",
+        // What tests share stays out of the app: only a testing module builds on another.
+        ".*(?<!testing) -X> :shared:.*testing",
         // What reads notifications knows nothing else of Nivy, so it can't reach what goes online.
         ":shared:payment-reader -X> .*",
         // Features don't depend on each other; main and import-data keep their existing links.

@@ -10,6 +10,7 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.IconAsset
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.design.system.colors.Palette
+import com.nivy.wallet.ui.PreviewDarkGreen
 import kotlinx.collections.immutable.persistentListOf
 import java.util.UUID
 
@@ -73,7 +74,7 @@ internal fun CategoriesSample(isDark: Boolean, compact: Boolean = false, searchB
                     category = Category(
                         id = CategoryId(UUID.nameUUIDFromBytes("Shisha".toByteArray())),
                         name = NotBlankTrimmedString.unsafe("Shisha"),
-                        color = ColorInt(Palette.GreenDark.toArgb()),
+                        color = ColorInt(PreviewDarkGreen.toArgb()),
                         icon = IconAsset.unsafe("drink"),
                         orderNum = 0.0,
                     ),

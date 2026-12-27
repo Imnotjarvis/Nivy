@@ -298,13 +298,14 @@ class TintTest {
         val PickerColors = NIVY_COLOR_PICKER_HUES +
             (0 until 360 step 15).flatMap { hue -> (0..10).map { wheelColor(hue.toFloat(), it / 10f) } }
 
-        // The palette's light and dark variants of its hues.
+        // The palette's light and dark variants of its hues, and a light orange and a dark purple, teal, green
+        // and brown beside them.
         val PaletteVariants = with(Palette) {
             listOf(
-                NivyLight, BlueLight, Blue2Light, GreenLight, Green2Light, YellowLight, OrangeLight, Orange3Light,
-                RedLight, Red3Light, NivyDark, Purple1Dark, BlueDark, Blue2Dark, GreenDark, OrangeDark, RedDark,
+                NivyLight, BlueLight, Blue2Light, GreenLight, Green2Light, YellowLight, Orange3Light,
+                RedLight, Red3Light, NivyDark, BlueDark, RedDark,
             )
-        }
+        } + listOf(0xFFFFDEB3, 0xFF622680, 0xFF227373, 0xFF0A664F, 0xFF734B17).map { Color(it) }
 
         // Every palette and picker color as items draw it: softened in color, its grey in minimal colors.
         val ItemColors = (PickerColors + PaletteVariants).flatMap { listOf(it.asItemColor(), it.greyscale()) }

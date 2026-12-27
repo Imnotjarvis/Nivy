@@ -146,7 +146,7 @@ class TrendsOutlookTest {
     @Test
     fun `what's known ahead moves the months and the milestone's runs, past the months shown too`() {
         // given 14,000 now and 100 more a month; and card charges known ahead, 300 in January and 500 in April
-        val nothing = List(6) { InAndCharged.None }
+        val nothing = List(6) { InAndCharged(income = 0.0, card = 0.0) }
         val known = KnownAhead(
             steps = mapOf(
                 2 to KnownStep(cash = -300.0, income = 0.0, card = 300.0),

@@ -7,10 +7,14 @@ android {
 }
 
 dependencies {
+    api(projects.shared.baseTesting)
+
     implementation(projects.shared.base)
     implementation(projects.shared.data.model)
     implementation(projects.shared.domain)
+    implementation(projects.shared.ui.components)
     implementation(projects.shared.ui.core)
+    implementation(projects.shared.ui.navigation)
 
     // for this module we need test deps as "implementation" and not only "testImplementation"
     // because it'll be added as "testImplementation"

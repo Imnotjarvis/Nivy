@@ -16,6 +16,11 @@ exceptions:
 The rules are in the root `build.gradle.kts`, checked by `./gradlew :assertModuleGraph`, and
 allow only these two links.
 
+What the tests of several modules share is in modules of its own, never among the app's code:
+`shared:base-testing`, `shared:data:model-testing`, `shared:data:core-testing` and
+`shared:ui:testing`. Only tests depend on them, and they on each other, which the same rules check,
+so none of it is in the app.
+
 `shared:payment-reader`, which reads the notifications of the banks and wallets the person chose,
 depends on no other module; the rest gets it through `shared:domain`. It runs in a process of its
 own, `:reader`, which the app's manifest keeps offline, and hands over the payment alone, never a
@@ -1143,15 +1148,18 @@ another file of the split uses becomes `internal`.
   `uvx zizmor .` runs it on your machine.
 - CodeQL fails on a critical or high finding. A false alarm passes once
   `config/codeql/false-alarms.txt` says why it is one.
-- Unit tests: JUnit 4 with kotest matchers and MockK, named in backticks, with `// given`,
-  `// when` and `// then`. Fake DAOs, and settings kept in memory (`InMemoryPreferencesDataStore`),
+- Unit tests: JUnit 4 with kotest matchers and MockK, named in backticks, with `// given`, `// when`
+  and `// then`. A clock stopped at a time (`FixedTimeProvider`), times in UTC (`TestTimeConverter`)
+  and dispatchers that run at once (`TestDispatchersProvider`) live in `shared:base-testing`, which
+  the next two hand on. Fake DAOs, and settings kept in memory (`InMemoryPreferencesDataStore`),
   live in `shared:data:core-testing`, and what the screens' tests share in `shared:ui:testing`:
-  `wordsOn` reads what a text says on a day, `phoneAt2x` is the phone for a picture that keeps its
-  pixels, `PhoneWindow` gives a page the phone's bars and its keyboard, `PanelsFrame` puts panels in
-  it as an answer has them, `PageTapTest` taps a page and its sheets by what they read,
-  `HiddenAmountsTest` finds the amounts still read on a page and its sheets while the app hides them,
-  `onWallpaper` gives the phone a picture for wallpaper, and `FingerTest` moves a finger over a page,
-  for what the page does and what the phone clicks or ticks meanwhile.
+  `NivyPreview` gives a page the app's theme, state and clock, `wordsOn` reads what a text says on a
+  day, `phoneAt2x` is the phone for a picture that keeps its pixels, `PhoneWindow` gives a page the
+  phone's bars and its keyboard, `PanelsFrame` puts panels in it as an answer has them,
+  `PageTapTest` taps a page and its sheets by what they read, `HiddenAmountsTest` finds the amounts
+  still read on a page and its sheets while the app hides them, `onWallpaper` gives the phone a
+  picture for wallpaper, and `FingerTest` moves a finger over a page, for what the page does and
+  what the phone clicks or ticks meanwhile.
 - Screenshot tests (Paparazzi) cover light, dark and minimal colors. After a UI change, record
   their reference images on CI (Actions > Build > Run workflow > `record-screenshots`, on your
   branch). The run's `screenshots` artifact holds the changes as a patch: apply it at the

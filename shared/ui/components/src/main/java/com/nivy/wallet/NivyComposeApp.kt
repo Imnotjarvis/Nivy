@@ -10,30 +10,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import com.nivy.base.model.Theme
-import com.nivy.base.resource.AndroidResourceProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
-import com.nivy.base.time.impl.DeviceTimeProvider
-import com.nivy.base.time.impl.StandardTimeConverter
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.design.utils.LocalScreenSize
 import com.nivy.design.utils.WithStatusBarShade
 import com.nivy.domain.RootScreen
-import com.nivy.navigation.Navigation
-import com.nivy.navigation.NavigationRoot
-import com.nivy.ui.time.DateFormatState
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.ui.time.TimeFormatter
-import com.nivy.ui.time.impl.AndroidDevicePreferences
-import com.nivy.ui.time.impl.NivyTimeFormatter
 
 val LocalPeriodState = staticCompositionLocalOf<PeriodState> { error("No PeriodState") }
 
@@ -98,37 +89,5 @@ private fun WrapWithSurface(
         }
     } else {
         content()
-    }
-}
-
-/**
- * The app's theme and screens' setting around a screenshot test, on [timeProvider]'s clock: the
- * device's, unless a test stops it so that dates read the same on every run.
- */
-@Composable
-fun NivyPreview(
-    theme: Theme = Theme.LIGHT,
-    timeProvider: TimeProvider = remember { DeviceTimeProvider() },
-    content: @Composable BoxWithConstraintsScope.() -> Unit
-) {
-    val context = LocalContext.current
-    val timeConverter = remember(timeProvider) { StandardTimeConverter(timeProvider) }
-    NivyTheme(
-        theme = theme,
-        periodState = remember(timeProvider) { PeriodState(timeProvider) },
-        mainScreenState = remember { MainScreenState() },
-        timeConverter = timeConverter,
-        timeProvider = timeProvider,
-        timeFormatter = NivyTimeFormatter(
-            resourceProvider = AndroidResourceProvider(context),
-            timeProvider = timeProvider,
-            converter = timeConverter,
-            devicePreferences = AndroidDevicePreferences(context),
-            dateFormatState = DateFormatState(),
-        ),
-    ) {
-        NavigationRoot(navigation = Navigation()) {
-            content()
-        }
     }
 }

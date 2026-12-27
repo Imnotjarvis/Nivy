@@ -7,7 +7,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 
-/** A clock stopped at [now], in [zone]: for tests, as [TestTimeConverter] is. */
+/** A clock stopped at [now], in [zone]. */
 class FixedTimeProvider(
     private val now: LocalDateTime,
     private val zone: ZoneId = ZoneId.of("UTC"),

@@ -155,11 +155,7 @@ fun simulateCloses(
 }
 
 /** Money in, and what cards charged, over some time: neither a loan's money. */
-data class InAndCharged(val income: Double, val card: Double) {
-    companion object {
-        val None = InAndCharged(income = 0.0, card = 0.0)
-    }
-}
+data class InAndCharged(val income: Double, val card: Double)
 
 /**
  * What's known of a step ahead already: paid, but dated in it after now, as a card's purchases are

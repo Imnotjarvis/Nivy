@@ -1,6 +1,7 @@
 package com.nivy.balance.insights
 
 import com.nivy.balance.BalanceSample
+import com.nivy.balance.EmptyMonth
 import com.nivy.balance.detail.MonthDetail
 import com.nivy.balance.detail.Pace
 import com.nivy.wallet.data.model.Month
@@ -230,7 +231,7 @@ class BalanceShownTest {
                     else -> 4_700.0 - 100.0 * (day.dayOfMonth - 15)
                 }
             }
-            MonthDetail.Empty.copy(days = days, points = days, balances = balances.toImmutableList(), actualPoints = 31)
+            EmptyMonth.copy(days = days, points = days, balances = balances.toImmutableList(), actualPoints = 31)
         }
 
         fun november(day: Int): LocalDate = LocalDate.of(2026, 11, day)

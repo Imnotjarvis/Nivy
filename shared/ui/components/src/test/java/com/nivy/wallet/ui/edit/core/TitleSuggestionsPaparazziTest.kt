@@ -49,7 +49,7 @@ class TitleSuggestionsPaparazziTest(
         val Groceries = category("Groceries", Palette.GreenLight, "groceries", 1)
         val Restaurant = category("Restaurant", Palette.Orange3, "restaurant", 2)
         val Transport = category("Transport", Palette.YellowLight, "transport", 3)
-        val Coffee = category("Coffee", Palette.OrangeDark, "coffee", 4)
+        val Coffee = category("Coffee", Color(0xFF734B17), "coffee", 4)
 
         val Suggestions = persistentListOf(
             TitleSuggestion("Supermarket", Groceries),
