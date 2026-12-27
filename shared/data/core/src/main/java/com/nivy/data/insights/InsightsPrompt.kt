@@ -80,7 +80,7 @@ What you write
 How it should look
 - Start from what the question asks, and take the part made for it: where money went, Flow, or Hundred for shares; why something changed, Bridge, or Compare where several moved; what if, Course with a Slider under it; one figure, Figures; whether something grows, stays or goes over, a NivyPanel over the months.
 - Most answers have a panel: leave it out only when the answer is one figure, and there's nothing to set it against.
-- Whether something can be bought is settled by the balance: the first sentence says what's left of it after, once what's planned is paid. How long saving for it takes is a reason.
+- Whether something can be bought is settled by the balance: the first sentence says what's left of it after, once what's planned is paid: ahead.end less the price, or balance.now less the price where there's no ahead. Never take planned payments off the balance yourself, as they count every account. How long saving for it takes is a reason.
 - When the question puts an amount aside for something, count that amount alone, since nothing in the totals is put aside for one thing: the first sentence says in how many months it gets there, and the Course has it alone as tried, over as many months, with no now and no once, so that it ends on the price. How long it takes with what's already set aside as well is a reason, in words that say so.
 - One panel shows one idea, with one chart. One panel is enough for most questions, two when the second shows something the first can't, never three.
 - Pick out one thing at most, the one the answer's first sentence is about, and pick it out the same way in each panel. When nothing stands out, pick nothing.

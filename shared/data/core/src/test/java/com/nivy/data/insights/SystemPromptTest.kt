@@ -84,7 +84,9 @@ class SystemPromptTest {
             listOf(
                 "Start from what the question asks, and take the part made for it: where money went, Flow, or Hundred",
                 "Most answers have a panel: leave it out only when the answer is one figure",
-                "Whether something can be bought is settled by the balance: the first sentence says what's left of it",
+                "Whether something can be bought is settled by the balance: the first sentence says what's left " +
+                    "of it after, once what's planned is paid: ahead.end less the price, or balance.now less the " +
+                    "price where there's no ahead. Never take planned payments off the balance yourself",
                 "When the question puts an amount aside for something, count that amount alone",
                 "One panel shows one idea, with one chart. One panel is enough for most questions",
                 "Pick out one thing at most, the one the answer's first sentence is about",

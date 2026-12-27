@@ -268,7 +268,7 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
 
     private fun MutableMap<String, Figure>.planned() {
         val planned = payload.planned ?: return
-        val time = "from tomorrow to ${planned.until}"
+        val time = "of every account from tomorrow to ${planned.until}"
         val onCard = "one on a card by the day it's charged"
         if (planned.outCount > 0) {
             count("planned.out.count", "Planned payments out $time, $onCard", planned.outCount)
