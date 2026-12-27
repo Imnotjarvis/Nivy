@@ -163,7 +163,7 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
      * has no room for ends the change instead, with nothing changed.
      */
     private suspend fun exchangeRate(from: AssetCode, to: AssetCode): Double? = storedRate(from, to)
-        ?: withTimeoutOrNull(DownloadWait) { syncExchangeRatesUseCase.sync(from).getOrNull() }
+        ?: withTimeoutOrNull(DownloadWait) { syncExchangeRatesUseCase.syncOrThrow(from).getOrNull() }
             ?.let { storedRate(from, to) }
 
     private suspend fun storedRate(from: AssetCode, to: AssetCode): Double? =

@@ -10,6 +10,7 @@ import com.nivy.data.backup.BackupDataUseCase
 import com.nivy.data.backup.BackupFolder
 import com.nivy.data.backup.BackupSettings
 import com.nivy.data.backup.WeeklyBackup
+import com.nivy.data.preferences.InMemoryPreferencesDataStore
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -18,6 +19,7 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -74,17 +76,17 @@ class WeeklyBackupUseCaseTest {
         every { localDateNow() } answers { now.toLocalDate() }
         every { utcNow() } answers { now.toInstant(ZoneOffset.UTC) }
     }
-    private val weeklyBackup by lazy {
-        WeeklyBackupUseCase(
-            backupDataUseCase = backupDataUseCase,
-            backupFolder = backupFolder,
-            backupSettings = settings,
-            scheduler = scheduler,
-            timeProvider = clock,
-            timeConverter = TestTimeConverter(),
-            dispatchers = TestDispatchersProvider,
-        )
-    }
+    private val weeklyBackup by lazy { weeklyBackup(settings) }
+
+    private fun weeklyBackup(settings: BackupSettings) = WeeklyBackupUseCase(
+        backupDataUseCase = backupDataUseCase,
+        backupFolder = backupFolder,
+        backupSettings = settings,
+        scheduler = scheduler,
+        timeProvider = clock,
+        timeConverter = TestTimeConverter(),
+        dispatchers = TestDispatchersProvider,
+    )
 
     private fun at(now: String) = weeklyBackup.also { this.now = LocalDateTime.parse(now) }
 
@@ -331,6 +333,25 @@ class WeeklyBackupUseCaseTest {
         inFolder shouldBe listOf("NivyWeeklyBackup_20261213-0905.zip")
         access shouldBe false
         verify { scheduler.cancel() }
+    }
+
+    @Test
+    fun `one that can't be turned off, the phone's storage full, goes on`() = runTest {
+        // given
+        val phone = InMemoryPreferencesDataStore()
+        val weeklyBackup = weeklyBackup(BackupSettings(phone))
+        weeklyBackup.turnOn(Folder)
+        phone.full = true
+
+        // when
+        shouldThrow<IOException> { weeklyBackup.turnOff() }
+
+        // then
+        access shouldBe true
+        verifyOrder {
+            scheduler.cancel()
+            scheduler.schedule()
+        }
     }
 
     @Test

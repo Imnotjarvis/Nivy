@@ -3,6 +3,8 @@ package com.nivy.data.repository
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.remote.RemoteConsumerPricesDataSource
+import timber.log.Timber
+import java.io.IOException
 import java.time.Duration
 import java.time.YearMonth
 import javax.inject.Inject
@@ -23,7 +25,7 @@ class ConsumerPricesRepository @Inject constructor(
     /**
      * Downloads the months missing, unless the index reaches the month before the current one,
      * which ISTAT publishes at its end, or a download was tried less than a day ago. True when the
-     * index changed.
+     * index changed; one the phone has no room for ends as a failed download does.
      */
     suspend fun syncIfDue(): Boolean {
         val prices = prices()
@@ -31,10 +33,15 @@ class ConsumerPricesRepository @Inject constructor(
         if (latest == null || !isDue(latest)) return false
         // The newest month again too: its index may have been provisional.
         val downloaded = remote.fetchNic(latest).getOrNull().orEmpty()
-        appPreferences.setConsumerPricesTried(timeProvider.utcNow())
         val changed = downloaded.any { (month, value) -> prices.index[month] != value }
-        if (changed) appPreferences.setConsumerPrices(appPreferences.consumerPrices() + downloaded)
-        return changed
+        return try {
+            appPreferences.setConsumerPricesTried(timeProvider.utcNow())
+            if (changed) appPreferences.setConsumerPrices(appPreferences.consumerPrices() + downloaded)
+            changed
+        } catch (e: IOException) {
+            Timber.e(e, "The consumer prices couldn't be kept")
+            false
+        }
     }
 
     private suspend fun isDue(latest: YearMonth): Boolean {

@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.IOException
 import javax.inject.Inject
 
 @Stable
@@ -220,10 +221,8 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications)
 
             // Saved; the root view model hides or shows the amounts, and the balance widget is drawn again.
-            is SettingsEvent.SetHideAmounts -> viewModelScope.launch { appPreferences.setHideAmounts(event.hide) }
-            is SettingsEvent.SetAmountsToHide -> viewModelScope.launch {
-                appPreferences.setAmountsToHide(event.groups)
-            }
+            is SettingsEvent.SetHideAmounts -> save { appPreferences.setHideAmounts(event.hide) }
+            is SettingsEvent.SetAmountsToHide -> save { appPreferences.setAmountsToHide(event.groups) }
 
             is SettingsEvent.SetTransfersAsIncomeExpense -> setTransfersAsIncomeExpense(
                 event.treatTransfersAsIncomeExpense
@@ -232,44 +231,47 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetStartDateOfMonth -> setStartDateOfMonth(event.startDate)
 
             // Saved; the root view model updates the format the app's dates use.
-            is SettingsEvent.SetDateFormat -> viewModelScope.launch { appPreferences.setDateFormat(event.format) }
+            is SettingsEvent.SetDateFormat -> save { appPreferences.setDateFormat(event.format) }
 
             // Saved; the root view model updates the format the app's numbers use, typed ones too.
-            is SettingsEvent.SetNumberFormat -> viewModelScope.launch { appPreferences.setNumberFormat(event.format) }
+            is SettingsEvent.SetNumberFormat -> save { appPreferences.setNumberFormat(event.format) }
 
             // Saved; the root view model updates the radius the app's shapes use.
-            is SettingsEvent.SetCornerRadius -> viewModelScope.launch { appPreferences.setCornerRadius(event.dp) }
-            SettingsEvent.SetMinimalColors -> viewModelScope.launch { appPreferences.setMinimalColors(true) }
+            is SettingsEvent.SetCornerRadius -> save { appPreferences.setCornerRadius(event.dp) }
+            SettingsEvent.SetMinimalColors -> save { appPreferences.setMinimalColors(true) }
             // Saved, out of minimal colors; the root view model updates the colors the app draws with.
-            is SettingsEvent.SetColorPalette -> viewModelScope.launch {
+            is SettingsEvent.SetColorPalette -> save {
                 appPreferences.setColorPalette(event.palette)
                 appPreferences.setMinimalColors(false)
             }
             // Saved; the root view model updates how much of their color items show.
-            is SettingsEvent.SetColorStrength -> viewModelScope.launch {
-                appPreferences.setColorStrength(event.strength)
-            }
-            is SettingsEvent.SetBottomBarStyle -> viewModelScope.launch {
-                appPreferences.setBottomBarStyle(event.style)
-            }
+            is SettingsEvent.SetColorStrength -> save { appPreferences.setColorStrength(event.strength) }
+            is SettingsEvent.SetBottomBarStyle -> save { appPreferences.setBottomBarStyle(event.style) }
 
             // Saved; the screens that read the flag follow it.
-            is SettingsEvent.SetFeature -> viewModelScope.launch {
+            is SettingsEvent.SetFeature -> save {
                 event.feature.flag.set(context, event.feature.across(event.on))
             }
 
             is SettingsEvent.SaveInsightsKey -> saveInsightsKey(event.key)
             // Gone, Insights leaves quick access, which reads whether a key is kept.
-            SettingsEvent.RemoveInsightsKey -> viewModelScope.launch {
+            SettingsEvent.RemoveInsightsKey -> {
                 forgetInsightsSpent()
-                insightsSettings.removeKey()
+                save(readAgain = { askInsightsSpent() }) { insightsSettings.removeKey() }
             }
             is SettingsEvent.SetInsightsModel -> viewModelScope.launch {
-                insightsSettings.setModel(event.id)
-                saveHaptics.ended(saved = true)
+                userWrites.save(R.string.msg_change_not_saved) { insightsSettings.setModel(event.id) }
             }
 
             SettingsEvent.DeleteAllUserData -> deleteAllUserData()
+        }
+    }
+
+    // Writes a setting. When the phone refuses, its storage full, a message says so, and [readAgain] shows
+    // the setting as it's kept, where the page doesn't follow that by itself.
+    private fun save(readAgain: suspend () -> Unit = {}, write: suspend () -> Unit) {
+        viewModelScope.launch {
+            if (!userWrites.run(R.string.msg_change_not_saved, write)) readAgain()
         }
     }
 
@@ -304,7 +306,6 @@ class SettingsViewModel @Inject constructor(
 
     private fun setCurrency(newCurrency: String) {
         val currency = AssetCode.unsafe(newCurrency)
-        val previous = currencyCode.value
         currencyCode.value = newCurrency
 
         viewModelScope.launch {
@@ -320,7 +321,7 @@ class SettingsViewModel @Inject constructor(
                 saved
             }
             // The base currency stays as it was, and the screen shows it again.
-            if (!switched) currencyCode.value = previous
+            if (!switched) initializeCurrency()
         }
     }
 
@@ -362,7 +363,7 @@ class SettingsViewModel @Inject constructor(
                 progressState.value = false
 
                 if (exported) {
-                    backupSettings.savedByHand(at = timeProvider.utcNow())
+                    rememberBackup()
                     withContext(dispatchers.main) {
                         rootScreen.shareFile(fileUri, "application/zip")
                     }
@@ -373,11 +374,20 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    // The backup is saved, and to be shared, also when the phone has no room to note when.
+    private suspend fun rememberBackup() {
+        try {
+            backupSettings.savedByHand(at = timeProvider.utcNow())
+        } catch (e: IOException) {
+            Timber.e(e, "When the backup was saved wasn't kept")
+        }
+    }
+
     // On once the first backup is saved to the folder picked: with none picked, or one that doesn't
     // take it, it stays off.
     private fun setWeeklyBackup(on: Boolean, rootScreen: RootScreen) {
         if (!on) {
-            viewModelScope.launch { weeklyBackupUseCase.turnOff() }
+            save { weeklyBackupUseCase.turnOff() }
             return
         }
         rootScreen.openFolder { folder ->
@@ -391,7 +401,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun setTheme(theme: Theme) {
-        viewModelScope.launch {
+        save {
             appPreferences.setTheme(theme)
             currentTheme.value = theme
         }
@@ -399,38 +409,28 @@ class SettingsViewModel @Inject constructor(
 
     private fun setLockApp(lock: Boolean) {
         lockApp.value = lock
-
-        viewModelScope.launch {
-            appPreferences.setAppLockEnabled(lock)
-        }
+        save(readAgain = ::initializeLockApp) { appPreferences.setAppLockEnabled(lock) }
     }
 
     private fun setLockDelay(delay: AppLockDelay) {
         lockDelay.value = delay
-
-        viewModelScope.launch {
-            appPreferences.setAppLockDelay(delay)
-        }
+        save(readAgain = ::initializeLockApp) { appPreferences.setAppLockDelay(delay) }
     }
 
     private fun setShowNotifications(notificationsShow: Boolean) {
         showNotifications.value = notificationsShow
-
-        viewModelScope.launch {
-            appPreferences.setShowNotifications(notificationsShow)
-        }
+        save(readAgain = ::initializeShowNotifications) { appPreferences.setShowNotifications(notificationsShow) }
     }
 
     private fun setTransfersAsIncomeExpense(setTransfersAsIncomeExpense: Boolean) {
         treatTransfersAsIncomeExpense.value = setTransfersAsIncomeExpense
-
-        viewModelScope.launch {
+        save(readAgain = ::initializeTransfersAsIncomeExpense) {
             appPreferences.setTransfersAsIncomeExpense(setTransfersAsIncomeExpense)
         }
     }
 
     private fun setStartDateOfMonth(startDate: Int) {
-        viewModelScope.launch {
+        save {
             startDayOfMonthUseCase.setStartDay(startDate)
             startDateOfMonth.intValue = startDate
         }

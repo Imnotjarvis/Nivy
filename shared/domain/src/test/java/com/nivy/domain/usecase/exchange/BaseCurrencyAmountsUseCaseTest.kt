@@ -89,7 +89,7 @@ class BaseCurrencyAmountsUseCaseTest {
 
     // Offline, unless a test says what a download brings.
     private val syncExchangeRates = mockk<SyncExchangeRatesUseCase> {
-        coEvery { sync(any()) } returns "No connection".left()
+        coEvery { syncOrThrow(any()) } returns "No connection".left()
     }
 
     private val accounts = mutableListOf(bank, dollars, oldDollars, pounds)
@@ -215,7 +215,7 @@ class BaseCurrencyAmountsUseCaseTest {
     @Test
     fun `a rate the phone doesn't have is downloaded for the old currency, and converts the amounts`() = runTest {
         // given: 1 EUR = 1.95583 BGN, once downloaded
-        coEvery { syncExchangeRates.sync(Eur) } coAnswers {
+        coEvery { syncExchangeRates.syncOrThrow(Eur) } coAnswers {
             coEvery { exchangeRatesRepository.findRate(Eur, Bgn) } returns rate(Bgn, 1.95583)
             Unit.right()
         }
@@ -233,7 +233,7 @@ class BaseCurrencyAmountsUseCaseTest {
     @Test
     fun `a rate that takes too long to download isn't waited for`() = runTest {
         // given
-        coEvery { syncExchangeRates.sync(Eur) } coAnswers { awaitCancellation() }
+        coEvery { syncExchangeRates.syncOrThrow(Eur) } coAnswers { awaitCancellation() }
         budgetRepository.save(budget("Food", 100.0))
 
         // when
@@ -252,7 +252,7 @@ class BaseCurrencyAmountsUseCaseTest {
         coEvery { currencyRepository.getBaseCurrency() } answers { base }
         coEvery { appPreferences.setBaseCurrency(any(), any()) } answers { base = AssetCode.unsafe(firstArg()) }
         val downloaded = CompletableDeferred<Unit>()
-        coEvery { syncExchangeRates.sync(Eur) } coAnswers {
+        coEvery { syncExchangeRates.syncOrThrow(Eur) } coAnswers {
             downloaded.await()
             coEvery { exchangeRatesRepository.findRate(Eur, Bgn) } returns rate(Bgn, 4.0)
             Unit.right()
@@ -314,7 +314,7 @@ class BaseCurrencyAmountsUseCaseTest {
 
         // then
         converted shouldBe true
-        coVerify(exactly = 0) { syncExchangeRates.sync(any()) }
+        coVerify(exactly = 0) { syncExchangeRates.syncOrThrow(any()) }
         coVerify(exactly = 1) { appPreferences.setBaseCurrency("BGN", rate = 1.0) }
     }
 

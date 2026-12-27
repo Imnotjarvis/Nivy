@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import timber.log.Timber
+import java.io.IOException
 import java.security.GeneralSecurityException
 import java.util.Base64
 import javax.inject.Inject
@@ -50,7 +52,7 @@ class InsightsSettings @Inject constructor(
 
     /**
      * Keeps [key], sealed, in place of any kept before: true once it's kept, false when the
-     * Keystore wouldn't seal it, and nothing changed.
+     * Keystore wouldn't seal it or the phone has no room for it, and nothing changed.
      */
     suspend fun saveKey(key: String): Boolean {
         val sealed = withContext(dispatchers.io) {
@@ -61,11 +63,16 @@ class InsightsSettings @Inject constructor(
                 null
             }
         } ?: return false
-        dataStore.edit {
-            it[InsightsKey] = sealed.ciphertext.base64()
-            it[InsightsKeyIv] = sealed.iv.base64()
+        return try {
+            dataStore.edit {
+                it[InsightsKey] = sealed.ciphertext.base64()
+                it[InsightsKeyIv] = sealed.iv.base64()
+            }
+            true
+        } catch (e: IOException) {
+            Timber.e(e, "The key couldn't be kept")
+            false
         }
-        return true
     }
 
     /**
@@ -78,7 +85,14 @@ class InsightsSettings @Inject constructor(
         val plain = sealedOrNull(ciphertext, prefs[InsightsKeyIv])?.let { sealed ->
             withContext(dispatchers.io) { cipher.open(sealed) }
         }
-        if (plain == null) removeKey()
+        if (plain == null) {
+            try {
+                removeKey()
+            } catch (e: IOException) {
+                // It's removed the next time it's asked for.
+                Timber.e(e, "A key that doesn't open couldn't be removed")
+            }
+        }
         return plain?.toString(Charsets.UTF_8)
     }
 

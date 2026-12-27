@@ -18,6 +18,7 @@ import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
+import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
 import com.nivy.navigation.ImportScreen
@@ -73,6 +74,7 @@ class OnboardingViewModel @Inject constructor(
     private val deleteAllDataUseCase: DeleteAllDataUseCase,
     private val dispatchers: DispatchersProvider,
     private val toaster: Toaster,
+    private val userWrites: UserWrites,
 ) : ComposeViewModel<OnboardingDetailState, OnboardingEvent>() {
 
     private val _state = mutableStateOf(OnboardingState.SPLASH)
@@ -122,14 +124,13 @@ class OnboardingViewModel @Inject constructor(
         currency = savedCurrency() ?: defaultCurrency
 
         if (appPreferences.settings() == null) {
-            appPreferences.saveSettings(
-                AppSettings(
-                    theme = if (systemDarkMode) Theme.DARK else Theme.LIGHT,
-                    baseCurrency = defaultCurrency.code,
-                    // The savings goal: none until the user sets one, in Budgets.
-                    bufferAmount = 0.0,
-                )
+            val settings = AppSettings(
+                theme = if (systemDarkMode) Theme.DARK else Theme.LIGHT,
+                baseCurrency = defaultCurrency.code,
+                // The savings goal: none until the user sets one, in Budgets.
+                bufferAmount = 0.0,
             )
+            save { appPreferences.saveSettings(settings) }
         }
     }
 
@@ -156,7 +157,7 @@ class OnboardingViewModel @Inject constructor(
     private fun discardImport() {
         viewModelScope.launch {
             currencyChange?.cancelAndJoin()
-            deleteAllDataUseCase()
+            if (!save { deleteAllDataUseCase() }) return@launch
             nav.resetBackStack()
             nav.navigateTo(OnboardingScreen)
             restoredFromImport = false
@@ -219,15 +220,21 @@ class OnboardingViewModel @Inject constructor(
         if (currencyChange?.isActive == true && chosen == changingTo) return
         currencyChange?.cancel()
         changingTo = chosen
-        // What a restored wallet holds in its own currency, as its budgets, is converted.
+        // What a restored wallet holds in its own currency, as its budgets, is converted: whether all of it
+        // was, and null for a change that couldn't be saved.
         val change = viewModelScope.async {
-            baseCurrencyAmountsUseCase.changeBaseCurrency(
-                to = AssetCode.unsafe(chosen.code),
-                following = followingBase,
-            )
+            var converted: Boolean? = null
+            save {
+                converted = baseCurrencyAmountsUseCase.changeBaseCurrency(
+                    to = AssetCode.unsafe(chosen.code),
+                    following = followingBase,
+                )
+            }
+            converted
         }
         currencyChange = change
-        if (!change.await()) toaster.show(R.string.msg_exchange_rates_not_downloaded)
+        val converted = change.await() ?: return
+        if (!converted) toaster.show(R.string.msg_exchange_rates_not_downloaded)
         currency = chosen
         if (restoredFromImport) {
             finish()
@@ -254,11 +261,10 @@ class OnboardingViewModel @Inject constructor(
     }
 
     private suspend fun skipAccounts() {
-        showCategories()
         // Skipping again after going back must not add Cash and Bank a second time.
-        if (accountRepository.findAll().isEmpty()) {
-            followingBase += starterData.preloadAccounts().map { it.id }
-        }
+        val noAccounts = accountRepository.findAll().isEmpty()
+        if (noAccounts && !save { followingBase += starterData.preloadAccounts().map { it.id } }) return
+        showCategories()
     }
 
     private suspend fun showCategories() {
@@ -273,13 +279,15 @@ class OnboardingViewModel @Inject constructor(
 
     private suspend fun skipCategories() {
         // The starter categories first: a process closed meanwhile would leave a wallet with no
-        // categories and onboarding done.
-        starterData.preloadCategories()
+        // categories and onboarding done. Skipping again, after its end couldn't be saved, must not add
+        // them a second time.
+        val noCategories = categoryRepository.findAll().isEmpty()
+        if (noCategories && !save { starterData.preloadCategories() }) return
         finish()
     }
 
     private suspend fun finish() {
-        appPreferences.setOnboardingCompleted(true)
+        if (!save { appPreferences.setOnboardingCompleted(true) }) return
         nav.resetBackStack()
         nav.navigateTo(MainScreen)
         withContext(dispatchers.io) {
@@ -290,4 +298,8 @@ class OnboardingViewModel @Inject constructor(
         restoredFromImport = false
         followingBase = emptySet()
     }
+
+    // False when the phone refused, its storage full: a message says so, and the step stays as it is.
+    private suspend fun save(write: suspend () -> Unit): Boolean =
+        userWrites.run(R.string.msg_change_not_saved, write)
 }

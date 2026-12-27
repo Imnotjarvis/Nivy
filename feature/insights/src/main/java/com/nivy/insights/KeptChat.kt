@@ -6,6 +6,8 @@ import com.nivy.data.insights.SavedChat
 import com.nivy.data.insights.SavedTurn
 import com.nivy.domain.UndoOffers
 import com.nivy.domain.Undoable
+import com.nivy.domain.UserWrites
+import com.nivy.ui.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -43,6 +45,7 @@ internal fun ChatOnPage.kept(): SavedChat? = SavedChat(wholeTurns(before, shows)
 class KeptChat @Inject constructor(
     private val settings: InsightsSettings,
     private val undoOffers: UndoOffers,
+    private val userWrites: UserWrites,
     @AppCoroutineScope private val scope: CoroutineScope,
 ) {
     private val restored = MutableSharedFlow<ChatOnPage>()
@@ -50,7 +53,7 @@ class KeptChat @Inject constructor(
     // What's being written, or will be.
     private var writing: Job? = null
 
-    /** The chat as it was on its page each time a Clear is undone, for the page that's open then. */
+    /** The chat as it was on its page each time a Clear is undone, or can't be written, for the page open then. */
     val undone: SharedFlow<ChatOnPage> = restored.asSharedFlow()
 
     /** The chat kept, with what's still being written of it; null without one. */
@@ -64,29 +67,39 @@ class KeptChat @Inject constructor(
         write(after = if (soon) AfterTheLastMove else 0) { settings.saveChat(chat) }
     }
 
-    /** Forgets the chat, and offers to undo that: the chat is kept again, and back [as it was][was] on its page. */
+    /**
+     * Forgets the chat, and offers to undo that: the chat is kept again, and back [as it was][was] on its page.
+     * One the phone can't forget, its storage full, is back there by itself.
+     */
     fun clear(was: ChatOnPage) {
-        write { settings.clearChat() }
         undoOffers.offer(Undoable.ClearedChat) {
             was.kept()?.let { chat -> write { settings.saveChat(chat) }.join() }
             restored.emit(was)
         }
+        write(
+            refused = {
+                endUndo()
+                restored.emit(was)
+            },
+        ) { settings.clearChat() }
     }
 
     /** Ends what [clear] offered, if it still is: a new chat has started. */
-    fun startedAnew() {
+    fun startedAnew() = endUndo()
+
+    private fun endUndo() {
         undoOffers.current.value?.takeIf { it.done == Undoable.ClearedChat }?.let(undoOffers::withdraw)
     }
 
     // Each holds all of the chat, so one that isn't written yet gives way to the next, which waits for it to be
-    // over.
-    private fun write(after: Long = 0, write: suspend () -> Unit): Job {
+    // over. One the phone [refused], its storage full, says so.
+    private fun write(after: Long = 0, refused: suspend () -> Unit = {}, write: suspend () -> Unit): Job {
         val before = writing
         before?.cancel()
         return scope.launch {
             before?.join()
             delay(after)
-            write()
+            if (!userWrites.run(R.string.msg_change_not_saved, write)) refused()
         }.also { writing = it }
     }
 

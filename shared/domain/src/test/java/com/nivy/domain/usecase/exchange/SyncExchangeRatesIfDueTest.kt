@@ -1,5 +1,6 @@
 package com.nivy.domain.usecase.exchange
 
+import android.database.sqlite.SQLiteFullException
 import arrow.core.left
 import arrow.core.right
 import com.nivy.base.time.TimeProvider
@@ -10,12 +11,14 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.ExchangeRatesRepository
+import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -123,6 +126,25 @@ class SyncExchangeRatesIfDueTest {
         coEvery { repository.findAllManuallyOverridden() } returns
             Downloaded.map { it.copy(baseCurrency = AssetCode.USD, manualOverride = true) }
         useCase.sync(AssetCode.USD).shouldBeRight()
+
+        // then
+        heard shouldBe emptyList()
+    }
+
+    @Test
+    fun `rates the phone has no room for end as a failed download, and aren't told of`() = runTest {
+        // given
+        val heard = mutableListOf<DataWriteEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { dataObserver.writeEvents.toList(heard) }
+        syncedAt(null)
+        coEvery { repository.fetchEurExchangeRates() } returns Downloaded.right()
+
+        // when: the database is full, then the settings' file, which keeps when they came
+        coEvery { repository.saveManyRates(any()) } throws SQLiteFullException("database or disk is full")
+        useCase.syncIfDue(AssetCode.USD).shouldBeLeft()
+        coEvery { repository.saveManyRates(any()) } returns Unit
+        coEvery { appPreferences.setExchangeRatesSynced(any(), any()) } throws IOException("No space left on device")
+        useCase.syncIfDue(AssetCode.USD).shouldBeLeft()
 
         // then
         heard shouldBe emptyList()

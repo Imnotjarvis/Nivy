@@ -3,6 +3,7 @@ package com.nivy.data.file
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
 import arrow.core.Either
 import dagger.hilt.android.qualifiers.ApplicationContext
 import timber.log.Timber
@@ -19,15 +20,19 @@ import javax.inject.Inject
 class FileSystem internal constructor(
     // Opens the uri's file in a mode, as the content resolver does; tests give their own.
     private val openFile: (uri: Uri, mode: String) -> ParcelFileDescriptor?,
+    // Deletes it, as the app that keeps it does.
+    private val deleteFile: (uri: Uri) -> Unit = {},
 ) {
     @Inject
-    constructor(@ApplicationContext appContext: Context) :
-        this({ uri, mode -> appContext.contentResolver.openFileDescriptor(uri, mode) })
+    constructor(@ApplicationContext appContext: Context) : this(
+        openFile = { uri, mode -> appContext.contentResolver.openFileDescriptor(uri, mode) },
+        deleteFile = { uri -> DocumentsContract.deleteDocument(appContext.contentResolver, uri) },
+    )
 
     // Whatever fails, the caller gets the exception as a value rather than thrown, and it's logged.
     @Suppress("TooGenericExceptionCaught")
     fun writeToFile(uri: Uri, content: String): Either<Exception, Unit> = try {
-        descriptor(uri, mode = "w").use {
+        descriptor(uri, mode = Replace).use {
             FileOutputStream(it.fileDescriptor).writer(charset = Charsets.UTF_16).use { writer ->
                 writer.write(content)
             }
@@ -56,7 +61,7 @@ class FileSystem internal constructor(
     }
 
     /** Zips [files] into the uri's file. @throws IOException when it can't be written. */
-    fun zip(uri: Uri, files: List<File>) = com.nivy.base.file.zip(open = { openFile(uri, "w") }, files)
+    fun zip(uri: Uri, files: List<File>) = com.nivy.base.file.zip(open = { openFile(uri, Replace) }, files)
 
     /** Unzips the uri's file into [location]. @throws IOException when it can't be read or isn't a backup's. */
     fun unzip(uri: Uri, location: File) = com.nivy.base.file.unzip(open = { openFile(uri, "r") }, location)
@@ -65,6 +70,20 @@ class FileSystem internal constructor(
     fun copy(uri: Uri, file: File) {
         descriptor(uri, mode = "r").use {
             FileInputStream(it.fileDescriptor).use { input -> FileOutputStream(file).use(input::copyTo) }
+        }
+    }
+
+    /**
+     * Deletes the uri's file when there's nothing in it: one just made, that nothing was written to. One
+     * with something in it stays, and so does one whose size or deletion its provider refuses.
+     */
+    // Whatever fails, the file is left where it is, and that's logged.
+    @Suppress("TooGenericExceptionCaught")
+    fun deleteIfEmpty(uri: Uri) {
+        try {
+            if (descriptor(uri, mode = "r").use { it.statSize } == 0L) deleteFile(uri)
+        } catch (e: Exception) {
+            Timber.w(e, "The empty file wasn't deleted")
         }
     }
 
@@ -104,5 +123,8 @@ class FileSystem internal constructor(
     private companion object {
         // Every zip archive starts with "PK".
         val ZipSignature = byteArrayOf(0x50, 0x4B)
+
+        // With "w" alone, what an older and longer file at the uri has past the new content would stay in it.
+        const val Replace = "wt"
     }
 }

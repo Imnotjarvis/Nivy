@@ -33,6 +33,7 @@ import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.domain.usecase.split.LeftADayUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
+import com.nivy.home.customerjourney.CustomerJourneyCardsProvider
 import com.nivy.home.usecase.HistoryWithDateDividersUseCase
 import com.nivy.navigation.Navigation
 import com.nivy.ui.LocalOutsideChanges
@@ -57,6 +58,7 @@ import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.io.IOException
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -113,6 +115,8 @@ class HomeViewModelTest : ComposeViewModelTest() {
         coEvery { setHideAmounts(any()) } answers { hidden.value = firstArg() }
     }
 
+    private val cards = mockk<CustomerJourneyCardsProvider> { coEvery { loadCards() } returns emptyList() }
+
     // Whether an OpenRouter key is kept.
     private val insightsKey = MutableStateFlow(false)
 
@@ -121,7 +125,7 @@ class HomeViewModelTest : ComposeViewModelTest() {
         mainScreenState = mockk(relaxed = true),
         nav = Navigation(),
         dueTransactionsUseCase = dueTransactions,
-        customerJourneyLogic = mockk { coEvery { loadCards() } returns emptyList() },
+        customerJourneyLogic = cards,
         historyWithDateDividersUseCase = historyWithDateDividers,
         walletIncomeExpenseUseCase = mockk<WalletIncomeExpenseUseCase> {
             coEvery { incomeExpense(any(), any(), any()) } returns monthsTotals
@@ -234,6 +238,27 @@ class HomeViewModelTest : ComposeViewModelTest() {
             preferences.setHideAmounts(true)
             preferences.setHideAmounts(false)
         }
+    }
+
+    @Test
+    fun `the eye on a phone that can't keep it says so, and the amounts stay as they were`() {
+        coEvery { preferences.setHideAmounts(any()) } throws IOException("No space left on device")
+
+        viewModel.runTest(events = listOf(HomeEvent.HideAmounts(true))) {}
+
+        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved) }
+        hidden.value shouldBe false
+    }
+
+    @Test
+    fun `a card put away on a phone that can't keep it says so, and Home stays`() {
+        coEvery { cards.dismissCard(any()) } throws IOException("No space left on device")
+
+        viewModel.runTest(events = listOf(HomeEvent.DismissCustomerJourneyCard(mockk()))) {
+            history shouldBe monthsTransactions
+        }
+
+        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved) }
     }
 
     @Test

@@ -4,6 +4,7 @@ import com.nivy.base.model.AccountType
 import androidx.compose.ui.graphics.toArgb
 import arrow.core.raise.either
 import com.nivy.base.resource.ResourceProvider
+import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
@@ -24,17 +25,21 @@ import java.util.UUID
 import javax.inject.Inject
 import com.nivy.design.system.colors.Palette
 
-/** The accounts and categories a new wallet can start with. */
+/**
+ * The accounts and categories a new wallet can start with. Those it makes are one database transaction:
+ * cut short, none of them stays, to be made again.
+ */
 class StarterData @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val accountRepository: AccountRepository,
     private val currencyRepository: CurrencyRepository,
     private val resourceProvider: ResourceProvider,
+    private val databaseTransaction: DatabaseTransaction,
 ) {
     /** Makes the accounts of a wallet started without any, in the base currency, and returns them. */
-    suspend fun preloadAccounts(): List<Account> {
+    suspend fun preloadAccounts(): List<Account> = databaseTransaction.run {
         val baseCurrency = currencyRepository.getBaseCurrency()
-        return listOf(
+        listOf(
             Triple(R.string.cash, Palette.Green, "cash"),
             Triple(R.string.bank, Palette.NivyDark, "bank"),
         ).mapIndexedNotNull { index, (name, color, icon) ->
@@ -80,8 +85,10 @@ class StarterData @Inject constructor(
         )
 
     suspend fun preloadCategories() {
-        preloadCategoriesCreateData().forEachIndexed { index, createData ->
-            preloadCategory(createData, orderNum = index.toDouble())
+        databaseTransaction.run {
+            preloadCategoriesCreateData().forEachIndexed { index, createData ->
+                preloadCategory(createData, orderNum = index.toDouble())
+            }
         }
     }
 

@@ -64,12 +64,29 @@ class InsightsSettingsTest {
     }
 
     @Test
+    fun `a key the phone has no room for isn't kept, and the one before stays`() = runTest {
+        // given
+        settings.saveKey("sk-or-v1-secret")
+        dataStore.full = true
+
+        // when
+        val saved = settings.saveKey("sk-or-v1-other")
+
+        // then
+        saved shouldBe false
+        settings.key() shouldBe "sk-or-v1-secret"
+    }
+
+    @Test
     fun `a key that no longer opens, as on a new phone, is removed to be added again`() = runTest {
         // given
         settings.saveKey("sk-or-v1-secret")
         cipher.loseKey()
 
-        // when
+        // when: with no room to write that it's gone, then with some
+        dataStore.full = true
+        settings.key() shouldBe null
+        dataStore.full = false
         val key = settings.key()
 
         // then

@@ -3,6 +3,7 @@ package com.nivy.onboarding.viewmodel
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
 import com.nivy.base.model.AccountType
@@ -39,6 +40,7 @@ import com.nivy.data.repository.mapper.AccountMapper
 import com.nivy.data.repository.mapper.BudgetMapper
 import com.nivy.data.repository.mapper.ExchangeRateMapper
 import com.nivy.data.repository.mapper.LoanMapper
+import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
@@ -123,6 +125,10 @@ class OnboardingCurrencyTest {
         }
     }
 
+    private val inPlace = object : DatabaseTransaction(mockk(), mockk()) {
+        override suspend fun <R> run(block: suspend () -> R): R = block()
+    }
+
     private val starterData = StarterData(
         categoryRepository = mockk(relaxed = true),
         accountRepository = accounts,
@@ -132,6 +138,7 @@ class OnboardingCurrencyTest {
             every { getString(R.string.cash) } returns "Cash"
             every { getString(R.string.bank) } returns "Bank"
         },
+        databaseTransaction = inPlace,
     )
 
     private val viewModel = OnboardingViewModel(
@@ -158,15 +165,14 @@ class OnboardingCurrencyTest {
                 LoanMapper(),
                 TestDispatchersProvider,
             ),
-            databaseTransaction = object : DatabaseTransaction(mockk(), mockk()) {
-                override suspend fun <R> run(block: suspend () -> R): R = block()
-            },
+            databaseTransaction = inPlace,
         ),
         transactionReminderScheduler = mockk(relaxed = true),
         starterData = starterData,
         deleteAllDataUseCase = mockk(relaxed = true),
         dispatchers = TestDispatchersProvider,
         toaster = toaster,
+        userWrites = UserWrites(toaster, SaveHaptics()),
     )
 
     @Before

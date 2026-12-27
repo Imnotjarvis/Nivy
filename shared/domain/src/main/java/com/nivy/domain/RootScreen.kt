@@ -15,7 +15,7 @@ interface RootScreen {
      */
     val buildVersionCode: Int
 
-    /** Offers the file at [fileUri], a [mimeType], to the other apps. */
+    /** Offers the file at [fileUri], a [mimeType], to the other apps: once the app is unlocked, if it's locked. */
     fun shareFile(fileUri: Uri, mimeType: String)
 
     fun <T> pinWidget(widget: Class<T>)

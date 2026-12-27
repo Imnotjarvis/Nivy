@@ -22,7 +22,8 @@ class ConsumerPricesRepositoryTest {
     private val remote = mockk<RemoteConsumerPricesDataSource> {
         coEvery { fetchNic(any()) } returns "offline".left()
     }
-    private val preferences = AppPreferences(InMemoryPreferencesDataStore())
+    private val phone = InMemoryPreferencesDataStore()
+    private val preferences = AppPreferences(phone)
 
     // Mid-month, two months after the newest built in: the month between is missing.
     private var now: Instant = Newest.plusMonths(2).atDay(12).atTime(9, 0).toInstant(ZoneOffset.UTC)
@@ -94,6 +95,17 @@ class ConsumerPricesRepositoryTest {
 
         // then
         coVerify(exactly = 2) { remote.fetchNic(any()) }
+    }
+
+    @Test
+    fun `prices the phone has no room for end as a failed download`() = runTest {
+        // given
+        coEvery { remote.fetchNic(Newest) } returns mapOf(Newest.plusMonths(1) to 121.0).right()
+        phone.full = true
+
+        // then
+        repository.syncIfDue() shouldBe false
+        repository.prices().latest shouldBe Newest
     }
 
     @Test
