@@ -44,7 +44,7 @@ data class TransactionsState(
     val overdueExpenses: Double,
     val enableDeletionButton: Boolean,
     val skipAllModalVisible: Boolean,
-    val deleteModal1Visible: Boolean,
+    val deleteModalVisible: Boolean,
     // The names of the budgets of this account or category alone: they're deleted with it.
     val budgetsDeletedToo: ImmutableList<String> = persistentListOf(),
     val choosePeriodModal: ChoosePeriodModalData?,
@@ -82,7 +82,7 @@ data class InvestmentData(
 /** A [month]'s value and the money invested at its end. */
 @Immutable
 data class ValuePoint(
-    val month: Month?,
+    val month: Month,
     val value: Double,
     val invested: Double,
 )

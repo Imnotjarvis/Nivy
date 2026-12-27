@@ -18,3 +18,8 @@ internal fun List<CategoryData>.inOrder(sortOrder: SortOrder): List<CategoryData
 
     SortOrder.EXPENSES -> sortedByDescending { it.monthlyExpenses }
 }
+
+/** These categories, each numbered by its place, which [SortOrder.DEFAULT] then lists them by. */
+internal fun List<CategoryData>.numberedByPlace(): List<CategoryData> = mapIndexed { place, data ->
+    data.copy(category = data.category.copy(orderNum = place.toDouble()))
+}

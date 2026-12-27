@@ -11,8 +11,8 @@ import com.nivy.ui.R
 @ReadOnlyComposable
 fun Loan.humanReadableType(): String {
     return if (type == LoanType.BORROW) {
-        stringResource(R.string.borrowed_uppercase)
+        stringResource(R.string.borrowed)
     } else {
-        stringResource(R.string.lent_uppercase)
+        stringResource(R.string.lent)
     }
 }

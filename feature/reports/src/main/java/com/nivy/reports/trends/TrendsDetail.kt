@@ -4,13 +4,13 @@ import androidx.compose.runtime.Immutable
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.data.daysFrom
 import com.nivy.wallet.domain.pure.spending.BiggestPurchase
 import com.nivy.wallet.domain.pure.spending.CategoryShift
 import com.nivy.wallet.domain.pure.spending.DayAmount
 import kotlinx.collections.immutable.ImmutableList
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.temporal.ChronoUnit
 
 /** How far back the trends look: a number of months, or all of them. */
 enum class TrendsRange(val months: Int?) {
@@ -174,7 +174,7 @@ data class MonthAmount(val period: TimePeriod, val amount: Double)
 /** The days from [from] to [to], both counted. */
 @Immutable
 data class DaySpan(val from: LocalDate, val to: LocalDate) {
-    val days: Int get() = ChronoUnit.DAYS.between(from, to).toInt() + 1
+    val days: Int get() = daysFrom(from, to).toInt()
 }
 
 /** What a week from Monday [from] to Sunday cost. */

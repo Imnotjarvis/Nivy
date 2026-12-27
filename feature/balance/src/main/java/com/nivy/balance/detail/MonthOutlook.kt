@@ -70,7 +70,7 @@ internal fun monthOutlook(
     history: Map<LocalDate, Double>,
     free: FreeToSpend?,
     random: Random,
-    cards: CardCharges? = null,
+    cards: CardCharges,
 ): MonthOutlook? {
     if (actualDays == 0 || actualDays >= days.size || history.size < MinHistoryDays) return null
     val today = actualDays - 1
@@ -96,11 +96,11 @@ internal fun monthOutlook(
 // These runs with what cards likely charge too, as they did before: in each, only what's beyond the charges
 // known by a day, which are planned, or spent, already. So a usual bill counts once, and a bigger one in full.
 private fun List<DoubleArray>.withCharges(
-    cards: CardCharges?,
+    cards: CardCharges,
     ahead: List<LocalDate>,
     random: Random,
 ): List<DoubleArray> {
-    if (cards == null || cards.history.values.none { it > 0 }) return this
+    if (cards.history.values.none { it > 0 }) return this
     return zip(simulateDays(cards.history, ahead, random)) { spent, charged ->
         DoubleArray(spent.size) { spent[it] + (charged[it] - cards.known[it]).coerceAtLeast(0.0) }
     }

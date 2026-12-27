@@ -32,6 +32,7 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.loans.LoanModalData
 import com.nivy.loans.loan.data.DisplayLoan
+import com.nivy.loans.model.CreateLoanData
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.wallet.domain.pure.loan.progress
 import com.nivy.ui.ComposeViewModel
@@ -39,7 +40,6 @@ import com.nivy.ui.R
 import com.nivy.ui.time.impl.DateTimePicker
 import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.model.CreateAccountData
-import com.nivy.wallet.domain.logic.model.CreateLoanData
 import com.nivy.wallet.domain.pure.account.startingAccount
 import com.nivy.wallet.utils.getDefaultFIATCurrency
 import dagger.hilt.android.lifecycle.HiltViewModel

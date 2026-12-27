@@ -135,7 +135,7 @@ class AccountInvestmentDataTest {
         val chart = pageChart()
 
         // then
-        chart.map { it.month?.monthValue } shouldBe listOf(12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
+        chart.map { it.month.monthValue } shouldBe listOf(12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
         chart.map { it.value to it.invested }.toSet() shouldBe setOf(1_010.0 to 1_000.0)
     }
 

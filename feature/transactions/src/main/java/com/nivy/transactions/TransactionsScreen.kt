@@ -182,7 +182,7 @@ internal fun BoxWithConstraintsScope.UI(
                             }
                         }
                     },
-                    onDelete = { onEvent(TransactionsEvent.OnDeleteModal1Visible(true)) },
+                    onDelete = { onEvent(TransactionsEvent.OnDeleteModalVisible(true)) },
                     onBalanceClick = {
                         when {
                             updateValue != null -> updateValue()

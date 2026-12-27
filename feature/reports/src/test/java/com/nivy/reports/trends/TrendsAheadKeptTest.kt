@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import com.nivy.ui.testing.FingerTest
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.data.model.period
 import io.kotest.assertions.throwables.shouldThrow
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test

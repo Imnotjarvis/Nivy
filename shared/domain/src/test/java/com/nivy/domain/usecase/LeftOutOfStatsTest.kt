@@ -11,7 +11,6 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.domain.usecase.HomeNumbers.Companion.Euros
 import com.nivy.domain.usecase.HomeNumbers.Companion.Nov1
 import com.nivy.domain.usecase.HomeNumbers.Companion.Nov30
-import com.nivy.domain.usecase.HomeNumbers.Companion.Today
 import com.nivy.domain.usecase.HomeNumbers.Companion.timeConverter
 import com.nivy.domain.usecase.account.AccountIncomeExpenseUseCase
 import com.nivy.domain.usecase.category.CategoryIncomeExpenseUseCase
@@ -85,7 +84,7 @@ class LeftOutOfStatsTest {
         // given
         val (bank, cash) = ordinary()
         leftOut(bank, cash)
-        val useCase = AccountIncomeExpenseUseCase(home.accountTransactions, Today, TestDispatchersProvider)
+        val useCase = AccountIncomeExpenseUseCase(home.accountTransactions, TestDispatchersProvider)
 
         // when
         val bankAlone = useCase.incomeExpense(bank, november)

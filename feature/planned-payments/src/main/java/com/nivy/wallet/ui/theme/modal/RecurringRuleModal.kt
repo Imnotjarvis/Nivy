@@ -70,8 +70,8 @@ data class RecurringRuleModalData(
 data class PlanSchedule(
     val startDate: LocalDateTime,
     val oneTime: Boolean,
-    val intervalN: Int?,
-    val intervalType: IntervalType?,
+    val intervalN: Int,
+    val intervalType: IntervalType,
     val endDate: LocalDateTime?,
 )
 
@@ -111,7 +111,7 @@ internal fun BoxWithConstraintsScope.RecurringRuleModal(
         primaryAction = {
             ModalDone(
                 modifier = Modifier.testTag("recurringModalSet"),
-                enabled = validate(oneTime, intervalN, intervalType, startDate, endDate)
+                enabled = validate(oneTime, intervalN, startDate, endDate)
             ) {
                 dismiss()
                 onRuleChanged(
@@ -181,12 +181,11 @@ internal fun BoxWithConstraintsScope.RecurringRuleModal(
 // An end, when there's one, falls on the start's day or after it.
 private fun validate(
     oneTime: Boolean,
-    intervalN: Int?,
-    intervalType: IntervalType?,
+    intervalN: Int,
     startDate: LocalDateTime,
     endDate: LocalDateTime?,
 ): Boolean {
-    return oneTime || intervalN != null && intervalN > 0 && intervalType != null &&
+    return oneTime || intervalN > 0 &&
         (endDate == null || !endDate.toLocalDate().isBefore(startDate.toLocalDate()))
 }
 

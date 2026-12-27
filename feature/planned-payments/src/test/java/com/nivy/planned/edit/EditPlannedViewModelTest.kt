@@ -388,7 +388,12 @@ class EditPlannedViewModelTest {
     fun `a one-time plan has no interval`() {
         // given
         newPlan()
-        val once = schedule(firstOfDecember, oneTime = true, intervalN = null, intervalType = null)
+        val once = schedule(
+            firstOfDecember,
+            oneTime = true,
+            intervalN = 1,
+            intervalType = IntervalType.MONTH,
+        )
 
         // when
         viewModel.runTest(events = listOf(once, EditPlannedScreenEvent.OnSave)) {}
@@ -401,11 +406,9 @@ class EditPlannedViewModelTest {
     fun `an incomplete plan isn't saved, and the editor stays open`() {
         // given
         newPlan()
-        val noInterval = schedule(firstOfDecember, oneTime = false, intervalN = null, intervalType = null)
 
         // when
         viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnSave)) {}
-        viewModel.runTest(events = listOf(noInterval, EditPlannedScreenEvent.OnSave)) {}
         viewModel.runTest(
             events = listOf(monthly, EditPlannedScreenEvent.OnAmountChanged(0.0), EditPlannedScreenEvent.OnSave)
         ) {}
@@ -420,9 +423,8 @@ class EditPlannedViewModelTest {
         // given
         newPlan()
 
-        // then: no interval, then an amount of 0, then everything
-        val noInterval = schedule(firstOfDecember, oneTime = false, intervalN = null, intervalType = null)
-        viewModel.runTest(events = listOf(noInterval)) {
+        // then: no schedule, then an amount of 0, then everything
+        viewModel.runTest {
             canSave shouldBe false
         }
         viewModel.runTest(events = listOf(monthly, EditPlannedScreenEvent.OnAmountChanged(0.0))) {
@@ -467,7 +469,7 @@ class EditPlannedViewModelTest {
         ) {}
         viewModel.runTest(
             events = listOf(
-                schedule(firstOfDecember, oneTime = true, intervalN = null, intervalType = null, endDate = end),
+                schedule(firstOfDecember, oneTime = true, intervalN = 1, intervalType = IntervalType.MONTH, end),
                 EditPlannedScreenEvent.OnSave,
             )
         ) {}
@@ -776,8 +778,8 @@ class EditPlannedViewModelTest {
     private fun schedule(
         start: LocalDateTime,
         oneTime: Boolean,
-        intervalN: Int?,
-        intervalType: IntervalType?,
+        intervalN: Int,
+        intervalType: IntervalType,
         endDate: LocalDateTime? = null,
     ) = EditPlannedScreenEvent.OnRuleChanged(PlanSchedule(start, oneTime, intervalN, intervalType, endDate))
 }

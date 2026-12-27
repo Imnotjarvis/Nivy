@@ -27,6 +27,7 @@ import com.nivy.design.system.colors.minimalTone
 import com.nivy.navigation.FigureScreen
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.period
 import com.nivy.wallet.domain.pure.forecast.Shift
 import com.nivy.wallet.domain.pure.spending.CategoryShift
 import com.nivy.wallet.domain.pure.spending.FigureCategories.AllBut

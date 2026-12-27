@@ -1,4 +1,4 @@
-package com.nivy.wallet.ui.theme.components
+package com.nivy.onboarding.steps
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,48 +16,45 @@ import com.nivy.ui.R
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.shapes.PillShape
+import com.nivy.wallet.ui.theme.components.NivyIcon
 import androidx.compose.material3.MaterialTheme
 
 @Composable
-fun OnboardingButton(
+internal fun OnboardingButton(
     text: String,
     textColor: Color,
     backgroundColor: Color,
     modifier: Modifier = Modifier,
     hasNext: Boolean = false,
-    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    // Readable on the fill drawn, also on a disabled button's grey.
-    val fill = if (enabled) backgroundColor else MaterialTheme.colorScheme.onSurfaceVariant
-    val content = readableTint(fill, textColor)
     Box(
         modifier = modifier
             .clip(PillShape)
             .background(
-                color = fill,
+                color = backgroundColor,
                 shape = PillShape
             )
-            .clickable(onClick = onClick, enabled = enabled),
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
             modifier = Modifier.padding(vertical = 16.dp),
             text = text,
             style = MaterialTheme.typography.bodyLarge.copy(
-                color = content,
+                color = readableTint(backgroundColor, textColor),
                 fontWeight = FontWeight.Bold
             )
         )
 
-        if (hasNext && enabled) {
+        if (hasNext) {
             NivyIcon(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .padding(vertical = 8.dp)
                     .padding(end = 24.dp),
                 icon = R.drawable.ic_arrow_right,
-                tint = readableTint(fill, White),
+                tint = readableTint(backgroundColor, White),
             )
         }
     }

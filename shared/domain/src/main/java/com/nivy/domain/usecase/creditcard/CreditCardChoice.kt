@@ -12,10 +12,10 @@ import kotlinx.collections.immutable.toImmutableList
 fun accountCreditCards(
     transactionType: TransactionType,
     allCreditCards: List<CreditCard>,
-    account: Account?,
+    account: Account,
 ): ImmutableList<CreditCard> =
     if (transactionType != TransactionType.INCOME) {
-        allCreditCards.filter { it.account == account?.id }.toImmutableList()
+        allCreditCards.filter { it.account == account.id }.toImmutableList()
     } else {
         persistentListOf()
     }

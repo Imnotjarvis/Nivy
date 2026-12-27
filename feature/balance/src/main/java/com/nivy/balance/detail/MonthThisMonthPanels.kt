@@ -407,7 +407,7 @@ internal fun PacePanel(
     outlook: MonthOutlook?,
     days: List<LocalDate>,
 ) {
-    val previousName = pace.previousMonth?.displayName().orEmpty()
+    val previousName = pace.previousMonth.displayName()
     ChartPanel(
         title = stringResource(R.string.month_compared_with, previousName),
         legend = { PaceLegend(month?.displayName().orEmpty(), previousName) },

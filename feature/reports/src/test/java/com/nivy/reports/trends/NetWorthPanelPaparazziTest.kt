@@ -10,6 +10,7 @@ import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.data.model.period
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import org.junit.runner.RunWith

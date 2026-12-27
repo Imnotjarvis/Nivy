@@ -26,7 +26,6 @@ import com.nivy.reports.trends.accountKeys
 import com.nivy.reports.trends.monthAxis
 import com.nivy.reports.trends.monthName
 import com.nivy.reports.trends.monthYear
-import com.nivy.reports.trends.period
 import com.nivy.reports.trends.rangePhrase
 import com.nivy.reports.trends.sidesText
 import com.nivy.reports.trends.signed
@@ -34,6 +33,7 @@ import com.nivy.reports.trends.signedPercent
 import com.nivy.reports.trends.simulationsText
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.period
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendDot

@@ -2,6 +2,10 @@ package com.nivy.transaction
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -9,9 +13,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.ui.R
-import com.nivy.wallet.ui.edit.core.EditorMenuItem
 import com.nivy.wallet.ui.theme.components.CircleButton
 import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyDropdown
@@ -80,3 +84,31 @@ internal fun EditorMenuItems(actions: ImmutableList<EditorAction>, onAction: (Ed
         }
     }
 }
+
+/** An item of the toolbar menu: its [icon], one of the app's own, large, then its text. */
+@Composable
+internal fun EditorMenuItem(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit,
+) {
+    DropdownMenuItem(
+        // Measured to its items' text alone, a menu comes out a hair short of the longest and breaks
+        // it on two lines, so it's at least this wide.
+        modifier = modifier.widthIn(min = MenuWidth),
+        text = {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+            )
+        },
+        leadingIcon = icon,
+        onClick = onClick,
+    )
+}
+
+private val MenuWidth = 288.dp

@@ -1,7 +1,5 @@
 package com.nivy.home
 
-import android.content.Context
-import android.content.ContextWrapper
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -9,7 +7,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.node.RootForTest
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
@@ -27,7 +23,6 @@ import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.design.system.colors.Palette
-import com.nivy.domain.RootScreen
 import com.nivy.home.customerjourney.CustomerJourneyCardsProvider
 import com.nivy.navigation.NivyMaterial3Preview
 import com.nivy.ui.testing.assertTurnsInPlace
@@ -44,7 +39,6 @@ import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewTransaction
-import io.mockk.mockk
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
@@ -447,19 +441,13 @@ class HomeMonthChangeTest {
         listState: @Composable () -> LazyListState = { rememberLazyListState() },
         state: @Composable () -> HomeState,
     ) {
-        val context = LocalContext.current
         NivyPreview(theme = Theme.LIGHT, timeProvider = Today) {
             NivyMaterial3Preview {
                 page = MaterialTheme.colorScheme.background.toArgb()
-                CompositionLocalProvider(LocalContext provides remember(context) { AppActivity(context) }) {
-                    HomeUi(uiState = state(), onEvent = {}, listState = listState())
-                }
+                HomeUi(uiState = state(), onEvent = {}, listState = listState())
             }
         }
     }
-
-    // The app's activity, without which Home leaves out its cards.
-    private class AppActivity(base: Context) : ContextWrapper(base), RootScreen by mockk()
 
     // The last row anything is drawn on.
     private fun BufferedImage.lastInk(): Int =

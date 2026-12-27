@@ -21,7 +21,6 @@ import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.data.model.Transfer
-import com.nivy.wallet.Constants
 import com.nivy.wallet.ui.component.IncomeExpensesCards
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.ui.component.InvestmentCards
@@ -299,7 +298,7 @@ private fun Item(
                 Spacer(Modifier.width(8.dp))
 
                 Text(
-                    text = Constants.CATEGORY_UNSPECIFIED_NAME,
+                    text = stringResource(R.string.unspecified),
                     style = MaterialTheme.typography.titleLarge.copy(
                         color = contrastColor,
                         fontWeight = FontWeight.ExtraBold

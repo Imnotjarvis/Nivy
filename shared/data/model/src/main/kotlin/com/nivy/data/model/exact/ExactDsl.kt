@@ -15,8 +15,7 @@ interface Exact<Value, out ExactValue> {
         .mapLeft { "$exactName error: $it" }
 
     /**
-     * Turns a [Value] into an [ExactError] if it matches the spec.
-     * Otherwise throws a runtime exception.
+     * Turns a [Value] into an [ExactValue] if it matches the spec, otherwise throws.
      * @throws ExactError if the [value] doesn't match the spec.
      */
     @Throws(ExactError::class)

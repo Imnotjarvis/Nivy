@@ -97,16 +97,16 @@ internal fun BoxWithConstraintsScope.UI(
 
     ReorderModal(
         visible = state.reorderVisible,
-        initialItems = state.quickAdds.map(::QuickAddItem),
+        initialItems = state.quickAdds,
         dismiss = { onEvent(QuickAddsEvent.ReorderVisible(false)) },
-        onReordered = { items -> onEvent(QuickAddsEvent.Reorder(items.map { it.quickAdd })) },
-    ) { _, item ->
+        onReordered = { onEvent(QuickAddsEvent.Reorder(it)) },
+    ) { _, quickAdd ->
         Text(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(end = 24.dp)
                 .padding(vertical = 8.dp),
-            text = item.quickAdd.name(state.baseData),
+            text = quickAdd.name(state.baseData),
             style = MaterialTheme.typography.bodyLarge.copy(
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold,

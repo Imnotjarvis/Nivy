@@ -7,8 +7,6 @@ import java.util.Locale
 
 fun getDefaultFIATCurrency(): Currency =
     Currency.getInstance(Locale.getDefault()) ?: Currency.getInstance("USD")
-        ?: Currency.getInstance("usd") ?: Currency.getAvailableCurrencies().firstOrNull()
-        ?: Currency.getInstance("EUR")
 
 fun String.capitalizeLocal(): String = this.replaceFirstChar {
     if (it.isLowerCase()) {

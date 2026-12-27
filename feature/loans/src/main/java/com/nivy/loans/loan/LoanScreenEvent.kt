@@ -1,8 +1,8 @@
 package com.nivy.loans.loan
 
 import com.nivy.loans.loan.data.DisplayLoan
+import com.nivy.loans.model.CreateLoanData
 import com.nivy.wallet.domain.logic.model.CreateAccountData
-import com.nivy.wallet.domain.logic.model.CreateLoanData
 
 sealed interface LoanScreenEvent {
     data class OnLoanCreate(val createLoanData: CreateLoanData) : LoanScreenEvent

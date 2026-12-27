@@ -6,6 +6,7 @@ import com.nivy.reports.insights.LentNetWorth
 import com.nivy.reports.insights.netWorthShown
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.data.model.period
 import com.nivy.wallet.domain.pure.spending.Flow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain

@@ -157,7 +157,8 @@ class CategoriesViewModelTest {
     private fun stateAfter(vararg events: CategoriesScreenEvent, verify: CategoriesScreenState.() -> Unit) =
         viewModel.runTest(events = events.toList(), verify = verify)
 
-    // What the reorder dialog sends: the list in its new order, each category numbered by its place.
+    // What the page sends from the reorder dialog: the list in its new order, each category
+    // numbered by its place.
     private fun salaryMovedToTheTop() =
         listOf(salary.copy(orderNum = 0.0), transport.copy(orderNum = 1.0), food.copy(orderNum = 2.0)).data()
 

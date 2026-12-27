@@ -6,8 +6,6 @@
     <!-- Over the account cards, whose income and expenses are this month's -->
     <string name="month_income_and_expenses">Income and expenses this month</string>
     <string name="excluded">(excluded)</string>
-    <string name="income_uppercase">Income</string>
-    <string name="expenses_uppercase">Expenses</string>
     <string name="app_locked">App locked</string>
     <string name="authenticate_text">Authenticate to enter the app</string>
     <string name="unlock">Unlock</string>
@@ -874,7 +872,7 @@
     <string name="edit_budget">Edit budget</string>
     <string name="create_budget">Create budget</string>
     <string name="budget_name">Budget name</string>
-    <string name="budget_amount_uppercase">Budget amount</string>
+    <string name="budget_amount">Budget amount</string>
     <string name="choose_icon">Select an icon</string>
     <string name="choose_month">Choose month</string>
     <string name="year_earlier">A year earlier</string>
@@ -1337,8 +1335,8 @@
     <string name="simulator_room_keep_note">The lowest your savings may\u00A0go</string>
     <string name="income_vs_expenses">Income vs expenses</string>
     <string name="net_worth">Net worth</string>
-    <string name="borrowed_uppercase">Borrowed</string>
-    <string name="lent_uppercase">Lent</string>
+    <string name="borrowed">Borrowed</string>
+    <string name="lent">Lent</string>
     <string name="january">January</string>
     <string name="february">February</string>
     <string name="march">March</string>

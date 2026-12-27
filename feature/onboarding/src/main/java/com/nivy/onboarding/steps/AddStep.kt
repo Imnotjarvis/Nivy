@@ -32,7 +32,6 @@ import com.nivy.onboarding.components.OnboardingToolbar
 import com.nivy.onboarding.components.Suggestions
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.GradientCutBottom
-import com.nivy.wallet.ui.theme.components.OnboardingButton
 
 /**
  * A step that adds the person's own accounts or categories: its [title], the [rows] of those
@@ -142,7 +141,6 @@ internal fun BoxWithConstraintsScope.AddStep(
             textColor = White,
             backgroundColor = Nivy,
             hasNext = !last,
-            enabled = true,
             onClick = onNext,
         )
     }

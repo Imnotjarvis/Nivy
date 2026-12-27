@@ -3,6 +3,7 @@ package com.nivy.balance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.nivy.balance.detail.BudgetMonth
+import com.nivy.balance.detail.CardCharges
 import com.nivy.balance.detail.FreeToSpend
 import com.nivy.balance.detail.Holding
 import com.nivy.balance.detail.Holdings
@@ -155,6 +156,9 @@ internal object BalanceSample {
         generateSequence(LocalDate.of(2026, 8, 1)) { it.plusDays(1) }.takeWhile { it.isBefore(Today) }
             .associateWith { day -> (Past + Purchases).filter { it.day == day && !it.recurring }.sumOf { it.amount } }
 
+    // Nothing apart for the cards: what they were used for is in [History], with the rest.
+    private val NoCards = CardCharges(history = emptyMap(), known = emptyList())
+
     private val PastMonths = (1..10).map { month ->
         val inMonth = YearMonth.of(2026, month)
         val days = (1..inMonth.lengthOfMonth()).map(inMonth::atDay)
@@ -243,6 +247,7 @@ internal object BalanceSample {
                 history = History,
                 free = free,
                 random = Random(Today.toEpochDay()),
+                cards = NoCards,
             ),
             unusual = unusual(Purchases, elapsed.size, PastMonths, atLeast = 10.0),
         )
@@ -363,6 +368,7 @@ internal object BalanceSample {
                 history = History,
                 free = null,
                 random = Random(Today.toEpochDay()),
+                cards = NoCards,
             )
         )
         return Detail.copy(

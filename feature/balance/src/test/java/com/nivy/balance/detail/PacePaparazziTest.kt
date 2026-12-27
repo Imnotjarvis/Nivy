@@ -60,6 +60,7 @@ class PacePaparazziTest(
             history = (february + elapsed.dropLast(1)).associateWith(::spentOn),
             free = null,
             random = Random(elapsed.last().toEpochDay()),
+            cards = CardCharges(history = emptyMap(), known = emptyList()),
         )
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = March30) {

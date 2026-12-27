@@ -17,7 +17,6 @@ import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.wallet.data.AppBaseData
-import com.nivy.wallet.domain.data.Reorderable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -35,12 +34,6 @@ data class QuickAddsState(
 sealed interface QuickAddsEvent {
     data class Reorder(val newOrder: List<QuickAdd>) : QuickAddsEvent
     data class ReorderVisible(val visible: Boolean) : QuickAddsEvent
-}
-
-/** A quick add as the reorder dialog moves it. */
-data class QuickAddItem(val quickAdd: QuickAdd) : Reorderable {
-    override fun withNewOrderNum(newOrderNum: Double): Reorderable =
-        copy(quickAdd = quickAdd.copy(orderNum = newOrderNum))
 }
 
 /** The quick adds, in their order, with the accounts and categories they show. */

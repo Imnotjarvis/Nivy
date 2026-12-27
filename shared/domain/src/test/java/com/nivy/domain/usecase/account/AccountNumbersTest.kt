@@ -5,6 +5,7 @@ import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.domain.usecase.HomeNumbers
 import com.nivy.domain.usecase.HomeNumbers.Companion.Today
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -16,7 +17,6 @@ class AccountNumbersTest {
     private val home = HomeNumbers()
     private val incomeExpense = AccountIncomeExpenseUseCase(
         accountTransactionsUseCase = home.accountTransactions,
-        timeProvider = Today,
         dispatchers = TestDispatchersProvider,
     )
     private val adjust = AdjustAccountBalanceUseCase(
@@ -33,12 +33,13 @@ class AccountNumbersTest {
         home.expense(bank, 40.0)
         home.transfer(bank, cash, 300.0)
         home.transfer(cash, bank, 50.0)
+        val allTime = ClosedTimeRange.allTimeNivy(Today)
 
-        val without = incomeExpense.incomeExpense(bank)
+        val without = incomeExpense.incomeExpense(bank, allTime)
         without.income.toDouble() shouldBe (1_000.0 plusOrMinus Cent)
         without.expense.toDouble() shouldBe (40.0 plusOrMinus Cent)
 
-        val with = incomeExpense.incomeExpense(bank, includeTransfersInCalc = true)
+        val with = incomeExpense.incomeExpense(bank, allTime, includeTransfersInCalc = true)
         with.income.toDouble() shouldBe (1_050.0 plusOrMinus Cent)
         with.expense.toDouble() shouldBe (340.0 plusOrMinus Cent)
     }

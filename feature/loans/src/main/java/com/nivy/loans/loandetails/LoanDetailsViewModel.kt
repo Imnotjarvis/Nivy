@@ -34,6 +34,8 @@ import com.nivy.loans.loandetails.events.DeleteLoanModalEvent
 import com.nivy.loans.loandetails.events.LoanDetailsScreenEvent
 import com.nivy.loans.loandetails.events.LoanModalEvent
 import com.nivy.loans.loandetails.events.LoanRecordModalEvent
+import com.nivy.loans.model.CreateLoanRecordData
+import com.nivy.loans.model.EditLoanRecordData
 import com.nivy.wallet.domain.pure.loan.progress
 import com.nivy.navigation.LoanDetailsScreen
 import com.nivy.navigation.Navigation
@@ -42,8 +44,6 @@ import com.nivy.ui.R
 import com.nivy.ui.time.impl.DateTimePicker
 import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.model.CreateAccountData
-import com.nivy.wallet.domain.logic.model.CreateLoanRecordData
-import com.nivy.wallet.domain.logic.model.EditLoanRecordData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -121,7 +121,7 @@ class LoanDetailsViewModel @Inject constructor(
         }
     }
 
-    private fun handleLoanRecordModalEvents(event: LoanDetailsScreenEvent) {
+    private fun handleLoanRecordModalEvents(event: LoanRecordModalEvent) {
         when (event) {
             is LoanRecordModalEvent.OnClickLoanRecord -> {
                 loanRecordModalData.value = LoanRecordModalData(
@@ -154,11 +154,10 @@ class LoanDetailsViewModel @Inject constructor(
 
             is LoanRecordModalEvent.OnChangeDate -> changeDate()
             is LoanRecordModalEvent.OnChangeTime -> changeTime()
-            else -> {}
         }
     }
 
-    private fun handleLoanModalEvents(event: LoanDetailsScreenEvent) {
+    private fun handleLoanModalEvents(event: LoanModalEvent) {
         when (event) {
             LoanModalEvent.OnDismissLoanModal -> {
                 loanModalData.value = null
@@ -176,12 +175,10 @@ class LoanDetailsViewModel @Inject constructor(
             LoanModalEvent.OnChangeDate -> changeDate()
 
             LoanModalEvent.OnChangeTime -> changeTime()
-
-            else -> {}
         }
     }
 
-    private fun handleDeleteLoanModalEvents(event: LoanDetailsScreenEvent) {
+    private fun handleDeleteLoanModalEvents(event: DeleteLoanModalEvent) {
         when (event) {
             DeleteLoanModalEvent.OnDeleteLoan -> {
                 deleteLoan()
@@ -191,8 +188,6 @@ class LoanDetailsViewModel @Inject constructor(
             is DeleteLoanModalEvent.OnDismissDeleteLoan -> {
                 isDeleteModalVisible.value = event.isDeleteModalVisible
             }
-
-            else -> {}
         }
     }
 

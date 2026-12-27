@@ -11,9 +11,9 @@ import com.nivy.base.model.LoanType
 import com.nivy.data.model.Loan
 import com.nivy.loans.loandetails.LoanRecordModal
 import com.nivy.loans.loandetails.LoanRecordModalData
+import com.nivy.loans.model.CreateLoanData
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.domain.logic.model.CreateLoanData
 import io.kotest.assertions.assertSoftly
 import io.kotest.matchers.shouldBe
 import org.junit.Test

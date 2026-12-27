@@ -28,13 +28,13 @@ import com.nivy.data.model.LoanRecord
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.design.utils.selectEndTextFieldValue
+import com.nivy.loans.DateTimeRow
+import com.nivy.loans.model.CreateLoanRecordData
+import com.nivy.loans.model.EditLoanRecordData
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.wallet.domain.logic.model.CreateAccountData
-import com.nivy.wallet.domain.logic.model.CreateLoanRecordData
-import com.nivy.wallet.domain.logic.model.EditLoanRecordData
 import com.nivy.wallet.ui.theme.components.AccountsRow
-import com.nivy.wallet.ui.theme.components.DateTimeRow
 import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
 import com.nivy.wallet.ui.theme.components.SectionTitle
 import com.nivy.wallet.ui.theme.components.SegmentedTrack

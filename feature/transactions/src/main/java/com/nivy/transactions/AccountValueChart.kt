@@ -50,7 +50,7 @@ internal fun ValueChart(
                     modifier = Modifier
                         .weight(1f)
                         .padding(top = 8.dp),
-                    text = point.month?.displayName()?.take(MonthLabelLength).orEmpty(),
+                    text = point.month.displayName().take(MonthLabelLength),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     style = MaterialTheme.typography.labelSmall.copy(

@@ -121,7 +121,7 @@ fun ClearIcon(
 @Composable
 fun NivyOutlinedButtonFillMaxWidth(
     text: String,
-    @DrawableRes iconStart: Int?,
+    @DrawableRes iconStart: Int,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -135,14 +135,12 @@ fun NivyOutlinedButtonFillMaxWidth(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (iconStart != null) {
-            Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp))
 
-            NivyIcon(
-                icon = iconStart,
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+        NivyIcon(
+            icon = iconStart,
+            tint = MaterialTheme.colorScheme.onSurface,
+        )
 
         Spacer(Modifier.weight(1f))
 
@@ -157,13 +155,11 @@ fun NivyOutlinedButtonFillMaxWidth(
 
         Spacer(Modifier.weight(1f))
 
-        if (iconStart != null) {
-            Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp))
 
-            NivyIcon(
-                icon = iconStart,
-                tint = Color.Transparent,
-            )
-        }
+        NivyIcon(
+            icon = iconStart,
+            tint = Color.Transparent,
+        )
     }
 }

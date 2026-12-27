@@ -41,8 +41,8 @@ import com.nivy.reports.trends.AdjustedNetWorth
 import com.nivy.reports.trends.LikelyMilestone
 import com.nivy.reports.trends.RangeStart
 import com.nivy.reports.trends.TrendsRange
-import com.nivy.reports.trends.period
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.period
 import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.forecast.Shift

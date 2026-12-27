@@ -33,14 +33,14 @@ import com.nivy.loans.loandetails.events.DeleteLoanModalEvent
 import com.nivy.loans.loandetails.events.LoanDetailsScreenEvent
 import com.nivy.loans.loandetails.events.LoanModalEvent
 import com.nivy.loans.loandetails.events.LoanRecordModalEvent
+import com.nivy.loans.model.CreateLoanRecordData
+import com.nivy.loans.model.EditLoanRecordData
 import com.nivy.navigation.LoanDetailsScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.ui.time.impl.DateTimePicker
-import com.nivy.wallet.domain.logic.model.CreateLoanRecordData
-import com.nivy.wallet.domain.logic.model.EditLoanRecordData
 import io.kotest.matchers.shouldBe
 import io.mockk.Called
 import io.mockk.coEvery
