@@ -40,6 +40,7 @@ import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.db.hasCurrency
 import com.nivy.data.db.keepTransfersOfDeletedAccounts
 import com.nivy.data.file.FileSystem
+import com.nivy.data.model.CategoryId
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
 import com.nivy.data.preferences.yearMonthOrNull
@@ -337,8 +338,9 @@ class BackupDataUseCase @Inject constructor(
             // the app that wrote it showed it, not whatever the base currency is when it's read.
             val currency = completeData.settings.firstOrNull()?.currency ?: appPreferences.baseCurrency()
             accountWriter.saveMany(completeData.accounts.map { it.withCurrency(currency) })
-            budgetWriter.saveMany(completeData.budgets)
             categoryWriter.saveMany(completeData.categories)
+            val categories = categoryDao.findAll().mapTo(mutableSetOf()) { CategoryId(it.id) }
+            budgetWriter.saveMany(completeData.budgets.withoutMissing(categories))
             onProgress(ImportProgress.BUDGETS_AND_CATEGORIES_SAVED)
 
             loanWriter.saveMany(completeData.loans)
@@ -369,17 +371,23 @@ class BackupDataUseCase @Inject constructor(
      * The backup's planned payments, each taking the place of the one here, with the last date it has
      * planned, in the backup or here: the payments planned here since the backup stay, and aren't to be
      * planned again. Without that date, as in a backup from before it was kept, it's the latest of its
-     * payments, as the database migration has it.
+     * payments, as the database migration has it. Those still to pay are as the backup's plan has them, but
+     * for what was changed on them by hand ([onBackupPlan]).
      *
      * One whose dates were changed here since is back on the backup's: its payments still to pay go, as
      * they do when its dates are changed in the app, and the backup has its own.
      */
     private suspend fun inPlaceOfThoseHere(backup: NivyCompleteData): List<PlannedPaymentRuleEntity> {
         val payments = backup.transactions.groupBy { it.recurringRuleId }
+        val currencies = accountDao.findAll().associate { it.id to it.currency }
         return backup.plannedPaymentRules.map { rule ->
             val here = plannedPaymentRuleDao.findById(rule.id)
             val changed = here != null && here.dates() != rule.dates()
-            if (changed) transactionWriter.deletedByRecurringRuleIdAndNoDateTime(rule.id)
+            if (changed) {
+                transactionWriter.deletedByRecurringRuleIdAndNoDateTime(rule.id)
+            } else if (here != null) {
+                bringOntoBackup(rule, here, payments[rule.id].orEmpty(), currencies)
+            }
             if (rule.oneTime) return@map rule
             val inBackup = rule.plannedUntil ?: payments[rule.id]?.latestDueDate()
             val plannedHere = here?.plannedUntil?.takeUnless { changed }
@@ -388,13 +396,31 @@ class BackupDataUseCase @Inject constructor(
         }
     }
 
+    // The payments still to pay of the plan [here], as the backup's [rule] has them. One planned again since, as
+    // when the plan's dates were changed and changed back, has another id in the backup, which brings its own: it goes.
+    private suspend fun bringOntoBackup(
+        rule: PlannedPaymentRuleEntity,
+        here: PlannedPaymentRuleEntity,
+        inBackup: List<TransactionEntity>,
+        currencies: Map<UUID, String?>,
+    ) {
+        val payments = transactionDao.findAllByRecurringRuleId(rule.id)
+        val ids = payments.mapTo(HashSet()) { it.id }
+        val comingBack = inBackup.filter { it.id !in ids }.mapTo(HashSet()) { it.plannedFor() }
+        val (again, since) = payments.filter { it.dateTime == null }.partition { it.dueDate in comingBack }
+        again.forEach { transactionWriter.deleteById(it.id) }
+        val due = inBackup.filter { it.dateTime == null }
+        transactionWriter.saveMany(since.map { it.onBackupPlan(rule, here, planned = due, currencies) })
+    }
+
     // What the days a plan's payments fall on come from.
     private fun PlannedPaymentRuleEntity.dates(): List<Any?> =
         listOf(startDate, intervalN, intervalType, oneTime, endDate)
 
     // A paid one keeps the date it was planned for.
-    private fun List<TransactionEntity>.latestDueDate(): Instant? =
-        mapNotNull { it.paidForDateTime ?: it.dueDate ?: it.dateTime }.maxOrNull()
+    private fun TransactionEntity.plannedFor(): Instant? = paidForDateTime ?: dueDate ?: dateTime
+
+    private fun List<TransactionEntity>.latestDueDate(): Instant? = mapNotNull { it.plannedFor() }.maxOrNull()
 
     private fun AccountEntity.withCurrency(currency: String?): AccountEntity =
         if (currency == null || hasCurrency()) this else copy(currency = currency)

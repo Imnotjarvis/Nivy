@@ -83,11 +83,12 @@ One that looks smaller than those around it gives way to another drawing, as
   set aside, and a loan's or its record's without an account. `BaseCurrencyAmountsUseCase` converts
   them when that currency changes, and a loan's when its account is deleted; a new one goes there.
   With no rate kept for a change of currency it downloads them first; with none to be had the
-  numbers stay as they are, and a message says so.
+  numbers stay as they are, and a message says so. At the first start another currency chosen
+  meanwhile takes its place: the last one is the wallet's.
 - **An account nobody chose a currency for** at the first start, a starter one or one of a CSV file
   that doesn't say, takes the base currency chosen on the next page, and again if it's changed
-  there, until the account is edited (`OnboardingViewModel`). Its amounts stay: it's a correction,
-  not a conversion.
+  there, until the account is edited (`OnboardingViewModel`), whatever import fails in between. Its
+  amounts stay: it's a correction, not a conversion.
 - **The day a planned payment counts on:** its due day, however late it's paid, by a tap or by
   itself, so that it counts in the month it was planned for; paid before then, the day it's paid.
   With a credit card, it's the day the card charges that purchase
@@ -105,7 +106,8 @@ One that looks smaller than those around it gives way to another drawing, as
 - **A planned payment changed by hand:** what was changed on its page stays when its plan is saved,
   and the rest follows the plan: each field is compared with what the plan gave it, the account and
   its card as one (`PlannedPaymentsGenerator`). So a plan and its payments change in one database
-  transaction. A plan saved as it was changes none of them.
+  transaction. A plan saved as it was changes none of them. A backup restored over the wallet
+  changes the payments planned since it was made the same way (`onBackupPlan`).
 - **What a planned transfer into another currency brings:** the planned amount is an estimate, at
   the rate of the day it was planned. Paid, from a list or by itself, it brings what the day's rate
   makes of it (`DueTransactionsUseCase`), so its page opens at that rate too (`RateCard`) and saves

@@ -42,6 +42,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -264,6 +265,25 @@ class BaseCurrencyAmountsUseCaseTest {
         changes.awaitAll() shouldBe listOf(true, true)
         base shouldBe Usd
         budgetRepository.findAll().single().amount.value shouldBe 200.0
+    }
+
+    @Test
+    fun `a change stopped while it's being saved is saved whole`() = runTest {
+        // given
+        val written = CompletableDeferred<Unit>()
+        coEvery { appPreferences.setBaseCurrency("USD", rate = 2.0) } coAnswers { written.await() }
+        budgetRepository.save(budget("Food", 100.0))
+        val change = launch { useCase.changeBaseCurrency(to = Usd) }
+        runCurrent()
+        inTransaction shouldBe true
+
+        // when
+        change.cancel()
+        written.complete(Unit)
+        change.join()
+
+        // then
+        inTransaction shouldBe false
     }
 
     @Test

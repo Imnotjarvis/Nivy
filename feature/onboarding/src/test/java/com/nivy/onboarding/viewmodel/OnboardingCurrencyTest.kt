@@ -54,6 +54,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -68,7 +69,7 @@ import java.util.UUID
 
 /**
  * What the currency chosen at the first start does to what the wallet holds by then: the real use
- * cases over in-memory DAOs, where 1 EUR = 2 USD once the rates are downloaded.
+ * cases over in-memory DAOs, where 1 EUR = 2 USD = 0.5 CHF once the rates are downloaded.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class OnboardingCurrencyTest {
@@ -87,14 +88,18 @@ class OnboardingCurrencyTest {
     private val loanRecordDao = FakeLoanRecordDao()
 
     private var download: Either<String, ExchangeRatesResponse> =
-        ExchangeRatesResponse("2026-11-11", mapOf("eur" to 1.0, "usd" to 2.0)).right()
+        ExchangeRatesResponse("2026-11-11", mapOf("eur" to 1.0, "usd" to 2.0, "chf" to 0.5)).right()
+    private var downloaded = CompletableDeferred(Unit)
     private val ratesDao = FakeExchangeRatesDao()
     private val rates = ExchangeRatesRepository(
         mapper = ExchangeRateMapper(),
         exchangeRatesDao = ratesDao,
         writeExchangeRatesDao = ratesDao,
         remoteExchangeRatesDataSource = mockk<RemoteExchangeRatesDataSource> {
-            coEvery { fetchEurExchangeRates() } answers { download }
+            coEvery { fetchEurExchangeRates() } coAnswers {
+                downloaded.await()
+                download
+            }
         },
         dispatchers = TestDispatchersProvider,
     )
@@ -220,6 +225,32 @@ class OnboardingCurrencyTest {
     }
 
     @Test
+    fun `another currency chosen while the first one's rates download is the one the wallet ends up in`() = runTest {
+        // given
+        restoreInEuros()
+        downloaded = CompletableDeferred()
+        choose("USD")
+
+        // when
+        choose("CHF")
+        choose("CHF")
+
+        // then
+        viewModel.state.value shouldBe OnboardingState.CURRENCY
+        preferences.baseCurrency() shouldBe "EUR"
+        inBaseCurrency() shouldBe listOf(500.0, 1_000.0, 3_000.0, 300.0)
+
+        // when
+        downloaded.complete(Unit)
+
+        // then: each amount converted once, from euros
+        preferences.baseCurrency() shouldBe "CHF"
+        inBaseCurrency() shouldBe listOf(250.0, 500.0, 1_500.0, 150.0)
+        preferences.isOnboardingCompleted() shouldBe true
+        coVerify(exactly = 0) { toaster.show(any<Int>(), any()) }
+    }
+
+    @Test
     fun `the starter accounts take the currency chosen, however many times it's chosen again`() = runTest {
         // given
         choose("USD")
@@ -237,6 +268,23 @@ class OnboardingCurrencyTest {
             viewModel.state.value shouldBe OnboardingState.ACCOUNTS
             currenciesByName() shouldBe mapOf("Cash" to currency, "Bank" to currency)
         }
+    }
+
+    @Test
+    fun `the starter accounts still take the currency chosen after an import that failed`() = runTest {
+        // given
+        choose("USD")
+        viewModel.onEvent(OnboardingEvent.OnAddAccountsSkip)
+        repeat(3) { viewModel.onBack() }
+        viewModel.state.value shouldBe OnboardingState.CHOOSE_PATH
+
+        // when
+        viewModel.importFinished(success = false)
+        viewModel.onEvent(OnboardingEvent.StartFresh)
+        choose("EUR")
+
+        // then
+        currenciesByName() shouldBe mapOf("Cash" to "EUR", "Bank" to "EUR")
     }
 
     @Test
