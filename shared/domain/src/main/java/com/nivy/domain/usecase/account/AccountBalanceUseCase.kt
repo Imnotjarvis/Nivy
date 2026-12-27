@@ -8,6 +8,7 @@ import com.nivy.data.model.AccountValue
 import com.nivy.data.repository.AccountValueRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.utils.nivyMinTime
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.time.Instant
@@ -23,13 +24,13 @@ class AccountBalanceUseCase @Inject constructor(
     private val timeProvider: TimeProvider,
     private val dispatchers: DispatchersProvider,
 ) {
+    /** The [account]'s balance [at] a time, or now. */
     suspend fun balance(
         account: Account,
-        range: ClosedTimeRange? = null,
+        at: Instant? = null,
     ): AccountBalanceDetails = withContext(dispatchers.io) {
-        val (from, to) = range ?: ClosedTimeRange.allTimeNivy(timeProvider)
-        details(account, to, valuesOf(account)) { time ->
-            transactionRepository.balance(accountId = account.id, startDate = from, endDate = time)
+        details(account, at ?: timeProvider.utcNow(), valuesOf(account)) { by ->
+            transactionRepository.balance(account.id, startDate = nivyMinTime(), endDate = by)
         }
     }
 

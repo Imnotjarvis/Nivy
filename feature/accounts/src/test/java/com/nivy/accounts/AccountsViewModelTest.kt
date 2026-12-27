@@ -143,6 +143,7 @@ class AccountsViewModelTest {
         coVerify(exactly = 2) { accountDataUseCase.accountsData(any(), any(), any(), any()) }
     }
 
+    @Test
     fun `exchange rates downloaded while the tab shows count its accounts in other currencies`() {
         // given: 100 euros, and 1,000 dollars that have no rate
         val dollars = cash.copy(asset = AssetCode.unsafe("USD"))
@@ -161,7 +162,7 @@ class AccountsViewModelTest {
             },
         ) {
             // then
-            totalBalanceWithExcluded shouldBe "600.0"
+            totalBalanceWithExcluded shouldBe 600.0
         }
     }
 

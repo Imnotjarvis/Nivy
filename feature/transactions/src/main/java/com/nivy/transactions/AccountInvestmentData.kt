@@ -87,7 +87,7 @@ class AccountInvestmentData @Inject constructor(
             val range = month.period().toRange(startDayOfMonth, timeConverter, timeProvider)
             val end = minOf(range.toCloseTimeRange().to, now)
             if (end < firstValue.time) return@mapNotNull null
-            val output = accountBalanceUseCase.balance(account = account, range = ClosedTimeRange.to(end))
+            val output = accountBalanceUseCase.balance(account = account, at = end)
             val value = output.balance.toDouble()
             MonthValue(
                 month = month,

@@ -199,7 +199,7 @@ class CardBillTest {
 
     // November's end, as the Balance page counts it.
     private suspend fun afterPlannedPayments(): Double =
-        wallet.balance(Euros, ClosedTimeRange.to(Nov30)).toDouble() + due.dueBalance(Nov1, Nov30)
+        wallet.balance(Euros, Nov30).toDouble() + due.dueBalance(Nov1, Nov30)
 
     private companion object {
         val October15: Instant = Instant.parse("2026-10-15T09:00:00Z")

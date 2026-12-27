@@ -1,6 +1,5 @@
 package com.nivy.onboarding.viewmodel
 
-import arrow.core.right
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
 import com.nivy.base.model.Theme
@@ -10,7 +9,6 @@ import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
-import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.OnboardingScreen
@@ -53,10 +51,6 @@ class OnboardingViewModelTest {
         coEvery { preloadAccounts() } returns emptyList()
     }
     private val deleteAllData = mockk<DeleteAllDataUseCase>(relaxed = true)
-    private val syncExchangeRates = mockk<SyncExchangeRatesUseCase> {
-        coEvery { sync(any()) } returns Unit.right()
-    }
-
     private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase> {
         coEvery { changeBaseCurrency(any(), any()) } returns true
     }
@@ -69,7 +63,6 @@ class OnboardingViewModelTest {
         categoryRepository = mockk { coEvery { findAll() } returns emptyList() },
         accountCreator = mockk(relaxed = true),
         accountRepository = accountRepository,
-        syncExchangeRatesUseCase = syncExchangeRates,
         baseCurrencyAmountsUseCase = baseCurrencyAmounts,
         transactionReminderScheduler = mockk(relaxed = true),
         starterData = starterData,
@@ -206,7 +199,7 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun `the currency of a restored wallet, its own at first, finishes onboarding, with its rates`() {
+    fun `the currency of a restored wallet, its own at first, finishes onboarding`() {
         // given: a backup in euros
         coEvery { appPreferences.settings() } returns
             AppSettings(theme = Theme.LIGHT, baseCurrency = "EUR", bufferAmount = 0.0)
@@ -220,7 +213,6 @@ class OnboardingViewModelTest {
             appPreferences.setOnboardingCompleted(true)
             nav.resetBackStack()
             nav.navigateTo(MainScreen)
-            syncExchangeRates.sync(AssetCode.unsafe("EUR"))
         }
         // The page that adds accounts doesn't come by: the wallet has its own.
         verify(exactly = 0) { starterData.accountSuggestions(any()) }
@@ -326,7 +318,7 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun `skipping the categories makes the starter ones before onboarding is done and the rates download`() {
+    fun `skipping the categories makes the starter ones before onboarding is done`() {
         // given
         toTheCategories()
 
@@ -337,7 +329,6 @@ class OnboardingViewModelTest {
         coVerifyOrder {
             starterData.preloadCategories()
             appPreferences.setOnboardingCompleted(true)
-            syncExchangeRates.sync(any())
         }
     }
 

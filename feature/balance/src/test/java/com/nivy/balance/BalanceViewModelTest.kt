@@ -2,6 +2,7 @@ package com.nivy.balance
 
 import com.nivy.balance.detail.MonthDetail
 import com.nivy.balance.usecase.MonthDetailUseCase
+import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.primitive.AssetCode
@@ -18,17 +19,12 @@ import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkAll
 import kotlinx.coroutines.CompletableDeferred
-import org.junit.After
-import org.junit.Before
 import org.junit.Test
 import java.math.BigDecimal
 import java.time.Instant
@@ -64,19 +60,9 @@ class BalanceViewModelTest {
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
         monthDetailUseCase = monthDetailUseCase,
+        dispatchers = TestDispatchersProvider,
         nav = nav,
     )
-
-    @Before
-    fun setUp() {
-        mockkStatic("com.nivy.wallet.utils.MVVMExtKt")
-        coEvery { ioThread<Any?>(any()) } coAnswers { firstArg<suspend () -> Any?>().invoke() }
-    }
-
-    @After
-    fun tearDown() {
-        unmockkAll()
-    }
 
     @Test
     fun `the balance after planned payments counts the card purchases charged by the period's end`() {

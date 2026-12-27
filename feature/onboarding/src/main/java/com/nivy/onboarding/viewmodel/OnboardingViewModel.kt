@@ -20,7 +20,6 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
-import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.navigation.ImportScreen
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
@@ -68,7 +67,6 @@ class OnboardingViewModel @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val accountCreator: AccountCreator,
     private val accountRepository: AccountRepository,
-    private val syncExchangeRatesUseCase: SyncExchangeRatesUseCase,
     private val baseCurrencyAmountsUseCase: BaseCurrencyAmountsUseCase,
     private val transactionReminderScheduler: TransactionReminderScheduler,
     private val starterData: StarterData,
@@ -274,9 +272,8 @@ class OnboardingViewModel @Inject constructor(
     }
 
     private suspend fun skipCategories() {
-        // The starter categories first: finishing shows Home, then waits for the exchange rates,
-        // which offline takes the download's timeouts, and a process closed meanwhile would leave
-        // a wallet with no categories and onboarding done.
+        // The starter categories first: a process closed meanwhile would leave a wallet with no
+        // categories and onboarding done.
         starterData.preloadCategories()
         finish()
     }
@@ -287,7 +284,6 @@ class OnboardingViewModel @Inject constructor(
         nav.navigateTo(MainScreen)
         withContext(dispatchers.io) {
             transactionReminderScheduler.scheduleReminder()
-            AssetCode.from(currency.code).onRight { syncExchangeRatesUseCase.sync(baseCurrency = it) }
         }
         // Ready for a next time, after all the data is deleted.
         _state.value = OnboardingState.SPLASH

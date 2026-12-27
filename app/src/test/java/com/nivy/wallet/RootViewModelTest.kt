@@ -434,7 +434,7 @@ class RootViewModelTest {
         runCurrent()
 
         // then
-        viewModel.isAppLockEnabled() shouldBe true
+        viewModel.appLockOn.value shouldBe true
     }
 
     @Test

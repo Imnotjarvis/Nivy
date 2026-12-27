@@ -25,16 +25,14 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.design.system.colors.Palette
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
+import com.nivy.domain.usecase.planned.DueTransactionsInfo
+import com.nivy.domain.usecase.planned.DueTransactionsInfoUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.domain.usecase.split.LeftADayUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
 import com.nivy.home.usecase.HistoryWithDateDividersUseCase
-import com.nivy.home.usecase.OverdueTransactions
-import com.nivy.home.usecase.OverdueTransactionsUseCase
-import com.nivy.home.usecase.UpcomingTransactions
-import com.nivy.home.usecase.UpcomingTransactionsUseCase
 import com.nivy.navigation.Navigation
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
@@ -89,11 +87,10 @@ class HomeViewModelTest : ComposeViewModelTest() {
         coEvery { history(any(), any()) } returns monthsTransactions
     }
 
-    private val upcomingTransactions = mockk<UpcomingTransactionsUseCase> {
-        coEvery { upcoming(any(), any()) } returns UpcomingTransactions(IncomeExpensePair.zero(), emptyList())
-    }
-    private val overdueTransactions = mockk<OverdueTransactionsUseCase> {
-        coEvery { overdue(any(), any()) } returns OverdueTransactions(IncomeExpensePair.zero(), emptyList())
+    private val dueTransactionsInfo = mockk<DueTransactionsInfoUseCase> {
+        val nothingDue = DueTransactionsInfo(IncomeExpensePair.zero(), emptyList())
+        coEvery { upcoming(any(), any()) } returns nothingDue
+        coEvery { overdue(any(), any()) } returns nothingDue
     }
 
     // What's left a day in the running month.
@@ -134,8 +131,7 @@ class HomeViewModelTest : ComposeViewModelTest() {
         currencyRepository = mockk { coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR") },
         accountRepository = mockk { coEvery { findAll() } returns persistentListOf() },
         categoryRepository = mockk { coEvery { findAll() } returns emptyList() },
-        upcomingTransactionsUseCase = upcomingTransactions,
-        overdueTransactionsUseCase = overdueTransactions,
+        dueTransactionsInfoUseCase = dueTransactionsInfo,
         transactionDao = mockk(relaxed = true),
         startDayOfMonthUseCase = mockk { coEvery { startDay() } returns 1 },
         timeProvider = calendar,
@@ -195,9 +191,9 @@ class HomeViewModelTest : ComposeViewModelTest() {
     fun `what's upcoming comes with what's overdue, so that a payment moved from one to the other isn't in both`() {
         // given: what's overdue doesn't come
         val rent = previewTransaction(TransactionType.EXPENSE, previewAccount("Bank", Palette.Blue), 650.0)
-        coEvery { upcomingTransactions.upcoming(any(), any()) } returns
-            UpcomingTransactions(IncomeExpensePair.zero(), listOf(rent))
-        coEvery { overdueTransactions.overdue(any(), any()) } coAnswers { awaitCancellation() }
+        coEvery { dueTransactionsInfo.upcoming(any(), any()) } returns
+            DueTransactionsInfo(IncomeExpensePair.zero(), listOf(rent))
+        coEvery { dueTransactionsInfo.overdue(any(), any()) } coAnswers { awaitCancellation() }
 
         // when
         viewModel.runTest {

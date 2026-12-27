@@ -31,7 +31,6 @@ import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.Breakdown
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewTransaction
-import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
 import io.mockk.MockKMatcherScope
 import io.mockk.coEvery
@@ -39,12 +38,8 @@ import io.mockk.Runs
 import io.mockk.coVerify
 import io.mockk.just
 import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkAll
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
-import org.junit.After
-import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -86,17 +81,6 @@ class PieChartStatisticViewModelTest {
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,
     )
-
-    @Before
-    fun setUp() {
-        mockkStatic("com.nivy.wallet.utils.MVVMExtKt")
-        coEvery { ioThread<Any?>(any()) } coAnswers { firstArg<suspend () -> Any?>().invoke() }
-    }
-
-    @After
-    fun tearDown() {
-        unmockkAll()
-    }
 
     @Test
     fun `a month chosen after another stays chosen, even when the other one's load ends last`() {

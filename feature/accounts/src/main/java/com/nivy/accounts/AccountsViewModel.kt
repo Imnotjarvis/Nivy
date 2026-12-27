@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
@@ -50,8 +51,8 @@ class AccountsViewModel @Inject constructor(
 ) : ComposeViewModel<AccountsState, AccountsEvent>() {
     private var baseCurrency by mutableStateOf("")
     private var accountsData by mutableStateOf(listOf<AccountData>())
-    private var totalBalanceWithExcluded by mutableStateOf("")
-    private var totalBalanceWithoutExcluded by mutableStateOf("")
+    private var totalBalanceWithExcluded by mutableDoubleStateOf(0.0)
+    private var totalBalanceWithoutExcluded by mutableDoubleStateOf(0.0)
     private var reorderVisible by mutableStateOf(false)
     private var typeFilter by mutableStateOf<AccountType?>(null)
     private var showArchived by mutableStateOf(false)
@@ -93,20 +94,10 @@ class AccountsViewModel @Inject constructor(
             totalBalanceWithExcluded = totalBalanceWithExcluded,
             totalBalanceWithoutExcluded = totalBalanceWithoutExcluded,
             reorderVisible = reorderVisible,
-            compactAccountsModeEnabled = getCompactAccountsMode(),
-            hideTotalBalance = getHideTotalBalance(),
+            compactAccountsModeEnabled = features.compactAccountsMode.asEnabledState(),
+            hideTotalBalance = features.hideTotalBalance.asEnabledState(),
             loaded = loaded,
         )
-    }
-
-    @Composable
-    private fun getHideTotalBalance(): Boolean {
-        return features.hideTotalBalance.asEnabledState()
-    }
-
-    @Composable
-    private fun getCompactAccountsMode(): Boolean {
-        return features.compactAccountsMode.asEnabledState()
     }
 
     override fun onEvent(event: AccountsEvent) {
@@ -166,8 +157,8 @@ class AccountsViewModel @Inject constructor(
 
         baseCurrency = baseCurrencyCode
         accountsData = accountsDataList
-        totalBalanceWithExcluded = totalBalanceWithExcludedAccounts.toString()
-        totalBalanceWithoutExcluded = totalBalanceWithoutExcludedAccounts.toString()
+        totalBalanceWithExcluded = totalBalanceWithExcludedAccounts
+        totalBalanceWithoutExcluded = totalBalanceWithoutExcludedAccounts
         loaded = true
         timer.done()
     }

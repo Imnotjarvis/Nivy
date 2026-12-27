@@ -3,6 +3,7 @@ package com.nivy.wallet.domain.logic
 import android.database.sqlite.SQLiteException
 import androidx.compose.ui.graphics.Color
 import com.nivy.base.SaveHaptics
+import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
@@ -12,17 +13,12 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.domain.UserWrites
 import com.nivy.ui.R
 import com.nivy.wallet.domain.logic.model.CreateCategoryData
-import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Before
 import org.junit.Test
 import java.util.UUID
 
@@ -37,6 +33,7 @@ class CategoryCreatorTest {
     private val creator = CategoryCreator(
         categoryRepository = categoryRepository,
         userWrites = UserWrites(toaster, saveHaptics),
+        dispatchers = TestDispatchersProvider,
     )
 
     private val petsData = CreateCategoryData(name = "Pets", color = Color.Red, icon = null)
@@ -47,17 +44,6 @@ class CategoryCreatorTest {
         icon = null,
         orderNum = 0.0,
     )
-
-    @Before
-    fun setUp() {
-        mockkStatic("com.nivy.wallet.utils.MVVMExtKt")
-        coEvery { ioThread<Any?>(any()) } coAnswers { firstArg<suspend () -> Any?>().invoke() }
-    }
-
-    @After
-    fun tearDown() {
-        unmockkAll()
-    }
 
     @Test
     fun `a category that can't be saved says so, and isn't shown as created`() = runTest {

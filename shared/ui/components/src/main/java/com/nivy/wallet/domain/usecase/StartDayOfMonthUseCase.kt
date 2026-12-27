@@ -1,6 +1,5 @@
 package com.nivy.wallet.domain.usecase
 
-import arrow.core.Either
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.wallet.PeriodState
 import javax.inject.Inject
@@ -16,18 +15,10 @@ class StartDayOfMonthUseCase @Inject constructor(
         return startDay
     }
 
-    /** Saves a new first day for the app's months; the result is the saved day, or why it was refused. */
-    suspend fun setStartDay(startDay: Int): Either<String, Int> {
-        if (startDay !in 1..MaxStartDay) {
-            return Either.Left("Invalid start day $startDay. Start date must be between 1 and 31.")
-        }
+    /** Saves a new first day for the app's months, and selects the current one, counted from it. */
+    suspend fun setStartDay(startDay: Int) {
         appPreferences.setStartDayOfMonth(startDay)
         periodState.setStartDayOfMonth(startDay)
         periodState.initSelected(startDayOfMonth = startDay, force = true)
-        return Either.Right(startDay)
-    }
-
-    private companion object {
-        const val MaxStartDay = 31
     }
 }

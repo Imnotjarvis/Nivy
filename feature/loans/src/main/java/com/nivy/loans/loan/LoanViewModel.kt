@@ -42,12 +42,12 @@ import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateLoanData
 import com.nivy.wallet.domain.pure.account.startingAccount
 import com.nivy.wallet.utils.getDefaultFIATCurrency
-import com.nivy.wallet.utils.ioThread
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
@@ -154,7 +154,7 @@ class LoanViewModel @Inject constructor(
             // The date picked in a dialog that's open stays.
             if (loanModalData == null) dateTime = timeProvider.utcNow()
 
-            defaultCurrencyCode = ioThread {
+            defaultCurrencyCode = withContext(dispatchers.io) {
                 currencyRepository.getBaseCurrency().code
             }.also {
                 baseCurrencyCode = it
@@ -163,7 +163,7 @@ class LoanViewModel @Inject constructor(
             initialiseAccounts()
 
             var counted = OpenTotals()
-            allLoans = ioThread {
+            allLoans = withContext(dispatchers.io) {
                 // Every account, archived ones too: the picker's list leaves those out.
                 val allAccounts = accountRepository.findAll()
                 loanRepository.findAll()

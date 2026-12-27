@@ -147,7 +147,8 @@ class TransactionsViewModel @Inject constructor(
             deleteModal1Visible = deleteModal1Visible.value,
             budgetsDeletedToo = budgetsDeletedToo.value,
             choosePeriodModal = choosePeriodModal.value,
-            showAccountColorsInTransactions = getShouldShowAccountSpecificColorInTransactions(),
+            showAccountColorsInTransactions =
+                features.showAccountColorsInTransactions.asEnabledState(),
             compactTransactions = features.compactTransactionsMode.asEnabledState(),
             investment = content.investment,
             valuesExpanded = valuesExpanded.value,
@@ -155,11 +156,6 @@ class TransactionsViewModel @Inject constructor(
             periodChartExpanded = periodChartExpanded.value,
             nextDays = content.nextDays,
         )
-    }
-
-    @Composable
-    fun getShouldShowAccountSpecificColorInTransactions(): Boolean {
-        return features.showAccountColorsInTransactions.asEnabledState()
     }
 
     // The page opened as [screen], the very one the back stack holds: opened again, it's another.
@@ -347,10 +343,7 @@ class TransactionsViewModel @Inject constructor(
     // Goes [months] on from the month the page is on, or back.
     private fun changeMonth(months: Long) {
         val period = pages.value.lastOrNull()?.period ?: return
-        val month = period.month ?: return
-        val year = period.year ?: timeProvider.localDateNow().year
-        periodState.selectMonth(month, months, year)
-        reload()
+        if (periodState.selectMonth(period, months) != null) reload()
     }
 
     private fun delete(screen: TransactionsScreen) {

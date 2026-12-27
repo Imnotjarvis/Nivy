@@ -74,11 +74,6 @@ class SearchViewModel @Inject constructor(
     private var everything: List<Transaction>? = null
 
     @Composable
-    fun getShouldShowAccountSpecificColorInTransactions(): Boolean {
-        return features.showAccountColorsInTransactions.asEnabledState()
-    }
-
-    @Composable
     override fun uiState(): SearchState {
         LaunchedEffect(LocalOutsideChanges.current) {
             searchAnew()
@@ -111,7 +106,8 @@ class SearchViewModel @Inject constructor(
             baseCurrency = baseCurrency.value,
             accounts = accounts.value,
             categories = categories.value,
-            shouldShowAccountSpecificColorInTransactions = getShouldShowAccountSpecificColorInTransactions(),
+            shouldShowAccountSpecificColorInTransactions =
+                features.showAccountColorsInTransactions.asEnabledState(),
             compactTransactions = features.compactTransactionsMode.asEnabledState(),
         )
     }

@@ -1,7 +1,6 @@
 package com.nivy.wallet
 
 import com.nivy.base.time.TimeProvider
-import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,7 +44,14 @@ class PeriodState @Inject constructor(
         pickedByUser = period != TimePeriod.currentMonth(startDayOfMonth, timeProvider)
     }
 
-    /** Selects the month [increment] months away from [month] of [year], and returns it. */
-    fun selectMonth(month: Month, increment: Long, year: Int): TimePeriod =
-        month.incrementMonthPeriod(increment, year).also { select(it) }
+    /**
+     * Selects the month [increment] months away from the one a page shows, [from], and returns it.
+     * A range, the last N or all time has no month before or after it: the selection stays, and
+     * it's null.
+     */
+    fun selectMonth(from: TimePeriod, increment: Long): TimePeriod? {
+        val month = from.month ?: return null
+        val year = from.year ?: timeProvider.localDateNow().year
+        return month.incrementMonthPeriod(increment, year).also(::select)
+    }
 }

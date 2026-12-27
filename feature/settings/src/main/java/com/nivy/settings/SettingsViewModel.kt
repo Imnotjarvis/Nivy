@@ -45,13 +45,10 @@ import com.nivy.wallet.domain.usecase.StartDayOfMonthUseCase
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.AppNumberFormat
 import com.nivy.wallet.utils.getISOFormattedDateTime
-import com.nivy.wallet.utils.ioThread
-import com.nivy.wallet.utils.uiThread
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -306,7 +303,7 @@ class SettingsViewModel @Inject constructor(
         currencyCode.value = newCurrency
 
         viewModelScope.launch {
-            val switched = ioThread {
+            val switched = withContext(dispatchers.io) {
                 var converted = true
                 val saved = userWrites.save(R.string.msg_change_not_saved) {
                     converted = baseCurrencyAmountsUseCase.changeBaseCurrency(to = currency)
@@ -343,7 +340,7 @@ class SettingsViewModel @Inject constructor(
                 timeProvider.localNow().getISOFormattedDateTime()
             }.zip"
         ) { fileUri ->
-            viewModelScope.launch(Dispatchers.IO) {
+            viewModelScope.launch(dispatchers.io) {
                 progressState.value = true
                 // The file provider can refuse the write, or the disk be full: whatever fails is
                 // shown as the export having failed.
@@ -361,7 +358,9 @@ class SettingsViewModel @Inject constructor(
 
                 if (exported) {
                     backupSettings.savedByHand(at = timeProvider.utcNow())
-                    uiThread { rootScreen.shareFile(fileUri, "application/zip") }
+                    withContext(dispatchers.main) {
+                        rootScreen.shareFile(fileUri, "application/zip")
+                    }
                 } else {
                     toaster.show(R.string.msg_export_failed)
                 }
@@ -427,9 +426,8 @@ class SettingsViewModel @Inject constructor(
 
     private fun setStartDateOfMonth(startDate: Int) {
         viewModelScope.launch {
-            startDayOfMonthUseCase.setStartDay(startDate).onRight {
-                startDateOfMonth.intValue = it
-            }
+            startDayOfMonthUseCase.setStartDay(startDate)
+            startDateOfMonth.intValue = startDate
         }
     }
 

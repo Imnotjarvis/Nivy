@@ -356,7 +356,7 @@ class RootActivity : ComponentActivity(), RootScreen {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return
-        if (viewModel.isAppLockEnabled() && !hasFocus) {
+        if (viewModel.appLockOn.value && !hasFocus) {
             window.setFlags(
                 WindowManager.LayoutParams.FLAG_SECURE,
                 WindowManager.LayoutParams.FLAG_SECURE

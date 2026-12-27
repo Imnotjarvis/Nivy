@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import com.nivy.balance.detail.MonthDetail
 import com.nivy.balance.usecase.MonthDetailUseCase
 import com.nivy.balance.usecase.lastMoment
+import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.repository.CurrencyRepository
@@ -23,11 +24,10 @@ import com.nivy.ui.LocalOutsideChanges
 import com.nivy.wallet.PeriodState
 import com.nivy.ui.ComposeViewModel
 import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
-import com.nivy.wallet.utils.ioThread
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import javax.inject.Inject
@@ -42,6 +42,7 @@ class BalanceViewModel @Inject constructor(
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
     private val monthDetailUseCase: MonthDetailUseCase,
+    private val dispatchers: DispatchersProvider,
     private val nav: Navigation,
 ) : ComposeViewModel<BalanceState, BalanceEvent>() {
 
@@ -85,9 +86,9 @@ class BalanceViewModel @Inject constructor(
 
     override fun onEvent(event: BalanceEvent) {
         when (event) {
-            is BalanceEvent.OnNextMonth -> nextMonth()
+            is BalanceEvent.OnNextMonth -> stepMonths(1L)
             is BalanceEvent.OnSetPeriod -> setTimePeriod(event.timePeriod)
-            is BalanceEvent.OnPreviousMonth -> previousMonth()
+            is BalanceEvent.OnPreviousMonth -> stepMonths(-1L)
             is BalanceEvent.OnPick -> picked = event.point
         }
     }
@@ -110,7 +111,7 @@ class BalanceViewModel @Inject constructor(
 
             val startDay = periodState.startDayOfMonth
             val end = timePeriod.toRange(startDay, timeConverter, timeProvider).lastMoment(timeConverter, timeProvider)
-            plannedPaymentsAmount = ioThread {
+            plannedPaymentsAmount = withContext(dispatchers.io) {
                 // What's planned from the start of the current month to the end of the selected one:
                 // above zero when it brings the balance more than it takes out, else below
                 val currentMonth = TimePeriod.currentMonth(startDay, timeProvider)
@@ -124,7 +125,7 @@ class BalanceViewModel @Inject constructor(
             // The month's detail takes longer: the balances come first, then it below them. Until it
             // comes, the state keeps the detail before: the same month's, or another month's while the
             // state isn't whole.
-            detail = ioThread {
+            detail = withContext(dispatchers.io) {
                 monthDetailUseCase.detail(timePeriod, startDay, baseCurrencyCode)
             }
             // Written last: the screen shows the period's content once all of it is there.
@@ -138,7 +139,7 @@ class BalanceViewModel @Inject constructor(
      */
     private suspend fun chargesToCome(end: Instant): Double {
         if (!end.isAfter(timeProvider.utcNow())) return 0.0
-        val atEnd = walletBalanceUseCase.balance(baseCurrencyCode, range = ClosedTimeRange.to(end))
+        val atEnd = walletBalanceUseCase.balance(baseCurrencyCode, at = end)
         return atEnd.toDouble() - currentBalance
     }
 
@@ -148,23 +149,7 @@ class BalanceViewModel @Inject constructor(
         start(timePeriod = timePeriod)
     }
 
-    private fun nextMonth() {
-        val month = period.month
-        val year = period.year ?: timeProvider.localDateNow().year
-        if (month != null) {
-            start(
-                timePeriod = periodState.selectMonth(month, 1L, year)
-            )
-        }
-    }
-
-    private fun previousMonth() {
-        val month = period.month
-        val year = period.year ?: timeProvider.localDateNow().year
-        if (month != null) {
-            start(
-                timePeriod = periodState.selectMonth(month, -1L, year)
-            )
-        }
+    private fun stepMonths(increment: Long) {
+        periodState.selectMonth(period, increment)?.let { start(it) }
     }
 }

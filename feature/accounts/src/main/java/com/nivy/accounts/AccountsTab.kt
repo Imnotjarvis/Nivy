@@ -129,8 +129,8 @@ internal fun BoxWithConstraintsScope.UI(
                     Spacer(Modifier.height(16.dp))
                     Totals(
                         currency = state.baseCurrency,
-                        activeBalance = state.totalBalanceWithoutExcluded.toDoubleOrNull() ?: 0.00,
-                        netWorth = state.totalBalanceWithExcluded.toDoubleOrNull() ?: 0.00,
+                        activeBalance = state.totalBalanceWithoutExcluded,
+                        netWorth = state.totalBalanceWithExcluded,
                     )
                 }
                 Spacer(Modifier.height(16.dp))
