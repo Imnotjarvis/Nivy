@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.nivy.base.model.AmountGroup
@@ -168,6 +169,7 @@ class HiddenHintsDrawnTest {
     }
 
     @Composable
+    @ReadOnlyComposable
     private fun ColorsOn(background: Color) {
         green = incomeGreen(background)
         red = expenseRed(background)
