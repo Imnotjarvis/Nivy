@@ -1,6 +1,4 @@
 plugins {
-    org.jetbrains.kotlin.plugin.compose
-    id("nivy.module")
-    id("nivy.compose")
+    // Brings Compose (nivy.compose), and with it Hilt and serialization (nivy.module).
     id("nivy.paparazzi")
 }

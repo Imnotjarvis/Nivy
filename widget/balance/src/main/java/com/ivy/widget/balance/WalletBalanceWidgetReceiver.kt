@@ -2,7 +2,6 @@ package com.ivy.widget.balance
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
-import androidx.annotation.Keep
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import com.nivy.base.refreshWidget
@@ -13,7 +12,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 // Stays in com.ivy.widget.balance: launchers store this class name, and a new one would drop the widget on update.
-@Keep
 @AndroidEntryPoint
 class WalletBalanceWidgetReceiver : GlanceAppWidgetReceiver() {
     companion object {

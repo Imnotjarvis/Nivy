@@ -7,7 +7,6 @@ import android.widget.RemoteViews
 import androidx.annotation.LayoutRes
 import com.nivy.base.di.AppCoroutineScope
 import com.nivy.base.model.TransactionType
-import com.nivy.base.refreshWidget
 import com.nivy.domain.WidgetCornerRadius
 import kotlinx.coroutines.CoroutineScope
 import javax.inject.Inject
@@ -30,11 +29,6 @@ abstract class AddTransactionWidgetBase(
     @Inject
     @AppCoroutineScope
     lateinit var appScope: CoroutineScope
-
-    override fun onEnabled(context: Context) {
-        super.onEnabled(context)
-        context.refreshWidget(javaClass)
-    }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         drawWithCorners(appScope, cornerRadius, appWidgetIds) { appWidgetId, radius ->

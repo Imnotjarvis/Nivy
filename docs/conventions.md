@@ -8,7 +8,8 @@ How the code is laid out, and the rules the checks enforce or that keep numbers 
 `shared:ui:core` → `shared:domain` → `shared:data:core` → `shared:data:model` → `shared:base`.
 A module only depends on those to its right, and features don't depend on each other, with two
 exceptions:
-- `feature:main` shows `feature:home` and `feature:accounts` as its two tabs.
+- `feature:main` shows `feature:home` and `feature:accounts` as two of its four tabs; `app` hands
+  it the other two, Budgets and Trends.
 - `feature:import-data` uses `feature:onboarding`'s view model: an import made during onboarding
   finishes it, or is skipped.
 
@@ -1101,9 +1102,9 @@ One that looks smaller than those around it gives way to another drawing, as
 
 ## Files
 
-Keep a file under about 600 lines; none is over 800. Split a screen by part, in the same
-package: the entry point and layout, its sections and its dialogs. What another file of the split
-uses becomes `internal`.
+Keep a file under about 600 lines; none of the app's own is over 800, only a few tests are. Split a
+screen by part, in the same package: the entry point and layout, its sections and its dialogs. What
+another file of the split uses becomes `internal`.
 
 ## Errors
 
