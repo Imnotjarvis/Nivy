@@ -214,14 +214,23 @@ class TransactionsViewModel @Inject constructor(
                 categoryPeriodLoader.forAccountTransfers(page, screen.accountIdFilterList, screen.transactions)
 
             categoryId != null -> categoryRepository.findById(CategoryId(categoryId))
-                ?.let { categoryPeriodLoader.forCategory(page, it, screen.accountIdFilterList, screen.transactions) }
+                ?.let { readCategory(page, it, screen) }
 
-            screen.unspecifiedCategory ->
-                categoryPeriodLoader.forCategory(page, null, screen.accountIdFilterList, screen.transactions)
+            screen.unspecifiedCategory -> readCategory(page, null, screen)
 
             else -> error("no id provided")
         }
     }
+
+    // The [page] of [category], or of what has none, with what [screen] was opened with.
+    private suspend fun readCategory(page: PageContent, category: Category?, screen: TransactionsScreen): PageContent =
+        categoryPeriodLoader.forCategory(
+            page = page,
+            pageCategory = category,
+            accountFilterList = screen.accountIdFilterList,
+            given = screen.transactions,
+            withoutPeriod = screen.withoutPeriod,
+        )
 
     // The [page] of [account] in [period]; opened from a budget's page, with only what [budget] spent from it.
     private suspend fun readAccount(

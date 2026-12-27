@@ -102,6 +102,7 @@ private fun CategoryShares(
                     unspecifiedCategory = opened.isCategoryUnspecified,
                     accountIdFilterList = state.accountIdFilterList,
                     transactions = opened.associatedTransactions,
+                    withoutPeriod = state.showCloseButtonOnly,
                 )
             )
         },

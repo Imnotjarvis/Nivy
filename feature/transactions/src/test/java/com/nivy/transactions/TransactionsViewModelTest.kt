@@ -113,7 +113,7 @@ class TransactionsViewModelTest {
     }
     private val accountCategoryDeletion = mockk<AccountCategoryDeletion>(relaxUnitFun = true)
     private val categoryPeriodLoader = mockk<CategoryPeriodLoader> {
-        coEvery { forCategory(any(), any(), any(), any()) } answers {
+        coEvery { forCategory(any(), any(), any(), any(), any()) } answers {
             firstArg<PageContent>().copy(category = secondArg())
         }
     }
@@ -615,18 +615,27 @@ class TransactionsViewModelTest {
     }
 
     @Test
-    fun `a category's page loads its own figures, or those Reports passed`() {
+    fun `a category's page loads its own figures, or those Reports passed, without a period each time`() {
         // given
         coEvery { categoryRepository.findById(Food.id) } returns Food
         val fromReports = listOf<Transaction>(expense(bank, settled = true))
+        val ofReports = TransactionsScreen(
+            categoryId = Food.id.value,
+            transactions = fromReports,
+            withoutPeriod = true,
+        )
 
-        // when
+        // when: opened, read again as after Undo, and once the category is edited
         viewModel.start(TransactionsScreen(categoryId = Food.id.value))
-        viewModel.start(TransactionsScreen(categoryId = Food.id.value, transactions = fromReports))
+        viewModel.start(ofReports)
+        viewModel.start(ofReports)
+        viewModel.onEvent(TransactionsEvent.EditCategory(Food))
+        viewModel.start(ofReports.copy(categoryId = null, unspecifiedCategory = true))
 
         // then
         coVerify(exactly = 1) { categoryPeriodLoader.forCategory(any(), Food, any(), given = emptyList()) }
-        coVerify(exactly = 1) { categoryPeriodLoader.forCategory(any(), Food, any(), given = fromReports) }
+        coVerify(exactly = 3) { categoryPeriodLoader.forCategory(any(), Food, any(), fromReports, true) }
+        coVerify(exactly = 1) { categoryPeriodLoader.forCategory(any(), null, any(), fromReports, true) }
     }
 
     @Test

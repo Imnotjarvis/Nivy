@@ -37,14 +37,16 @@ class CategoryPeriodLoader @Inject constructor(
 ) {
     /**
      * The [page] of [pageCategory], or without one that of the transactions without a category, in the
-     * accounts listed, in all of them when none is. A pie chart's slice gives its transactions in the
-     * period, [given]: any other page reads them.
+     * accounts listed, in all of them when none is. A budget's slice gives its transactions in the period,
+     * [given], and a search's or a report's those it found: any other page reads them. Those found are of no
+     * one period, [withoutPeriod]: the page then has no chart, and nothing due.
      */
     internal suspend fun forCategory(
         page: PageContent,
         pageCategory: Category?,
         accountFilterList: List<UUID>,
         given: List<Transaction> = emptyList(),
+        withoutPeriod: Boolean = false,
     ): PageContent {
         val filter = accountFilterList.toSet()
         val period = requireNotNull(page.period)
@@ -56,13 +58,16 @@ class CategoryPeriodLoader @Inject constructor(
         } else {
             categoryLogic.among(given, pageCategory, filter)
         }
-        return page.copy(
+        val content = page.copy(
             initWithTransactions = page.initWithTransactions || given.isNotEmpty(),
             category = pageCategory,
             balance = categoryLogic.balanceOf(inPeriod),
             income = categoryLogic.countedTotal(inPeriod.filterIsInstance<Income>()),
             expenses = categoryLogic.countedTotal(inPeriod.filterIsInstance<Expense>()),
             history = categoryLogic.withDateDividers(inPeriod).toImmutableList(),
+        )
+        if (withoutPeriod) return content
+        return content.copy(
             chart = chartOf(period, range, inPeriod) { categoryLogic.inPeriod(pageCategory, it, filter) },
             upcoming = dueOf(categoryLogic.upcoming(pageCategory, range, filter), categoryLogic::dueTotal),
             overdue = dueOf(categoryLogic.overdue(pageCategory, range, filter), categoryLogic::dueTotal),
