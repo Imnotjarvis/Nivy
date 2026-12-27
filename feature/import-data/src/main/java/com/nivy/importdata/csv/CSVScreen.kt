@@ -131,6 +131,7 @@ internal fun BoxWithConstraintsScope.CSVPage(
     )
     ColumnSheet(
         field = fields.find { it.field == opened },
+        fields = fields,
         csv = csv,
         columns = columns,
         onEvent = onEvent,

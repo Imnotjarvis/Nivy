@@ -65,6 +65,9 @@ class CSVImporter @Inject constructor(
     // As ImportResult has it.
     private val currencyStated = mutableMapOf<AccountId, Boolean>()
 
+    // The accounts this import made.
+    private val made = mutableSetOf<AccountId>()
+
     /**
      * Imports the rows of [csv] after its header, all of it or nothing: the accounts and
      * categories made for the rows are written in the same database transaction, so that an
@@ -83,6 +86,7 @@ class CSVImporter @Inject constructor(
         newCategoryColorIndex = 0
         newAccountColorIndex = 0
         currencyStated.clear()
+        made.clear()
 
         accounts = accountRepository.findAll()
         val initialAccountsCount = accounts.size
@@ -94,10 +98,9 @@ class CSVImporter @Inject constructor(
 
         val failedRows = mutableListOf<RowNotImported>()
 
-        // Each amount column's decimal separator, from its amounts that can only be decimal.
         val decimals = AmountDecimals(
-            amount = decimalSeparatorOf(rows.map { it.extractValue(importantFields.amount) }),
-            toAmount = decimalSeparatorOf(rows.map { it.extractValue(transferFields.toAmount) }),
+            amount = decimalSeparatorIn(csv, importantFields.amount, other = transferFields.toAmount),
+            toAmount = decimalSeparatorIn(csv, transferFields.toAmount, other = importantFields.amount),
         )
 
         val transactions = rows.mapIndexedNotNull { index, row ->
@@ -270,12 +273,20 @@ class CSVImporter @Inject constructor(
                 metadata = transferFields.toAccount.metadata
             )
         ) { RowProblem.NoToAccount }
+        // One it doesn't say is the currency it leaves in, unless the account of that name is in another.
         val toAccountCurrency = parseText(
             value = row.extractValue(transferFields.toAccountCurrency),
             metadata = transferFields.toAccountCurrency.metadata
-        ) ?: accountCurrency
-        // A transfer to the account it leaves isn't one.
-        ensure(nameKey(toAccountName) != nameKey(accountName)) { RowProblem.SameAccount }
+        ) ?: accountCurrency.takeIf {
+            accountOf(toAccountName, stated(it)) != null || accountOf(toAccountName, stated = null) == null
+        }
+        val inOneCurrency = assetOf(accountName, accountCurrency, baseCurrency) ==
+            assetOf(toAccountName, toAccountCurrency, baseCurrency)
+        // A transfer to the account it leaves isn't one. Two of one name are told apart by their currency.
+        ensure(
+            nameKey(toAccountName) != nameKey(accountName) ||
+                stated(toAccountCurrency) != null && !inOneCurrency
+        ) { RowProblem.SameAccount }
 
         val toAmount = parseAmount(
             value = row.extractValue(transferFields.toAmount),
@@ -285,10 +296,7 @@ class CSVImporter @Inject constructor(
         if (toAmount == null) {
             // Between two currencies, what arrives isn't what left: without a To Amount, the row is
             // skipped and listed rather than taken one for one.
-            ensure(
-                assetOf(accountName, accountCurrency, baseCurrency) ==
-                    assetOf(toAccountName, toAccountCurrency, baseCurrency)
-            ) { RowProblem.NoToAmount }
+            ensure(inOneCurrency) { RowProblem.NoToAmount }
         } else {
             // Nothing arriving, or more than a number holds, is no amount.
             ensure(PositiveDouble.from(toAmount).isRight()) { RowProblem.NoToAmount }
@@ -299,12 +307,21 @@ class CSVImporter @Inject constructor(
     /** A transfer's other side: its account, and what arrives, null when it's what left. */
     private data class Arrival(val accountName: String, val accountCurrency: String?, val amount: Double?)
 
-    /** The decimal separator of the Amount and To Amount columns, when their amounts tell. */
+    /** The decimal separator of the Amount and To Amount columns, when the file's amounts tell. */
     private data class AmountDecimals(val amount: Char?, val toAmount: Char?)
+
+    /**
+     * The account a row names, and may have [stated] the currency of: the one of that name and currency, or
+     * one of that name that the wallet had before this import, whatever its currency. Null when it's to be made.
+     */
+    private fun accountOf(name: String, stated: String?): Account? {
+        val named = accounts.filter { nameKey(name) == nameKey(it.name.value) }
+        return named.find { it.asset.code == stated } ?: named.find { stated == null || it.id !in made }
+    }
 
     /** The currency of the account named [name]: its own if it exists, else the one it'd be made in. */
     private fun assetOf(name: String, currencyRawString: String?, baseCurrency: String): AssetCode? =
-        accounts.firstOrNull { nameKey(name) == nameKey(it.name.value) }?.asset
+        accountOf(name, stated(currencyRawString))?.asset
             ?: AssetCode.from(mapCurrency(baseCurrency = baseCurrency, currencyCode = currencyRawString)).getOrNull()
 
     // Each early return either finds the account or gives up on the row.
@@ -314,8 +331,8 @@ class CSVImporter @Inject constructor(
         accountNameString: String,
         currencyRawString: String?,
     ): Account? {
-        val existingAccount = accounts.firstOrNull { nameKey(accountNameString) == nameKey(it.name.value) }
-        val stated = currencyRawString?.let(NivyCurrency::fromCode)?.code
+        val stated = stated(currencyRawString)
+        val existingAccount = accountOf(accountNameString, stated)
         if (existingAccount != null) {
             if (stated == existingAccount.asset.code) currencyStated[existingAccount.id] = true
             return existingAccount
@@ -346,14 +363,18 @@ class CSVImporter @Inject constructor(
         accountRepository.save(newAccount)
         accounts = accountRepository.findAll()
         currencyStated[newAccount.id] = stated != null
+        made += newAccount.id
 
         return newAccount
     }
 
+    /** The currency a row states, when it's one there is. */
+    private fun stated(currencyCode: String?): String? = currencyCode?.let(NivyCurrency::fromCode)?.code
+
     private fun mapCurrency(
         baseCurrency: String,
         currencyCode: String?
-    ): String = currencyCode?.let(NivyCurrency::fromCode)?.code ?: baseCurrency
+    ): String = stated(currencyCode) ?: baseCurrency
 
     private suspend fun mapCategory(categoryNameString: String?): Category? {
         if (categoryNameString == null) return null

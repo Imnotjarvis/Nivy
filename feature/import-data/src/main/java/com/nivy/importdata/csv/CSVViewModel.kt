@@ -13,8 +13,7 @@ import com.nivy.base.Toaster
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.importdata.csv.domain.CSVImporter
 import com.nivy.importdata.csv.domain.SAMPLE_SIZE
-import com.nivy.importdata.csv.domain.decimalSeparatorOf
-import com.nivy.importdata.csv.domain.extractValue
+import com.nivy.importdata.csv.domain.decimalSeparatorIn
 import com.nivy.importdata.csv.domain.parseAmount
 import com.nivy.importdata.csv.domain.parseDate
 import com.nivy.importdata.csv.domain.parseStatus
@@ -158,12 +157,13 @@ class CSVViewModel @Inject constructor(
             date,
             account,
             accountCurrency,
+            toAmount,
         ) {
             val result = withContext(dispatchers.default) {
                 if (sampleCSV != null) {
                     ImportantFields(
                         amount = amount,
-                        amountStatus = sampleCSV.parseStatus(amount, amountParser(amount)),
+                        amountStatus = sampleCSV.parseStatus(amount, amountParser(amount, other = toAmount)),
                         type = type,
                         typeStatus = sampleCSV.parseStatus(type, ::parseTransactionType),
                         date = date,
@@ -184,9 +184,9 @@ class CSVViewModel @Inject constructor(
         }.value
     }
 
-    /** Reads the sample's amounts as the import does: with the decimal separator the whole column uses. */
-    private fun amountParser(column: ColumnMapping<Int>): (String, Int) -> Double? {
-        val decimal = decimalSeparatorOf(csv.orEmpty().drop(1).map { it.extractValue(column) })
+    /** Reads the sample's amounts as the import does: with the decimal separator the whole file tells. */
+    private fun amountParser(column: ColumnMapping<Int>, other: ColumnMapping<Int>): (String, Int) -> Double? {
+        val decimal = decimalSeparatorIn(csv.orEmpty(), column, other)
         return { value, multiplier -> parseAmount(value, multiplier, decimal) }
     }
 
@@ -198,6 +198,7 @@ class CSVViewModel @Inject constructor(
             toAccount,
             toAccountCurrency,
             toAmount,
+            amount,
         ) {
             val result = withContext(dispatchers.default) {
                 if (sampleCSV != null) {
@@ -210,7 +211,7 @@ class CSVViewModel @Inject constructor(
                             ::parseText
                         ),
                         toAmount = toAmount,
-                        toAmountStatus = sampleCSV.parseStatus(toAmount, amountParser(toAmount))
+                        toAmountStatus = sampleCSV.parseStatus(toAmount, amountParser(toAmount, other = amount))
                     )
                 } else {
                     null
@@ -425,7 +426,12 @@ class CSVViewModel @Inject constructor(
     }
 
     private suspend fun import() {
-        val csv = this.csv ?: return
+        val csv = this.csv
+        if (csv == null) {
+            // The file picked just before the tap couldn't be read.
+            uiState = UIState.Idle
+            return
+        }
         val emptyStatus = MappingStatus<Nothing>(emptyList(), success = false)
 
         withContext(dispatchers.io) {
@@ -513,6 +519,11 @@ class CSVViewModel @Inject constructor(
     }
 
     fun onEvent(event: CSVEvent) {
+        if (event is CSVEvent.Continue) {
+            // A second tap would wait for the first one's import, then import every row again.
+            if (uiState != UIState.Idle) return
+            uiState = UIState.Processing(percent = 0)
+        }
         viewModelScope.launch {
             events.emit(event)
         }

@@ -59,7 +59,14 @@ class CSVPagePaparazziTest : PaparazziScreenshotTest() {
 
     @Composable
     private fun BoxWithConstraintsScope.Sheet(field: MappedField) =
-        ColumnSheet(field = field, csv = SampleFile.rows, columns = SampleFile.columns, onEvent = {}, dismiss = {})
+        ColumnSheet(
+            field = field,
+            fields = SampleFile.state().fields(),
+            csv = SampleFile.rows,
+            columns = SampleFile.columns,
+            onEvent = {},
+            dismiss = {},
+        )
 
     private fun page(
         theme: PaparazziTheme,

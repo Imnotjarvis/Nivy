@@ -2,7 +2,10 @@ package com.nivy.importdata.csv.domain
 
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.TransactionType
+import com.nivy.importdata.csv.CSVRow
+import com.nivy.importdata.csv.ColumnMapping
 import com.nivy.importdata.csv.DateMetadata
+import com.nivy.importdata.csv.NoColumn
 import com.nivy.importdata.csv.TrnTypeMetadata
 import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.assertions.withClue
@@ -67,6 +70,26 @@ class ParseFieldsTest {
         parseAmount("4,125", metadata = 1, decimalSeparator = '.') shouldBe 4125.0
         parseAmount("1.234.567", metadata = 1, decimalSeparator = '.') shouldBe 1234567.0
         parseAmount("12,5", metadata = 1, decimalSeparator = '.') shouldBe 12.5
+    }
+
+    @Test
+    fun `where a column's amounts can't tell, all of the file's do, unless they disagree`() {
+        fun separatorOf(column: Int, other: Int, vararg rows: List<String>) = decimalSeparatorIn(
+            csv = (listOf(listOf("Amount", "Transfer Amount", "Receive Amount")) + rows).map(::CSVRow),
+            column = ColumnMapping("", column, metadata = 1),
+            other = ColumnMapping("", other, metadata = 1),
+        )
+        val (amount, sent, received) = listOf(0, 1, 2)
+
+        // the other column, or what a transfer sent in a file of Nivy's own
+        separatorOf(received, amount, listOf("12.50", "", ""), listOf("5,000", "", "1.125")) shouldBe '.'
+        separatorOf(received, amount, listOf("0", "50.00", "1.125")) shouldBe '.'
+        separatorOf(received, NoColumn, listOf("12.50", "", "1.125")) shouldBe null
+        separatorOf(sent, amount, listOf("0,5", "1.125", "")) shouldBe ','
+        // a column's own amounts first; and nothing where they disagree, or none tells
+        separatorOf(received, amount, listOf("12.50", "", "1,5")) shouldBe ','
+        separatorOf(received, amount, listOf("12.50", "", "1,5"), listOf("", "", "2.5")) shouldBe null
+        separatorOf(received, amount, listOf("5,000", "", "1.125")) shouldBe null
     }
 
     @Test

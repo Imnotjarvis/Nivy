@@ -29,6 +29,7 @@ import io.mockk.slot
 import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
@@ -97,11 +98,11 @@ class CSVViewModelTest {
 
     private fun csv(vararg events: CSVEvent, verify: CSVState.() -> Unit = {}) = csv(events.toList(), verify)
 
-    private fun csv(events: List<CSVEvent>, verify: CSVState.() -> Unit = {}) = runComposeTest(
-        present = { viewModel.uiState() },
-        actions = { events.forEach(viewModel::onEvent) },
-        verify = verify,
-    )
+    private fun csv(events: List<CSVEvent>, verify: CSVState.() -> Unit = {}) =
+        page(actions = { events.forEach(viewModel::onEvent) }, verify)
+
+    private fun page(actions: () -> Unit, verify: CSVState.() -> Unit) =
+        runComposeTest(present = { viewModel.uiState() }, actions = actions, verify = verify)
 
     private fun left(fromOnboarding: Boolean) =
         CSVEvent.Left(launchedFromOnboarding = fromOnboarding, onboardingViewModel = onboarding)
@@ -322,6 +323,24 @@ class CSVViewModelTest {
     }
 
     @Test
+    fun `the sample of a column that can't tell its decimal sign reads it as the file's other amounts do`() {
+        // given
+        file = """
+            Date,Amount,Type,Account,To Account,To Amount
+            01/11/2026,2500.00,Transfer,Bank,Ledger,1.125
+        """.trimIndent()
+
+        // when: whichever is chosen first
+        csv(CSVEvent.FilePicked(uri), CSVEvent.MapToAmount(5, "To Amount"), CSVEvent.MapAmount(1, "Amount")) {
+            // then
+            transfer?.toAmountStatus shouldBe MappingStatus(listOf(1.125), success = true)
+        }
+        csv(CSVEvent.MapToAmount(1, "Amount"), CSVEvent.MapAmount(5, "To Amount")) {
+            important?.amountStatus shouldBe MappingStatus(listOf(1.125), success = true)
+        }
+    }
+
+    @Test
     fun `a column that reads nothing shows it, and continuing waits for the four it needs`() {
         // when
         csv(pickedAndMapped + CSVEvent.MapAmount(3, "Account")) {
@@ -380,6 +399,63 @@ class CSVViewModelTest {
     }
 
     @Test
+    fun `an import shows its progress from the tap on, and a second tap while it runs does nothing`() {
+        // given: an import still opening its transaction
+        val running = CompletableDeferred<ImportResult>()
+        coEvery { csvImporter.import(any(), any(), any(), any(), any()) } coAnswers { running.await() }
+
+        // when
+        csv(pickedAndMapped + CSVEvent.Continue + CSVEvent.Continue) {
+            // then
+            uiState shouldBe UIState.Processing(0)
+        }
+
+        // when it's done
+        page(actions = { running.complete(imported) }) {
+            // then
+            uiState shouldBe UIState.Result(imported)
+        }
+        coVerify(exactly = 1) { csvImporter.import(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a double tap on an import that fails tries once, and a tap after it tries again`() {
+        // given
+        val running = CompletableDeferred<ImportResult>()
+        coEvery { csvImporter.import(any(), any(), any(), any(), any()) } coAnswers { running.await() } andThen imported
+        csv(pickedAndMapped + CSVEvent.Continue + CSVEvent.Continue)
+
+        // when
+        page(actions = { running.completeExceptionally(SQLiteException("disk I/O error")) }) {
+            // then
+            uiState shouldBe UIState.Idle
+        }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_import_failed) }
+        coVerify(exactly = 1) { csvImporter.import(any(), any(), any(), any(), any()) }
+
+        // when
+        csv(CSVEvent.Continue) {
+            // then
+            uiState shouldBe UIState.Result(imported)
+        }
+    }
+
+    @Test
+    fun `a file that can't be read, picked just before the tap, leaves the page as it was before a file`() {
+        // given
+        csv(pickedAndMapped)
+        unreadable = true
+
+        // when
+        csv(CSVEvent.FilePicked(uri), CSVEvent.Continue) {
+            // then
+            uiState shouldBe UIState.Idle
+            csv shouldBe null
+        }
+        coVerify(exactly = 0) { csvImporter.import(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `finishing an import started from onboarding tells it what came in, and leaves both screens`() {
         // given
         csv(pickedAndMapped + CSVEvent.Continue)
@@ -434,6 +510,12 @@ class CSVViewModelTest {
             fields() shouldBe emptyList()
         }
         verify(exactly = 0) { onboarding.importFinished(any(), any()) }
+
+        // when a file is imported there again
+        csv(pickedAndMapped + CSVEvent.Continue) {
+            // then
+            uiState shouldBe UIState.Result(imported)
+        }
     }
 
     @Test

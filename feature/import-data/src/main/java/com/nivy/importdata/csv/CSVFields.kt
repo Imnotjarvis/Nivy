@@ -7,7 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import com.nivy.base.model.TransactionType
 import com.nivy.importdata.csv.domain.SAMPLE_SIZE
-import com.nivy.importdata.csv.domain.decimalSeparatorOf
+import com.nivy.importdata.csv.domain.decimalSeparatorIn
 import com.nivy.importdata.csv.domain.extractValue
 import com.nivy.importdata.csv.domain.parseAmount
 import com.nivy.importdata.csvimport.flow.BetweenValues
@@ -245,13 +245,14 @@ internal data class ReadAmount(val written: String, val amount: Double)
 
 /**
  * The first amount above zero the draft reads in the [csv]'s first rows, or one of zero where there's
- * no other: it shows what moving the decimal point does. Null where there's none to read.
+ * no other: it shows what moving the decimal point does. Null where there's none to read. As the import
+ * does, it reads a column that can't tell its decimal sign as the other amount of the file's [fields].
  */
-internal fun ColumnDraft.readAmount(csv: List<CSVRow>): ReadAmount? {
+internal fun ColumnDraft.readAmount(csv: List<CSVRow>, fields: List<MappedField>): ReadAmount? {
     val column = ColumnMapping(name, index, multiplier)
-    val rows = csv.drop(1)
-    val decimal = decimalSeparatorOf(rows.map { it.extractValue(column) })
-    val amounts = rows.take(SAMPLE_SIZE).mapNotNull { row ->
+    val other = fields.find { it.field == if (field == CSVField.Amount) CSVField.ToAmount else CSVField.Amount }
+    val decimal = decimalSeparatorIn(csv, column, other?.mapping)
+    val amounts = csv.drop(1).take(SAMPLE_SIZE).mapNotNull { row ->
         val written = row.extractValue(column)
         parseAmount(written, multiplier, decimal)?.let { ReadAmount(written, it) }
     }
