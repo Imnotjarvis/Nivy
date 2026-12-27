@@ -214,7 +214,7 @@ class BackupDataUseCase @Inject constructor(
             val jsonString = if (fileSystem.isZip(backupFileUri)) {
                 extractAndReadBackupZip(backupFileUri, unzipped, onProgress)
             } else {
-                fileSystem.read(backupFileUri, Charsets.UTF_16).getOrElse { throw it.e }
+                fileSystem.read(backupFileUri, Charsets.UTF_16).getOrElse { throw it }
             }
 
             importJson(jsonString, onProgress)
@@ -264,7 +264,7 @@ class BackupDataUseCase @Inject constructor(
             error("Didn't unzip exactly one file.")
         }
 
-        return fileSystem.read(filesList[0].toUri(), Charsets.UTF_16).getOrElse { throw it.e }
+        return fileSystem.read(filesList[0].toUri(), Charsets.UTF_16).getOrElse { throw it }
     }
 
     suspend fun importJson(

@@ -10,7 +10,7 @@ data class ImportResult(
     val transactionsImported: Int,
     val accountsImported: Int,
     val categoriesImported: Int,
-    val failedRows: ImmutableList<CSVRow>,
+    val failedRows: ImmutableList<RowNotImported>,
     /** Why nothing was imported, when the import failed as a whole. */
     val error: String? = null,
     /**

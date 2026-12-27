@@ -111,17 +111,6 @@ class ShownAmountsTest {
     }
 
     @Test
-    fun `a text is as it was kept until the app hides amounts`() {
-        // given
-        val rent = "Rent was 750.00\u00A0EUR a month"
-
-        // then
-        rent.asShown("EUR") shouldBe rent
-        AmountPrivacy.hidden = true
-        rent.asShown("EUR") shouldBe "Rent was ****\u00A0EUR a month"
-    }
-
-    @Test
     fun `an amount's value is hidden by its number, and a share and a count stay`() {
         // given
         val short = eur(-133.16, "-133.16")
@@ -156,8 +145,6 @@ class ShownAmountsTest {
 
             // then
             (point + comma).map { it.asShown("EUR") } shouldBe shown + shown
-            // an answer without its currency keeps the code it was written with
-            (point + comma).map { it.asShown("") } shouldBe shown + shown
         }
 
         // when
@@ -169,10 +156,9 @@ class ShownAmountsTest {
     }
 
     @Test
-    fun `an amount is hidden with the answer's code, or, without one, the code it was written with`() {
+    fun `an amount is hidden with the answer's code, however it was written`() {
         AmountPrivacy.hidden = true
 
-        eur(960.0, "960.00").asShown("") shouldBe eur(960.0, "****")
         SavedValue(960.0, SavedMeasure.Amount, "960.00 EUR").asShown("EUR").written shouldBe "****\u00A0EUR"
     }
 

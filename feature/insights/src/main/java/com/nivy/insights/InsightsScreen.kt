@@ -92,9 +92,9 @@ internal fun InsightsPage(
     lent: LentPanels,
     onEvent: (InsightsEvent) -> Unit,
     bottomInset: Dp,
-    foot: PageFoot = remember { PageFoot() },
-    scroll: ScrollState = rememberScrollState(AtLastQuestion),
-    splitStops: SplitStops = remember { mutableStateMapOf() },
+    foot: PageFoot,
+    scroll: ScrollState,
+    splitStops: SplitStops,
 ) {
     val nav = navigation()
     val focus = LocalFocusManager.current

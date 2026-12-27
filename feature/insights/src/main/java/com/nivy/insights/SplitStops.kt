@@ -1,10 +1,7 @@
 package com.nivy.insights
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 
 /** Which of a chat's salary splits: the [panel] of that id, in the [scene]-th scene of the turn asked at [turn]. */
@@ -28,8 +25,3 @@ internal data class SplitStop(private val stops: SplitStops, private val place: 
         stops[place] = stop
     }
 }
-
-/** That of a split drawn by itself, out of a chat: its own for as long as it's drawn. */
-@Composable
-internal fun rememberSplitStop(): SplitStop =
-    remember { SplitStop(mutableStateMapOf(), SplitPlace(turn = 0, scene = 0, panel = "")) }

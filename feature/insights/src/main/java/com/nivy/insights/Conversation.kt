@@ -516,7 +516,7 @@ private fun Status(model: String, progress: AnswerProgress, goesOn: Boolean, rea
             writtenBy to if (goesOn) stringResource(R.string.insights_goes_on) else null
     }
     FromNivy(
-        working = progress == AnswerProgress.Waiting || progress == AnswerProgress.Writing,
+        working = progress.underway,
         color = if (progress == AnswerProgress.Stopped) Gray else Nivy,
         modifier = Modifier.thenIf(readAsItChanges) {
             semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }

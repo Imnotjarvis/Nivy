@@ -1,18 +1,16 @@
 package com.nivy.domain.usecase.account
 
+import com.nivy.base.model.TransactionType
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Account
-import com.nivy.data.model.Expense
-import com.nivy.data.model.Income
 import com.nivy.data.model.PositiveValue
-import com.nivy.data.model.TransactionId
 import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.transaction.newTransaction
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.utils.showsAsZero
-import java.util.UUID
 import javax.inject.Inject
 import kotlin.math.abs
 
@@ -39,42 +37,23 @@ class AdjustAccountBalanceUseCase @Inject constructor(
             ?.let { PositiveValue(amount = it, asset = account.asset) }
             ?: return
 
-        val id = TransactionId(UUID.randomUUID())
-        val title = NotBlankTrimmedString.unsafe(AdjustTitle)
-        val time = timeProvider.utcNow()
-        val metadata = TransactionMetadata(
-            recurringRuleId = null,
-            paidForDateTime = null,
-            loanId = null,
-            loanRecordId = null,
-            purchaseDateTime = null,
-        )
         transactionRepository.save(
-            if (diff < 0) {
-                Income(
-                    id = id,
-                    title = title,
-                    description = null,
-                    category = null,
-                    time = time,
-                    settled = true,
-                    metadata = metadata,
-                    value = value,
-                    account = account.id,
-                )
-            } else {
-                Expense(
-                    id = id,
-                    title = title,
-                    description = null,
-                    category = null,
-                    time = time,
-                    settled = true,
-                    metadata = metadata,
-                    value = value,
-                    account = account.id,
-                )
-            }
+            newTransaction(
+                type = if (diff < 0) TransactionType.INCOME else TransactionType.EXPENSE,
+                account = account.id,
+                value = value,
+                title = NotBlankTrimmedString.unsafe(AdjustTitle),
+                category = null,
+                time = timeProvider.utcNow(),
+                settled = true,
+                metadata = TransactionMetadata(
+                    recurringRuleId = null,
+                    paidForDateTime = null,
+                    loanId = null,
+                    loanRecordId = null,
+                    purchaseDateTime = null,
+                ),
+            )
         )
     }
 

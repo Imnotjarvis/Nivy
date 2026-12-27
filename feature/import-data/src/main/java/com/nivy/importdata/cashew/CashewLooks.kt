@@ -9,7 +9,7 @@ import com.nivy.design.system.colors.NIVY_COLOR_PICKER_HUES
 internal fun cashewColor(colour: String?): ColorInt? =
     colour?.trim()?.lowercase()?.removePrefix("0x")?.toLongOrNull(radix = 16)?.let { ColorInt(it.toInt()) }
 
-/** The color picker's [index]th color, from the start again past its end: for what Cashew left without. */
+/** The color picker's [index]th color, from the start again past its end: for what comes with none. */
 internal fun pickerColor(index: Int): ColorInt =
     ColorInt(NIVY_COLOR_PICKER_HUES[index % NIVY_COLOR_PICKER_HUES.size].toArgb())
 

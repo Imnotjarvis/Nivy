@@ -60,7 +60,7 @@ class FilterOverlayPaparazziTest(
     fun `snapshot a new filter, everything in this month`() = shot(filter = null)
 
     @Test
-    fun `snapshot a filter with nothing chosen`() = shot(filter = ReportFilter.emptyFilter().copy(id = UUID(0, 41)))
+    fun `snapshot a filter with nothing chosen`() = shot(filter = ReportFilter.emptyFilter())
 
     @Test
     fun `snapshot a filter with everything chosen, a tag among it`() = shot(filter = Complete)
@@ -172,7 +172,6 @@ class FilterOverlayPaparazziTest(
         /** November on Bank and Food, income and expenses, tagged Holiday. */
         val Complete
             get() = ReportFilter(
-                id = UUID(0, 40),
                 trnTypes = listOf(TransactionType.INCOME, TransactionType.EXPENSE),
                 period = TimePeriod(month = Month.fromMonthValue(11), year = 2026),
                 accounts = listOf(Bank),
@@ -191,7 +190,6 @@ class FilterOverlayPaparazziTest(
          */
         val Narrowed
             get() = ReportFilter(
-                id = UUID(0, 42),
                 trnTypes = listOf(TransactionType.INCOME, TransactionType.EXPENSE),
                 period = TimePeriod(
                     fromToRange = FromToTimeRange(
@@ -211,7 +209,7 @@ class FilterOverlayPaparazziTest(
 
         /** The narrowed filter with its amounts the wrong way round: at least 2,000.00, at most 50.00. */
         val MinimumAboveMaximum
-            get() = Narrowed.copy(id = UUID(0, 43), minAmount = 2_000.0, maxAmount = 50.0)
+            get() = Narrowed.copy(minAmount = 2_000.0, maxAmount = 50.0)
 
         private fun category(name: String, color: Color, icon: String?, id: Long) =
             Category(

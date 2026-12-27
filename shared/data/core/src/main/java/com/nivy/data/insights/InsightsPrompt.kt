@@ -93,7 +93,7 @@ How it should look
 
 // A line for each part of an answer: its properties, a question mark after one it can go without, and what it's for.
 private const val PartsRules = """The parts
-- Answer {children: [ids] (Sentences first, then panels)}: The answer, always the root: 1 to 4 Sentences, then 1 or 2 Panels or NivyPanels.
+- Answer {children: [ids] (Sentences first, then panels)}: The answer, always the root: 1 to 5 Sentences, then 1 or 2 Panels or NivyPanels.
 - Sentence {text: string (One sentence, its numbers as placeholders), role: answer|reason|missing}: A sentence of the answer, on the page itself.
 - Panel {title: string (What it shows, in 2 to 5 words), children: [ids] (1 to 3 parts, one of them a chart), legend?: string (A few grey words beside the title, as the whole's amount), finding?: string (What the chart shows, in one sentence), note?: string (One more fact, in grey)}: A panel: a title, the parts in it one under the other, then its finding.
 - Figures {items: [{label: string (1 to 3 words, or a bucket's name), value: string (One placeholder), note?: string (A short grey line, as what it was before)}] (1 to 3)}: One figure, big, or 2 or 3 side by side, each its label over it and a grey note under it.

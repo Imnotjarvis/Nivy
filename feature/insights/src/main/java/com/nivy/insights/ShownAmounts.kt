@@ -33,12 +33,6 @@ internal fun SavedPanel.reworded(written: (String) -> String): SavedPanel = copy
 )
 
 /**
- * This text of an answer, a sentence or a panel's words, as it's drawn: as it's kept, or, while the app
- * hides amounts, with its [amountsHidden].
- */
-internal fun String.asShown(currency: String): String = if (AmountPrivacy.hidden) amountsHidden(currency) else this
-
-/**
  * This text with [HiddenAmount] in the place of each amount of [currency] in it, a number with the
  * currency's code after it: in any phone's digits and separators, as it's kept as it was written then.
  * The sign before it and the code stay, and so does every other number: a share, a count, a date. With no
@@ -53,36 +47,31 @@ internal fun String.amountsHidden(currency: String): String {
 /** This value as it's drawn: [inFull], but for an amount while the app hides them, hidden by its number. */
 internal fun SavedValue.asShown(currency: String): SavedValue =
     if (AmountPrivacy.hidden && measure == SavedMeasure.Amount) {
-        copy(written = shownAmount(value, codeOr(currency)))
+        copy(written = shownAmount(value, currency))
     } else {
         inFull(currency)
     }
 
 /**
  * This value written again from its number, in the format chosen now, which may not be the one its answer
- * was read in: an amount with [currency]'s code, or, without one, the code it was written with.
+ * was read in: an amount with [currency]'s code.
  */
 internal fun SavedValue.inFull(currency: String): SavedValue = when (measure) {
-    SavedMeasure.Amount -> savedAmount(value, codeOr(currency))
+    SavedMeasure.Amount -> savedAmount(value, currency)
     SavedMeasure.Share -> copy(written = writtenShare(value))
     // Only what was written tells a count kept whole from one worked out to its tenth.
     SavedMeasure.Count -> if (written == writtenCount(value)) this else copy(written = writtenTimes(value))
 }
 
-private fun SavedValue.codeOr(currency: String): String =
-    currency.ifEmpty { written.substringAfterLast('\u00A0', missingDelimiterValue = "") }
-
 /**
- * This panel as it's drawn: its values [asShown], and the amounts in its words hidden while the app hides
- * them. Its split stays as it's kept, as its slider works other shares out from it: its parts are written
- * as they're drawn, by [asShown] too.
+ * This panel as it's drawn: its values [asShown]. Its words come as they're shown already, with those of the
+ * scene it's in. Its split stays as it's kept, as its slider works other shares out from it: its parts are
+ * written as they're drawn, by [asShown] too.
  */
-internal fun SavedPanel.asShown(currency: String): SavedPanel = reworded { it.asShown(currency) }.let { panel ->
-    panel.copy(
-        items = panel.items.map { it.copy(value = it.value.asShown(currency)) },
-        against = against?.asShown(currency),
-    )
-}
+internal fun SavedPanel.asShown(currency: String): SavedPanel = copy(
+    items = items.map { it.copy(value = it.value.asShown(currency)) },
+    against = against?.asShown(currency),
+)
 
 /** These parts of a salary split as they're drawn, each [asShown]. */
 internal fun SavedSplitParts.asShown(currency: String): SavedSplitParts = copy(

@@ -110,8 +110,8 @@ internal fun BoxWithConstraintsScope.FilterSheet(
 
         FilterTitle(
             // Only where it would change something: the page has a report, or the sheet isn't
-            // where a new filter starts. A filter's id is new each time, so it doesn't count.
-            canClear = pageFilter != null || localFilter.copy(id = startingFilter.id) != startingFilter,
+            // where a new filter starts.
+            canClear = pageFilter != null || localFilter != startingFilter,
             onClear = {
                 // The sheet goes back to where a new filter starts, and the page to no report.
                 localFilter = startingFilter
@@ -194,7 +194,7 @@ internal fun BoxWithConstraintsScope.FilterSheet(
 
     // 0 clears a bound, as its × does.
     AmountModal(
-        id = remember(localFilter.id, localFilter.minAmount) { UUID.randomUUID() },
+        id = remember(sheetId, localFilter.minAmount) { UUID.randomUUID() },
         visible = minAmountModalShown,
         title = stringResource(R.string.report_filter_minimum),
         currency = baseCurrency,
@@ -203,7 +203,7 @@ internal fun BoxWithConstraintsScope.FilterSheet(
     ) { amount -> localFilter = localFilter.copy(minAmount = amount.takeIf { it > 0 }) }
 
     AmountModal(
-        id = remember(localFilter.id, localFilter.maxAmount) { UUID.randomUUID() },
+        id = remember(sheetId, localFilter.maxAmount) { UUID.randomUUID() },
         visible = maxAmountModalShown,
         title = stringResource(R.string.report_filter_maximum),
         currency = baseCurrency,

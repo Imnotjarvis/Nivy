@@ -11,7 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nivy.base.Toaster
 import com.nivy.base.threading.DispatchersProvider
-import com.nivy.importdata.csv.domain.CSVImporterV2
+import com.nivy.importdata.csv.domain.CSVImporter
 import com.nivy.importdata.csv.domain.SAMPLE_SIZE
 import com.nivy.importdata.csv.domain.decimalSeparatorOf
 import com.nivy.importdata.csv.domain.extractValue
@@ -59,7 +59,7 @@ private const val Percent = 100
 class CSVViewModel @Inject constructor(
     private val fileReader: FileSystem,
     private val readCsv: ReadCsvUseCase,
-    private val csvImporter: CSVImporterV2,
+    private val csvImporter: CSVImporter,
     private val nav: Navigation,
     private val dispatchers: DispatchersProvider,
     private val toaster: Toaster,

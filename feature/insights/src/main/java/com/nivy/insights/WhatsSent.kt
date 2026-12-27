@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -17,7 +15,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.data.insights.SavedTurn
-import com.nivy.design.system.colors.Gray
 import com.nivy.domain.usecase.insights.AccountCounts
 import com.nivy.domain.usecase.insights.Balance
 import com.nivy.domain.usecase.insights.BalanceAhead
@@ -43,6 +40,7 @@ import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import com.nivy.wallet.ui.theme.modal.SheetLine
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.formatDecimals
 import com.nivy.wallet.utils.unbroken
@@ -541,16 +539,6 @@ private fun inWords(names: List<String>): String {
         more > 0 -> stringResource(R.string.insights_list_and_more, list, more)
         else -> stringResource(R.string.buckets_list_last, list, kept.last())
     }
-}
-
-// A grey line under the sheet's title or a group's, or over today's groups.
-@Composable
-private fun SheetLine(text: String) {
-    Text(
-        modifier = Modifier.padding(horizontal = 24.dp),
-        text = text,
-        style = MaterialTheme.typography.bodyMedium.copy(color = Gray),
-    )
 }
 
 // The most names written out in a list, before how many more there are.

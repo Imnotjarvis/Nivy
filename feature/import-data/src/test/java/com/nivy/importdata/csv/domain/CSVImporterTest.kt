@@ -1,5 +1,6 @@
 package com.nivy.importdata.csv.domain
 
+import androidx.compose.ui.graphics.toArgb
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.NumberDisplayFormat
@@ -9,6 +10,7 @@ import com.nivy.data.backup.RowProblem
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.Category
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.PositiveValue
@@ -21,8 +23,10 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountRepository
+import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.mapper.TransactionMapper
+import com.nivy.design.system.colors.NIVY_COLOR_PICKER_HUES
 import com.nivy.domain.usecase.csv.ExportCsvUseCase
 import com.nivy.domain.usecase.csv.ReadCsvUseCase
 import com.nivy.importdata.csv.CSVRow
@@ -47,7 +51,7 @@ import java.time.Instant
 import java.util.Locale
 import java.util.UUID
 
-class CSVImporterV2Test {
+class CSVImporterTest {
 
     private val bank = account("Bank", "EUR")
     private val savings = account("Savings", "EUR")
@@ -64,6 +68,7 @@ class CSVImporterV2Test {
             accounts.find { it.id == id || it.id.value == id }
         }
     }
+    private val categories = mutableListOf<Category>()
     private val saved = mutableListOf<Transaction>()
 
     // Notes whether each transaction is saved inside the database transaction.
@@ -76,12 +81,16 @@ class CSVImporterV2Test {
         }
     }
 
-    private val importer = CSVImporterV2(
+    private val importer = CSVImporter(
         transactionRepository = mockk<TransactionRepository> {
             coEvery { save(capture(saved)) } answers { savedInTransaction += inTransaction }
         },
         transactionMapper = TransactionMapper(accountRepository),
-        categoryRepository = mockk { coEvery { findAll() } returns emptyList() },
+        categoryRepository = mockk<CategoryRepository> {
+            coEvery { findAll() } answers { categories.toList() }
+            coEvery { save(any()) } answers { categories += firstArg<Category>() }
+            coEvery { findMaxOrderNum() } returns 0.0
+        },
         currencyRepository = mockk { coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR") },
         accountRepository = accountRepository,
         timeConverter = TestTimeConverter(),
@@ -204,6 +213,29 @@ class CSVImporterV2Test {
             "Dollars" to true,
         )
     }
+
+    @Test
+    fun `more accounts and categories than there are colors get the colors in turn, no two in a row the same`() =
+        runTest {
+            // given: enough of each to go through the colors twice and start again
+            val inTurn = List(3) { NIVY_COLOR_PICKER_HUES }.flatten().take(NIVY_COLOR_PICKER_HUES.size * 2 + 2)
+                .map { ColorInt(it.toArgb()) }
+            val rows = inTurn.indices.map { listOf("2026-10-05", "Expense", "10", "Account $it", "Category $it") }
+            val before = accounts.toList()
+
+            // when
+            val result = import(
+                file = listOf(listOf("Date", "Type", "Amount", "Account", "Category")) + rows,
+                toAmount = "To Amount",
+            )
+
+            // then
+            result.failedRows shouldBe emptyList()
+            listOf((accounts - before).map { it.color }, categories.map { it.color }).forEach { colors ->
+                colors shouldBe inTurn
+                colors.zipWithNext().filter { (one, next) -> one == next } shouldBe emptyList()
+            }
+        }
 
     @Test
     fun `a file written as Cashew writes it imports, dates to the millisecond and three decimals after a point`() =
