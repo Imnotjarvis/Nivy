@@ -72,7 +72,7 @@ internal fun ColumnScope.RangeSections(
     val spentLeftOut = whereItWentLeftOut(range.leftOut)
     // Everything spent may have been left out of the statistics: the panel then only says so.
     val showsSpent = spent.isNotEmpty() || spentLeftOut.isNotEmpty()
-    if (salaryFromIncome || range.parts.any { it.salary > 0 }) {
+    if (range.hasSalary(salaryFromIncome)) {
         SpendingMoneyPanel(range, currency, labels)
         Spacer(Modifier.height(16.dp))
         RangeStatTiles(range, currency)

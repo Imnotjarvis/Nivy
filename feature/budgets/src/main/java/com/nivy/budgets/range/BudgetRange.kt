@@ -29,6 +29,9 @@ data class BudgetRange(
 ) {
     /** Whether its running month waits for its income. */
     val awaitsIncome: Boolean get() = months.any { it.started && it.awaitsIncome }
+
+    /** Whether there's a salary to split: one set for a part of it, or, [fromIncome], each month's income. */
+    fun hasSalary(fromIncome: Boolean): Boolean = fromIncome || parts.any { it.salary > 0 }
 }
 
 /**

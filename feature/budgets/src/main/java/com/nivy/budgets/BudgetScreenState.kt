@@ -22,6 +22,9 @@ data class BudgetScreenState(
     val split: MonthSplit?,
     // A period that isn't a month, a month at a time: null on a month, and until it's loaded.
     val range: BudgetRange? = null,
+    // The running month's split, for the buckets set up from such a period to start from: null once
+    // there's a salary, as the period then has no way to set them up.
+    val setUpSplit: MonthSplit? = null,
     // What's set aside as a share of the salary, from 0 to 1, when it's set as one: null as an amount.
     val setAsideShare: Double?,
     // The salary as a fixed amount, and whether each month's is what comes in that month instead.
