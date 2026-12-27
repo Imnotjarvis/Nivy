@@ -48,6 +48,7 @@ import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
+import com.nivy.wallet.utils.HalfCent
 import com.nivy.wallet.utils.format
 import java.time.LocalDate
 import kotlin.math.abs
@@ -249,7 +250,7 @@ internal fun BalanceAfterPlannedPayments(
 @Composable
 @ReadOnlyComposable
 private fun plannedText(amount: Double, currency: String, day: LocalDate): String =
-    if (abs(amount) < HalfACent) {
+    if (abs(amount) < HalfCent) {
         stringResource(R.string.balance_nothing_planned_by, dayLabel(day))
     } else {
         stringResource(
@@ -268,6 +269,3 @@ private fun FigureLabel(text: String) {
         style = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Normal),
     )
 }
-
-// Less than this reads as 0.00.
-private const val HalfACent = 0.005

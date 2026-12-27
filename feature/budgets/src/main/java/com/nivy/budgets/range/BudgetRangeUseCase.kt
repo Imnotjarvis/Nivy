@@ -3,6 +3,7 @@ package com.nivy.budgets.range
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.base.time.localDate
 import com.nivy.budgets.buckets.awaitsIncome
 import com.nivy.budgets.buckets.noIncome
 import com.nivy.data.model.Account
@@ -18,13 +19,14 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.split.MonthPart
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.wallet.data.model.FromToTimeRange
-import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.period
 import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.data.PeriodMonth
+import com.nivy.wallet.domain.pure.data.daysFrom
 import com.nivy.wallet.domain.pure.data.monthOf
 import com.nivy.wallet.domain.pure.data.periodMonths
 import com.nivy.wallet.domain.pure.split.CategorySpend
@@ -35,7 +37,6 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
 /**
@@ -59,7 +60,7 @@ class BudgetRangeUseCase @Inject constructor(
     suspend fun bounded(period: TimePeriod, startDayOfMonth: Int): FromToTimeRange = withContext(dispatchers.io) {
         val range = period.toRange(startDayOfMonth, timeConverter, timeProvider)
         val today = timeProvider.localDateNow()
-        val from = range.from ?: startOf(transactionRepository.findFirstPaidTime()?.localDate() ?: today)
+        val from = range.from ?: startOf(transactionRepository.findFirstPaidTime()?.localDate(timeConverter) ?: today)
         val hasLastDay = period.lastNRange == null && !period.isAllTime
         val to = range.to.takeIf { hasLastDay } ?: runningMonthEnd(startDayOfMonth)
         FromToTimeRange(from = from, to = maxOf(to, from))
@@ -72,7 +73,7 @@ class BudgetRangeUseCase @Inject constructor(
      */
     internal suspend fun fromFirstMonth(range: ClosedTimeRange, startDayOfMonth: Int): ClosedTimeRange {
         val first = firstMonth(startDayOfMonth) ?: return range
-        val start = monthPeriod(first).toRange(startDayOfMonth, timeConverter, timeProvider).from()
+        val start = first.period().toRange(startDayOfMonth, timeConverter, timeProvider).from()
         return if (start in range.from..range.to) range.copy(from = start) else range
     }
 
@@ -148,8 +149,8 @@ class BudgetRangeUseCase @Inject constructor(
         categories: List<Category>,
         baseCurrency: String,
     ): BudgetRange {
-        val start = monthPeriod(first).toRange(startDayOfMonth, timeConverter, timeProvider)
-        val end = monthPeriod(last).toRange(startDayOfMonth, timeConverter, timeProvider)
+        val start = first.period().toRange(startDayOfMonth, timeConverter, timeProvider)
+        val end = last.period().toRange(startDayOfMonth, timeConverter, timeProvider)
         val months = TimePeriod(fromToRange = FromToTimeRange(from = start.from, to = end.to))
         return range(months, startDayOfMonth, accounts, categories, budgets = emptyList(), baseCurrency)
     }
@@ -173,7 +174,7 @@ class BudgetRangeUseCase @Inject constructor(
         val oldest = maxOf(first, month.minusMonths(SalaryMonthsBack))
         var earlier = month.minusMonths(1)
         while (earlier >= oldest) {
-            val dates = monthPeriod(earlier).toRange(startDayOfMonth, timeConverter, timeProvider).toCloseTimeRange()
+            val dates = earlier.period().toRange(startDayOfMonth, timeConverter, timeProvider).toCloseTimeRange()
             val salary = splitOf(dates, accounts, categories, baseCurrency).salary
             if (salary > 0) return@withContext EarlierSalary(earlier, salary)
             earlier = earlier.minusMonths(1)
@@ -183,7 +184,7 @@ class BudgetRangeUseCase @Inject constructor(
 
     /** The first recorded month: the one the first paid transaction's day is in; none without one. */
     suspend fun firstMonth(startDayOfMonth: Int): YearMonth? = withContext(dispatchers.io) {
-        transactionRepository.findFirstPaidTime()?.localDate()?.let { monthOf(it, startDayOfMonth) }
+        transactionRepository.findFirstPaidTime()?.localDate(timeConverter)?.let { monthOf(it, startDayOfMonth) }
     }
 
     // The month of these [dates] split as the Budget tab splits it, from its own transactions.
@@ -207,10 +208,11 @@ class BudgetRangeUseCase @Inject constructor(
 
     // The months [range] touches, each with its dates in it: a month the range cuts, only some of them.
     private fun monthsOf(range: ClosedTimeRange, startDayOfMonth: Int): List<Pair<PeriodMonth, ClosedTimeRange>> =
-        periodMonths(range.from.localDate(), range.to.localDate(), startDayOfMonth).map { month ->
-            val whole = month.range(timeConverter)
-            month to ClosedTimeRange(maxOf(whole.from, range.from), minOf(whole.to, range.to))
-        }
+        periodMonths(range.from.localDate(timeConverter), range.to.localDate(timeConverter), startDayOfMonth)
+            .map { month ->
+                val whole = month.range(timeConverter)
+                month to ClosedTimeRange(maxOf(whole.from, range.from), minOf(whole.to, range.to))
+            }
 
     // The part of the range in [month], before its amounts: how many months it is, as Budgets counts
     // a period's months (periodMonths), how many of them are gone by today, whether today is in it,
@@ -241,16 +243,8 @@ class BudgetRangeUseCase @Inject constructor(
         )
     }
 
-    // The days from [first] to [last], both counted.
-    private fun daysFrom(first: LocalDate, last: LocalDate): Long = ChronoUnit.DAYS.between(first, last) + 1
-
     private fun startOf(day: LocalDate): Instant = with(timeConverter) { day.atStartOfDay().toUTC() }
-
-    private fun Instant.localDate(): LocalDate = with(timeConverter) { toLocalDate() }
 }
-
-/** [month] as the Budget tab has its months, from the day they start on. */
-internal fun monthPeriod(month: YearMonth) = TimePeriod(Month.fromMonthValue(month.monthValue), month.year)
 
 /** The salary of an earlier [month], [amount]: what a month's split is planned from until its own income comes in. */
 data class EarlierSalary(val month: YearMonth, val amount: Double)

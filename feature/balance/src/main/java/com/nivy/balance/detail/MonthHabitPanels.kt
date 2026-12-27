@@ -40,6 +40,7 @@ import com.nivy.wallet.ui.component.dayPartHours
 import com.nivy.wallet.ui.component.lines
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.percentTenths
+import com.nivy.wallet.ui.component.shareTenths
 import com.nivy.wallet.ui.component.tenthsOfWhole
 import com.nivy.wallet.ui.component.weekdayName
 import com.nivy.wallet.ui.component.wholeOrCents

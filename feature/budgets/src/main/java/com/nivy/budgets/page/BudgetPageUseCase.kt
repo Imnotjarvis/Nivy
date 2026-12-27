@@ -5,7 +5,6 @@ import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.budgets.buckets.yearMonth
 import com.nivy.budgets.range.BudgetRangeUseCase
-import com.nivy.budgets.range.monthPeriod
 import com.nivy.budgets.range.spentOf
 import com.nivy.data.model.Account
 import com.nivy.data.model.Budget
@@ -21,6 +20,7 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.period
 import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.monthsIn
@@ -82,7 +82,7 @@ class BudgetPageUseCase @Inject constructor(
         val firstRecorded = budgetRangeUseCase.firstMonth(startDayOfMonth) ?: month
         val first = maxOf(month.minusMonths(MonthsShown - 1), minOf(firstRecorded, month))
         return ClosedTimeRange(
-            from = monthPeriod(first).toRange(startDayOfMonth, timeConverter, timeProvider).from(),
+            from = first.period().toRange(startDayOfMonth, timeConverter, timeProvider).from(),
             to = range.to,
         )
     }

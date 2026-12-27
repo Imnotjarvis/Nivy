@@ -30,6 +30,7 @@ import com.nivy.data.model.primitive.PositiveInt
 import com.nivy.data.model.sync.UniqueId
 import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase
 import com.nivy.importdata.cashew.LeftOut.Reason
+import com.nivy.importdata.nameKey
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
@@ -489,9 +490,6 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
             loanRecordId = null,
             purchaseDateTime = null,
         )
-
-        /** How names are matched: whatever the case and the spaces around them. */
-        fun nameKey(name: String): String = name.trim().lowercase()
 
         /** The items whose key no other item shares, by that key. */
         fun <T> List<T>.uniqueBy(key: (T) -> String): Map<String, T> =

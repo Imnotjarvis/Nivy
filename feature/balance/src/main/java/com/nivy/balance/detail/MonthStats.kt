@@ -18,11 +18,9 @@ import kotlinx.collections.immutable.toImmutableList
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
-import kotlin.math.roundToInt
 
 // At most this many categories are listed.
 private const val ListedCategories = 6
-private const val Thousand = 1000
 
 /**
  * How the money went, from the month's [spends] over its [elapsed] days, or null without any.
@@ -121,9 +119,6 @@ internal fun sizeTenths(sizes: List<SizeBand>): List<Int> = tenthsOfWhole(sizes.
  */
 internal fun smallTenths(sizes: List<SizeBand>, under: Double): Int =
     sizeTenths(sizes).filterIndexed { index, _ -> sizes[index].to?.let { it <= under } == true }.sum()
-
-/** [share], from 0 to 1, in tenths of a percent, as a share on its own is written: 0.3974 is 397, 39.7%. */
-internal fun shareTenths(share: Double): Int = (share * Thousand).roundToInt()
 
 // The month's categories, the largest first, each with its change from the month before.
 private fun categoryChanges(spends: List<Flow>, previous: Map<Category?, Double>): List<CategoryChange> =

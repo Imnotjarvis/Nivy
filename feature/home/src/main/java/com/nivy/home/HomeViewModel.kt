@@ -43,7 +43,7 @@ import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.data.model.MainTab
 import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.data.model.toUTCCloseTimeRange
+import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
@@ -213,7 +213,7 @@ class HomeViewModel @Inject constructor(
             startDateOfMonth = periodState.startDayOfMonth,
             timeConverter = timeConverter,
             timeProvider = timeProvider
-        ).toUTCCloseTimeRange()
+        ).toCloseTimeRange()
 
         timer.step("accounts") {
             baseData = AppBaseData(

@@ -19,6 +19,7 @@ import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.base.time.localDate
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
@@ -101,7 +102,7 @@ class MonthDetailUseCase @Inject constructor(
         withContext(dispatchers.io) {
             val rates = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency))
             val now = timeProvider.utcNow()
-            val first = transactionRepository.findFirstPaidTime()?.localDate()
+            val first = transactionRepository.findFirstPaidTime()?.localDate(timeConverter)
             val range = bounded(period.toRange(startDayOfMonth, timeConverter, timeProvider), first)
             val days = range.days(timeConverter)
             val today = timeProvider.localDateNow().takeIf { it in days }
@@ -202,7 +203,7 @@ class MonthDetailUseCase @Inject constructor(
                 comingUp = ahead.take(ComingUpListed).map { month.upcoming(it) }.toImmutableList(),
                 moreComingUp = (ahead.size - ComingUpListed).coerceAtLeast(0),
                 spentByPoint = points.spent(spends).toImmutableList(),
-                plannedDays = due.map { it.time.localDate() }
+                plannedDays = due.map { it.time.localDate(timeConverter) }
                     .filter { day -> today != null && day.isAfter(today) && day in days }
                     .toImmutableSet(),
                 pace = before?.let { month.pace(it, spends, forecast = outlook != null) },
@@ -350,7 +351,7 @@ class MonthDetailUseCase @Inject constructor(
             current = spentOn(elapsed, spends).runningReduceOrEmpty().toImmutableList(),
             previous = spentOn(beforeDays, before.purchases).runningReduceOrEmpty().toImmutableList(),
             previousMonth = PeriodMonth.fromMonthValue(before.month.month.monthValue),
-            comparedTo = before.month.then.to().localDate()
+            comparedTo = before.month.then.to().localDate(timeConverter)
                 .takeUnless { forecast && elapsed.size > beforeDays.size },
         )
     }
@@ -434,7 +435,7 @@ class MonthDetailUseCase @Inject constructor(
             .map { back ->
                 month.incrementMonthPeriod(-back.toLong(), year).toRange(startDayOfMonth, timeConverter, timeProvider)
             }
-            .filter { trackedWhole(it.from().localDate(), first) }
+            .filter { trackedWhole(it.from().localDate(timeConverter), first) }
         if (ranges.isEmpty()) return emptyList()
         val spends = purchases(paid.between(ranges.first().from(), ranges.last().to()))
         return ranges.map { range ->
@@ -453,7 +454,7 @@ class MonthDetailUseCase @Inject constructor(
             .map { back ->
                 month.incrementMonthPeriod(-back.toLong(), year).toRange(startDayOfMonth, timeConverter, timeProvider)
             }
-            .filter { trackedWhole(it.from().localDate(), first) }
+            .filter { trackedWhole(it.from().localDate(timeConverter), first) }
             .map { range ->
                 paid.between(range.from(), range.to()).countedInStats().filterIsInstance<Expense>()
                     .sumOf { rates.inBase(it.value) }
@@ -472,7 +473,7 @@ class MonthDetailUseCase @Inject constructor(
     }
 
     private suspend fun Month.upcoming(transaction: Transaction) = Upcoming(
-        day = transaction.time.localDate(),
+        day = transaction.time.localDate(timeConverter),
         title = transaction.title?.value,
         category = transaction.category?.let(names.categories::get),
         account = names.accounts[transaction.getFromAccount()],
@@ -490,8 +491,6 @@ class MonthDetailUseCase @Inject constructor(
     private fun endOf(day: LocalDate): Instant = with(timeConverter) { day.atTime(LocalTime.MAX).toUTC() }
 
     private fun startOf(day: LocalDate): Instant = with(timeConverter) { day.atStartOfDay().toUTC() }
-
-    private fun Instant.localDate(): LocalDate = with(timeConverter) { toLocalDate() }
 
     // The purchases among the [transactions], as flows in the base currency.
     private suspend fun Month.purchases(transactions: List<Transaction>): List<Flow> =

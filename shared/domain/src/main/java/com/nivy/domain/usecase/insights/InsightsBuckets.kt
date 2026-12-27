@@ -1,6 +1,7 @@
 package com.nivy.domain.usecase.insights
 
 import com.nivy.base.model.DateDisplayFormat
+import com.nivy.wallet.domain.pure.data.daysFrom
 import com.nivy.wallet.domain.pure.data.monthOf
 import com.nivy.wallet.domain.pure.data.periodMonths
 import java.time.DayOfWeek
@@ -8,7 +9,6 @@ import java.time.LocalDate
 import java.time.Month
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** How Insights groups a period's totals: a total a day, a month or a year, each total a bucket. */
@@ -37,7 +37,7 @@ enum class InsightsGrouping(val key: String) {
  */
 data class InsightsPeriod(val first: LocalDate, val last: LocalDate) {
     /** How many days it has. */
-    val days: Long get() = if (last.isBefore(first)) 0 else ChronoUnit.DAYS.between(first, last) + 1
+    val days: Long get() = if (last.isBefore(first)) 0 else daysFrom(first, last)
 }
 
 /**

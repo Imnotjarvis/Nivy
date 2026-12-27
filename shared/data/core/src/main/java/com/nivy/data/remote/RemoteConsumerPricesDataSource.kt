@@ -2,6 +2,7 @@ package com.nivy.data.remote
 
 import arrow.core.Either
 import arrow.core.raise.catch
+import com.nivy.data.preferences.yearMonthOrNull
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.get
@@ -10,7 +11,6 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import java.time.YearMonth
-import java.time.format.DateTimeParseException
 import javax.inject.Inject
 
 /** Italy's consumer price index by month, NIC, from ISTAT's SDMX service. */
@@ -44,12 +44,6 @@ private fun parseNic(csv: String): Map<YearMonth, Double> {
         val index = row.getOrNull(value)?.toDoubleOrNull()?.takeIf { it > 0 }
         if (month != null && index != null) month to index else null
     }.toMap()
-}
-
-private fun yearMonthOrNull(text: String): YearMonth? = try {
-    YearMonth.parse(text)
-} catch (_: DateTimeParseException) {
-    null
 }
 
 // The series: monthly, Italy, the index for the whole nation in base 2025 (85), as index numbers

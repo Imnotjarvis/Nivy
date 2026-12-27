@@ -20,13 +20,10 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nivy.data.model.Account
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.asMark
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.minimalTone
-import com.nivy.design.system.colors.toComposeColor
 import com.nivy.navigation.Screen
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
@@ -40,6 +37,7 @@ import com.nivy.wallet.ui.component.GroupTitle
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.SplitBar
+import com.nivy.wallet.ui.component.accountColor
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.component.periodName
 import com.nivy.wallet.ui.component.tenthsOfWhole
@@ -250,9 +248,6 @@ internal fun RunwayPanel(runway: Runway, currency: String) {
 // A part of a split bar that isn't an account, and its row's dot: its color, or in minimal colors a
 // grey by its place.
 internal fun partColor(rank: Int, color: Color): Color = if (ColorMode.minimal) minimalTone(rank) else color
-
-// An account's or a category's own color, in minimal colors its grey as a mark (asMark).
-private fun accountColor(account: Account): Color = account.color.value.toComposeColor().asMark()
 
 private const val YearsFrom = 24
 private const val MonthsInYear = 12.0

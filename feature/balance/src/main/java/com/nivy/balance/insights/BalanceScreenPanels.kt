@@ -6,8 +6,7 @@ import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.insights.PanelKind
 import com.nivy.data.repository.TransactionRepository
-import com.nivy.wallet.data.model.Month
-import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.period
 import com.nivy.wallet.domain.pure.data.monthOf
 import com.nivy.wallet.ui.insights.PanelInput
 import com.nivy.wallet.ui.insights.PanelsAsked
@@ -49,8 +48,8 @@ class BalanceScreenPanels @Inject constructor(
 
         // Only the months from the first paid transaction's to today's have anything to show.
         suspend fun shownOf(month: YearMonth): ShownMonth? = if (month in tracked) {
-            val period = TimePeriod(month = Month.fromMonthValue(month.monthValue), year = month.year)
-            ShownMonth(monthDetailUseCase.detail(period, startDay, asked.currency), asked.currency, trackedSince)
+            val detail = monthDetailUseCase.detail(month.period(), startDay, asked.currency)
+            ShownMonth(detail, asked.currency, trackedSince)
         } else {
             null
         }

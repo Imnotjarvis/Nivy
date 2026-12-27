@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.loans.loan.data.DisplayLoan
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
+import com.nivy.wallet.ui.component.Animated
 import com.nivy.wallet.ui.component.transaction.FoldingSectionHeader
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.theme.components.BarRoom

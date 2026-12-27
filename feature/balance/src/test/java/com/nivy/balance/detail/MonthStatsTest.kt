@@ -17,6 +17,7 @@ import com.nivy.wallet.domain.pure.split.DueBill
 import com.nivy.wallet.domain.pure.split.Investments
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.domain.pure.util.SizeEdgesInEuros
+import com.nivy.wallet.ui.component.shareTenths
 import com.nivy.wallet.ui.previewCategory
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull

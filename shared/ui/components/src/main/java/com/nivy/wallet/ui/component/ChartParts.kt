@@ -382,6 +382,9 @@ fun tenthsOfWhole(shares: List<Double>): List<Int> {
     return tenths
 }
 
+/** [share], from 0 to 1, in tenths of a percent, as a share on its own is written: 0.2962 is 296, 29.6%. */
+fun shareTenths(share: Double): Int = (share * Thousand).roundToInt()
+
 /** Tenths of a percent as a percentage, to its tenth, in [format]: 333 is 33.3%, 200 is 20.0%. */
 fun percentTenths(tenths: Int, format: NumberDisplayFormat = AppNumberFormat.chosen): String =
     "${(tenths / Ten).formatDecimals(1, format)}%"

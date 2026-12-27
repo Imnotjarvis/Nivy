@@ -1,14 +1,11 @@
 package com.nivy.loans.loan
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import com.nivy.design.system.motion.appearTween
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.TotalTile
 import com.nivy.wallet.ui.component.TotalsTiles
@@ -73,16 +70,3 @@ internal fun LoanScreenState.hasTotals(): Boolean = oweCount > 0 || owedCount > 
 @Composable
 @ReadOnlyComposable
 internal fun loansCount(count: Int): String = pluralStringResource(R.plurals.loans_count, count, count)
-
-/**
- * [content], fading in as its item is added, fading out as it's removed and sliding to its new place
- * when what's above it changes, as Planned payments' rows do.
- */
-@Composable
-internal fun LazyItemScope.Animated(content: @Composable () -> Unit) {
-    Column(
-        Modifier.animateItem(fadeInSpec = appearTween(), placementSpec = appearTween(), fadeOutSpec = appearTween())
-    ) {
-        content()
-    }
-}

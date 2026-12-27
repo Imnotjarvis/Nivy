@@ -8,7 +8,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.budgets.buckets.DaysLeftText
-import com.nivy.budgets.buckets.HalfCent
 import com.nivy.budgets.buckets.InAllLeft
 import com.nivy.budgets.buckets.LeftAmount
 import com.nivy.budgets.buckets.LeftChart
@@ -23,6 +22,7 @@ import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.monthLabel
 import com.nivy.wallet.ui.component.todayLabel
+import com.nivy.wallet.utils.HalfCent
 import com.nivy.wallet.utils.keptAmount
 import com.nivy.wallet.utils.unbroken
 import kotlin.math.abs

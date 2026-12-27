@@ -6,11 +6,11 @@ import com.nivy.data.insights.SavedValue
 import com.nivy.domain.usecase.insights.FigureValue
 import com.nivy.domain.usecase.insights.cents
 import com.nivy.wallet.ui.component.percentTenths
+import com.nivy.wallet.ui.component.shareTenths
 import com.nivy.wallet.utils.AppNumberFormat
 import com.nivy.wallet.utils.formatAlways
 import com.nivy.wallet.utils.formatDecimals
 import com.nivy.wallet.utils.unbroken
-import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /**
@@ -150,7 +150,7 @@ internal fun savedAmount(
 
 /** A share, 0.267, as a percent to its tenth, in the [format]: "26.7%". */
 internal fun writtenShare(value: Double, format: NumberDisplayFormat = AppNumberFormat.chosen): String =
-    percentTenths((value * TenthsInWhole).roundToInt(), format)
+    percentTenths(shareTenths(value), format)
 
 /** A count, whole. */
 internal fun writtenCount(value: Double): String = value.roundToLong().toString()
@@ -161,8 +161,6 @@ internal fun writtenTimes(value: Double, format: NumberDisplayFormat = AppNumber
     val whole = tenths % TenthsInOne == 0L
     return if (whole) writtenCount(value) else (tenths.toDouble() / TenthsInOne).formatDecimals(1, format)
 }
-
-private const val TenthsInWhole = 1000
 
 private const val TenthsInOne = 10
 

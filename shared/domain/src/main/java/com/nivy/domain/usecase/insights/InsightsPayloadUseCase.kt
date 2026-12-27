@@ -4,6 +4,7 @@ import com.nivy.base.model.LoanType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.base.time.localDate
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Budget
@@ -97,9 +98,9 @@ class InsightsPayloadUseCase @Inject constructor(
      */
     suspend fun period(from: Instant?, to: Instant?): InsightsPeriod = withContext(dispatchers.io) {
         val today = timeProvider.localDateNow()
-        val tracked = transactionRepository.findFirstPaidTime()?.localDate()
-        val first = listOfNotNull(from?.localDate(), tracked).maxOrNull() ?: today
-        InsightsPeriod(first = first, last = to?.localDate() ?: today)
+        val tracked = transactionRepository.findFirstPaidTime()?.localDate(timeConverter)
+        val first = listOfNotNull(from?.localDate(timeConverter), tracked).maxOrNull() ?: today
+        InsightsPeriod(first = first, last = to?.localDate(timeConverter) ?: today)
     }
 
     /**
@@ -131,7 +132,7 @@ class InsightsPayloadUseCase @Inject constructor(
         val sums = context.sums(paid, buckets, grouping)
         val purchases = context.purchases(paid)
         val days = generateSequence(period.first) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }.toList()
-        val trackedFrom = transactionRepository.findFirstPaidTime()?.localDate()
+        val trackedFrom = transactionRepository.findFirstPaidTime()?.localDate(timeConverter)
         val tracked = days.trackedSince(trackedFrom)
         val wholeMonths = periodMonths(period.first, last, startDayOfMonth).filter { !it.cut && it.monthLast < today }
         val balance = walletBalanceUseCase.balance(baseCurrency).toDouble()
@@ -228,7 +229,8 @@ class InsightsPayloadUseCase @Inject constructor(
         val spending = DoubleArray(buckets.size)
         val byCategory = mutableMapOf<CategoryId?, DoubleArray>()
         paid.forEach { transaction ->
-            val i = index[bucketKey(transaction.time.localDate(), grouping, startDayOfMonth)] ?: return@forEach
+            val key = bucketKey(transaction.time.localDate(timeConverter), grouping, startDayOfMonth)
+            val i = index[key] ?: return@forEach
             when (transaction) {
                 is Income -> income[i] += rates.inBase(transaction.value)
                 is Expense -> {
@@ -273,7 +275,7 @@ class InsightsPayloadUseCase @Inject constructor(
         if (budgets.isEmpty() || period.days == 0L) return null
         val expenses = transactionRepository.findAllBetween(startOf(period.first), endOf(period.last))
             .filter { it.settled }
-        val inBuckets = expenses.groupBy { bucketKey(it.time.localDate(), grouping, startDayOfMonth) }
+        val inBuckets = expenses.groupBy { bucketKey(it.time.localDate(timeConverter), grouping, startDayOfMonth) }
         val months = monthsIn(period.first, period.last, startDayOfMonth)
         return Budgets(
             months = wholeMonths.size,
@@ -287,7 +289,8 @@ class InsightsPayloadUseCase @Inject constructor(
                     limit = cents(budget.amount.value * months),
                     spent = cents(spent(expenses)),
                     overMonths = wholeMonths.count { month ->
-                        spent(expenses.filter { it.time.localDate() in month.first..month.last }) > budget.amount.value
+                        val ofMonth = expenses.filter { it.time.localDate(timeConverter) in month.first..month.last }
+                        spent(ofMonth) > budget.amount.value
                     },
                     byBucket = buckets.map { cents(spent(inBuckets[it.key].orEmpty())) },
                     everyAccount = budget.accounts.isEmpty(),
@@ -477,7 +480,7 @@ class InsightsPayloadUseCase @Inject constructor(
         if (months.isEmpty()) return emptyList()
         val expenses = paidBetween(months.first().monthFirst, months.last().monthLast).filterIsInstance<Expense>()
         return months.reversed().map { month ->
-            expenses.filter { it.time.localDate() in month.monthFirst..month.monthLast }
+            expenses.filter { it.time.localDate(timeConverter) in month.monthFirst..month.monthLast }
                 .sumOf { rates.inBase(it.value) }
         }
     }
@@ -498,7 +501,7 @@ class InsightsPayloadUseCase @Inject constructor(
         val keys = buckets.map { it.key }.toSet()
         val leftOut = paid.filter { it is Income || it is Expense }
             .filter { it.getFromValue().asset in missing }
-            .map { bucketKey(it.time.localDate(), grouping, startDayOfMonth) }
+            .map { bucketKey(it.time.localDate(timeConverter), grouping, startDayOfMonth) }
             .filter { it in keys }
         return MissingRates(
             currencies = missing.map { it.code }.sorted(),
@@ -558,8 +561,6 @@ class InsightsPayloadUseCase @Inject constructor(
     private fun startOf(day: LocalDate): Instant = with(timeConverter) { day.atStartOfDay().toUTC() }
 
     private fun endOf(day: LocalDate): Instant = with(timeConverter) { day.atTime(LocalTime.MAX).toUTC() }
-
-    private fun Instant.localDate(): LocalDate = with(timeConverter) { toLocalDate() }
 
     /** What a payload is made with, read once: the accounts, by id, and those [inBalance]. */
     private class Context(

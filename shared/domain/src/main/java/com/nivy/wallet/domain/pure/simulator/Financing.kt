@@ -1,5 +1,6 @@
 package com.nivy.wallet.domain.pure.simulator
 
+import com.nivy.wallet.utils.HalfCent
 import kotlin.math.expm1
 import kotlin.math.floor
 import kotlin.math.ln1p
@@ -137,7 +138,6 @@ private fun cents(amount: Double): Double = round(amount * CentsPerUnit) / Cents
 
 private const val MonthsPerYear = 12
 private const val CentsPerUnit = 100
-private const val HalfCent = 0.005
 
 // The monthly rates the searches look between, and how many halvings they take: far finer than a
 // cent on any amount.

@@ -11,6 +11,7 @@ import com.nivy.insights.scene.ScenePart.Figures
 import com.nivy.insights.scene.ScenePart.Flow
 import com.nivy.insights.scene.ScenePart.Hundred
 import com.nivy.insights.scene.ScenePart.Slider
+import com.nivy.wallet.utils.HalfCent
 import kotlinx.serialization.json.JsonObject
 import kotlin.math.abs
 
@@ -189,7 +190,7 @@ private fun addsUp(whole: Double, parts: List<Double>): Boolean = abs(whole - pa
 
 // How far from an amount so many [parts] of it may come to, each of them and the amount rounded to the cent on its own,
 // as averages are.
-private fun roundingOf(parts: Int): Double = HalfACent * (parts + 1)
+private fun roundingOf(parts: Int): Double = HalfCent * (parts + 1)
 
 private const val MaxFigures = 3
 private const val MaxStreams = 9
@@ -200,6 +201,3 @@ private const val MaxViews = 3
 
 private const val MonthsInYear = 12
 private val MonthsAhead = 3..24
-
-// The most an amount moves as it's rounded.
-private const val HalfACent = 0.005
