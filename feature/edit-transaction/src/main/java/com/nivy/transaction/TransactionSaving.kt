@@ -7,6 +7,7 @@ import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.TransactionId
+import com.nivy.data.model.copy
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.mapper.TransactionMapper
@@ -110,9 +111,10 @@ class TransactionSaving @Inject constructor(
     }
 
     /**
-     * Saves [draft] on its card's charge date, after its loan, which [loanUpdating] is told about,
-     * then runs [afterSave], in one database transaction; false when it isn't a valid transaction. A new
-     * one that's the payment of the notification [paymentNotificationId] is kept as such in it too.
+     * Saves [draft] on its card's charge date, the one it has or else by the card's days, after its loan,
+     * which [loanUpdating] is told about, then runs [afterSave], in one database transaction; false when it
+     * isn't a valid transaction. A new one that's the payment of the notification [paymentNotificationId] is
+     * kept as such in it too.
      */
     internal suspend fun save(
         draft: TransactionDraft,
@@ -125,12 +127,15 @@ class TransactionSaving @Inject constructor(
             if (transaction.metadata.loanId != null) {
                 loanUpdating(true)
                 try {
-                    loanTransactionsUseCase.updateFromTransaction(transaction)
+                    // A loan is of the day it was made, whenever a card charges it.
+                    val made = transaction.metadata.purchaseDateTime ?: transaction.time
+                    loanTransactionsUseCase.updateFromTransaction(transaction.copy(time = made))
                 } finally {
                     loanUpdating(false)
                 }
             }
-            transactionRepo.save(creditCardChargeUseCase.dated(transaction))
+            val dated = if (draft.chargedAt == null) creditCardChargeUseCase.dated(transaction) else transaction
+            transactionRepo.save(dated)
             afterSave()
         }
         if (paymentNotificationId == null) {

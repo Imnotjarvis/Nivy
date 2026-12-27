@@ -33,8 +33,9 @@ internal data class TransactionDraft(
     val loanRecordId: UUID? = null,
     val chargeShift: Int = 0,
     val creditCardId: UUID? = null,
-    // A transfer whose credit card was removed, which shows when it was made too: the day the card
-    // charges it, when its money leaves its account, until the person changes its date.
+    // The day its credit card charges it, as it was saved: it shows when it was made. Null for a new
+    // one, and once a change has it dated by its card's days as they are now. A transfer whose card
+    // was removed has it too, as its money leaves its account then.
     val chargedAt: Instant? = null,
     // Left out of the statistics: kept as it was, so that saving the transaction again keeps it so.
     val leftOut: Boolean = false,
@@ -49,7 +50,7 @@ internal fun Transaction.toDraft(): TransactionDraft = TransactionDraft(
     toAmount = (this as? Transfer)?.toValue?.amount?.value ?: getFromValue().amount.value,
     title = title?.value,
     description = description?.value,
-    // A credit card expense shows when it was bought; saving dates it on its charge date again.
+    // A credit card expense shows when it was bought.
     dateTime = (metadata.purchaseDateTime ?: time).takeIf { settled },
     categoryId = category?.value,
     dueDate = time.takeUnless { settled },
@@ -59,14 +60,13 @@ internal fun Transaction.toDraft(): TransactionDraft = TransactionDraft(
     loanRecordId = metadata.loanRecordId,
     chargeShift = metadata.chargeShift,
     creditCardId = metadata.creditCard?.value,
-    chargedAt = time.takeIf { settled && metadata.purchaseDateTime != null && metadata.creditCard == null },
+    chargedAt = time.takeIf { settled && metadata.purchaseDateTime != null },
     leftOut = metadata.leftOut,
     id = id.value,
 )
 
 /** The transaction to save, or null while the draft isn't a valid one. */
 internal suspend fun TransactionDraft.toDomain(mapper: TransactionMapper): Transaction? {
-    val charged = chargedAt?.takeIf { creditCardId == null && type != TransactionType.INCOME }
     val entity = TransactionEntity(
         accountId = accountId,
         type = type,
@@ -75,14 +75,14 @@ internal suspend fun TransactionDraft.toDomain(mapper: TransactionMapper): Trans
         toAmount = toAmount,
         title = title,
         description = description,
-        dateTime = charged ?: dateTime,
+        dateTime = chargedAt ?: dateTime,
         categoryId = categoryId,
         dueDate = dueDate,
         recurringRuleId = recurringRuleId,
         paidForDateTime = paidFor,
         loanId = loanId,
         loanRecordId = loanRecordId,
-        purchaseDateTime = dateTime.takeIf { charged != null },
+        purchaseDateTime = dateTime.takeIf { chargedAt != null },
         chargeShift = chargeShift,
         creditCardId = creditCardId,
         leftOut = leftOut,

@@ -184,14 +184,13 @@ internal fun leave(nav: Navigation, screen: Screen) {
  * A planned payment that repeats the saved transaction from its date: its editor opens filled with
  * it, and once saved counts it as the plan's first payment.
  */
-private fun EditTransactionViewState.repeated(title: String, transactionId: UUID?) = planned(title).copy(
-    creditCardId = creditCard?.id?.value,
+internal fun EditTransactionViewState.repeated(title: String, transactionId: UUID?) = planned(title).copy(
     startDate = dateTime,
     repeatedTransactionId = transactionId,
 )
 
 /** A new quick add filled in with the transaction, to add it again from the add menu in one tap. */
-private fun EditTransactionViewState.quickAdd(title: String) = EditQuickAddScreen(
+internal fun EditTransactionViewState.quickAdd(title: String) = EditQuickAddScreen(
     quickAddId = null,
     type = transactionType,
     amount = amount,
@@ -202,9 +201,8 @@ private fun EditTransactionViewState.quickAdd(title: String) = EditQuickAddScree
     creditCardId = creditCard?.id?.value,
 )
 
-// A new planned payment, in its editor, with the transaction's type, amount, accounts, category
-// and text.
-private fun EditTransactionViewState.planned(title: String) = EditPlannedScreen(
+/** A new planned payment, in its editor, with the transaction's type, amount, accounts, card, category and text. */
+internal fun EditTransactionViewState.planned(title: String) = EditPlannedScreen(
     plannedPaymentRuleId = null,
     type = transactionType,
     amount = amount,
@@ -213,6 +211,7 @@ private fun EditTransactionViewState.planned(title: String) = EditPlannedScreen(
     title = title,
     description = description,
     toAccountId = toAccount?.id?.value,
+    creditCardId = creditCard?.id?.value,
 )
 
 /** Add for a new transaction; Save for an edited one, or Pay (Get) for a planned one without changes. */

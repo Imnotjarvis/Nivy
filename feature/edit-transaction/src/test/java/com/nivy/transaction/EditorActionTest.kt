@@ -44,6 +44,16 @@ class EditorActionTest {
     }
 
     @Test
+    fun `planned instead, repeated or saved as a quick add, it's paid with the card chosen for it`() {
+        val paidByCard = NewExpense.copy(creditCard = SampleVisa)
+
+        paidByCard.planned("Groceries").creditCardId shouldBe SampleVisa.id.value
+        paidByCard.repeated("Groceries", transactionId = null).creditCardId shouldBe SampleVisa.id.value
+        paidByCard.quickAdd("Groceries").creditCardId shouldBe SampleVisa.id.value
+        NewExpense.planned("Groceries").creditCardId shouldBe null
+    }
+
+    @Test
     fun `planned from a widget's editor, with nothing under it, the new editor closes to the main page`() {
         // given
         val planned = EditPlannedScreen(plannedPaymentRuleId = null, type = TransactionType.EXPENSE)

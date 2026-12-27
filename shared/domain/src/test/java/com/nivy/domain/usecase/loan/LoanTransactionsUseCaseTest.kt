@@ -50,6 +50,8 @@ import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 
 class LoanTransactionsUseCaseTest {
@@ -130,8 +132,8 @@ class LoanTransactionsUseCaseTest {
     @Test
     fun `a loan with a date dates its transaction by it`() = runTest {
         // given
-        coEvery { timeProvider.getZoneId() } returns java.time.ZoneOffset.UTC
-        val loan = BorrowedLoan.copy(dateTime = java.time.LocalDateTime.of(2024, 1, 15, 10, 0))
+        coEvery { timeProvider.getZoneId() } returns ZoneOffset.UTC
+        val loan = BorrowedLoan.copy(dateTime = LocalDateTime.of(2024, 1, 15, 10, 0))
 
         // when
         useCase.syncLoanTransaction(loan, create = true)
@@ -159,38 +161,10 @@ class LoanTransactionsUseCaseTest {
     }
 
     @Test
-    fun `editing a loan keeps its transaction's card, charged on the card's day`() = runTest {
-        // given: lent on 3 February, paid with a card that charges on the 10th, so on 10 March
-        coEvery { timeProvider.getZoneId() } returns java.time.ZoneOffset.UTC
-        val card = CreditCard(
-            id = CreditCardId(UUID.randomUUID()),
-            account = BgnAccount.id,
-            name = NotBlankTrimmedString.unsafe("Visa"),
-            chargeDay = 10,
-            statementClosingDay = null,
-            creditLimit = null,
-        )
-        coEvery { creditCardRepository.findById(card.id) } returns card
-        val purchase = Instant.parse("2024-02-03T10:00:00Z")
-        val loan = BorrowedLoan.copy(type = LoanType.LEND, dateTime = java.time.LocalDateTime.of(2024, 2, 3, 10, 0))
-        coEvery { transactionRepository.findLoanTransaction(loan.id.value) } returns Expense(
-            id = TransactionId(UUID.randomUUID()),
-            title = loan.name,
-            description = null,
-            category = LoansCategory.id,
-            time = Instant.parse("2024-03-10T10:00:00Z"),
-            settled = true,
-            metadata = TransactionMetadata(
-                recurringRuleId = null,
-                paidForDateTime = null,
-                loanId = loan.id.value,
-                loanRecordId = null,
-                purchaseDateTime = purchase,
-                creditCard = card.id,
-            ),
-            value = PositiveValue(loan.amount, Bgn),
-            account = BgnAccount.id,
-        )
+    fun `editing a loan keeps its transaction's card, and the day the card charged it`() = runTest {
+        // given: lent on 3 February, paid with a card that charged on the 10th then, so on 10 March
+        val card = card(chargeDay = 20)
+        val loan = lentWith(card, charged = Instant.parse("2024-03-10T10:00:00Z"))
 
         // when: it's renamed
         useCase.syncLoanTransaction(loan.copy(name = NotBlankTrimmedString.unsafe("Car, half")), create = true)
@@ -199,8 +173,61 @@ class LoanTransactionsUseCaseTest {
         val saved = slot<Transaction>()
         coVerify { transactionRepository.save(capture(saved)) }
         saved.captured.metadata.creditCard shouldBe card.id
-        saved.captured.metadata.purchaseDateTime shouldBe purchase
+        saved.captured.metadata.purchaseDateTime shouldBe Instant.parse("2024-02-03T10:00:00Z")
         saved.captured.time shouldBe Instant.parse("2024-03-10T10:00:00Z")
+    }
+
+    @Test
+    fun `a loan moved to another day has its transaction charged by the card's days as they are`() = runTest {
+        // given
+        val card = card(chargeDay = 20)
+        val loan = lentWith(card, charged = Instant.parse("2024-03-10T10:00:00Z"))
+
+        // when: lent on 4 January
+        useCase.syncLoanTransaction(
+            loan.copy(dateTime = LocalDateTime.of(2024, 1, 4, 10, 0)),
+            create = true,
+        )
+
+        // then
+        val saved = slot<Transaction>()
+        coVerify { transactionRepository.save(capture(saved)) }
+        saved.captured.metadata.purchaseDateTime shouldBe Instant.parse("2024-01-04T10:00:00Z")
+        saved.captured.time shouldBe Instant.parse("2024-02-20T10:00:00Z")
+    }
+
+    private fun card(chargeDay: Int): CreditCard = CreditCard(
+        id = CreditCardId(UUID.randomUUID()),
+        account = BgnAccount.id,
+        name = NotBlankTrimmedString.unsafe("Visa"),
+        chargeDay = chargeDay,
+        statementClosingDay = null,
+        creditLimit = null,
+    ).also { coEvery { creditCardRepository.findById(it.id) } returns it }
+
+    // Lent on 3 February 2024 at 10:00 with the card, which charged it at [charged].
+    private fun lentWith(card: CreditCard, charged: Instant): Loan {
+        coEvery { timeProvider.getZoneId() } returns ZoneOffset.UTC
+        val loan = BorrowedLoan.copy(type = LoanType.LEND, dateTime = LocalDateTime.of(2024, 2, 3, 10, 0))
+        coEvery { transactionRepository.findLoanTransaction(loan.id.value) } returns Expense(
+            id = TransactionId(UUID.randomUUID()),
+            title = loan.name,
+            description = null,
+            category = LoansCategory.id,
+            time = charged,
+            settled = true,
+            metadata = TransactionMetadata(
+                recurringRuleId = null,
+                paidForDateTime = null,
+                loanId = loan.id.value,
+                loanRecordId = null,
+                purchaseDateTime = Instant.parse("2024-02-03T10:00:00Z"),
+                creditCard = card.id,
+            ),
+            value = PositiveValue(loan.amount, Bgn),
+            account = BgnAccount.id,
+        )
+        return loan
     }
 
     @Test
@@ -460,7 +487,7 @@ class LoanTransactionsUseCaseTest {
     fun `an edited loan transaction updates the loan and converts its records in one database transaction`() =
         runTest {
             // given: the loan's income moves to the EUR account
-            coEvery { timeProvider.getZoneId() } returns java.time.ZoneOffset.UTC
+            coEvery { timeProvider.getZoneId() } returns ZoneOffset.UTC
             coEvery { loanRepository.findById(BorrowedLoan.id) } returns BorrowedLoan
             val repaid = record(type = LoanRecordType.DECREASE, account = BgnAccount.id)
             coEvery { loanRepository.findRecordsByLoanId(BorrowedLoan.id) } returns listOf(repaid)

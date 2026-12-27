@@ -286,6 +286,40 @@ class ChangedLoanTest {
         moved.time shouldBe Nov10
     }
 
+    @Test
+    fun `a loan's transfer leaves on the day its card charged it, though the card is removed since`() = runTest {
+        // given: 500 borrowed on November 10 and sent on to Cash with Bank's card, charged on December 5
+        val bank = home.account("Bank")
+        val cash = home.account("Cash")
+        val savings = home.account("Savings")
+        val loan = loan(LoanType.BORROW, 500.0, bank)
+        val income = transactionOf(loan).shouldBeInstanceOf<Income>()
+        savedByEditor(income.asTransfer(to = cash).withCard(home.card(bank, chargeDay = 5)))
+        val byCard = transactionOf(loan)
+        val charged = byCard.copy(metadata = byCard.metadata.copy(creditCard = null))
+        home.transactions.save(charged)
+
+        // when: the loan is renamed, its transfer saved again, and the loan moved to another account
+        useCase.saveLoan(saved(loan).copy(name = Renamed), bank.id, createTransaction = true)
+        val renamed = transactionOf(loan)
+        savedByEditor(renamed)
+        val edited = transactionOf(loan)
+        useCase.saveLoan(saved(loan).copy(account = savings.id), bank.id, createTransaction = true)
+        val moved = transactionOf(loan)
+
+        // then: it's still made on November 10
+        charged.time shouldBe ChargedDec5
+        listOf(renamed, edited, moved).map { it.time to it.metadata.purchaseDateTime } shouldBe
+            List(3) { ChargedDec5 to Nov10 }
+
+        // and when: the loan moves to the account it goes to
+        useCase.saveLoan(saved(loan).copy(account = cash.id), savings.id, createTransaction = true)
+
+        // then: an income has no charge
+        transactionOf(loan).shouldBeInstanceOf<Income>().time shouldBe Nov10
+        transactionOf(loan).metadata.purchaseDateTime shouldBe null
+    }
+
     private suspend fun loan(type: LoanType, amount: Double, account: Account): Loan {
         val loan = Loan(
             id = LoanId(UUID.randomUUID()),
@@ -323,8 +357,9 @@ class ChangedLoanTest {
 
     // As the transaction's editor saves one of a loan (TransactionSaving.save).
     private suspend fun savedByEditor(transaction: Transaction) {
-        useCase.updateFromTransaction(transaction)
-        home.transactions.save(charge.dated(transaction))
+        val made = transaction.metadata.purchaseDateTime
+        useCase.updateFromTransaction(transaction.copy(time = made ?: transaction.time))
+        home.transactions.save(if (made == null) charge.dated(transaction) else transaction)
     }
 
     private fun Transaction.withCard(card: CreditCard) = copy(metadata = metadata.copy(creditCard = card.id))

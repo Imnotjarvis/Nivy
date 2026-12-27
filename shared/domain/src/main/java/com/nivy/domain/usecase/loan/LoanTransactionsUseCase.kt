@@ -19,8 +19,10 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
 import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.copy
 import com.nivy.data.model.getFromAccount
 import com.nivy.data.model.getFromValue
+import com.nivy.data.model.getTransactionType
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.IconAsset
@@ -364,7 +366,29 @@ class LoanTransactionsUseCase @Inject constructor(
                 account = account,
             )
         }
-        transactionRepository.save(creditCardChargeUseCase.dated(transaction))
+        transactionRepository.save(transaction.dated(before = existing))
+    }
+
+    /**
+     * This transaction as it's saved: made on the day the one [before] was, it stays on the day its card
+     * charged that one, whatever the card's days are by now, or, as a transfer's can be, removed. Made on
+     * another day, with another card or of another type, the card's days date it.
+     */
+    private suspend fun Transaction.dated(before: Transaction?): Transaction {
+        val madeBefore = before?.metadata?.purchaseDateTime
+        val paidAsBefore = metadata.creditCard == before?.metadata?.creditCard &&
+            getTransactionType() == before?.getTransactionType()
+        if (madeBefore == null || !paidAsBefore) return creditCardChargeUseCase.dated(this)
+        val zone = timeProvider.getZoneId()
+        val made = time.atZone(zone)
+        return if (made.toLocalDate() == madeBefore.atZone(zone).toLocalDate()) {
+            copy(
+                time = before.time.atZone(zone).with(made.toLocalTime()).toInstant(),
+                metadata = metadata.copy(purchaseDateTime = time),
+            )
+        } else {
+            creditCardChargeUseCase.dated(this)
+        }
     }
 
     /** What the transfer brings once it sends [sent]: at its own rate, or today's from another currency. */
