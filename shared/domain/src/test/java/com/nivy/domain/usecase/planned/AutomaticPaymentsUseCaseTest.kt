@@ -93,6 +93,29 @@ class AutomaticPaymentsUseCaseTest {
     }
 
     @Test
+    fun `a transfer without the rate it needs waits, and only what was added is told and taken back`() = runTest {
+        // given
+        val september = income(Salary, due = "2026-09-27T09:00:00Z")
+        val yesterday = income(Salary, due = "2026-10-01T09:00:00Z")
+        coEvery { transactionRepository.findAllByRecurringRuleId(Salary.id.value) } returns listOf(september, yesterday)
+        coEvery { dueTransactionsUseCase.settle(september) } throws
+            NoTransferExchangeRate(from = AssetCode.EUR, to = AssetCode.unsafe("USD"))
+
+        // when
+        useCase.addDue()
+
+        // then
+        undoOffers.current.value?.done shouldBe Undoable.AddedAutomatically(listOf(settled(yesterday).paid))
+        declined shouldBe emptySet()
+
+        // when
+        undoOffers.accept(undoOffers.current.value!!)
+
+        // then
+        coVerify { dueTransactionsUseCase.takeBack(listOf(settled(yesterday).handled)) }
+    }
+
+    @Test
     fun `with nothing due, nothing is added or told`() = runTest {
         // given
         coEvery { transactionRepository.findAllByRecurringRuleId(Salary.id.value) } returns

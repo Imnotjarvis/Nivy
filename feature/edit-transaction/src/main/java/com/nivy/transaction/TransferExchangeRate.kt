@@ -33,14 +33,15 @@ class TransferExchangeRate @Inject constructor(
         val fromAccCurrencyCode = fromAcc.asset.code
         if (toAccCurrencyCode == fromAccCurrencyCode) return null
 
+        val ownRate = customExchangeRateState.exchangeRate?.takeIf {
+            !resetRate && isCustomExchangeRateCurrencyCodeMatchingWithSourceAndDestinationAccountCurrencyCode(
+                customExchangeRateState = customExchangeRateState,
+                toAccCurrencyCode = toAccCurrencyCode,
+                fromAccCurrencyCode = fromAccCurrencyCode
+            )
+        }
         val exRate = exchangeRate
-            ?: customExchangeRateState.exchangeRate?.takeIf {
-                !resetRate && isCustomExchangeRateCurrencyCodeMatchingWithSourceAndDestinationAccountCurrencyCode(
-                    customExchangeRateState = customExchangeRateState,
-                    toAccCurrencyCode = toAccCurrencyCode,
-                    fromAccCurrencyCode = fromAccCurrencyCode
-                )
-            }
+            ?: ownRate
             ?: exchangeUseCase.convert(
                 PositiveValue(PositiveDouble.unsafe(1.0), fromAcc.asset),
                 to = toAcc.asset
@@ -53,7 +54,8 @@ class TransferExchangeRate @Inject constructor(
             toCurrencyCode = toAccCurrencyCode,
             fromCurrencyCode = fromAccCurrencyCode,
             exchangeRate = exRate,
-            convertedAmount = exRate?.let { it * amount }
+            convertedAmount = exRate?.let { it * amount },
+            asPlanned = exchangeRate == null && ownRate != null && customExchangeRateState.asPlanned,
         )
     }
 
@@ -99,7 +101,8 @@ internal class RateCard(private val transferExchangeRate: TransferExchangeRate) 
     /**
      * The card [transaction] from [account] to [toAccount] opens with: at the rate of its two
      * amounts, or at the market's while it has none. One still to pay is at the market's too, as it's
-     * paid at the day's rate (`DueTransactionsUseCase`), or without one at the rate it was planned at.
+     * paid at the day's rate (`DueTransactionsUseCase`). Without one it's at the rate it was planned at,
+     * until one is entered to pay it.
      */
     suspend fun show(transaction: TransactionDraft, account: Account?, toAccount: Account?, currency: String) {
         val own = displayedExchangeRateState(transaction, account, toAccount, currency)
@@ -112,7 +115,7 @@ internal class RateCard(private val transferExchangeRate: TransferExchangeRate) 
                 exchangeRate = null,
                 resetRate = true,
             )
-            if (state.exchangeRate == null && own.exchangeRate != null) state = own
+            if (state.exchangeRate == null && own.exchangeRate != null) state = own.copy(asPlanned = true)
         }
     }
 

@@ -49,8 +49,8 @@ class PlannedPaymentsGenerator @Inject constructor(
      *
      * On the dates of [previous], the rule as it was, an occurrence gone from up to the last one
      * planned was handled, and an unpaid one moved to another day stays there. On new dates, or for a
-     * new rule, those up to the last paid one count as handled, until the first unpaid one. A one-time
-     * rule's is on its day, unless that day's is paid.
+     * new rule, those up to the day of the last paid one count as handled, until the first unpaid one's. A
+     * one-time rule's is on its day, unless that day's is paid.
      *
      * An unpaid occurrence due at the same time as before is the same one, with its id: an automatic
      * payment taken back isn't added again. It keeps its tags and, left out of the statistics, stays
@@ -71,7 +71,7 @@ class PlannedPaymentsGenerator @Inject constructor(
         val asPlanned = planned.payments.replacing(onDates, oneTime = stillOneTime) +
             values?.let { moved.map { payment -> plannedTransaction(rule, it, payment.time) to payment } }.orEmpty()
         val unpaid = asPlanned.map { (payment, before) -> payment.inPlaceOf(before, rule, previous) to before }
-        val takenAway = onDates.map { it.time }.filter { it.isAfterEndOf(rule) }.minOrNull()
+        val takenAway = sameDates?.let { firstTakenAway(existing, rule, previous = it) }
         val plannedBefore = sameDates?.plannedUntil?.let { rule.plannedBefore(takenAway, until = it) }
         val kept = rule.copy(plannedUntil = listOfNotNull(plannedBefore, planned.until).maxOrNull())
         val tags = tagRepository.findByAssociatedId(replaced.map { AssociationId(it.id.value) })
@@ -102,14 +102,45 @@ class PlannedPaymentsGenerator @Inject constructor(
         val last = previous.plannedUntil ?: unpaid.maxOfOrNull { it.time } ?: return emptyList()
         val dates = dates(rule, interval)
             .takeWhile { !it.isPlannedAfter(last) && !it.isAfterEndOf(previous) }.toHashSet()
-        val endsEarlier = previous.endDate?.isAfterEndOf(rule) ?: (rule.endDate != null)
+        val endsEarlier = rule.endsEarlierThan(previous)
         return unpaid
             .filterNot { dates.remove(it.time) }
             .filterNot { endsEarlier && it.time.isAfterEndOf(rule) }
     }
 
+    // The first of [rule]'s dates whose payment, one of the [existing], an end brought forward since the
+    // [previous] rule takes away. One moved to another day doesn't say which date it was for: the soonest
+    // first, each is taken for the nearest with no payment, but leaves one after it to each of the rest. A
+    // date up to the end stays planned.
+    private fun firstTakenAway(
+        existing: List<Transaction>,
+        rule: PlannedPaymentRule,
+        previous: PlannedPaymentRule,
+    ): Instant? {
+        val interval = rule.interval
+        val last = previous.plannedUntil
+        if (interval == null || last == null || !rule.endsEarlierThan(previous)) return null
+
+        val (paid, unpaid) = existing.sortedBy { it.time }.partition { it.settled }
+        val paidDays = paid.mapTo(HashSet()) { it.dueDate().localDate() }
+        val free = dates(rule, interval).takeWhile { !it.isPlannedAfter(last) }
+            .filterNot { it.localDate() in paidDays }.toMutableList()
+        val (onDates, moved) = unpaid.partition { free.remove(it.time) }
+        val dates = onDates.map { it to it.time } + moved.mapIndexedNotNull { i, payment ->
+            free.dropLast(moved.lastIndex - i).minByOrNull { Duration.between(it, payment.time).abs() }
+                ?.also { taken -> free.removeAll { it <= taken } }
+                ?.let { payment to it }
+        }
+        return dates
+            .filter { (payment, date) -> payment.time.isAfterEndOf(rule) && date.isAfterEndOf(rule) }
+            .minOfOrNull { (_, date) -> date }
+    }
+
+    private fun PlannedPaymentRule.endsEarlierThan(previous: PlannedPaymentRule): Boolean =
+        previous.endDate?.isAfterEndOf(this) ?: (endDate != null)
+
     // The last date planned that stays so, of those [until] the last one: an end brought forward forgets
-    // them from the first payment [takenAway] on.
+    // them from the first one [takenAway] on.
     private fun PlannedPaymentRule.plannedBefore(takenAway: Instant?, until: Instant): Instant? {
         val repeats = interval
         return if (takenAway == null || repeats == null) {
@@ -131,12 +162,13 @@ class PlannedPaymentsGenerator @Inject constructor(
         values: Values,
     ): Occurrences {
         val interval = rule.interval
-        val paidDates = existing.filter { it.settled }.mapTo(HashSet()) { it.dueDate() }
+        // By day: a start picked again is at noon, whatever its time was.
+        val paidDays = existing.filter { it.settled }.mapTo(HashSet()) { it.dueDate().localDate() }
         val unpaidDates = onDates.mapTo(HashSet()) { it.time }
         return if (interval == null) {
             // Moved to another day, it stays there until the rule's own changes.
             val date = unpaidDates.firstOrNull().takeIf { sameDates != null }
-                ?: rule.startDate.takeUnless { rule.isPaid(previous, paidDates, unpaidDates) }
+                ?: rule.startDate.takeUnless { rule.isPaid(previous, paidDays, unpaidDates) }
             // With nothing left to pay it ends, and remembers its day for the next save in its editor, still open.
             Occurrences(
                 payments = listOfNotNull(date?.let { plannedTransaction(rule, values, it) }),
@@ -149,15 +181,16 @@ class PlannedPaymentsGenerator @Inject constructor(
             val limit = maxOf(GeneratedInstancesLimit - moved, onDates.size)
             val atLeast = maxOf(1 - moved, onDates.size)
             occurrences(rule, interval, values, limit, atLeast) { date ->
-                date in unpaidDates || (last == null || date.isPlannedAfter(last)) && date !in paidDates
+                date in unpaidDates || (last == null || date.isPlannedAfter(last)) && date.localDate() !in paidDays
             }
         } else {
-            val lastPaid = paidDates.maxOrNull()
-            val firstUnpaid = unpaidDates.minOrNull()
+            val lastPaid = paidDays.maxOrNull()
+            val firstUnpaid = unpaidDates.minOrNull()?.localDate()
             occurrences(rule, interval, values, limit = GeneratedInstancesLimit, atLeast = 1) { date ->
-                val afterHandled = lastPaid == null || date > lastPaid
-                val stillUnpaid = firstUnpaid != null && date >= firstUnpaid
-                date !in paidDates && (afterHandled || stillUnpaid)
+                val day = date.localDate()
+                val afterHandled = lastPaid == null || day > lastPaid
+                val stillUnpaid = firstUnpaid != null && day >= firstUnpaid
+                day !in paidDays && (afterHandled || stillUnpaid)
             }
         }
     }
@@ -166,12 +199,12 @@ class PlannedPaymentsGenerator @Inject constructor(
     // [previous] rule, which had planned that one, it's gone, and others are paid.
     private fun PlannedPaymentRule.isPaid(
         previous: PlannedPaymentRule?,
-        paidDates: Set<Instant>,
+        paidDays: Set<LocalDate>,
         unpaidDates: Set<Instant>,
     ): Boolean {
         val hadPlanned = previous?.interval != null || previous?.plannedUntil != null
         val firstGone = hadPlanned && previous.startDate == startDate && startDate !in unpaidDates
-        return paidDates.any { firstGone || it.localDate() == startDate.localDate() }
+        return startDate.localDate() in paidDays || firstGone && paidDays.isNotEmpty()
     }
 
     // The planned occurrences, each with the one of [unpaid] it replaces: the one due at the same time,
@@ -293,7 +326,7 @@ class PlannedPaymentsGenerator @Inject constructor(
             from == null -> null
             toAccount == null -> Values(from, to = null)
             else -> accountRepository.findById(toAccount)?.asset?.let { toAsset ->
-                // Without a rate between them, the same amount: paying converts at the day's rate.
+                // Without a rate between them, the same amount: it's paid only once there's one.
                 val to = exchangeUseCase.convert(from, to = toAsset).getOrNull() ?: PositiveValue(rule.amount, toAsset)
                 Values(from, to)
             }

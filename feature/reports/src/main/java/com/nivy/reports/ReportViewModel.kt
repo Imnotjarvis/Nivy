@@ -49,6 +49,7 @@ import com.nivy.ui.PageLoadEffect
 import com.nivy.ui.R
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.domain.data.TransactionHistoryItem
+import com.nivy.wallet.domain.logic.pay
 import com.nivy.wallet.domain.pure.data.IncomeExpenseTransferPair
 import com.nivy.wallet.domain.pure.transaction.filterOverdue
 import com.nivy.wallet.domain.pure.transaction.filterUpcoming
@@ -509,7 +510,7 @@ class ReportViewModel @Inject constructor(
     }
 
     private suspend fun payOrGet(transaction: Transaction) {
-        if (userWrites.save(R.string.msg_change_not_saved) { dueTransactionsUseCase.pay(transaction) }) reloadReport()
+        if (userWrites.pay(transaction, dueTransactionsUseCase)) reloadReport()
     }
 
     private fun onTreatTransfersAsIncomeExpense(transfersAsIncExp: Boolean) {

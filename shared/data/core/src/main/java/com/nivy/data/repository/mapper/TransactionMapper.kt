@@ -100,8 +100,11 @@ class TransactionMapper @Inject constructor(
                     "No destination account associated with transaction '${this@toDomain}'"
                 }
 
+                // One still to pay between accounts in one currency brings what leaves: planned before one of
+                // them changed its currency, it holds another amount.
+                val inOneCurrency = !settled && toAccount.asset == sourceAccount.asset
                 val toValue = PositiveValue(
-                    amount = toAmount?.let(PositiveDouble::from)?.getOrNull()
+                    amount = toAmount?.takeUnless { inOneCurrency }?.let(PositiveDouble::from)?.getOrNull()
                         ?: fromValue.amount,
                     asset = toAccount.asset
                 )

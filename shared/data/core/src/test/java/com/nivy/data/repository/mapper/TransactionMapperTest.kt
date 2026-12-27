@@ -513,6 +513,30 @@ class TransactionMapperTest {
     }
 
     @Test
+    fun `transfer entity to domain - to come in one currency, it brings what leaves, and made, what it did`(
+        @TestParameter settled: Boolean,
+    ) = runTest {
+        // given: planned while its accounts were in two currencies
+        val entity = ValidTransfer.copy(
+            dateTime = InstantNow.takeIf { settled },
+            dueDate = InstantNow.takeIf { !settled },
+            amount = 50.0,
+            toAmount = 55.0,
+        )
+        mockkAccounts(
+            account = EUR,
+            toAccount = EUR
+        )
+
+        // when
+        val transfer = with(mapper) { entity.toDomain() }
+
+        // then
+        (transfer.shouldBeRight() as Transfer).toValue shouldBe
+            PositiveValue(PositiveDouble.unsafe(if (settled) 55.0 else 50.0), EUR)
+    }
+
+    @Test
     fun `transfer entity to domain - blank title is okay`() = runTest {
         // given
         val blankTitleEntity = ValidTransfer.copy(title = "")

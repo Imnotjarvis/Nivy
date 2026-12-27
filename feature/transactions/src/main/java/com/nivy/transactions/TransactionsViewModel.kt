@@ -45,6 +45,7 @@ import com.nivy.wallet.data.model.chartDays
 import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.CategoryCreator
+import com.nivy.wallet.domain.logic.pay
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -417,9 +418,7 @@ class TransactionsViewModel @Inject constructor(
 
     private fun payOrGet(transaction: Transaction) {
         viewModelScope.launch {
-            if (userWrites.save(R.string.msg_change_not_saved) { dueTransactionsUseCase.pay(transaction) }) {
-                reload()
-            }
+            if (userWrites.pay(transaction, dueTransactionsUseCase)) reload()
         }
     }
 

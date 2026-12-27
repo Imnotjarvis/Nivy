@@ -7,6 +7,7 @@ import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.TransactionId
+import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.mapper.TransactionMapper
 import com.nivy.domain.notification.PaymentNotificationActions
@@ -164,9 +165,12 @@ class TransactionSaving @Inject constructor(
         return true
     }
 
-    /** Pays the planned [draft]: the paid transaction, or null when there's nothing to pay. */
-    internal suspend fun pay(draft: TransactionDraft): TransactionDraft? =
+    /**
+     * Pays the planned [draft], a transfer bringing [brings]: the paid transaction, or null when there's
+     * nothing to pay.
+     */
+    internal suspend fun pay(draft: TransactionDraft, brings: Double?): TransactionDraft? =
         draft.toDomain(transactionMapper)
-            ?.let { dueTransactionsUseCase.pay(it) }
+            ?.let { dueTransactionsUseCase.pay(it, brings?.let(PositiveDouble::from)?.getOrNull()) }
             ?.toDraft()
 }
