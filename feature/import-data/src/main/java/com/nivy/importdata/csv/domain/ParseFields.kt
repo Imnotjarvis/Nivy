@@ -1,6 +1,7 @@
 package com.nivy.importdata.csv.domain
 
 import com.nivy.base.model.TransactionType
+import com.nivy.domain.usecase.csv.NivyCsvRow
 import com.nivy.importdata.csv.CSVRow
 import com.nivy.importdata.csv.ColumnMapping
 import com.nivy.importdata.csv.DateMetadata
@@ -40,7 +41,7 @@ fun dividedByTen(multiplier: Int): Int = when {
 
 /**
  * The amount in [value], scaled by the [metadata] multiplier. [decimalSeparator] is the one the
- * amount's column uses, when known ([decimalSeparatorOf]): it settles "4.125", which alone reads
+ * amount's column uses, when known ([decimalSeparatorIn]): it settles "4.125", which alone reads
  * as 4,125.
  */
 fun parseAmount(
@@ -63,6 +64,18 @@ fun parseAmount(
  */
 fun decimalSeparatorOf(values: List<String>): Char? =
     values.mapNotNull { surelyDecimal(digitsAndSeparators(it)) }.distinct().singleOrNull()
+
+/**
+ * The decimal separator of the amounts in the [csv]'s [column], under its name in the first row. Where
+ * none of them tells, as "1.125", all of the file's do: those in its [other] column of amounts too and,
+ * in a file of Nivy's own, what its transfers sent.
+ */
+fun decimalSeparatorIn(csv: List<CSVRow>, column: ColumnMapping<*>, other: ColumnMapping<*>?): Char? {
+    val sent = csv.firstOrNull()?.values.orEmpty().indexOf(NivyCsvRow.TransferAmount)
+    fun amounts(index: Int) = csv.drop(1).mapNotNull { it.values.getOrNull(index) }
+    return decimalSeparatorOf(amounts(column.index))
+        ?: decimalSeparatorOf(listOfNotNull(column.index, other?.index, sent).flatMap(::amounts))
+}
 
 private fun digitsAndSeparators(string: String): String =
     string.replace(DotOfLetters, "").filter { it.isDigit() || it == '.' || it == ',' }

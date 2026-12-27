@@ -132,7 +132,7 @@ class CSVFieldsTest {
         val csv = amounts("0.00", "4.125", "12.50")
 
         // when
-        val read = amountDraft(multiplier = 10).readAmount(csv)
+        val read = amountDraft(multiplier = 10).readAmount(csv, fields = emptyList())
 
         // then
         read shouldBe ReadAmount(written = "4.125", amount = 41.25)
@@ -140,9 +140,24 @@ class CSVFieldsTest {
 
     @Test
     fun `an amount's sheet reads a zero where there's nothing else, and nothing where there's no amount`() {
-        amountDraft().readAmount(amounts("-", "0.00")) shouldBe ReadAmount(written = "0.00", amount = 0.0)
-        amountDraft().readAmount(amounts("-", "")) shouldBe null
-        amountDraft(index = NoColumn).readAmount(amounts("12.50")) shouldBe null
+        amountDraft().readAmount(amounts("-", "0.00"), fields = emptyList()) shouldBe
+            ReadAmount(written = "0.00", amount = 0.0)
+        amountDraft().readAmount(amounts("-", ""), fields = emptyList()) shouldBe null
+        amountDraft(index = NoColumn).readAmount(amounts("12.50"), fields = emptyList()) shouldBe null
+    }
+
+    @Test
+    fun `an amount's sheet reads a column that can't tell its decimal sign as the file's other amount`() {
+        // given: what arrives is in the second column
+        val csv = listOf(listOf("Value", "Received"), listOf("2500.00", "1.125")).map(::CSVRow)
+        val received = ColumnDraft(CSVField.ToAmount, index = 1, name = "Received")
+        fun amountIn(column: Int) = SampleFile.state(without = setOf(CSVField.Amount)).fields().map {
+            if (it.field == CSVField.Amount) it.copy(mapping = ColumnMapping("Value", column, metadata = 1)) else it
+        }
+
+        // then
+        received.readAmount(csv, amountIn(column = 0)) shouldBe ReadAmount(written = "1.125", amount = 1.125)
+        received.readAmount(csv, amountIn(NoColumn)) shouldBe ReadAmount(written = "1.125", amount = 1_125.0)
     }
 
     @Test

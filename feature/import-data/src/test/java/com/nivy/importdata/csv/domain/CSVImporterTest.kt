@@ -215,6 +215,83 @@ class CSVImporterTest {
     }
 
     @Test
+    fun `two accounts of one name in two currencies come in as two, each with its own amounts`() = runTest {
+        // when
+        val result = import(
+            income("10", "Revolut", "EUR"),
+            income("20", "Revolut", "USD"),
+            income("30", "revolut", "USD"),
+            income("40", "Revolut", ""),
+            header = WithCurrencies,
+        )
+
+        // then: a row that says no currency is on the first
+        result.accountsImported shouldBe 2
+        amountsByAccount() shouldBe
+            listOf("Revolut EUR 10.0", "Revolut USD 20.0", "Revolut USD 30.0", "Revolut EUR 40.0")
+        result.currencyStated.size shouldBe 2
+    }
+
+    @Test
+    fun `a row is on the wallet's account of its name and currency, or on its only one of that name`() = runTest {
+        // given
+        accounts += account("Bank", "USD")
+
+        // when
+        val result = import(
+            income("10", "Bank", "USD"),
+            income("20", "Bank", "EUR"),
+            income("30", "Savings", "USD"),
+            header = WithCurrencies,
+        )
+
+        // then
+        result.accountsImported shouldBe 0
+        amountsByAccount() shouldBe listOf("Bank USD 10.0", "Bank EUR 20.0", "Savings EUR 30.0")
+    }
+
+    @Test
+    fun `a transfer between two accounts of one name comes in, and stays out where they're one`() = runTest {
+        // when: to another currency, to the same, to one that isn't said or known, and to the wallet's only one
+        val result = import(
+            listOf("2026-10-05", "Transfer", "10", "Revolut", "EUR", "Revolut", "USD", "11"),
+            listOf("2026-10-05", "Transfer", "10", "Revolut", "USD", "Revolut", "USD", "10"),
+            listOf("2026-10-05", "Transfer", "10", "Wise", "USD", "Wise", "", "10"),
+            listOf("2026-10-05", "Transfer", "10", "Wise", "USD", "Wise", "dollars", "10"),
+            listOf("2026-10-05", "Transfer", "10", "Bank", "EUR", "Bank", "USD", "11"),
+            header = WithCurrencies,
+        )
+
+        // then
+        val transfer = saved.single() as Transfer
+        listOf(transfer.fromValue.asset.code, transfer.toValue.asset.code) shouldBe listOf("EUR", "USD")
+        result.failedRows.map { it.problem } shouldBe List(4) { RowProblem.SameAccount }
+        result.accountsImported shouldBe 2
+    }
+
+    @Test
+    fun `a transfer that doesn't say the currency it arrives in is on the account of that name`() = runTest {
+        // when: to one the file has in euros, to one it has in the currency it leaves in too, and to a new one
+        val result = import(
+            income("10", "Pension", "EUR"),
+            income("10", "Wise", "EUR"),
+            income("10", "Wise", "USD"),
+            listOf("2026-10-05", "Transfer", "20", "Revolut", "USD", "Pension", "", "18"),
+            listOf("2026-10-05", "Transfer", "20", "Revolut", "USD", "Wise", "", ""),
+            listOf("2026-10-05", "Transfer", "20", "Revolut", "USD", "Brokerage", "", ""),
+            header = WithCurrencies,
+        )
+
+        // then
+        result.failedRows shouldBe emptyList()
+        result.accountsImported shouldBe 5
+        saved.filterIsInstance<Transfer>().map { transfer ->
+            val to = accounts.single { it.id == transfer.toAccount }
+            "${to.name.value} ${to.asset.code} ${transfer.toValue.amount.value}"
+        } shouldBe listOf("Pension EUR 18.0", "Wise USD 20.0", "Brokerage USD 20.0")
+    }
+
+    @Test
     fun `more accounts and categories than there are colors get the colors in turn, no two in a row the same`() =
         runTest {
             // given: enough of each to go through the colors twice and start again
@@ -314,6 +391,26 @@ class CSVImporterTest {
                 result.failedRows shouldBe emptyList()
                 saved.withIdsOf(transactions) shouldBe transactions
             }
+        }
+    }
+
+    @Test
+    fun `a coin's amount with three decimals comes back as it was, whatever tells its point`() = runTest {
+        // given: paid in euros, whose amounts tell; and in another coin, where only the 0.00 under Amount does
+        val coins = listOf(account("Ledger", "ETH"), account("Safe", "BTC")).also { accounts += it }
+        val (ether, bitcoin) = coins
+        fun of(account: Account, amount: Double) = PositiveValue(PositiveDouble.unsafe(amount), account.asset)
+        val bought = transfer(euros(2_500.0), ether, of(ether, 1.125))
+        val swapped = bought.copy(fromAccount = ether.id, fromValue = of(ether, 2.375), toAccount = bitcoin.id)
+            .copy(toValue = of(bitcoin, 1.625))
+
+        listOf(bought, swapped).forEach { transfer ->
+            // when
+            saved.clear()
+            import(ReadCsvUseCase().readCsv(exported(listOf(transfer))), toAmount = "Receive Amount")
+
+            // then
+            saved.withIdsOf(listOf(transfer)) shouldBe listOf(transfer)
         }
     }
 
@@ -470,7 +567,14 @@ class CSVImporterTest {
     ) = listOf(date, type, amount, account, "", "")
     // endregion
 
-    private suspend fun import(vararg rows: List<String>) = import(listOf(Header) + rows, toAmount = "To Amount")
+    private suspend fun import(vararg rows: List<String>, header: List<String> = Header) =
+        import(listOf(header) + rows, toAmount = "To Amount")
+
+    /** What was saved, each as its account, that account's currency and the amount. */
+    private fun amountsByAccount(): List<String> = saved.filterIsInstance<Income>().map { income ->
+        val account = accounts.single { it.id == income.account }
+        "${account.name.value} ${account.asset.code} ${income.value.amount.value}"
+    }
 
     /** Imports a [file] whose first row is its header, each field from the column of its name. */
     private suspend fun import(
@@ -519,6 +623,9 @@ class CSVImporterTest {
     private fun transfer(from: String, to: String, amount: String, toAmount: String) =
         listOf("2026-10-05 10:00", "Transfer", amount, from, to, toAmount)
 
+    private fun income(amount: String, account: String, currency: String) =
+        listOf("2026-10-05", "Income", amount, account, currency, "", "", "")
+
     private fun expense(date: String, amount: String) = listOf(date, "Expense", amount, "Bank", "", "")
 
     private fun account(name: String, currency: String) = Account(
@@ -535,6 +642,8 @@ class CSVImporterTest {
 
     private companion object {
         val Header = listOf("Date", "Type", "Amount", "Account", "To Account", "To Amount")
+        val WithCurrencies =
+            listOf("Date", "Type", "Amount", "Account", "Currency", "To Account", "Receive Currency", "To Amount")
         val Ok = MappingStatus<Nothing>(sampleValues = emptyList(), success = true)
         val NoMetadata = TransactionMetadata(
             recurringRuleId = null,

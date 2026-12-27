@@ -39,14 +39,15 @@ import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
 
 /**
- * The sheet that chooses a [field]'s column, null while it's closed: the file's [columns], each with
- * its first value, after "None" where the field can do without. A field that's read only one way takes
- * a tap and closes. An amount, a date and a type also say how they're read, and wait for Done: × leaves
- * them as they were.
+ * The sheet that chooses the column of a [field], one of the page's [fields], null while it's closed: the
+ * file's [columns], each with its first value, after "None" where the field can do without. A field that's
+ * read only one way takes a tap and closes. An amount, a date and a type also say how they're read, and
+ * wait for Done: × leaves them as they were.
  */
 @Composable
 internal fun BoxWithConstraintsScope.ColumnSheet(
     field: MappedField?,
+    fields: List<MappedField>,
     csv: List<CSVRow>,
     columns: List<FileColumn>,
     onEvent: (CSVEvent) -> Unit,
@@ -73,7 +74,7 @@ internal fun BoxWithConstraintsScope.ColumnSheet(
                     draft = it
                     if (!it.field.asksHow) apply()
                 }
-                HowItsRead(shown, csv) { draft = it }
+                HowItsRead(shown, fields, csv) { draft = it }
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -115,9 +116,14 @@ private fun Columns(draft: ColumnDraft, columns: List<FileColumn>, onChoose: (Co
 }
 
 @Composable
-private fun HowItsRead(draft: ColumnDraft, csv: List<CSVRow>, onChange: (ColumnDraft) -> Unit) {
+private fun HowItsRead(
+    draft: ColumnDraft,
+    fields: List<MappedField>,
+    csv: List<CSVRow>,
+    onChange: (ColumnDraft) -> Unit,
+) {
     when (draft.field) {
-        CSVField.Amount, CSVField.ToAmount -> DecimalPoint(draft, csv, onChange)
+        CSVField.Amount, CSVField.ToAmount -> DecimalPoint(draft, fields, csv, onChange)
         CSVField.Date -> WhichFirst(draft.dateOrder) { onChange(draft.copy(dateOrder = it)) }
         CSVField.Type -> OwnWords(draft.words) { onChange(draft.copy(words = it)) }
         else -> Unit
@@ -126,8 +132,13 @@ private fun HowItsRead(draft: ColumnDraft, csv: List<CSVRow>, onChange: (ColumnD
 
 /** Moves an amount's decimal point, once there's one to read: what the file writes, and what that's read as. */
 @Composable
-private fun DecimalPoint(draft: ColumnDraft, csv: List<CSVRow>, onChange: (ColumnDraft) -> Unit) {
-    val read = remember(csv, draft.index, draft.multiplier) { draft.readAmount(csv) } ?: return
+private fun DecimalPoint(
+    draft: ColumnDraft,
+    fields: List<MappedField>,
+    csv: List<CSVRow>,
+    onChange: (ColumnDraft) -> Unit,
+) {
+    val read = remember(csv, fields, draft.index, draft.multiplier) { draft.readAmount(csv, fields) } ?: return
     SheetSection(
         title = stringResource(R.string.csv_amount_move_point),
         note = stringResource(R.string.csv_read_as, read.written, amountText(read.amount)),
