@@ -1,5 +1,6 @@
 package com.nivy.domain.usecase.exchange
 
+import android.database.sqlite.SQLiteFullException
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
@@ -52,6 +53,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.spyk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -86,12 +88,18 @@ class RestoredBaseCurrencyTest {
     private var transactions = 0
     private val downloads = mutableListOf<Boolean>()
     private var baseAsItEnded: String? = null
+
+    // Whether the database has no room for the outer one, which SQLite can say only as it ends.
+    private var databaseFull = false
     private val transaction = object : DatabaseTransaction(mockk(), mockk()) {
         override suspend fun <R> run(block: suspend () -> R): R {
             transactions++
             return block().also {
                 transactions--
-                if (transactions == 0) baseAsItEnded = preferences.baseCurrency()
+                if (transactions == 0) {
+                    baseAsItEnded = preferences.baseCurrency()
+                    if (databaseFull) throw SQLiteFullException("database or disk is full")
+                }
             }
         }
     }
@@ -273,6 +281,25 @@ class RestoredBaseCurrencyTest {
 
         // then
         preferences.baseCurrency() shouldBe "EUR"
+    }
+
+    @Test
+    fun `a restore the database has no room for leaves every setting as it was, as the rows are`() = runTest {
+        // given
+        rate("EUR", "USD", 2.0)
+        preferences.setBuckets(salary = 3_000.0, setAside = 300.0, share = null)
+        val backup = inDollars(salary = 5_000.0)
+        backup.sharedPrefs["number_format"] = NumberDisplayFormat.COMMA.name
+        databaseFull = true
+
+        // when
+        shouldThrow<SQLiteFullException> { restore(backup) }
+
+        // then
+        baseAsItEnded shouldBe "USD"
+        preferences.settings() shouldBe AppSettings(Theme.LIGHT, baseCurrency = "EUR", bufferAmount = 300.0)
+        preferences.salary() shouldBe 3_000.0
+        preferences.numberFormat.first() shouldBe NumberDisplayFormat.Default
     }
 
     @Test

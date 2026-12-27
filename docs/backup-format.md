@@ -82,8 +82,9 @@ deleted. Nivy gets into that folder alone, without a storage permission.
   before, and the backup doesn't replace, is converted first, as when the currency is changed in
   Settings (`BaseCurrencyOnRestore`): the budgets, the loans and their records without an account,
   the salary, and the exchange rates set by hand, where one of the backup's wins. All of it is in
-  the same transaction, and so are the settings then. A rate the phone doesn't have is downloaded
-  before it starts; with none to be had the numbers stay as they are, and a message says so.
+  the same transaction, and so are the settings then, put back if it fails. A rate the phone doesn't
+  have is downloaded before it starts; with none to be had the numbers stay as they are, and a
+  message says so.
 - A backup from before "Hide amounts" has the two settings it took the place of, `hide_current_balance`
   and `hide_income`: either one on turns it on, and both off leave it as it is.
 - A backup from before there was a choice of which amounts it hides (`amounts_to_hide`), or one that

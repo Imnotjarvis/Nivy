@@ -33,6 +33,7 @@ import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
@@ -124,8 +125,9 @@ internal class ImportCashewUseCase @Inject constructor(
             } finally {
                 // The copy, and the files SQLite may have made beside it.
                 listOf("", "-journal", "-wal", "-shm").forEach { File(file.path + it).delete() }
-                // Whatever happened, what's in memory may not match the database any more.
-                dataObserver.post(DataWriteEvent.AllDataChange)
+                // Whatever happened, what's in memory may not match the database any more: also when it's
+                // stopped, as what was being saved then can be in.
+                withContext(NonCancellable) { dataObserver.post(DataWriteEvent.AllDataChange) }
             }
         }
 

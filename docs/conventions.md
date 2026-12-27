@@ -98,9 +98,9 @@ One that looks smaller than those around it gives way to another drawing, as
 - **An exchange rate set by hand** stays until a person changes or removes it: a download never
   replaces it (`SyncExchangeRatesUseCase`). When the base currency changes, all of them carry over
   to the new one, worth the same and still set by hand, and leave the old one
-  (`BaseCurrencyAmountsUseCase`); with no rate between the two they stay where they are. One going
-  "Back to the market rate" is there until the market's rates are downloaded: with none to be had,
-  its currency would be without.
+  (`BaseCurrencyAmountsUseCase`); with no rate between the two they stay where they are, for when that
+  one is back. One going "Back to the market rate" is there until the market's rates are downloaded:
+  with none to be had, its currency would be without.
 - **An account nobody chose a currency for** at the first start, a starter one or one of a CSV file
   that doesn't say, takes the base currency chosen on the next page, and again if it's changed
   there, until the account is edited (`OnboardingViewModel`), whatever import fails in between. Its

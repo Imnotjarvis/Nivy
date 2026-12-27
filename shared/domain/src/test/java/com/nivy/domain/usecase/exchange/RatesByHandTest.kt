@@ -1,5 +1,6 @@
 package com.nivy.domain.usecase.exchange
 
+import android.database.sqlite.SQLiteFullException
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
@@ -8,6 +9,7 @@ import com.nivy.base.time.TimeProvider
 import com.nivy.data.DataObserver
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.fake.FakeExchangeRatesDao
+import com.nivy.data.db.dao.write.WriteExchangeRatesDao
 import com.nivy.data.db.entity.ExchangeRateEntity
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
@@ -20,6 +22,7 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.ExchangeRatesRepository
 import com.nivy.data.repository.LoanRepository
 import com.nivy.data.repository.mapper.ExchangeRateMapper
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.every
@@ -40,12 +43,21 @@ class RatesByHandTest {
     private val currencies = CurrencyRepository(preferences, TestDispatchersProvider)
     private val dao = FakeExchangeRatesDao()
 
+    // Whether the phone has no room for the rates of a download.
+    private var full = false
+    private val writeDao = object : WriteExchangeRatesDao by dao {
+        override suspend fun saveMany(value: List<ExchangeRateEntity>) {
+            if (full) throw SQLiteFullException("database or disk is full")
+            dao.saveMany(value)
+        }
+    }
+
     private var download: Either<String, ExchangeRatesResponse> =
         ExchangeRatesResponse(mapOf("eur" to 1.0, "usd" to 2.0, "gbp" to 0.5, "jpy" to 160.0)).right()
     private val repository = ExchangeRatesRepository(
         mapper = ExchangeRateMapper(),
         exchangeRatesDao = dao,
-        writeExchangeRatesDao = dao,
+        writeExchangeRatesDao = writeDao,
         remoteExchangeRatesDataSource = mockk<RemoteExchangeRatesDataSource> {
             coEvery { fetchEurExchangeRates() } answers { download }
         },
@@ -141,6 +153,38 @@ class RatesByHandTest {
         ratesByHand(Eur) shouldBe mapOf("GBP" to 0.8)
         ratesByHand(Usd) shouldBe mapOf("GBP" to 0.3)
     }
+
+    @Test
+    fun `the ones that stayed where they are, without a rate, are there when that currency is back`() = runTest {
+        // given
+        download = "No connection".left()
+        byHand(Eur, "GBP" to 0.8, "BGN" to 1.5)
+        amounts.changeBaseCurrency(to = Usd) shouldBe false
+        byHand(Usd, "GBP" to 0.3)
+        download = ExchangeRatesResponse(mapOf("eur" to 1.0, "usd" to 2.0)).right()
+
+        // when
+        amounts.changeBaseCurrency(to = Eur) shouldBe true
+
+        // then: but for the one set again meanwhile
+        ratesByHand(Eur) shouldBe mapOf("GBP" to 0.6, "BGN" to 1.5)
+        ratesByHand(Usd) shouldBe emptyMap()
+    }
+
+    @Test
+    fun `a phone with no room for the rate they need keeps its base currency, rather than change it without`() =
+        runTest {
+            // given
+            byHand(Eur, "GBP" to 0.8)
+            full = true
+
+            // when
+            shouldThrow<SQLiteFullException> { amounts.changeBaseCurrency(to = Usd) }
+
+            // then
+            preferences.baseCurrency() shouldBe "EUR"
+            ratesByHand(Eur) shouldBe mapOf("GBP" to 0.8)
+        }
 
     @Test
     fun `the rate they carry over at is downloaded when the phone has none`() = runTest {

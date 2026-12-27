@@ -81,6 +81,7 @@ class BaseCurrencyAmountsUseCaseTest {
     private val appPreferences = mockk<AppPreferences> {
         coEvery { salary() } returns 0.0
         coEvery { settings() } returns AppSettings(Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0)
+        coEvery { allOrNone(any()) } coAnswers { firstArg<suspend () -> Unit>()() }
         coEvery { setBaseCurrency(any(), any()) } coAnswers {
             switchedWith += budgetRepository.findAll().firstOrNull()?.amount?.value to inTransaction
         }

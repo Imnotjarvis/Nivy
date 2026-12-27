@@ -95,14 +95,17 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
         }
         val rate = if (hasAmounts(from, replaced)) exchangeRate(from, to) else 1.0
         // Stopped while it's saved, it's saved whole: the settings' file, which has the currency, isn't the
-        // database's, and may be written by then.
+        // database's, and may be written by then. A full database can refuse as late as its transaction ends:
+        // the settings are put back with its rows.
         withContext(NonCancellable) {
-            databaseTransaction.run {
-                if (rate != null) {
-                    if (rate != 1.0) convertAmounts(to, rate)
-                    carryRatesByHand(from, to, rate)
+            appPreferences.allOrNone {
+                databaseTransaction.run {
+                    if (rate != null) {
+                        if (rate != 1.0) convertAmounts(to, rate)
+                        carryRatesByHand(from, to, rate)
+                    }
+                    save(rate ?: 1.0)
                 }
-                save(rate ?: 1.0)
             }
         }
         rate != null
@@ -117,15 +120,14 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
     /**
      * The rates set by hand are what one of the base currency buys: divided by [rate], what one of [from] is
      * worth in [to], they say the same of the new one, and the one between the two is turned around. They leave
-     * the old one, so that going back to it brings none that was changed or removed meanwhile.
+     * the old one, so that going back to it brings none that was changed or removed meanwhile. One the new one
+     * has already, left there when there was no rate, stays, unless one that carries over takes its place.
      */
     private suspend fun carryRatesByHand(from: AssetCode, to: AssetCode, rate: Double) {
-        val byHand = exchangeRatesRepository.findAllManuallyOverridden()
-        byHand.filter { it.baseCurrency == from || it.baseCurrency == to }.forEach {
-            exchangeRatesRepository.deleteByBaseCurrencyAndCurrency(it.baseCurrency, it.currency)
-        }
+        val byHand = exchangeRatesRepository.findAllManuallyOverridden().filter { it.baseCurrency == from }
+        byHand.forEach { exchangeRatesRepository.deleteByBaseCurrencyAndCurrency(it.baseCurrency, it.currency) }
         exchangeRatesRepository.saveManyRates(
-            byHand.filter { it.baseCurrency == from && it.currency != from }.mapNotNull {
+            byHand.filter { it.currency != from }.mapNotNull {
                 val between = it.currency == to
                 PositiveDouble.from(if (between) 1 / rate else it.rate.value / rate).getOrNull()?.let { carried ->
                     it.copy(baseCurrency = to, currency = if (between) from else it.currency, rate = carried)
@@ -156,7 +158,10 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
         }
     }
 
-    /** What one of [from] is worth in [to]: at the phone's rate, or else at one downloaded for it. */
+    /**
+     * What one of [from] is worth in [to]: at the phone's rate, or else at one downloaded for it. One the phone
+     * has no room for ends the change instead, with nothing changed.
+     */
     private suspend fun exchangeRate(from: AssetCode, to: AssetCode): Double? = storedRate(from, to)
         ?: withTimeoutOrNull(DownloadWait) { syncExchangeRatesUseCase.sync(from).getOrNull() }
             ?.let { storedRate(from, to) }
