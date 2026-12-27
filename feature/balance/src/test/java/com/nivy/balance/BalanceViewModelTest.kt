@@ -1,6 +1,5 @@
 package com.nivy.balance
 
-import com.nivy.balance.detail.MonthDetail
 import com.nivy.balance.usecase.MonthDetailUseCase
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.time.impl.FixedTimeProvider
@@ -43,7 +42,7 @@ class BalanceViewModelTest {
     private val nav = Navigation().apply { navigateTo(BalanceScreen) }
 
     private val monthDetailUseCase = mockk<MonthDetailUseCase> {
-        coEvery { detail(any(), any(), any()) } returns MonthDetail.Empty
+        coEvery { detail(any(), any(), any()) } returns EmptyMonth
     }
 
     private val dueTransactionsUseCase = mockk<DueTransactionsUseCase> {
@@ -117,7 +116,7 @@ class BalanceViewModelTest {
     @Test
     fun `the month in detail loads under the balances`() {
         viewModel.runTest {
-            detail shouldBe MonthDetail.Empty
+            detail shouldBe EmptyMonth
         }
     }
 
@@ -266,8 +265,8 @@ class BalanceViewModelTest {
         val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
 
         // Each month's detail, told apart by how the balance moved.
-        val NovemberDetail = MonthDetail.Empty.copy(sinceStart = 120.0)
-        val DecemberDetail = MonthDetail.Empty.copy(sinceStart = -45.0)
+        val NovemberDetail = EmptyMonth.copy(sinceStart = 120.0)
+        val DecemberDetail = EmptyMonth.copy(sinceStart = -45.0)
 
         /** November 15, 2026, noon, in UTC. */
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))

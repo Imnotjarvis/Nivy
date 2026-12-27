@@ -13,9 +13,7 @@ import com.nivy.wallet.domain.pure.spending.Runway
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentSetOf
 import java.time.DayOfWeek
-import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -97,29 +95,6 @@ data class MonthDetail(
 
     /** What Day by day reads at the point [index] while a finger holds it. */
     fun reading(index: Int): DayReading = DayReading(points[index], balances[index], planned = index >= actualPoints)
-
-    companion object {
-        val Empty = MonthDetail(
-            range = ClosedTimeRange(Instant.EPOCH, Instant.EPOCH),
-            days = persistentListOf(),
-            step = ChartStep.Day,
-            points = persistentListOf(),
-            today = null,
-            balances = persistentListOf(),
-            actualPoints = 0,
-            sinceStart = null,
-            lowest = null,
-            freeToSpend = null,
-            comingUp = persistentListOf(),
-            moreComingUp = 0,
-            spentByPoint = persistentListOf(),
-            plannedDays = persistentSetOf(),
-            pace = null,
-            habits = null,
-            holdings = Holdings(persistentListOf(), persistentListOf(), 0.0),
-            runway = null,
-        )
-    }
 }
 
 /** A point's [balance] as Day by day reads it: [planned] after today, where the planned line has it. */

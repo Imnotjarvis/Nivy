@@ -137,7 +137,7 @@ class SyncExchangeRatesIfDueTest {
 
         val Downloaded = listOf(
             ExchangeRate(AssetCode.EUR, AssetCode.USD, PositiveDouble.unsafe(1.08), manualOverride = false),
-            ExchangeRate(AssetCode.EUR, AssetCode.GBP, PositiveDouble.unsafe(0.86), manualOverride = false),
+            ExchangeRate(AssetCode.EUR, AssetCode.unsafe("GBP"), PositiveDouble.unsafe(0.86), manualOverride = false),
         )
     }
 }

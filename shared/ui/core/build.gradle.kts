@@ -8,4 +8,6 @@ android {
 
 dependencies {
     implementation(projects.shared.base)
+
+    testImplementation(projects.shared.baseTesting)
 }

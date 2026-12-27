@@ -15,6 +15,7 @@ feature/      one module per screen (accounts, budgets, transactions, settings, 
 widget/       home screen widgets
 shared/
   base/       common utilities
+  base-testing/  a clock, dispatchers and texts for the tests of every module
   data/       Room database, repositories and data models
   domain/     business logic
   payment-reader/  reads payment notifications, in a process without internet

@@ -21,6 +21,7 @@ dependencies {
     // Reads the export as another program would; the app has a reader of its own.
     testImplementation(libs.opencsv)
 
+    androidTestImplementation(projects.shared.data.coreTesting)
     // The instrumented tests open a real database; the module's own code goes through the repositories.
     androidTestImplementation(libs.room.runtime)
     // The exchange-rate test reads a recorded response through Ktor's mock engine, not the network

@@ -377,8 +377,8 @@ class ForecastTest {
     // charged after the point this month is at, [rest], and in all of it, [month].
     private fun known(
         vararg steps: Pair<Int, KnownStep>,
-        rest: InAndCharged = InAndCharged.None,
-        month: InAndCharged = InAndCharged.None,
+        rest: InAndCharged = None,
+        month: InAndCharged = None,
     ) = KnownAhead(steps.toMap(), List(6) { rest }, List(6) { month })
 
     // How the month after this one moves, the same in every run: from 1,000 now, with 6 past months
@@ -393,5 +393,7 @@ class ForecastTest {
         const val Trials = 400
         const val Payday = 27
         const val Today = 9
+
+        val None = InAndCharged(income = 0.0, card = 0.0)
     }
 }

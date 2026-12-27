@@ -7,6 +7,8 @@ android {
 }
 
 dependencies {
+    api(projects.shared.baseTesting)
+
     implementation(projects.shared.base)
     implementation(projects.shared.data.core)
 }

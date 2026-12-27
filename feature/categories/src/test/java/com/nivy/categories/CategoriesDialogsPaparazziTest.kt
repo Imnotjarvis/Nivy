@@ -9,6 +9,7 @@ import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.domain.data.SortOrder
+import com.nivy.wallet.ui.PreviewDarkGreen
 import com.nivy.wallet.ui.previewCategory
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
@@ -43,7 +44,7 @@ private val SortDialogState = CategoriesScreenState(
         sample("Food", Palette.GreenLight, "atom", balance = 12125.21, expenses = 1350.50, income = 8000.48),
         sample("Groceries", Palette.Green, "groceries", balance = 2125.0, expenses = 920.0, income = 3045.0),
         sample("Fun", Palette.Orange, "game", balance = 1200.0, expenses = 750.0, income = 0.0),
-        sample("Shisha", Palette.GreenDark, "drink", balance = 820.0, expenses = 340.0, income = 400.0),
+        sample("Shisha", PreviewDarkGreen, "drink", balance = 820.0, expenses = 340.0, income = 400.0),
         sample("Nivy", Palette.NivyDark, "star", balance = 1200.0, expenses = 0.0, income = 5000.0),
     ),
     sortModalVisible = true,

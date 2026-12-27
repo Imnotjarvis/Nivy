@@ -21,6 +21,7 @@ import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.domain.data.SortOrder
+import com.nivy.wallet.ui.PreviewDarkGreen
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -166,7 +167,7 @@ class CategoryRowMotionTest {
     private companion object {
         // Three of the screenshots' categories, in the order chosen for them.
         val Categories = listOf(
-            category(1, "Shisha", Palette.GreenDark, "drink", order = 0),
+            category(1, "Shisha", PreviewDarkGreen, "drink", order = 0),
             category(2, "Fun", Palette.Orange, "game", order = 1),
             category(3, "Groceries", Palette.Green, "groceries", order = 2),
         ).inOrder(SortOrder.DEFAULT)

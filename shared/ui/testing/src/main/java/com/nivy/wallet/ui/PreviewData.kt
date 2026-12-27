@@ -39,6 +39,9 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
 
+/** A dark green for the accounts and categories of screenshot tests. */
+val PreviewDarkGreen = Color(0xFF0A664F)
+
 /** An account for screenshot tests. */
 fun previewAccount(
     name: String,

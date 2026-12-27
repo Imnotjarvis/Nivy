@@ -2,7 +2,7 @@ package com.nivy.design.system.colors
 
 import androidx.compose.ui.graphics.Color
 
-// The Nivy palette. Each hue has a Light and a Dark variant.
+// The Nivy palette: the hues, some with a Light or a Dark variant.
 
 // Neutrals
 val White = Color(0xFFFAFAFA)
@@ -73,18 +73,13 @@ object Palette {
     val GreenLight = Color(0xFFAAF2E0)
     val Green2Light = Color(0xFF99FFBB)
     val YellowLight = Color(0xFFFFF799)
-    val OrangeLight = Color(0xFFFFDEB3)
     val Orange3Light = Color(0xFFFFDC99)
     val RedLight = Color(0xFFFFCCD5)
     val Red3Light = Color(0xFFFFCCE6)
 
     // Dark variants
     val NivyDark = Color(0xFF352680)
-    val Purple1Dark = Color(0xFF622680)
     val BlueDark = Color(0xFF266280)
-    val Blue2Dark = Color(0xFF227373)
-    val GreenDark = Color(0xFF0A664F)
-    val OrangeDark = Color(0xFF734B17)
     val RedDark = Color(0xFF801919)
 }
 

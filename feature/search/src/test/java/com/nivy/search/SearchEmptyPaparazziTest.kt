@@ -13,6 +13,7 @@ import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
+import com.nivy.wallet.ui.PreviewDarkGreen
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCategory
 import kotlinx.collections.immutable.persistentListOf
@@ -58,7 +59,7 @@ class SearchEmptyPaparazziTest(
         baseCurrency = "EUR",
         accounts = persistentListOf(
             previewAccount("Main Bank", Palette.Blue3, icon = "bank", currency = "EUR", id = UUID(5, 1)),
-            previewAccount("Cash", Palette.GreenDark, icon = "cash", currency = "EUR", id = UUID(5, 2)),
+            previewAccount("Cash", PreviewDarkGreen, icon = "cash", currency = "EUR", id = UUID(5, 2)),
             previewAccount("Savings", Palette.Green, icon = "safe", currency = "EUR", id = UUID(5, 3)),
             previewAccount("Old card", Palette.Blue, currency = "EUR", id = UUID(5, 4)).copy(archived = true),
         ),

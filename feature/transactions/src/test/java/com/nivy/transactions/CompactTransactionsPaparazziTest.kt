@@ -21,6 +21,7 @@ import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.AppBaseData
+import com.nivy.wallet.ui.PreviewDarkGreen
 import com.nivy.wallet.ui.component.transaction.CompactTransactionRow
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.previewAccount
@@ -52,7 +53,7 @@ private fun CompactRows(theme: Theme) {
     val food = category("Groceries", Palette.Orange, "groceries", 1)
     val salary = category("Salary", Palette.Green, "work", 2)
     val housing = category("Housing", Palette.Orange, "house", 3)
-    val cash = previewAccount("Cash", color = Palette.GreenDark, icon = "cash", currency = "EUR", id = UUID(1L, 1L))
+    val cash = previewAccount("Cash", color = PreviewDarkGreen, icon = "cash", currency = "EUR", id = UUID(1L, 1L))
     val bank = previewAccount("Bank", color = Palette.Blue, icon = "bank", currency = "EUR", id = UUID(1L, 2L))
     val baseData = AppBaseData(
         baseCurrency = "EUR",
