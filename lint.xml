@@ -20,8 +20,8 @@
          means taking that Android version's behaviour changes, so it's done as its own change. -->
     <issue id="OldTargetApi" severity="ignore" />
 
-    <!-- The import summary's counts ("12 transactions") would need every translation rewritten
-         with each language's plural forms. -->
+    <!-- A count whose words change with it is written as a plural. This also finds a count that's
+         never one, as in "every 3 months", or that reads the same with one, as in "and 2 more". -->
     <issue id="PluralsCandidate" severity="ignore" />
 
     <!-- Screens take their view model with viewModel() in the body, as upstream wrote them (the

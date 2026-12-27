@@ -2,10 +2,6 @@ plugins {
     `kotlin-dsl`
 }
 
-tasks.withType<Test>().configureEach {
-    useJUnitPlatform()
-}
-
 // Like the app's modules (root build.gradle.kts): a compiler warning fails the build.
 kotlin {
     compilerOptions {

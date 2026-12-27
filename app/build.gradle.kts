@@ -10,7 +10,6 @@ plugins {
     id("com.android.application")
     org.jetbrains.kotlin.plugin.compose
     id("dagger.hilt.android.plugin")
-    id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
 }
 
@@ -75,23 +74,12 @@ android {
             isShrinkResources = true
             proguardFile(getDefaultProguardFile("proguard-android-optimize.txt"))
 
-            isDebuggable = false
-            isDefault = false
-
             signingConfig = signingConfigs.getByName("release")
 
             resValue("string", "app_name", "Nivy")
         }
 
         debug {
-            isMinifyEnabled = false
-            isShrinkResources = false
-
-            isDebuggable = true
-            isDefault = true
-
-            signingConfig = signingConfigs.getByName("debug")
-
             // An app of its own, beside Nivy, which a phone updates only with Nivy's own key.
             applicationIdSuffix = ".test"
             resValue("string", "app_name", "Nivy Debug")
@@ -103,9 +91,6 @@ android {
             proguardFile(getDefaultProguardFile("proguard-android-optimize.txt"))
 
             matchingFallbacks.add("release")
-
-            isDebuggable = false
-            isDefault = false
 
             // CI signs it again with Nivy's own key (scripts/signApk.sh).
             signingConfig = signingConfigs.getByName("debug")
@@ -210,7 +195,6 @@ dependencies {
     implementation(projects.feature.categories)
     implementation(projects.feature.editTransaction)
     implementation(projects.feature.exchangeRates)
-    implementation(projects.feature.home)
     implementation(projects.feature.importData)
     implementation(projects.feature.insights)
     implementation(projects.feature.loans)
@@ -236,7 +220,6 @@ dependencies {
 
     implementation(libs.bundles.kotlin)
     implementation(libs.bundles.kotlin.android)
-    implementation(libs.bundles.arrow)
     implementation(libs.bundles.compose)
     implementation(libs.androidx.activity)
     implementation(libs.datastore)
@@ -250,6 +233,7 @@ dependencies {
     implementation(libs.androidx.work)
 
     testImplementation(libs.bundles.testing)
+    testImplementation(libs.bundles.arrow)
     testImplementation(projects.shared.data.coreTesting)
 
     lintChecks(libs.slack.lint.compose)

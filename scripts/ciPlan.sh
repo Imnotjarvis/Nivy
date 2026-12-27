@@ -1,7 +1,8 @@
 #!/bin/bash
 # Decides which CI jobs a run needs, so a push only pays for what its changes can affect.
 # Prints "run=", "test=", "device=" and "lint=" lines (for $GITHUB_OUTPUT) and a reason on stderr.
-#   run     checks and build (false only for maintenance actions and idle nightlies)
+#   run     checks and build (false only for maintenance actions, idle nightlies and pushes of docs
+#           alone)
 #   test    unit and screenshot tests
 #   device  the R8-minified demo APK and the emulator job (startup crashes, R8 rules, Room, Hilt)
 #   lint    Android Lint, on branch pushes too, so that its errors show before a change is merged
@@ -11,7 +12,8 @@
 # the app redraws them every time it starts.
 # Pushes to claude/experimental-* branches (long refactors that push often) run only checks and
 # the build, which then also compiles the unit tests; a manual run on the branch runs everything.
-# Tags, pushes to the default branch, nightly and manual runs always run everything.
+# Nightly and manual runs run everything, and so do pushes to the default branch that change more
+# than docs.
 # Env (set by build.yml): EVENT, ACTION, REF, DEFAULT_BRANCH, BEFORE, GITHUB_SHA
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1

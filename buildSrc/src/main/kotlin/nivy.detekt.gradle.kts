@@ -20,10 +20,7 @@ tasks.withType<Detekt> {
     // Disable task caching
     outputs.upToDateWhen { false }
 
-    val filesToCheck: List<String>? = System.getProperty("detekt.filesToCheck")
-        ?.split(",")
-        ?.filter { it.isNotBlank() }
-    setSource(filesToCheck ?: projectDir)
+    setSource(projectDir)
 
     reports {
         html.required.set(true)
@@ -42,9 +39,6 @@ tasks.withType<Detekt> {
     buildUponDefaultConfig = true
 
     allRules = true
-
-    // Target version of the generated JVM bytecode. It is used for type resolution.
-    jvmTarget = catalog.version("jvm-target")
 }
 
 dependencies {

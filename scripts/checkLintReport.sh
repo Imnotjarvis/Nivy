@@ -6,13 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
-report=${1:-}
-if [ -z "$report" ]; then
-    for candidate in app/build/reports/lint-results-debug.xml build/reports/lint/lint.xml; do
-        [ -f "$candidate" ] && report=$candidate && break
-    done
-fi
-if [ -z "$report" ] || [ ! -f "$report" ]; then
+report=${1:-app/build/reports/lint-results-debug.xml}
+if [ ! -f "$report" ]; then
     echo "FAIL no lint XML report found (did :app:lintDebug run?)"
     exit 1
 fi

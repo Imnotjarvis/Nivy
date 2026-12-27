@@ -22,8 +22,8 @@
 #
 # What runs when:
 #   push to a branch        checks, build, test, lint; device only when the change can reach
-#                           app startup or the APK build (not for other features, widgets, unit
-#                           tests or docs)
+#                           app startup or the APK build (not for other features, unit tests or
+#                           docs)
 #   push to a branch named  checks and build only; build also compiles the unit tests
 #   claude/experimental-*
 #   push to main, nightly,  everything
@@ -296,14 +296,14 @@ jobs:
           retention-days: 3
           path: app/build/outputs/apk/debug/*.apk
 
-      # Last, so the end of a long log still shows them, followed by counts per module. Modules
-      # taken from the build cache print no warnings.
-      - name: List compiler errors and warnings
+      # Last, so the end of a long log still shows them, followed by counts per module. A warning in
+      # the code fails its compile and isn't logged here: the next step says which.
+      - name: List compiler errors
         if: ${{ !cancelled() }}
         run: |
           grep -E '^[ew]: ' gradle-output.log | sed "s#file://$PWD/##" | sort -u > diagnostics.txt || true
           cat diagnostics.txt
-          echo "== $(grep -c '^e: ' diagnostics.txt) errors, $(grep -c '^w: ' diagnostics.txt) warnings"
+          echo "== $(grep -c '^e: ' diagnostics.txt) errors"
           sed -E 's#^([ew]): (.*)/src/.*#\1 \2#' diagnostics.txt | sort | uniq -c | sort -rn
 
       # A compile that fails on warnings only logs "warnings found and -Werror specified".
@@ -694,9 +694,7 @@ jobs:
         with:
           name: lint-report
           retention-days: 3
-          path: |
-            app/build/reports/lint-results-debug.*
-            build/reports/lint/
+          path: app/build/reports/lint-results-debug.*
           if-no-files-found: ignore
 
   # Manual maintenance: re-records the screenshot tests' reference images on CI's Linux runner

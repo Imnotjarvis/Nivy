@@ -21,7 +21,7 @@ shared/
   ui/         design system, navigation and shared components
 buildSrc/     Gradle convention plugins
 gradle/       version catalog and wrapper
-config/       detekt rules
+config/       detekt rules, CodeQL's false alarms
 scripts/      CI helper scripts
 docs/         notes: installing, the database, the backup format, Cashew, conventions
 .github/      CI, CodeQL and dependency workflows, Dependabot

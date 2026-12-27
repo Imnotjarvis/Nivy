@@ -10,7 +10,6 @@ android {
     }
 
     lint {
-        disable += "MissingTranslation"
         abortOnError = false
     }
 
@@ -19,11 +18,6 @@ android {
             isReturnDefaultValues = true
         }
     }
-}
-
-composeCompiler {
-    reportsDestination = layout.buildDirectory.dir("compose_compiler")
-    metricsDestination = layout.buildDirectory.dir("compose_compiler")
 }
 
 dependencies {
