@@ -20,8 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.nivy.data.backup.CSVRow
 import com.nivy.data.backup.ImportResult
+import com.nivy.data.backup.RowNotImported
 import com.nivy.data.backup.RowProblem
 import com.nivy.importdata.cashew.LeftOut.Reason
 import com.nivy.importdata.usecase.CashewImportResult
@@ -132,7 +132,7 @@ internal fun countsAdded(
 ).filter { (_, count) -> count > 0 }
 
 /** The CSV file's rows that stayed out, each with why, its number in the file and what it holds. */
-private fun LazyListScope.rowsNotImported(rows: List<CSVRow>, whole: Boolean, onShowAll: () -> Unit) {
+private fun LazyListScope.rowsNotImported(rows: List<RowNotImported>, whole: Boolean, onShowAll: () -> Unit) {
     if (rows.isEmpty()) return
     item {
         PanelSectionTitle(
@@ -159,7 +159,7 @@ private fun LazyListScope.rowsNotImported(rows: List<CSVRow>, whole: Boolean, on
 }
 
 @Composable
-private fun FailedRow(row: CSVRow) {
+private fun FailedRow(row: RowNotImported) {
     Column(Modifier.readAsOne()) {
         Row {
             RowName(

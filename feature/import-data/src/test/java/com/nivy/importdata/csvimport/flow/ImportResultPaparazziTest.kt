@@ -4,8 +4,8 @@ import androidx.compose.runtime.Composable
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
-import com.nivy.data.backup.CSVRow
 import com.nivy.data.backup.ImportResult
+import com.nivy.data.backup.RowNotImported
 import com.nivy.data.backup.RowProblem
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
@@ -62,7 +62,8 @@ class ImportResultPaparazziTest : PaparazziScreenshotTest() {
         )
     }
 
-    private fun failed(row: Int, problem: RowProblem, vararg content: String) = CSVRow(row, content.toList(), problem)
+    private fun failed(row: Int, problem: RowProblem, vararg content: String) =
+        RowNotImported(row, content.toList(), problem)
 
     private fun page(theme: PaparazziTheme, colors: Colors = Colors.Default, content: @Composable () -> Unit) =
         snapshot(theme, minimal = colors == Colors.Minimal) {

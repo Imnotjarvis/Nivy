@@ -244,10 +244,15 @@ class InsightsHiddenTest : HiddenAmountsTest() {
         return panels
     }
 
-    // The [panels] of an answer one under the other, without the rest of the page.
+    // The [panels] of an answer one under the other, without the rest of the page, which hides what's in their
+    // words before it draws them.
     @Composable
     private fun Alone(panels: List<SavedPanel>) = NivyPreview(timeProvider = Time) {
-        Column { AnswerPanels(panels, InsightsSample.Payload.currency, lentBy()) }
+        val currency = InsightsSample.Payload.currency
+        val shown = panels.map { panel ->
+            if (AmountPrivacy.hidden) panel.reworded { it.amountsHidden(currency) } else panel
+        }
+        Column { AnswerPanels(shown, currency, lentBy()) }
     }
 
     private companion object {

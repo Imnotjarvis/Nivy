@@ -12,7 +12,6 @@ import com.nivy.domain.UserWrites
 import com.nivy.ui.R
 import com.nivy.wallet.utils.ioThread
 import com.nivy.wallet.domain.logic.model.CreateCategoryData
-import com.nivy.wallet.domain.pure.util.nextOrderNum
 import java.util.UUID
 import javax.inject.Inject
 
@@ -35,7 +34,7 @@ class CategoryCreator @Inject constructor(
                         name = NotBlankTrimmedString.from(name.trim()).bind(),
                         color = ColorInt(data.color.toArgb()),
                         icon = data.icon?.let(IconAsset::from)?.getOrNull(),
-                        orderNum = categoryRepository.findMaxOrderNum().nextOrderNum(),
+                        orderNum = categoryRepository.findMaxOrderNum() + 1,
                         id = CategoryId(UUID.randomUUID()),
                     )
                 }.getOrNull()

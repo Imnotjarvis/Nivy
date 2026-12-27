@@ -1,7 +1,7 @@
 package com.nivy.data.backup
 
 /** A row of a CSV file that wasn't imported: its number in the file, what it holds and why it stayed out. */
-data class CSVRow(
+data class RowNotImported(
     val index: Int,
     val content: List<String>,
     val problem: RowProblem,

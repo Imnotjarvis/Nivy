@@ -115,10 +115,8 @@ class ReportViewModel @Inject constructor(
     private var upcomingExpanded by mutableStateOf(false)
     private var overdueExpanded by mutableStateOf(false)
     private var loading by mutableStateOf(false)
-    private var accountIdFilters by mutableStateOf<ImmutableList<UUID>>(persistentListOf())
     private var transactions by mutableStateOf<ImmutableList<Transaction>>(persistentListOf())
     private var filterOverlayVisible by mutableStateOf(false)
-    private var showTransfersAsIncExpCheckbox by mutableStateOf(false)
     private var treatTransfersAsIncExp by mutableStateOf(false)
     private var allTags by mutableStateOf<ImmutableList<Tag>>(persistentListOf())
 
@@ -132,11 +130,6 @@ class ReportViewModel @Inject constructor(
     private val tagSearchDebounceTimeInMills: Long = 500
 
     @Composable
-    fun getShouldShowAccountSpecificColorInTransactions(): Boolean {
-        return features.showAccountColorsInTransactions.asEnabledState()
-    }
-
-    @Composable
     override fun uiState(): ReportScreenState {
         PageLoadEffect { opening ->
             // The tags' search opens empty, so their list starts whole.
@@ -147,7 +140,7 @@ class ReportViewModel @Inject constructor(
         return ReportScreenState(
             categories = categories,
             accounts = accounts,
-            accountIdFilters = accountIdFilters,
+            accountIdFilters = filter?.accounts.orEmpty().map { it.id.value }.toImmutableList(),
             balance = balance,
             baseCurrency = baseCurrency,
             expenses = expenses,
@@ -163,7 +156,7 @@ class ReportViewModel @Inject constructor(
             overdueExpenses = overdueExpenses,
             overdueIncome = overdueIncome,
             overdueTransactions = overdueTransactions,
-            showTransfersAsIncExpCheckbox = showTransfersAsIncExpCheckbox,
+            showTransfersAsIncExpCheckbox = TransactionType.TRANSFER in filter?.trnTypes.orEmpty(),
             transactions = transactions,
             treatTransfersAsIncExp = treatTransfersAsIncExp,
             upcomingExpanded = upcomingExpanded,
@@ -171,7 +164,7 @@ class ReportViewModel @Inject constructor(
             upcomingIncome = upcomingIncome,
             upcomingTransactions = upcomingTransactions,
             allTags = allTags,
-            showAccountColorsInTransactions = getShouldShowAccountSpecificColorInTransactions(),
+            showAccountColorsInTransactions = features.showAccountColorsInTransactions.asEnabledState(),
             compactTransactions = features.compactTransactionsMode.asEnabledState(),
         )
     }
@@ -184,9 +177,9 @@ class ReportViewModel @Inject constructor(
                 is ReportScreenEvent.OnPayOrGet -> payOrGet(event.transaction)
                 is ReportScreenEvent.SkipTransaction -> skipTransactions(listOf(event.transaction))
                 is ReportScreenEvent.SkipTransactions -> skipTransactions(event.transactions)
-                is ReportScreenEvent.OnOverdueExpanded -> setOverdueExpandedValue(event.overdueExpanded)
-                is ReportScreenEvent.OnUpcomingExpanded -> setUpcomingExpandedValue(event.upcomingExpanded)
-                is ReportScreenEvent.OnFilterOverlayVisible -> setFilterOverlayVisibleValue(event.filterOverlayVisible)
+                is ReportScreenEvent.OnOverdueExpanded -> overdueExpanded = event.overdueExpanded
+                is ReportScreenEvent.OnUpcomingExpanded -> upcomingExpanded = event.upcomingExpanded
+                is ReportScreenEvent.OnFilterOverlayVisible -> filterOverlayVisible = event.filterOverlayVisible
                 is ReportScreenEvent.OnTreatTransfersAsIncomeExpense -> onTreatTransfersAsIncomeExpense(
                     event.transfersAsIncomeExpense
                 )
@@ -247,7 +240,6 @@ class ReportViewModel @Inject constructor(
                     overdueTransactions = persistentListOf(),
                     accounts = accountRepository.findAll().toImmutableList(),
                     reportFilter = null,
-                    accountIdFilters = persistentListOf(),
                     transactions = persistentListOf(),
                     balanceValue = 0.00
                 )
@@ -281,11 +273,7 @@ class ReportViewModel @Inject constructor(
                 baseCurrency = baseCurrency
             )
 
-            val tempIncome = historyIncomeExpense.income.toDouble() +
-                    if (treatTransfersAsIncExp) historyIncomeExpense.transferIncome.toDouble() else 0.0
-
-            val tempExpenses = historyIncomeExpense.expense.toDouble() +
-                    if (treatTransfersAsIncExp) historyIncomeExpense.transferExpense.toDouble() else 0.0
+            val (tempIncome, tempExpenses) = incomeAndExpenses(withTransfers = treatTransfersAsIncExp)
 
             val tempBalance = calculateBalance(historyIncomeExpense).toDouble()
 
@@ -323,7 +311,6 @@ class ReportViewModel @Inject constructor(
                 // All of them: the filter lists every account to pick from.
                 accounts = accountRepository.findAll().toImmutableList(),
                 reportFilter = reportFilter,
-                accountIdFilters = reportFilter.accounts.map { it.id.value }.toImmutableList(),
                 transactions = settledTransactions,
                 balanceValue = tempBalance
             )
@@ -342,7 +329,6 @@ class ReportViewModel @Inject constructor(
         overdueTransactions: ImmutableList<Transaction>,
         accounts: ImmutableList<Account>,
         reportFilter: ReportFilter? = null,
-        accountIdFilters: ImmutableList<UUID>,
         transactions: ImmutableList<Transaction>,
         balanceValue: Double
     ) {
@@ -357,11 +343,8 @@ class ReportViewModel @Inject constructor(
         this.overdueTransactions = overdueTransactions
         this.accounts = accounts
         this.filter = reportFilter
-        this.accountIdFilters = accountIdFilters
         this.transactions = transactions
         this.balance = balanceValue
-        this.showTransfersAsIncExpCheckbox =
-            reportFilter?.trnTypes?.contains(TransactionType.TRANSFER) ?: false
     }
 
     // One pass that applies each of the report filter's criteria.
@@ -497,7 +480,6 @@ class ReportViewModel @Inject constructor(
 
     private suspend fun export(context: Context) {
         val filter = filter ?: return
-        if (!filter.validate()) return
 
         val rootScreen = context as RootScreen
         rootScreen.createNewFile(
@@ -526,28 +508,22 @@ class ReportViewModel @Inject constructor(
         }
     }
 
-    private fun setUpcomingExpandedValue(expanded: Boolean) {
-        upcomingExpanded = expanded
-    }
-
-    private fun setOverdueExpandedValue(expanded: Boolean) {
-        overdueExpanded = expanded
-    }
-
     private suspend fun payOrGet(transaction: Transaction) {
         if (userWrites.save(R.string.msg_change_not_saved) { dueTransactionsUseCase.pay(transaction) }) reloadReport()
     }
 
-    private fun setFilterOverlayVisibleValue(visible: Boolean) {
-        filterOverlayVisible = visible
+    private fun onTreatTransfersAsIncomeExpense(transfersAsIncExp: Boolean) {
+        val (newIncome, newExpenses) = incomeAndExpenses(withTransfers = transfersAsIncExp)
+        income = newIncome
+        expenses = newExpenses
+        treatTransfersAsIncExp = transfersAsIncExp
     }
 
-    private fun onTreatTransfersAsIncomeExpense(transfersAsIncExp: Boolean) {
-        income = historyIncomeExpense.income.toDouble() +
-                if (transfersAsIncExp) historyIncomeExpense.transferIncome.toDouble() else 0.0
-        expenses = historyIncomeExpense.expense.toDouble() +
-                if (transfersAsIncExp) historyIncomeExpense.transferExpense.toDouble() else 0.0
-        treatTransfersAsIncExp = transfersAsIncExp
+    // The report's income and its expenses, what its transfers brought in and took out counted or not.
+    private fun incomeAndExpenses(withTransfers: Boolean): Pair<Double, Double> = with(historyIncomeExpense) {
+        val transfersIn = if (withTransfers) transferIncome.toDouble() else 0.0
+        val transfersOut = if (withTransfers) transferExpense.toDouble() else 0.0
+        income.toDouble() + transfersIn to expense.toDouble() + transfersOut
     }
 
     private suspend fun skipTransactions(transactions: List<Transaction>) {

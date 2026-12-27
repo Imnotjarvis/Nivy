@@ -66,8 +66,8 @@ internal fun RowName(name: String, modifier: Modifier = Modifier, picked: Boolea
 
 /** The amount at a row's end, its code under it only where the two don't fit on a line. */
 @Composable
-internal fun RowAmount(amount: String, modifier: Modifier = Modifier, weight: FontWeight = FontWeight.Medium) {
-    Text(amount.codeMayWrap(), modifier, style = rowStyle().copy(fontWeight = weight, textAlign = TextAlign.End))
+internal fun RowAmount(amount: String, weight: FontWeight = FontWeight.Medium) {
+    Text(amount.codeMayWrap(), style = rowStyle().copy(fontWeight = weight, textAlign = TextAlign.End))
 }
 
 /**

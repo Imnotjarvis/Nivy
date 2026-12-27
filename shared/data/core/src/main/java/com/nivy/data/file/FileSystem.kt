@@ -24,41 +24,35 @@ class FileSystem internal constructor(
     constructor(@ApplicationContext appContext: Context) :
         this({ uri, mode -> appContext.contentResolver.openFileDescriptor(uri, mode) })
 
-    // Whatever fails, the caller gets a Failure rather than an exception, and the cause is logged.
+    // Whatever fails, the caller gets the exception as a value rather than thrown, and it's logged.
     @Suppress("TooGenericExceptionCaught")
-    fun writeToFile(uri: Uri, content: String): Either<Failure, Unit> = try {
+    fun writeToFile(uri: Uri, content: String): Either<Exception, Unit> = try {
         descriptor(uri, mode = "w").use {
             FileOutputStream(it.fileDescriptor).writer(charset = Charsets.UTF_16).use { writer ->
                 writer.write(content)
             }
         }
         Either.Right(Unit)
-    } catch (e: FileNotFoundException) {
-        Timber.e(e, "No file to write")
-        Either.Left(Failure.FileNotFound(e))
     } catch (e: Exception) {
         Timber.e(e, "Writing the file failed")
-        Either.Left(Failure.IO(e))
+        Either.Left(e)
     }
 
-    // Whatever fails, the caller gets a Failure rather than an exception, and the cause is logged.
+    // Whatever fails, the caller gets the exception as a value rather than thrown, and it's logged.
     @Suppress("TooGenericExceptionCaught")
     fun read(
         uri: Uri,
         charset: Charset = Charsets.UTF_8
-    ): Either<Failure, String> = try {
+    ): Either<Exception, String> = try {
         val content = descriptor(uri, mode = "r").use {
             FileInputStream(it.fileDescriptor).use { fileInputStream ->
                 readFileContent(fileInputStream = fileInputStream, charset = charset)
             }
         }
         Either.Right(content)
-    } catch (e: FileNotFoundException) {
-        Timber.e(e, "No file to read")
-        Either.Left(Failure.FileNotFound(e))
     } catch (e: Exception) {
         Timber.e(e, "Reading the file failed")
-        Either.Left(Failure.IO(e))
+        Either.Left(e)
     }
 
     /** Zips [files] into the uri's file. @throws IOException when it can't be written. */
@@ -110,12 +104,5 @@ class FileSystem internal constructor(
     private companion object {
         // Every zip archive starts with "PK".
         val ZipSignature = byteArrayOf(0x50, 0x4B)
-    }
-
-    sealed interface Failure {
-        val e: Throwable
-
-        data class FileNotFound(override val e: Throwable) : Failure
-        data class IO(override val e: Throwable) : Failure
     }
 }

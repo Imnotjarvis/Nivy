@@ -5,10 +5,8 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.data.model.TagId
 import com.nivy.wallet.data.model.TimePeriod
-import java.util.UUID
 
 data class ReportFilter(
-    val id: UUID = UUID.randomUUID(),
     val trnTypes: List<TransactionType>,
     val period: TimePeriod?,
     val accounts: List<Account>,

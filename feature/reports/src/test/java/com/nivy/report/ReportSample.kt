@@ -64,7 +64,6 @@ internal object ReportSample {
 
     /** Oct 1 to Dec 31, Cash and DSK (2 of 4 accounts), all categories, income and expenses. */
     private val Quarter = ReportFilter.emptyFilter().copy(
-        id = UUID(0, 30),
         trnTypes = listOf(TransactionType.INCOME, TransactionType.EXPENSE),
         period = TimePeriod(
             fromToRange = FromToTimeRange(
@@ -115,7 +114,6 @@ internal object ReportSample {
         categories = Categories,
         accounts = Accounts,
         filter = Quarter.copy(
-            id = UUID(0, 31),
             minAmount = 50.0,
             maxAmount = 2_000.0,
             includeKeywords = listOf("rent"),
@@ -151,7 +149,6 @@ internal object ReportSample {
         categories = Categories,
         accounts = Accounts,
         filter = Quarter.copy(
-            id = UUID(0, 33),
             trnTypes = listOf(TransactionType.INCOME, TransactionType.EXPENSE, TransactionType.TRANSFER),
             accounts = listOf(Dsk),
         ),
@@ -172,7 +169,6 @@ internal object ReportSample {
         categories = Categories,
         accounts = Accounts,
         filter = Quarter.copy(
-            id = UUID(0, 32),
             period = TimePeriod(month = Month.fromMonthValue(12), year = 2026),
             accounts = listOf(Revolut),
         ),

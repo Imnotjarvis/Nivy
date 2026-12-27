@@ -43,7 +43,7 @@ class ExportCsvUseCase @Inject constructor(
         exportScope: suspend TransactionRepository.() -> List<Transaction> = {
             transactionRepository.findAll()
         }
-    ): Either<FileSystem.Failure, Unit> = withContext(dispatchers.io) {
+    ): Either<Exception, Unit> = withContext(dispatchers.io) {
         val csv = exportCsv(exportScope)
         fileSystem.writeToFile(outputFile, csv)
     }

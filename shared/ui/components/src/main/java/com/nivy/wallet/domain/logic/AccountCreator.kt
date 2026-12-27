@@ -16,7 +16,6 @@ import com.nivy.domain.usecase.creditcard.AccountCardsUseCase
 import com.nivy.ui.R
 import com.nivy.wallet.utils.ioThread
 import com.nivy.wallet.domain.logic.model.CreateAccountData
-import com.nivy.wallet.domain.pure.util.nextOrderNum
 import java.util.UUID
 import javax.inject.Inject
 
@@ -41,7 +40,7 @@ class AccountCreator @Inject constructor(
                 includeInBalance = data.includeBalance,
                 type = data.type,
                 archived = false,
-                orderNum = accountRepository.findMaxOrderNum().nextOrderNum(),
+                orderNum = accountRepository.findMaxOrderNum() + 1,
             )
         }.getOrNull() ?: return@saving
         accountRepository.save(account)

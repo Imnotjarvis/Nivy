@@ -17,7 +17,6 @@ import com.nivy.base.resource.ResourceProvider
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
-import com.nivy.data.file.FileSystem
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
@@ -304,7 +303,7 @@ class ReportViewModelTest {
         val screen = mockk<RootScreenContext>(relaxed = true) {
             every { createNewFile(any(), any()) } answers { secondArg<(Uri) -> Unit>().invoke(file) }
         }
-        coEvery { exportCsvUseCase.exportToFile(file, any()) } returns FileSystem.Failure.IO(IOException()).left()
+        coEvery { exportCsvUseCase.exportToFile(file, any()) } returns IOException().left()
 
         report(ReportScreenEvent.OnFilter(filter()), ReportScreenEvent.OnExport(screen)) {}
 

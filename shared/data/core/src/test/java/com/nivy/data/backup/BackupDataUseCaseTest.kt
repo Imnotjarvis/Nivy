@@ -118,7 +118,7 @@ class BackupDataUseCaseTest : BackupTestSetup {
         // given
         val fileSystem = mockk<FileSystem>(relaxed = true) {
             every { isZip(any()) } returns false
-            every { read(any(), any()) } returns FileSystem.Failure.FileNotFound(FileNotFoundException(NoFile)).left()
+            every { read(any(), any()) } returns FileNotFoundException(NoFile).left()
         }
 
         // when
