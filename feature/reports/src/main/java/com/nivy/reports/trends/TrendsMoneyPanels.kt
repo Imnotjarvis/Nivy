@@ -134,6 +134,7 @@ internal fun NetWorthPanel(
 // The lines of the bubble over the [selected] month: its net worth, how it moved in it and, over a range
 // adjusted for inflation, the adjusted one, with the month whose prices it's at. [write] writes an amount.
 @Composable
+@ReadOnlyComposable
 private fun netWorthBubble(
     detail: TrendsDetail,
     selected: Int,
