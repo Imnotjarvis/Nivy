@@ -28,6 +28,7 @@ import io.mockk.mockk
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
+import java.time.YearMonth
 import java.util.UUID
 
 class TrendsViewModelTest {
@@ -46,7 +47,7 @@ class TrendsViewModelTest {
                 val range = firstArg<TrendsRange>()
                 asked += range
                 // Marked, when computed with the prices downloaded.
-                val marked = persistentListOf(1.0).takeIf { pricesDownloaded }
+                val marked = Adjusted.takeIf { pricesDownloaded }
                 detail(range, months = range.months ?: 1).copy(adjustedNetWorth = marked)
             }
         },
@@ -145,7 +146,7 @@ class TrendsViewModelTest {
 
         // then
         viewModel.runTest {
-            detail?.adjustedNetWorth shouldBe persistentListOf(1.0)
+            detail?.adjustedNetWorth shouldBe Adjusted
         }
     }
 
@@ -187,6 +188,7 @@ class TrendsViewModelTest {
 
     private companion object {
         val Eur = AssetCode.unsafe("EUR")
+        val Adjusted = AdjustedNetWorth(pricesOf = YearMonth.of(2025, 12), values = persistentListOf(1.0))
         val FirstCar = SimulationSummary(
             id = SimulationId(UUID(1L, 1L)),
             name = "First car",

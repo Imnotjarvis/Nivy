@@ -27,11 +27,14 @@ import com.nivy.wallet.utils.unbroken
 
 /**
  * The net worth now and, under it, how it changed over the range, beside the same adjusted for inflation
- * where there's one: in the euros of the range's first month, where the first is in each month's own.
+ * where there's one, with the month whose prices it's adjusted to under both.
  */
 @Composable
 internal fun NetWorthSummary(detail: TrendsDetail, currency: String) {
     val months = detail.months
+    // Both changes are from the same net worth: adjusted to the prices it was held at, it's as it was.
+    val from = detail.start?.netWorth ?: months.first().netWorth
+    val adjusted = detail.adjustedNetWorth
     Column(Modifier.padding(horizontal = 24.dp)) {
         FigureLabel(stringResource(R.string.net_worth))
         Spacer(Modifier.height(4.dp))
@@ -44,18 +47,23 @@ internal fun NetWorthSummary(detail: TrendsDetail, currency: String) {
         SideBySide {
             Change(
                 label = changeLabel(detail.range, months.first().period),
-                from = months.first().netWorth,
+                from = from,
                 to = months.last().netWorth,
                 currency = currency,
             )
-            detail.adjustedNetWorth?.let { adjusted ->
+            if (adjusted != null) {
                 Change(
                     label = stringResource(R.string.trends_adjusted_for_inflation),
-                    from = adjusted.first(),
-                    to = adjusted.last(),
+                    from = from,
+                    to = adjusted.values.last(),
                     currency = currency,
                 )
             }
+        }
+        if (adjusted != null) {
+            Spacer(Modifier.height(12.dp))
+            val month = monthYear(adjusted.pricesOf.period()).unbroken()
+            FigureLabel(stringResource(R.string.trends_adjusted_with_prices_as_in, month))
         }
     }
 }

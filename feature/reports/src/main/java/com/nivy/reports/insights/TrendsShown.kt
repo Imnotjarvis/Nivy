@@ -33,10 +33,11 @@ import java.time.temporal.ChronoUnit
 // page's own detail of a range of months.
 
 /**
- * The net worth at each month's end, [worth], from the month [from] on, over one of Trends' ranges; and
- * the months [ahead] as likely, none with too few months past to forecast from. [adjusted] is the net
- * worth adjusted for inflation, null where Trends has none. Its change is counted from the end of the
- * month [since], when it's a later one than the first.
+ * The net worth at each month's end, [worth], from the month [from] on: over one of Trends' [range]s, and
+ * at the end of the month before it where the range is measured from there. [ahead] are the months ahead as
+ * likely, none with too few months past to forecast from. [adjusted] is the net worth adjusted for
+ * inflation, null where Trends has none. Its change is counted from the end of the month [since], when
+ * it's a later one than the first.
  */
 @Serializable
 @Immutable
@@ -53,6 +54,9 @@ internal data class NetWorthShown(
         require(worth.size >= MinMonths) { "A line runs between $MinMonths months or more" }
         require(startAt in worth.indices) { "Its change is counted from one of its months" }
     }
+
+    /** The months it has before its [range]'s: the one the range is measured from the end of, if any. */
+    val lead: Int get() = (worth.size - (range.months ?: worth.size)).coerceAtLeast(0)
 
     /** The net worth its change is counted from. */
     val start: Double get() = worth[startAt]
@@ -150,17 +154,21 @@ internal data class OutlookShown(
     }
 }
 
-/** The net worth over [detail]'s months; null for a month alone, or with nothing in any of them. */
+/**
+ * The net worth over [detail]'s months, from the end of the one before them where the range is measured
+ * from it; null for a month alone, or with nothing in any of them.
+ */
 internal fun netWorthShown(detail: TrendsDetail, currency: String): NetWorthShown? {
-    val worth = detail.months.map { it.netWorth }
+    val start = detail.start
+    val worth = listOfNotNull(start?.netWorth) + detail.months.map { it.netWorth }
     if (worth.size < MinMonths || worth.all { it == 0.0 }) return null
     return NetWorthShown(
         currency = currency,
         range = detail.range,
-        from = detail.from,
+        from = start?.period?.yearMonth() ?: detail.from,
         worth = worth,
         ahead = detail.outlook?.months.orEmpty(),
-        adjusted = detail.adjustedNetWorth,
+        adjusted = detail.adjustedNetWorth?.let { listOfNotNull(start?.netWorth) + it.values },
         since = changeSince(detail.months)?.yearMonth(),
     )
 }

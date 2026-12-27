@@ -64,8 +64,9 @@ class TrendsRangeChangeTest {
 
     @Test
     fun `so do those further down the page`() {
-        turnsInPlace(from = Year, to = SixMonths, scrolled = Accounts)
-        turnsInPlace(from = SixMonths, to = Year, scrolled = Accounts)
+        // The same panel on each page, which stays where it is as what's over the screen gets a line less or more.
+        turnsInPlace(from = Year, to = SixMonths, scrolled = Accounts, scrolledTo = Accounts - PricesLine)
+        turnsInPlace(from = SixMonths, to = Year, scrolled = Accounts - PricesLine, scrolledTo = Accounts)
     }
 
     @Test
@@ -168,11 +169,11 @@ class TrendsRangeChangeTest {
         assertTrue("the frame it changes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
     }
 
-    // From [from] to another range's [to], the page [scrolled] down, in dp: what's under the selector turns
-    // into it where it is, what's over it staying.
-    private fun turnsInPlace(from: TrendsState, to: TrendsState, scrolled: Int = 0) {
+    // From [from] to another range's [to], the page [scrolled] down, in dp, and [scrolledTo] once it's [to]'s:
+    // what's under the selector turns into it where it is, what's over it staying.
+    private fun turnsInPlace(from: TrendsState, to: TrendsState, scrolled: Int = 0, scrolledTo: Int = scrolled) {
         // given
-        val rest = atRest(to, scrolled)
+        val rest = atRest(to, scrolledTo)
 
         // when
         animate(from, to, scrolled = scrolled)
@@ -313,6 +314,9 @@ private const val Accounts = 1_584
 private const val SavingsRate = 2_024
 private const val RateTop = 396.0
 private const val RateAtTop = 2_504
+
+// The line over a year's panels, in dp, with the space over it, that says which month's prices it's at.
+private const val PricesLine = 28
 
 // A change is on its way this long after it starts, and over by then.
 private const val MidwayMillis = 100

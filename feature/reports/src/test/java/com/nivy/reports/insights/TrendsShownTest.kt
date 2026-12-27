@@ -33,19 +33,23 @@ class TrendsShownTest {
         // when
         val shown = netWorthShown(year, "EUR").shouldNotBeNull()
 
-        // then: December 2025 to November 2026, the last at 14,838.84 owned less 600 owed
+        // then: from the end of November 2025, which the year is measured from, to November 2026, the last at
+        // 14,838.84 owned less 600 owed
         shown.currency shouldBe "EUR"
         shown.range shouldBe TrendsRange.Year
-        shown.from shouldBe YearMonth.of(2025, 12)
-        shown.worth.size shouldBe 12
+        shown.from shouldBe YearMonth.of(2025, 11)
+        shown.worth.size shouldBe 13
+        shown.lead shouldBe 1
+        shown.start shouldBe 8_600.0
+        shown.since.shouldBeNull()
         shown.worth.last() shouldBe (14_238.84 plusOrMinus 0.005)
         shown.ahead.size shouldBe 3
         shown.ahead.last().likely shouldBe (15_160.0 plusOrMinus 5.0)
         shown.ahead.last().low shouldBe (14_580.0 plusOrMinus 5.0)
         shown.ahead.last().high shouldBe (15_870.0 plusOrMinus 5.0)
-        // The adjusted one starts from the same month, whose euros it's in.
+        // The adjusted one starts from the same month, whose prices it's at.
         val adjusted = shown.adjusted.shouldNotBeNull()
-        adjusted.size shouldBe 12
+        adjusted.size shouldBe 13
         adjusted.first() shouldBe shown.worth.first()
     }
 
@@ -68,6 +72,7 @@ class TrendsShownTest {
         // then
         shown?.since shouldBe YearMonth.of(2026, 10)
         shown?.start shouldBe 2_130.4
+        shown?.lead shouldBe 0
         // and one full from its first month from that
         netWorthShown(LentSample.ThreeMonths, "EUR")?.start shouldBe 1_850.0
         shouldThrow<IllegalArgumentException> { shown?.copy(since = YearMonth.of(2026, 12)) }

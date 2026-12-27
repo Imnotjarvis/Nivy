@@ -66,7 +66,7 @@ internal fun LentNetWorth(shown: NetWorthShown) {
             outlook = shown.ahead,
             adjusted = shown.adjusted,
         )
-        MonthLabels(monthAxis(months), months.size)
+        MonthLabels(monthAxis(months, shown.lead), months.size)
         Spacer(Modifier.height(12.dp))
         val end = shown.ahead.lastOrNull()
         if (end == null) {

@@ -9,6 +9,7 @@ import com.nivy.wallet.domain.pure.spending.CategoryShift
 import com.nivy.wallet.domain.pure.spending.DayAmount
 import kotlinx.collections.immutable.ImmutableList
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 /** How far back the trends look: a number of months, or all of them. */
@@ -53,10 +54,25 @@ data class TrendsDetail(
     val outlook: NetWorthOutlook? = null,
     // How categories' spending shifted over the range's full months, the biggest shifts first.
     val shifts: ImmutableList<HabitShift> = kotlinx.collections.immutable.persistentListOf(),
-    // Each month's net worth as what it buys at the range's first month's prices, by Italy's
-    // consumer price index; null in another currency.
-    val adjustedNetWorth: ImmutableList<Double>? = null,
+    // What the range's change is measured from, where that isn't its first month's end.
+    val start: RangeStart? = null,
+    // The net worth adjusted for inflation; null over a few months, or in another currency.
+    val adjustedNetWorth: AdjustedNetWorth? = null,
 )
+
+/**
+ * The net worth at the end of [period], the month before the first of a range of 3, 6 or 12: from
+ * there to now is the whole range, where from its first month's end is a month less.
+ */
+@Immutable
+data class RangeStart(val period: TimePeriod, val netWorth: Double)
+
+/**
+ * The net worth at each of a range's months' ends as what it buys with prices as in the month
+ * [pricesOf], by Italy's consumer price index: the month its change is measured from.
+ */
+@Immutable
+data class AdjustedNetWorth(val pricesOf: YearMonth, val values: ImmutableList<Double>)
 
 /** A month of the trends. */
 @Immutable

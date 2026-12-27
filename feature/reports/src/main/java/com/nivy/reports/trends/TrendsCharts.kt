@@ -19,12 +19,15 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
@@ -48,96 +51,83 @@ import kotlin.math.sqrt
 /**
  * The net worth month by month and, with an [outlook], the months ahead as likely, in a band that
  * 8 runs in 10 stay within. Over the chosen month, when one is, a bubble tells its net worth and how
- * it moved in that month: [bubble] gives its lines. With an [onSelect], a tap or a drag across
- * chooses one.
+ * it moved in that month: [bubble] gives its lines. While amounts are hidden, it has the room it takes
+ * with them, so the chart stays as it is. With an [onSelect], a tap or a drag across chooses one, from
+ * the [first] on.
  */
 @Composable
 internal fun NetWorthChart(
     values: List<Double>,
     selected: Int?,
-    bubble: List<Pair<String, BubbleLine>> = emptyList(),
+    bubble: List<BubbleText> = emptyList(),
     onSelect: ((Int) -> Unit)? = null,
     outlook: List<Band>? = null,
     adjusted: List<Double>? = null,
+    first: Int = 0,
 ) {
     val line = Nivy
     val adjustedLine = AdjustedColor
     val highlight = MaterialTheme.colorScheme.surface
     val ring = MaterialTheme.colorScheme.surfaceVariant
-    val measurer = rememberTextMeasurer()
-    val styles = mapOf(
-        BubbleLine.Label to MaterialTheme.typography.labelSmall.copy(color = Gray),
-        BubbleLine.Amount to MaterialTheme.typography.labelMedium.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.ExtraBold,
-        ),
-        BubbleLine.Gain to MaterialTheme.typography.labelSmall.copy(
-            color = incomeGreen(highlight),
-            fontWeight = FontWeight.Bold,
-        ),
-        BubbleLine.Loss to MaterialTheme.typography.labelSmall.copy(
-            color = expenseRed(highlight),
-            fontWeight = FontWeight.Bold,
-        ),
-    )
-    val texts = bubble.map { (text, kind) -> measurer.measure(text, styles.getValue(kind)) }
     val count = values.size + (outlook?.size ?: 0)
     val select = rememberUpdatedState(onSelect)
     val haptics = LocalHapticFeedback.current
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(NetWorthHeight)
-            .testTag("trends_net_worth_chart")
-            .selects(count, select, haptics, last = values.lastIndex)
-    ) {
-        if (values.isEmpty()) return@Canvas
-        val bubbleHeight = texts.sumOf { it.size.height } + 2 * BubblePaddingY.toPx()
-        val top = bubbleHeight + BubbleGap.toPx()
-        val bottom = size.height - ChartPointRing.toPx()
-        val all = values + adjusted.orEmpty() + (outlook?.flatMap { listOf(it.low, it.high) } ?: emptyList())
-        val margin = (all.max() - all.min()).coerceAtLeast(1.0) * ChartMargin
-        val min = all.min() - margin
-        val max = all.max() + margin
-        val width = size.width / count
-        fun x(index: Int) = index * width + width / 2
-        fun y(value: Double) = top + ((max - value) / (max - min)).toFloat() * (bottom - top)
+    BoxWithConstraints {
+        val lines = bubbleLines(bubble, highlight, maxWidth)
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(maxOf(NetWorthHeight, lines.room + BubbleGap + LinesLeast + ChartPointRing))
+                .testTag("trends_net_worth_chart")
+                .selects(count, select, haptics, first = first, last = values.lastIndex)
+        ) {
+            if (values.isEmpty()) return@Canvas
+            val top = (lines.room + BubbleGap).toPx()
+            val bottom = size.height - ChartPointRing.toPx()
+            val all = values + adjusted.orEmpty() + (outlook?.flatMap { listOf(it.low, it.high) } ?: emptyList())
+            val margin = (all.max() - all.min()).coerceAtLeast(1.0) * ChartMargin
+            val min = all.min() - margin
+            val max = all.max() + margin
+            val width = size.width / count
+            fun x(index: Int) = index * width + width / 2
+            fun y(value: Double) = top + ((max - value) / (max - min)).toFloat() * (bottom - top)
 
-        if (selected != null) pickedSlot(selected, count, highlight)
-        // Under the net worth's line, which it starts from.
-        if (adjusted != null && adjusted.size > 1) {
-            chartLine(adjusted.indices.map { Offset(x(it), y(adjusted[it])) }, adjustedLine, AdjustedWidth)
-        }
-        if (values.size > 1) {
-            lineOverArea(values.indices.map { Offset(x(it), y(values[it])) }, line, bottom)
-        }
-        if (outlook != null && outlook.isNotEmpty()) {
-            val last = values.lastIndex
-            val band = Path().apply {
-                moveTo(x(last), y(values.last()))
-                outlook.forEachIndexed { index, month -> lineTo(x(values.size + index), y(month.high)) }
-                for (index in outlook.indices.reversed()) lineTo(x(values.size + index), y(outlook[index].low))
-                close()
+            if (selected != null) pickedSlot(selected, count, highlight)
+            // Under the net worth's line, which it starts from.
+            if (adjusted != null && adjusted.size > 1) {
+                chartLine(adjusted.indices.map { Offset(x(it), y(adjusted[it])) }, adjustedLine, AdjustedWidth)
             }
-            drawPath(band, line.copy(alpha = LikelyBandAlpha))
-            val likely = listOf(Offset(x(last), y(values.last()))) +
-                outlook.mapIndexed { index, month -> Offset(x(values.size + index), y(month.likely)) }
-            likelyLine(likely, line)
-            drawCircle(line, SmallPoint.toPx(), likely.last())
-        }
-        values.forEachIndexed { index, value ->
-            if (index != selected) drawCircle(line, SmallPoint.toPx(), Offset(x(index), y(value)))
-        }
-        if (selected != null) {
-            val point = Offset(x(selected), y(values[selected]))
-            drawLine(
-                line.copy(alpha = GuideAlpha),
-                Offset(point.x, bubbleHeight + GuideGap.toPx()),
-                Offset(point.x, bottom),
-                GuideWidth.toPx()
-            )
-            pointInRing(point, line, ring)
-            bubble(texts, point.x, highlight)
+            if (values.size > 1) {
+                lineOverArea(values.indices.map { Offset(x(it), y(values[it])) }, line, bottom)
+            }
+            if (outlook != null && outlook.isNotEmpty()) {
+                val last = values.lastIndex
+                val band = Path().apply {
+                    moveTo(x(last), y(values.last()))
+                    outlook.forEachIndexed { index, month -> lineTo(x(values.size + index), y(month.high)) }
+                    for (index in outlook.indices.reversed()) lineTo(x(values.size + index), y(outlook[index].low))
+                    close()
+                }
+                drawPath(band, line.copy(alpha = LikelyBandAlpha))
+                val likely = listOf(Offset(x(last), y(values.last()))) +
+                    outlook.mapIndexed { index, month -> Offset(x(values.size + index), y(month.likely)) }
+                likelyLine(likely, line)
+                drawCircle(line, SmallPoint.toPx(), likely.last())
+            }
+            values.forEachIndexed { index, value ->
+                if (index != selected) drawCircle(line, SmallPoint.toPx(), Offset(x(index), y(value)))
+            }
+            if (selected != null) {
+                val point = Offset(x(selected), y(values[selected]))
+                drawLine(
+                    line.copy(alpha = GuideAlpha),
+                    Offset(point.x, (lines.height + GuideGap).toPx()),
+                    Offset(point.x, bottom),
+                    GuideWidth.toPx()
+                )
+                pointInRing(point, line, ring)
+                bubble(lines.texts, point.x, highlight)
+            }
         }
     }
 }
@@ -152,6 +142,45 @@ internal val AdjustedColor: Color
 
 /** What a line of the net worth chart's bubble tells: the month, the amount, a gain or a loss. */
 internal enum class BubbleLine { Label, Amount, Gain, Loss }
+
+/** A line of the net worth chart's bubble: its [text], and how it reads with amounts [shown], even while hidden. */
+internal data class BubbleText(val text: String, val kind: BubbleLine, val shown: String = text)
+
+// The bubble's lines as they're drawn, how tall it is with them, and the [room] it has: as tall as it is
+// with amounts shown, so that the chart stays as it is while they're hidden.
+private class BubbleLines(val texts: List<TextLayoutResult>, val height: Dp, val room: Dp)
+
+// [bubble]'s lines, to be drawn on [block]. One wider than the chart, which is [width] wide, wraps, as in
+// larger text on a narrow phone.
+@Composable
+private fun bubbleLines(bubble: List<BubbleText>, block: Color, width: Dp): BubbleLines {
+    val measurer = rememberTextMeasurer()
+    val styles = mapOf(
+        BubbleLine.Label to MaterialTheme.typography.labelSmall.copy(color = Gray),
+        BubbleLine.Amount to MaterialTheme.typography.labelMedium.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.ExtraBold,
+        ),
+        BubbleLine.Gain to MaterialTheme.typography.labelSmall.copy(
+            color = incomeGreen(block),
+            fontWeight = FontWeight.Bold,
+        ),
+        BubbleLine.Loss to MaterialTheme.typography.labelSmall.copy(
+            color = expenseRed(block),
+            fontWeight = FontWeight.Bold,
+        ),
+    )
+    return with(LocalDensity.current) {
+        val textWidth = (width - maxOf(BubblePaddingX, AppCornerRadius.value / 2) * 2).roundToPx().coerceAtLeast(0)
+        fun measured(text: (BubbleText) -> String) = bubble.map {
+            measurer.measure(text(it), styles.getValue(it.kind), constraints = Constraints(maxWidth = textWidth))
+        }
+        fun heightOf(texts: List<TextLayoutResult>) = texts.sumOf { it.size.height }.toDp() + BubblePaddingY * 2
+        val texts = measured { it.text }
+        val height = heightOf(texts)
+        BubbleLines(texts, height, room = maxOf(height, heightOf(measured { it.shown })))
+    }
+}
 
 // The bubble over the chart, centered on [x] and kept inside it: [texts], one under the other,
 // with the blocks' corners, as round as its height allows. Beside its text it leaves 16 dp, or half
@@ -258,6 +287,9 @@ private const val GuideAlpha = 0.5f
 internal const val BandAlpha = 0.9f
 private const val MinDotAlpha = 0.3f
 private val NetWorthHeight = 210.dp
+
+// What the net worth chart's lines keep at least under its bubble, which is taller in larger text.
+private val LinesLeast = 60.dp
 internal val AreaHeight = 140.dp
 private val PunchHeight = 200.dp
 private val MaxCell = 20.dp

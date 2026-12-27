@@ -17,6 +17,7 @@ import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.reports.trends.AccountSeries
+import com.nivy.reports.trends.AdjustedNetWorth
 import com.nivy.reports.trends.HabitShift
 import com.nivy.reports.trends.MonthSpread
 import com.nivy.reports.trends.NetWorthOutlook
@@ -211,7 +212,11 @@ class TrendsScreenPanelsTest {
             months = LentSample.months(YearMonth.of(2021, 12), *amounts(9_876.54321)),
             accounts = side(12_345.6789).toImmutableList(),
             owed = side(1_234.56789).toImmutableList(),
-            adjustedNetWorth = amounts(9_876.54321).toList().toImmutableList(),
+            start = null,
+            adjustedNetWorth = AdjustedNetWorth(
+                pricesOf = YearMonth.of(2021, 12),
+                values = amounts(9_876.54321).toList().toImmutableList(),
+            ),
         )
 
         // when
@@ -298,7 +303,10 @@ class TrendsScreenPanelsTest {
                     shift = Shift.Drift(perMonth = 10.0, before = 60.0, after = 110.0),
                 ),
             ),
-            adjustedNetWorth = persistentListOf(1_850.0, 2_120.5, 2_390.25),
+            adjustedNetWorth = AdjustedNetWorth(
+                pricesOf = YearMonth.of(2026, 9),
+                values = persistentListOf(1_850.0, 2_120.5, 2_390.25),
+            ),
         )
 
         // A month whose 2,000 runs end as thickly all along the [line].

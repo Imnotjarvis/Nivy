@@ -17,6 +17,7 @@ import com.nivy.reports.trends.AllMonthsAtMost
 import com.nivy.reports.trends.MilestoneHorizon
 import com.nivy.reports.trends.MonthSpan
 import com.nivy.reports.trends.OutlookMonths
+import com.nivy.reports.trends.RangeStart
 import com.nivy.reports.trends.TrendsDetail
 import com.nivy.reports.trends.TrendsRange
 import com.nivy.reports.trends.adjustedForInflation
@@ -32,6 +33,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
 import kotlin.random.Random
@@ -101,6 +103,10 @@ class TrendsUseCase @Inject constructor(
             val worth = total.take(ends.size)
             val worthWithin = matching.keys.zip(total.drop(ends.size)).toMap()
             val perEuro = rates.factor(AssetCode.EUR) ?: 1.0
+            // A range of so many months is measured from the end of the month before them, which the
+            // outlook's ends hold, where the app was in use by then. All is from its first month's.
+            val before = range.months?.let { ends.lastIndex - it }
+                ?.takeIf { !ends[it].first.days.last().isBefore(trackedSince) }
 
             val detail = trends(
                 range = range,
@@ -139,13 +145,16 @@ class TrendsUseCase @Inject constructor(
                 ),
                 shifts = habitShifts(detail.months, months.map { it.first }, flows, roundNicely(ShiftEuros * perEuro))
                     .toImmutableList(),
+                start = before?.let { RangeStart(ends[it].first.period, worth[it]) },
                 // Italy's consumer prices are in euros.
-                adjustedNetWorth = if (baseCurrency == AssetCode.EUR) {
+                adjustedNetWorth = if (baseCurrency == AssetCode.EUR && range in AdjustedRanges) {
+                    val dated = months.map { it.first.dated(today) }
                     adjustedForInflation(
-                        netWorth = detail.months.map { it.netWorth },
-                        months = detail.months.map { it.period.yearMonth(today.year) },
+                        netWorth = worth.takeLast(count),
+                        months = dated,
+                        pricesOf = before?.let { ends[it].first.dated(today) } ?: dated.first(),
                         prices = consumerPricesRepository.prices(),
-                    )?.toImmutableList()
+                    )
                 } else {
                     null
                 },
@@ -160,6 +169,10 @@ class TrendsUseCase @Inject constructor(
             bounds[index].from().plus(elapsed).takeIf { it.isBefore(bounds[index].to()) }?.let { index to it }
         }.toMap()
     }
+
+    // The month its balance is dated in: its last day's, or today's for the current one. A month from
+    // the 25th ends in the next one, so its balance goes by that one's prices.
+    private fun MonthSpan.dated(today: LocalDate): YearMonth = YearMonth.from(minOf(days.last(), today))
 
     private fun TimePeriod.yearMonth(fallbackYear: Int): YearMonth =
         YearMonth.of(year ?: fallbackYear, requireNotNull(month).monthValue)
@@ -178,5 +191,8 @@ class TrendsUseCase @Inject constructor(
 
         // A habit shift moves a category by 10 euros a month or more.
         const val ShiftEuros = 10.0
+
+        // Over a few months, prices move with the season and by too little to tell from it.
+        val AdjustedRanges = setOf(TrendsRange.Year, TrendsRange.All)
     }
 }

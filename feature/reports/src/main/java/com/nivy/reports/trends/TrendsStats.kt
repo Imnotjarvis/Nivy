@@ -43,16 +43,21 @@ private const val CalendarWeeks = 26
 private val CalendarLevels = listOf(0.25, 0.5, 0.75)
 
 /**
- * The [netWorth] of each of the [months] as what it buys at the first's consumer [prices], in that
- * month's euros. Null without an index for each month.
+ * The [netWorth] in each of the [months] as what it buys with consumer [prices] as in [pricesOf].
+ * Null without an index for each month.
  */
 internal fun adjustedForInflation(
     netWorth: List<Double>,
     months: List<YearMonth>,
+    pricesOf: YearMonth,
     prices: ConsumerPrices,
-): List<Double>? {
+): AdjustedNetWorth? {
+    val base = prices.toLatest(pricesOf) ?: return null
     val factors = months.map { prices.toLatest(it) ?: return null }
-    return netWorth.mapIndexed { index, worth -> worth * (factors[index] / factors.first()) }
+    return AdjustedNetWorth(
+        pricesOf = pricesOf,
+        values = netWorth.mapIndexed { index, worth -> worth * (factors[index] / base) }.toImmutableList(),
+    )
 }
 
 /**

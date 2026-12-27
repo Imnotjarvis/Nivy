@@ -37,8 +37,11 @@ import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.spending.FigureTransactionsUseCase
+import com.nivy.reports.trends.AdjustedNetWorth
 import com.nivy.reports.trends.LikelyMilestone
+import com.nivy.reports.trends.RangeStart
 import com.nivy.reports.trends.TrendsRange
+import com.nivy.reports.trends.period
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
@@ -52,9 +55,11 @@ import com.nivy.wallet.domain.pure.spending.FigureKind
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.doubles.plusOrMinus
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.mockk
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
@@ -292,32 +297,162 @@ class TrendsUseCaseTest {
     }
 
     @Test
-    fun `net worth adjusted for inflation is in the euros of the range's first month`() = runTest {
-        // given prices up 4% from September to October, and no index for November yet
-        prices = ConsumerPrices(mapOf(YearMonth.of(2026, 9) to 100.0, YearMonth.of(2026, 10) to 104.0))
+    fun `3, 6 and 12 months are measured from the end of the month before, all from its first month's`() = runTest {
+        // when
+        val starts = TrendsRange.entries.associateWith { range ->
+            useCase.trends(range, startDayOfMonth = 1, baseCurrency = Eur).start
+        }
+
+        // then: with 100 in the savings and the month's number in the bank
+        starts shouldBe mapOf(
+            TrendsRange.ThreeMonths to RangeStart(YearMonth.of(2026, 8).period(), netWorth = 108.0),
+            TrendsRange.SixMonths to RangeStart(YearMonth.of(2026, 5).period(), netWorth = 105.0),
+            TrendsRange.Year to RangeStart(YearMonth.of(2025, 11).period(), netWorth = 111.0),
+            TrendsRange.All to null,
+        )
+    }
+
+    @Test
+    fun `a range that starts before the app was in use isn't measured from the month before it`() = runTest {
+        suspend fun start() = useCase.trends(TrendsRange.ThreeMonths, startDayOfMonth = 1, baseCurrency = Eur).start
+
+        // given the first paid transaction on August's last day, then on the day after
+        firstPaid = Instant.parse("2026-08-31T10:00:00Z")
+        start()?.netWorth shouldBe 108.0
+        firstPaid = Instant.parse("2026-09-01T10:00:00Z")
+        start() shouldBe null
+        // and with none yet
+        firstPaid = null
+        start() shouldBe null
+    }
+
+    @Test
+    fun `over a year, the net worth is adjusted to the prices of the month it's measured from`() = runTest {
+        // given prices up 1 a month from November 2025's 100, and no index for this November yet
+        prices = pricesFrom(YearMonth.of(2025, 11), months = 12)
 
         // when
-        val trends = useCase.trends(TrendsRange.ThreeMonths, startDayOfMonth = 1, baseCurrency = Eur)
+        val trends = useCase.trends(TrendsRange.Year, startDayOfMonth = 1, baseCurrency = Eur)
 
-        // then: September's 109 as it is, October's and November's in September's euros, 4% less
-        trends.adjustedNetWorth shouldBe listOf(109.0, 110.0 * (1 / 1.04), 111.0 * (1 / 1.04))
+        // then: December's 112 at 101, to October's 110 and November's 111, both at 111
+        val adjusted = trends.adjustedNetWorth.shouldNotBeNull()
+        adjusted.pricesOf shouldBe YearMonth.of(2025, 11)
+        adjusted.values.size shouldBe 12
+        adjusted.values.first() shouldBe (112.0 * 100 / 101 plusOrMinus Tiny)
+        adjusted.values.takeLast(2).zip(listOf(110.0 * 100 / 111, 111.0 * 100 / 111)) { worth, expected ->
+            worth shouldBe (expected plusOrMinus Tiny)
+        }
+    }
+
+    @Test
+    fun `over all, it's adjusted to the prices of the first month, whose own stays as it is`() = runTest {
+        // given the app in use since September 2026, and prices up 1 a month from August's 100
+        firstPaid = Instant.parse("2026-09-03T10:00:00Z")
+        prices = pricesFrom(YearMonth.of(2026, 8), months = 3)
+
+        // when
+        val adjusted = useCase.trends(TrendsRange.All, startDayOfMonth = 1, baseCurrency = Eur).adjustedNetWorth
+
+        // then: October's and November's at October's 102, where September's is 101
+        adjusted shouldBe AdjustedNetWorth(
+            pricesOf = YearMonth.of(2026, 9),
+            values = persistentListOf(109.0, 110.0 * (1 / (102.0 / 101)), 111.0 * (1 / (102.0 / 101))),
+        )
+    }
+
+    @Test
+    fun `with months from the 25th, each balance goes by the prices of the month it's dated in`() = runTest {
+        // given today November 15th, in the month from October 25th, and prices up 1 a month from
+        // November 2025's 100
+        prices = pricesFrom(YearMonth.of(2025, 11), months = 13)
+
+        // when
+        val trends = useCase.trends(TrendsRange.Year, startDayOfMonth = 25, baseCurrency = Eur)
+
+        // then: measured from October 25th's month a year ago, that ended on November 24th
+        trends.start shouldBe RangeStart(YearMonth.of(2025, 10).period(), netWorth = 111.0)
+        val adjusted = trends.adjustedNetWorth.shouldNotBeNull()
+        adjusted.pricesOf shouldBe YearMonth.of(2025, 11)
+        // The first from November 25th to December 24th, 2025, at December's 101; the last today's, at 112.
+        trends.months.first().period.month?.monthValue shouldBe 11
+        trends.months.first().netWorth shouldBe 112.0
+        adjusted.values.first() shouldBe (112.0 * 100 / 101 plusOrMinus Tiny)
+        trends.months.last().period.month?.monthValue shouldBe 10
+        trends.months.last().netWorth shouldBe 111.0
+        adjusted.values.last() shouldBe (111.0 * 100 / 112 plusOrMinus Tiny)
+    }
+
+    @Test
+    fun `the running month goes by today's prices, not those of the month it ends in`() = runTest {
+        // given today October 28th, in the month from October 25th, prices up 1 a month from August's 100,
+        // and November's known already
+        clock = FixedTimeProvider(LocalDateTime.of(2026, 10, 28, 12, 0))
+        firstPaid = Instant.parse("2026-08-26T10:00:00Z")
+        prices = pricesFrom(YearMonth.of(2026, 8), months = 4)
+
+        // when
+        val adjusted = useCase.trends(TrendsRange.All, startDayOfMonth = 25, baseCurrency = Eur)
+            .adjustedNetWorth.shouldNotBeNull()
+
+        // then: the month from August 25th at September's 101, the one after and today's at October's 102
+        adjusted.pricesOf shouldBe YearMonth.of(2026, 9)
+        adjusted.values.zip(listOf(109.0, 110.0 * 101 / 102, 110.0 * 101 / 102)) { worth, expected ->
+            worth shouldBe (expected plusOrMinus Tiny)
+        }
+        adjusted.values.size shouldBe 3
+    }
+
+    @Test
+    fun `a year that starts before the app was in use is adjusted to the prices of its first month`() = runTest {
+        // given the app in use since December 3rd, 2025
+        firstPaid = Instant.parse("2025-12-03T10:00:00Z")
+        prices = pricesFrom(YearMonth.of(2025, 11), months = 12)
+
+        // when
+        val trends = useCase.trends(TrendsRange.Year, startDayOfMonth = 1, baseCurrency = Eur)
+
+        // then: December's 112 is as it was
+        trends.start shouldBe null
+        trends.adjustedNetWorth?.pricesOf shouldBe YearMonth.of(2025, 12)
+        trends.adjustedNetWorth?.values?.first() shouldBe 112.0
+    }
+
+    @Test
+    fun `over 3 or 6 months, the net worth isn't adjusted for inflation`() = runTest {
+        // given an index for every month
+        prices = pricesFrom(YearMonth.of(2025, 11), months = 12)
+
+        // then
+        listOf(TrendsRange.ThreeMonths, TrendsRange.SixMonths).forEach { range ->
+            useCase.trends(range, startDayOfMonth = 1, baseCurrency = Eur).adjustedNetWorth shouldBe null
+        }
     }
 
     @Test
     fun `there's no net worth adjusted for inflation without each month's index, or in another currency`() = runTest {
-        // given no index for September
-        prices = ConsumerPrices(mapOf(YearMonth.of(2026, 10) to 104.0))
+        // given no index for the month the year is measured from
+        prices = pricesFrom(YearMonth.of(2025, 12), months = 11)
 
         // then
-        useCase.trends(TrendsRange.ThreeMonths, startDayOfMonth = 1, baseCurrency = Eur).adjustedNetWorth shouldBe null
+        useCase.trends(TrendsRange.Year, startDayOfMonth = 1, baseCurrency = Eur).adjustedNetWorth shouldBe null
 
-        // given September's, in dollars
-        prices = ConsumerPrices(mapOf(YearMonth.of(2026, 9) to 100.0, YearMonth.of(2026, 10) to 104.0))
+        // given none for a month in it
+        prices = ConsumerPrices(pricesFrom(YearMonth.of(2025, 11), months = 12).index - YearMonth.of(2026, 4))
+
+        // then
+        useCase.trends(TrendsRange.Year, startDayOfMonth = 1, baseCurrency = Eur).adjustedNetWorth shouldBe null
+
+        // given each month's, in dollars
+        prices = pricesFrom(YearMonth.of(2025, 11), months = 12)
 
         // then: the index is Italy's
-        val inDollars = useCase.trends(TrendsRange.ThreeMonths, startDayOfMonth = 1, baseCurrency = AssetCode.USD)
+        val inDollars = useCase.trends(TrendsRange.Year, startDayOfMonth = 1, baseCurrency = AssetCode.USD)
         inDollars.adjustedNetWorth shouldBe null
     }
+
+    // Prices from 100 in [first] on, up 1 a month for as many [months].
+    private fun pricesFrom(first: YearMonth, months: Int) =
+        ConsumerPrices((0 until months).associate { first.plusMonths(it.toLong()) to 100.0 + it })
 
     @Test
     fun `habit shifts come from the range's full months`() = runTest {
@@ -584,6 +719,9 @@ class TrendsUseCaseTest {
 
     private companion object {
         const val Cent = 0.01
+
+        // What a rounding of the last digits comes to.
+        const val Tiny = 1e-9
         val Eur = AssetCode.unsafe("EUR")
         val BankCard = CreditCardId(UUID(7L, 1L))
         val Groceries = Category(

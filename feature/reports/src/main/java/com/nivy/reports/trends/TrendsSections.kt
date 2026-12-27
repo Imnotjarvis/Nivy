@@ -244,14 +244,15 @@ internal fun LegendRows(items: List<Pair<Color, String>>) {
 /**
  * The labels under a chart of [periods], a slot each: short names for a few months, initials for
  * a year, and past that only each January's year, and the first month's unless a January is near.
+ * The first [lead] of them come before the range the chart is over, and don't make it longer.
  */
 @Composable
 @ReadOnlyComposable
-internal fun monthAxis(periods: List<TimePeriod>): List<Pair<Float, String>> {
+internal fun monthAxis(periods: List<TimePeriod>, lead: Int = 0): List<Pair<Float, String>> {
     val names = periods.map { monthName(it) }
     return when {
         periods.size <= ShortNamesUpTo -> evenly(names.map { it.take(ShortName) })
-        periods.size <= InitialsUpTo -> evenly(names.map { it.take(1) })
+        periods.size - lead <= InitialsUpTo -> evenly(names.map { it.take(1) })
         else -> {
             val januaries = periods.indices.filter { periods[it].month?.monthValue == 1 }
             val first = 0.takeIf { januaries.none { january -> january < LabelRoom } }
