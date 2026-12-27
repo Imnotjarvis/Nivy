@@ -23,7 +23,8 @@ data class PieChartStatisticState(
     // The accounts the total counts, which a category's page opened from this one keeps to: none when it's
     // all of them.
     val accountIdFilterList: ImmutableList<UUID>,
-    // Whether the page is of the transactions it was given, whose period can't change: no month's bar.
+    // Whether the page is of the transactions it was given, whose period can't change: no month's bar, nor
+    // on a category's page opened from this one.
     val showCloseButtonOnly: Boolean,
     val choosePeriodModal: ChoosePeriodModalData?,
     // What the page splits the total by. The toggle shows where it covers more than one account and any

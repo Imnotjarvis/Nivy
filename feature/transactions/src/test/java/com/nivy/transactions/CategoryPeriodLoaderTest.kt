@@ -299,7 +299,7 @@ class CategoryPeriodLoaderTest {
     }
 
     @Test
-    fun `a category opened from Reports charts the transactions it was given, over the month before's`() = runTest {
+    fun `a category opened from a budget charts the transactions it was given, over the month before's`() = runTest {
         // given
         val given = listOf(spent(12.0, "2026-11-05T10:00:00Z")).also { stored = it }
         coEvery { transactionRepository.findAllByCategoryAndBetween(food.id.value, any(), any()) } returns
@@ -312,6 +312,42 @@ class CategoryPeriodLoaderTest {
         val chart = content.chart!!
         chart.expenses!!.last() shouldBe 12.0
         chart.before!!.bySameDay shouldBe 8.0
+    }
+
+    @Test
+    fun `a category opened from a search or a report is of what they found, with nothing of the month's`() = runTest {
+        // given: found this month and a year ago, while the category has more in October, and some due
+        val given = listOf(spent(12.0, "2026-11-05T10:00:00Z"), spent(2_000.0, "2025-03-05T10:00:00Z"))
+        stored = given
+        stores(spent(8.0, "2026-10-05T10:00:00Z"))
+
+        // when
+        val content = loader.forCategory(page, food, emptyList(), given, withoutPeriod = true)
+
+        // then
+        content.expenses shouldBe 2_012.0
+        content.category shouldBe food
+        content.chart shouldBe null
+        content.upcoming shouldBe Due()
+        content.overdue shouldBe Due()
+    }
+
+    @Test
+    fun `a search's or a report's slice without a category has nothing of the month's either`() = runTest {
+        // given
+        val given = listOf(spent(2_000.0, "2025-03-05T10:00:00Z").copy(category = null)).also { stored = it }
+        coEvery { transactionRepository.findAllUnspecifiedAndBetween(any(), any()) } returns emptyList()
+        coEvery { transactionRepository.findAllDueToBetweenByCategoryUnspecified(any(), any()) } returns
+            listOf(bankUpcoming, bankOverdue)
+
+        // when
+        val content = loader.forCategory(page, pageCategory = null, emptyList(), given, withoutPeriod = true)
+
+        // then
+        content.expenses shouldBe 2_000.0
+        content.chart shouldBe null
+        content.upcoming shouldBe Due()
+        content.overdue shouldBe Due()
     }
 
     @Test

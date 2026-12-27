@@ -149,6 +149,10 @@ One that looks smaller than those around it gives way to another drawing, as
   month before and in what's due too: from Expenses those in the balance, from a budget the
   budget's own, however few of them paid. The page that opens it hands them over
   (`TransactionsScreen.accountIdFilterList`), or none where it counts every account, as Categories.
+  A search's or a report's transactions are of no one period: Expenses and Income opened from them
+  have no month bar and no month before. A category's page opened from those has no month bar, no
+  chart and nothing due (`TransactionsScreen.withoutPeriod`): only its total, its tiles and its
+  list, which says "They were changed or deleted" once none is left.
 - **The usual pay in What if:** the repeating planned incomes that have started by a month take the
   place of the past's median money in, for good, once together they bring three quarters of it or
   more in an ordinary month (two salaries that make up the pay, a raise, pay every two or four
