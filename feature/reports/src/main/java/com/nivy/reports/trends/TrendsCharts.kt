@@ -51,15 +51,16 @@ import kotlin.math.sqrt
 /**
  * The net worth month by month and, with an [outlook], the months ahead as likely, in a band that
  * 8 runs in 10 stay within. Over the chosen month, when one is, a bubble tells its net worth and how
- * it moved in that month: [bubble] gives its lines. While amounts are hidden, it has the room it takes
- * with them, so the chart stays as it is. With an [onSelect], a tap or a drag across chooses one, from
- * the [first] on.
+ * it moved in that month: [bubble] gives its lines, and [bubbleShown] the ones it has while amounts show,
+ * whose room it keeps while they're hidden, so the chart stays as it is. With an [onSelect], a tap or a
+ * drag across chooses one, from the [first] on.
  */
 @Composable
 internal fun NetWorthChart(
     values: List<Double>,
     selected: Int?,
-    bubble: List<BubbleText> = emptyList(),
+    bubble: List<Pair<String, BubbleLine>> = emptyList(),
+    bubbleShown: List<Pair<String, BubbleLine>> = bubble,
     onSelect: ((Int) -> Unit)? = null,
     outlook: List<Band>? = null,
     adjusted: List<Double>? = null,
@@ -73,7 +74,7 @@ internal fun NetWorthChart(
     val select = rememberUpdatedState(onSelect)
     val haptics = LocalHapticFeedback.current
     BoxWithConstraints {
-        val lines = bubbleLines(bubble, highlight, maxWidth)
+        val lines = bubbleLines(bubble, bubbleShown, highlight, maxWidth)
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -143,17 +144,19 @@ internal val AdjustedColor: Color
 /** What a line of the net worth chart's bubble tells: the month, the amount, a gain or a loss. */
 internal enum class BubbleLine { Label, Amount, Gain, Loss }
 
-/** A line of the net worth chart's bubble: its [text], and how it reads with amounts [shown], even while hidden. */
-internal data class BubbleText(val text: String, val kind: BubbleLine, val shown: String = text)
-
 // The bubble's lines as they're drawn, how tall it is with them, and the [room] it has: as tall as it is
 // with amounts shown, so that the chart stays as it is while they're hidden.
 private class BubbleLines(val texts: List<TextLayoutResult>, val height: Dp, val room: Dp)
 
-// [bubble]'s lines, to be drawn on [block]. One wider than the chart, which is [width] wide, wraps, as in
-// larger text on a narrow phone.
+// [bubble]'s lines, to be drawn on [block], with the room of [shown], as it is with amounts shown. One wider
+// than the chart, which is [width] wide, wraps, as in larger text on a narrow phone.
 @Composable
-private fun bubbleLines(bubble: List<BubbleText>, block: Color, width: Dp): BubbleLines {
+private fun bubbleLines(
+    bubble: List<Pair<String, BubbleLine>>,
+    shown: List<Pair<String, BubbleLine>>,
+    block: Color,
+    width: Dp,
+): BubbleLines {
     val measurer = rememberTextMeasurer()
     val styles = mapOf(
         BubbleLine.Label to MaterialTheme.typography.labelSmall.copy(color = Gray),
@@ -172,13 +175,13 @@ private fun bubbleLines(bubble: List<BubbleText>, block: Color, width: Dp): Bubb
     )
     return with(LocalDensity.current) {
         val textWidth = (width - maxOf(BubblePaddingX, AppCornerRadius.value / 2) * 2).roundToPx().coerceAtLeast(0)
-        fun measured(text: (BubbleText) -> String) = bubble.map {
-            measurer.measure(text(it), styles.getValue(it.kind), constraints = Constraints(maxWidth = textWidth))
+        fun measured(lines: List<Pair<String, BubbleLine>>) = lines.map { (text, kind) ->
+            measurer.measure(text, styles.getValue(kind), constraints = Constraints(maxWidth = textWidth))
         }
         fun heightOf(texts: List<TextLayoutResult>) = texts.sumOf { it.size.height }.toDp() + BubblePaddingY * 2
-        val texts = measured { it.text }
+        val texts = measured(bubble)
         val height = heightOf(texts)
-        BubbleLines(texts, height, room = maxOf(height, heightOf(measured { it.shown })))
+        BubbleLines(texts, height, room = maxOf(height, heightOf(measured(shown))))
     }
 }
 
