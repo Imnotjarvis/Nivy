@@ -14,6 +14,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import java.time.Instant
 import java.time.YearMonth
@@ -132,6 +133,32 @@ class BudgetViewModelTest : BudgetTabTest() {
                 baseCurrency = "EUR",
             )
         }
+    }
+
+    @Test
+    fun `without a salary, a range has the running month's split for the buckets to be set up from`() {
+        // given
+        transactions = listOf(expense(bank, 30.0, "2026-11-03T10:00:00Z"))
+        coEvery { appPreferences.salaryFromIncome() } returns false
+        coEvery { budgetRangeUseCase.range(any(), any(), any(), any(), any(), any()) } answers {
+            val range = sampleRange(budgets = arg(4))
+            range.copy(parts = range.parts.map { it.copy(salary = 0.0) }.toImmutableList())
+        }
+
+        // when
+        openBudgets(BudgetScreenEvent.OnSetPeriod(AllTime)) {
+            // then
+            split shouldBe null
+            setUpSplit shouldBe split(Instant.parse("2026-11-01T00:00:00Z"))
+        }
+        coVerify { monthSplitUseCase.split(NovemberDates, paid = transactions, any(), any(), any()) }
+    }
+
+    @Test
+    fun `a range with a salary, or with each month's income as one, has no buckets to set up`() {
+        openBudgets(BudgetScreenEvent.OnSetPeriod(AllTime)) { setUpSplit shouldBe null }
+        coEvery { appPreferences.salaryFromIncome() } returns false
+        openBudgets { setUpSplit shouldBe null }
     }
 
     @Test

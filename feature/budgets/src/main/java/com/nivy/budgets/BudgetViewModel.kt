@@ -21,6 +21,7 @@ import com.nivy.data.model.Budget
 import com.nivy.data.model.BudgetId
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
+import com.nivy.data.model.Transaction
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
@@ -42,6 +43,7 @@ import com.nivy.ui.R
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.toCloseTimeRange
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.data.model.pickable
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -103,6 +105,7 @@ class BudgetViewModel @Inject constructor(
             budgets = content?.budgets ?: persistentListOf(),
             split = content?.split,
             range = content?.range,
+            setUpSplit = content?.setUpSplit,
             setAsideShare = setAsideShare.value,
             fixedSalary = fixedSalary.doubleValue,
             salaryFromIncome = salaryFromIncome.value,
@@ -216,13 +219,7 @@ class BudgetViewModel @Inject constructor(
         val shown = budgets.map {
             DisplayBudget(budget = it, spentAmount = rates.spentOf(it, transactions))
         }.toImmutableList()
-        val monthSplit = monthSplitUseCase.split(
-            range = range,
-            paid = transactions,
-            accounts = accounts.value,
-            categories = categories.value,
-            baseCurrency = baseCurrency.code,
-        )
+        val monthSplit = splitOf(range, transactions, baseCurrency)
         return Content(
             period = month,
             budgets = shown,
@@ -231,6 +228,16 @@ class BudgetViewModel @Inject constructor(
             earlierSalary = earlierSalaryFor(month, monthSplit, startDayOfMonth, baseCurrency),
         )
     }
+
+    // How the salary of the month of [range], with [paid] in it, splits into buckets.
+    private suspend fun splitOf(range: ClosedTimeRange, paid: List<Transaction>, baseCurrency: AssetCode): MonthSplit =
+        monthSplitUseCase.split(
+            range = range,
+            paid = paid,
+            accounts = accounts.value,
+            categories = categories.value,
+            baseCurrency = baseCurrency.code,
+        )
 
     // What the months from [since] up to [month] didn't spend, when [month] is the running one and
     // carries over from a month before it: null otherwise, as nothing of it shows then.
@@ -272,7 +279,7 @@ class BudgetViewModel @Inject constructor(
     }
 
     // Another period's months, and its budgets with what they spent over all of it, as the reorder
-    // dialog lists them.
+    // dialog lists them. Without a salary it has the way to set up the buckets, from the running month.
     private suspend fun rangeContent(
         period: TimePeriod,
         startDayOfMonth: Int,
@@ -291,7 +298,17 @@ class BudgetViewModel @Inject constructor(
             period = period,
             budgets = budgetRange.budgets.map { DisplayBudget(it.budget, it.spent.sum()) }.toImmutableList(),
             range = budgetRange,
+            setUpSplit = if (budgetRange.hasSalary(appPreferences.salaryFromIncome())) {
+                null
+            } else {
+                runningSplit(startDayOfMonth, baseCurrency)
+            },
         )
+    }
+
+    private suspend fun runningSplit(startDayOfMonth: Int, baseCurrency: AssetCode): MonthSplit {
+        val range = budgetsPeriod.thisMonth.toRange(startDayOfMonth, timeConverter, timeProvider).toCloseTimeRange()
+        return splitOf(range, transactionRepository.findAllBetween(range.from, range.to), baseCurrency)
     }
 
     // What a [period] loads: shown all at once.
@@ -300,6 +317,7 @@ class BudgetViewModel @Inject constructor(
         val budgets: ImmutableList<DisplayBudget>,
         val split: MonthSplit? = null,
         val range: BudgetRange? = null,
+        val setUpSplit: MonthSplit? = null,
         val carried: Carried? = null,
         val earlierSalary: EarlierSalary? = null,
     )

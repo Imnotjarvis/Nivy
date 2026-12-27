@@ -203,7 +203,7 @@ internal fun BoxWithConstraintsScope.UI(
 
     BucketsSheet(
         id = bucketsSheet,
-        split = month.shown.split,
+        split = month.shown.split ?: month.shown.setUpSplit,
         setAsideShare = month.shown.setAsideShare,
         salary = month.shown.fixedSalary,
         fromIncome = month.shown.salaryFromIncome,
