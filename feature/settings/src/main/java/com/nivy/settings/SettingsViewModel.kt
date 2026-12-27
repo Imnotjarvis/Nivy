@@ -37,6 +37,7 @@ import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.OnboardingScreen
 import com.nivy.ui.ComposeViewModel
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.ui.time.DateFormatState
 import com.nivy.wallet.ThemeState
@@ -106,8 +107,9 @@ class SettingsViewModel @Inject constructor(
         // The view model is the same one each time Settings shows, still holding what it showed last:
         // its values are this showing's once they're read again.
         var loaded by remember { mutableStateOf(false) }
+        // On another day too, as what's charged this month goes on.
+        LaunchedEffect(LocalOutsideChanges.current) { askInsightsSpent() }
         LaunchedEffect(Unit) {
-            askInsightsSpent()
             onStart()
             loaded = true
         }

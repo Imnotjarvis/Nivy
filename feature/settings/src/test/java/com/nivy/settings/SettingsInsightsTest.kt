@@ -1,5 +1,9 @@
 package com.nivy.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withCompositionLocals
 import androidx.lifecycle.viewModelScope
 import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
@@ -13,6 +17,7 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.UserWrites
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
@@ -63,6 +68,9 @@ class SettingsInsightsTest {
     private val openRouter = mockk<OpenRouterDataSource> {
         coEvery { spentThisMonth(any()) } coAnswers { charged.getValue(firstArg()).await() }
     }
+
+    // Raised as the app is back on another day.
+    private var outsideChanges by mutableIntStateOf(0)
 
     // What the row said on each frame, from Settings' first.
     private val shown = mutableListOf<InsightsSpent>()
@@ -342,9 +350,31 @@ class SettingsInsightsTest {
         shown.runs() shouldBe listOf(InsightsSpent.NoKey, InsightsSpent.Known(0.12), InsightsSpent.Known(0.15))
     }
 
+    @Test
+    fun `left open, Settings asks again as another day starts, or a new month`() {
+        // given
+        kept.value = Key
+        charged.getValue(Key).complete(3.2)
+
+        // when
+        settings {
+            rowSays(InsightsSpent.Known(3.2))
+            coEvery { openRouter.spentThisMonth(Key) } returns 0.0
+            outsideChanges++
+            rowSays(InsightsSpent.Known(0.0))
+        }
+
+        // then
+        shown.runs().takeLast(2) shouldBe listOf(InsightsSpent.Known(3.2), InsightsSpent.Known(0.0))
+        coVerify(exactly = 2) { openRouter.spentThisMonth(Key) }
+    }
+
     // Settings open for as long as [meanwhile] takes.
     private fun settings(meanwhile: () -> Unit = {}) = runComposeTest(
-        present = { viewModel.uiState().also { shown += it.insightsSpent } },
+        present = {
+            withCompositionLocals(LocalOutsideChanges provides outsideChanges) { viewModel.uiState() }
+                .also { shown += it.insightsSpent }
+        },
         actions = meanwhile,
     ) {}
 
