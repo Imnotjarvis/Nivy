@@ -388,12 +388,13 @@ One that looks smaller than those around it gives way to another drawing, as
   page, those before it scrolled away, and its answer is written under it, the page staying where it
   is. The chat is there again as the page opens, at its last question, and a line under the last
   answer says when it goes on from those before it. Of a long chat the page has the last 10 turns,
-  and 10 more each time it's scrolled to their top. A link in an answer opens another page over it,
-  and the question goes on under that: Back finds it as it was, or answered. What the chat cost so
-  far, every try counted, is by the arrow, in grey, as "This chat" over "0.003 USD": where larger
-  text leaves it no room it goes under the period, and where the keyboard leaves no room for it
-  there, it goes. With nothing asked yet the page has the mark, what it's for, and three questions
-  to start from: a tap puts one in the box, and only the arrow sends.
+  and 10 more each time it's scrolled to their top. A link in an answer, there only where something
+  was spent, opens another page over it, and the question goes on under that: Back finds it as it
+  was, or answered. What the chat cost so far, every try counted, is by the arrow, in grey, as "This
+  chat" over "0.003 USD": where larger text leaves it no room it goes under the period, and where
+  the keyboard leaves no room for it there, it goes. With nothing asked yet the page has the mark,
+  what it's for, and three questions to start from: a tap puts one in the box, and only the arrow
+  sends.
 - **What never leaves the phone:** transactions' titles, notes and tags, their exact times, and the
   names of accounts, loans and budgets (a budget goes by its categories' names, or as All spending).
   Categories go by their names. Nothing from before tracking started is sent. What's sent, which the

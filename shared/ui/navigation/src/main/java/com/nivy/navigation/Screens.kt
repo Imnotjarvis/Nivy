@@ -130,9 +130,9 @@ data class SimulatorScreen(val simulationId: UUID? = null) : Screen {
 }
 
 /**
- * The transactions behind the [figure] of a stats page, opened by a tap on it: [title] says what they
- * are and [period] when, as that page names them. An amount a month, averaged over several [months],
- * is what they all come to, with the average under it.
+ * The transactions behind the [figure] of a stats page, opened by a tap on it, or that a link in an answer of
+ * Insights opens: [title] says what they are and [period] when, as that page names them. An amount a month,
+ * averaged over several [months], is what they all come to, with the average under it.
  */
 data class FigureScreen(
     val figure: Figure,

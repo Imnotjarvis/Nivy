@@ -10,8 +10,8 @@ import kotlinx.serialization.json.JsonPrimitive
 /**
  * What a [link] of an answer opens, over the payload that was sent: a category's expenses, or every one's, in one
  * of its buckets, or over its whole period, in the [period]'s words; never a day after today. Null for a
- * screen, a category or a bucket that isn't one, and for days still to come. The link to every category's has
- * no title: the page that draws it has the word for them.
+ * screen, a category or a bucket that isn't one, for days still to come, and where nothing was spent. The link to
+ * every category's has no title: the page that draws it has the word for them.
  */
 internal fun InsightsPayload.opened(link: JsonObject, period: String): SavedLink? {
     val event = (link["opens"] as? JsonObject)?.get("event") as? JsonObject
@@ -29,7 +29,11 @@ private fun InsightsPayload.expenses(category: CategorySpending?, context: JsonO
     val bucket = buckets.firstOrNull { it.key == key }
     val from = bucket?.first ?: this.period.first
     val to = minOf(bucket?.last ?: this.period.last, today)
-    if ((key != null && bucket == null) || from.isAfter(to)) return null
+    // In that bucket, or in all of them; in none for a key that isn't one's.
+    val spent = (category?.values ?: spending)
+        .filterIndexed { index, _ -> key == null || buckets[index].key == key }
+        .sum()
+    if (spent <= 0.0 || from.isAfter(to)) return null
     return SavedLink(
         title = category?.name.orEmpty(),
         period = bucket?.name ?: period,

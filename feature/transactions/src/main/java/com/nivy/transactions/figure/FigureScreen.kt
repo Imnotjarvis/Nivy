@@ -46,7 +46,7 @@ import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.keptAmount
 
-/** The transactions behind a figure tapped on Trends or on the Balance page. */
+/** The transactions behind a figure tapped on Trends or on the Balance page, or that a link in Insights opens. */
 @Composable
 fun FigureScreen(screen: FigureScreen) {
     val viewModel: FigureViewModel = screenScopedViewModel()

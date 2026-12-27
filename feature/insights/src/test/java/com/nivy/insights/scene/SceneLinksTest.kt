@@ -87,6 +87,33 @@ class SceneLinksTest {
     }
 
     @Test
+    fun `where nothing was spent there's nothing to open`() {
+        // given: shopping only in October, and nothing at all in September
+        val october = payload.buckets.indexOfFirst { it.key == "2026-10" }
+        val september = payload.buckets.indexOfFirst { it.key == "2026-09" }
+        val some = payload.copy(
+            spending = payload.spending.mapIndexed { index, spent -> if (index == september) 0.0 else spent },
+            categories = payload.categories.map { category ->
+                category.copy(
+                    values = category.values.mapIndexed { index, spent ->
+                        if (category.id == "c.3" && index == october) spent else 0.0
+                    },
+                )
+            },
+        )
+        fun opens(context: String) =
+            some.opened(Json.parseToJsonElement(link(context)).jsonObject, period = "Last 12 months") != null
+
+        // then
+        opens(""""screen":"category","id":"c.3","bucket":"2026-10"""") shouldBe true
+        opens(""""screen":"category","id":"c.3","bucket":"2026-11"""") shouldBe false
+        opens(""""screen":"category","id":"c.3"""") shouldBe true
+        opens(""""screen":"category","id":"c.1"""") shouldBe false
+        opens(""""screen":"spending","bucket":"2026-09"""") shouldBe false
+        opens(""""screen":"spending","bucket":"2026-10"""") shouldBe true
+    }
+
+    @Test
     fun `a bucket is read as a number too, and one there that isn't one is no link to the whole period`() {
         // given: totals by year, whose keys are numbers
         val years = byYear(2)
