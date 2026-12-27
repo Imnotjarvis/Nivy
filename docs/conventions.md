@@ -131,7 +131,12 @@ One that looks smaller than those around it gives way to another drawing, as
   (`KnownShops`). What comes in from there is kept apart from what's paid, and PayPal's own name is
   no shop's. What's still to be paid and what was spent in all, over a month or a day, are no
   payment, but what a bank says of either after a payment leaves it one, and so does a word that it
-  was made ("approved and will be taken"). A sign or a code that says whose dollars they are counts
+  was made ("approved and will be taken"). "Payment of 12.50 € at Lidl" tells of one too, whatever
+  offer comes after it; when what comes after says that it's still to be charged, or due, it's
+  listed, not added. One cancelled, refused or expired is no payment, nor is a request or a bill
+  that someone sent. The cashback a purchase brought is money in, of its own amount, and a purchase
+  that only mentions it stays one. A payment's own code, "authorisation code 123456", isn't one to
+  type, unless the text says so. A sign or a code that says whose dollars they are counts
   (`HK$500.00`, `$20.00 CAD`): only a `$` alone can be the account's.
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.

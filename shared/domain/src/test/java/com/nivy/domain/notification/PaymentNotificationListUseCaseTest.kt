@@ -53,6 +53,36 @@ class PaymentNotificationListUseCaseTest {
     }
 
     @Test
+    fun `a purchase that can still be to come is listed with its shop, and not added`() = runTest {
+        // given
+        payments.chosen(IntesaApp, numbers.account("Intesa"))
+
+        // when
+        payments.capture(IntesaApp, "Pagamento di 12,50 € presso CONAD. Verrà addebitato il 15/02")
+
+        // then
+        val listed = payments.list.load()
+        listed.added.shouldBeEmpty()
+        listed.notAdded.single().let { Triple(it.why, it.shop, it.amount) } shouldBe Triple(Why.Unread, "CONAD", 12.5)
+    }
+
+    @Test
+    fun `a payment cancelled later isn't added again, and cashback is listed with its own amount`() = runTest {
+        // given
+        payments.chosen(IntesaApp, numbers.account("Intesa"))
+        payments.capture(IntesaApp, "Hai pagato 12,50 € presso CONAD", at = Noon.minusSeconds(7200))
+
+        // when
+        payments.capture(IntesaApp, "Annullamento pagamento di 12,50 € presso CONAD", at = Noon.minusSeconds(60))
+        payments.capture(IntesaApp, "Hai ricevuto 0,10 € di cashback per il tuo acquisto di 9,99 € presso ZARA")
+
+        // then
+        val listed = payments.list.load()
+        listed.added.map { it.shop } shouldBe listOf("CONAD")
+        listed.notAdded.map { it.why to it.amount } shouldBe listOf(Why.MoneyIn to 0.1, Why.Declined to null)
+    }
+
+    @Test
     fun `an app's update of its own notification isn't another app`() = runTest {
         // given
         payments.chosen(IntesaApp, numbers.account("Intesa"))

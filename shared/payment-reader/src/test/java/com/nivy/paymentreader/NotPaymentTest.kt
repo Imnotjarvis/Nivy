@@ -193,6 +193,47 @@ class NotPaymentTest {
     )
 
     @Test
+    fun `a payment cancelled, refused or expired isn't one, said with a noun too`() = expect(
+        bank("Bank", "Annullamento operazione di 12,50 € presso CONAD") to Reading.Ignored(Declined),
+        bank("Bank", "Annullamento operazione", "12,50 € presso CONAD") to Reading.Ignored(Declined),
+        bank("Bank", "Ti confermiamo l'annullamento del pagamento di 12,50 € presso CONAD")
+            to Reading.Ignored(Declined),
+        bank("Bank", "Rifiuto pagamento di 12,50 € presso CONAD") to Reading.Ignored(Declined),
+        bank("Bank", "Revoca dell'addebito di 12,50 € da NETFLIX") to Reading.Ignored(Declined),
+        bank("Bank", "Errore pagamento: 12,50 € presso CONAD") to Reading.Ignored(Declined),
+        bank("Bank", "Il tuo pagamento di 12,50 € a Lidl è scaduto") to Reading.Ignored(Declined),
+        bank("Bank", "Il pagamento di 12,50 € presso CONAD risulta scaduto") to Reading.Ignored(Declined),
+        bank("Bank", "Errore durante il pagamento di 12,50 € presso CONAD") to Reading.Ignored(Declined),
+        bank("Bank", "Reversal of your €12.50 payment at Lidl") to Reading.Ignored(Declined),
+        bank("Bank", "Cancellation of your payment of €12.50 at Lidl") to Reading.Ignored(Declined),
+        bank("Bank", "Your payment of €12.50 to Lidl has expired") to Reading.Ignored(Declined),
+        bank("Bank", "Payment error", "€12.50 at Lidl") to Reading.Ignored(Declined),
+        bank("Bank", "There was an error with your payment of €12.50 to Netflix") to Reading.Ignored(Declined),
+        // The same words in a payment made.
+        bank("Bank", "Pagamento di 120,00 € presso BOOKING. Annullamento gratuito fino al 12/01")
+            to money(Spent, 12_000, "BOOKING"),
+        bank("Bank", "Hai pagato 120,00 € presso BOOKING, annullamento operazione entro 24 ore")
+            to money(Spent, 12_000, "BOOKING"),
+        bank("Bank", "Commissione di 10,00 € per annullamento operazione addebitata su carta *1234")
+            to money(Spent, 1000, merchant = null, card = "1234"),
+        bank("Bank", "Hai pagato 12,50 € per la revoca dell'operazione con carta *1234")
+            to money(Spent, 1250, merchant = null, card = "1234"),
+        bank("Bank", "Pagamento di 45,00 € per tassa rifiuti a COMUNE DI MILANO")
+            to money(Spent, 4500, "COMUNE DI MILANO"),
+        bank("Bank", "Pagamento di 45,00 € a ENEL per la bolletta che è scaduta il 15/12")
+            to money(Spent, 4500, "ENEL"),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. La tua carta è scaduta") to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Payment of €120.00 at BOOKING.COM, free cancellation until 12 January")
+            to money(Spent, 12_000, "BOOKING.COM"),
+        bank("Bank", "You paid a €10.00 cancellation fee to Booking") to money(Spent, 1000, "Booking"),
+        bank("Bank", "Payment of €9.99 for your expired subscription to Netflix") to money(Spent, 999, "Netflix"),
+        // What came back is a refund.
+        bank("Bank", "Rimborso di 12,50 € per annullamento operazione presso CONAD") to money(Received, 1250, "CONAD"),
+        bank("Bank", "Annullamento operazione: storno di 12,50 € presso CONAD") to money(Received, 1250, "CONAD"),
+        bank("Bank", "Refund for cancellation of your purchase of €12.50 at Zara") to money(Received, 1250, "Zara"),
+    )
+
+    @Test
     fun `an offer to pay in instalments isn't another payment`() = expect(
         bank("Bank", "Puoi dividere in 3 rate il tuo acquisto di 350,00 € presso MEDIAWORLD")
             to Reading.Ignored(Offer),
@@ -485,6 +526,56 @@ class NotPaymentTest {
             to money(Spent, 1250, "CONAD"),
         bank("Bank", "Pagamento di 50,00 USD presso AMAZON. Si applicano commissioni")
             to money(Spent, 5000, "AMAZON", currency = "USD"),
+    )
+
+    @Test
+    fun `an offer after a purchase, said with a noun too, leaves it one`() = expect(
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. Approfitta delle offerte") to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Pagamento con carta di EUR 12,50 presso CONAD il 27/11. Vinci un viaggio")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "È stato effettuato un pagamento di 12,50 € presso CONAD. Promo di Natale attiva")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Intesa Sanpaolo: pagamento di 12,50 € presso CONAD. Approfitta delle offerte")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Gentile Cliente, ti confermiamo il pagamento di 12,50 € presso CONAD. Approfitta delle offerte")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Hai fatto un acquisto di 12,50 € presso CONAD. Approfitta delle offerte")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Payment of €12.50 at Lidl. Terms and conditions apply") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "Your €12.50 purchase at Lidl. Save up to 20% with our offers") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "Paid €12.50 at Lidl. Terms apply") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "You've made a purchase of €12.50 at Lidl. Terms apply") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "You have paid €12.50 at Lidl. New offer for you") to money(Spent, 1250, "Lidl"),
+        revolut("Lidl", "🛒 Paid €12.50\nYou've spent €230 this month") to money(Spent, 1250, "Lidl"),
+        revolut("Lidl", "Pagato 12,50 €\nApprofitta delle offerte") to money(Spent, 1250, "Lidl"),
+        // The offer's own purchase.
+        bank("Bank", "Acquisto minimo di 50 € presso ZARA. Approfitta delle offerte") to Reading.Ignored(Offer),
+        bank("Bank", "Con un acquisto di 50 € presso ZARA ricevi un buono. Approfitta") to Reading.Ignored(Offer),
+        bank("Bank", "Your next purchase of €50 at Zara earns double points. Terms apply") to Reading.Ignored(Offer),
+        bank("Bank", "€10 off your purchase of €50 at Zara. Terms apply") to Reading.Ignored(Offer),
+        bank("Bank", "Paid plans from €9.99. Terms apply") to Reading.Ignored(Offer),
+        bank("Bank", "Spent €50 at Zara? Get points. Terms apply") to Reading.Ignored(Offer),
+        bank("Bank", "When you have made a purchase of €50 at Zara, terms apply") to Reading.Ignored(Offer),
+        bank("Bank", "Hai fatto un acquisto di almeno 50 € presso ZARA? Approfitta") to Reading.Ignored(Offer),
+        bank("Bank", "Promo Zara", "Acquisto di 50,00 € presso ZARA") to Reading.Ignored(Offer),
+    )
+
+    @Test
+    fun `a purchase whose bank says after it when it's charged isn't clear`() = expect(
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. Verrà addebitato il 15/02")
+            to money(way = null, 1250, "CONAD"),
+        bank("Bank", "Acquisto di 12,50 € presso CONAD con carta *1234. Sarà addebitato il 15/02")
+            to money(way = null, 1250, "CONAD", card = "1234"),
+        bank("Bank", "Pagamento di 45,00 € presso ENEL. Ricorda di pagare entro il 15/01")
+            to money(way = null, 4500, "ENEL"),
+        bank("Bank", "Payment of €12.50 at Lidl. It will be charged on 15 February") to money(way = null, 1250, "Lidl"),
+        // Said to be made, or to come.
+        bank("Bank", "You made a payment of €12.50 at Lidl. It will be charged on 15 February")
+            to money(Spent, 1250, "Lidl"),
+        revolut("Spotify", "Paid €9.99\nIt will be charged to your bank account") to money(Spent, 999, "Spotify"),
+        bank("Bank", "Il pagamento di 45,00 € presso ENEL verrà addebitato il 15/01") to Reading.Ignored(NotYet),
+        bank("Bank", "Pagamento di 45,00 € a ENEL. Verrà addebitato il 15/01") to Reading.Ignored(NotYet),
+        bank("Bank", "If you made a payment of €45.00 to ENEL, ignore this reminder") to Reading.Ignored(NotYet),
     )
 
     @Test

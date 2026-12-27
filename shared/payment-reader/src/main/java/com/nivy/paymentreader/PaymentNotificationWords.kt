@@ -87,11 +87,11 @@ private const val LimitWords = "limite|massimale|soglia|limit"
 
 // What goes with a payment without being it. "New Balance: €450" can be a bank's heading.
 internal val Aside = signs(
-    LimitWords, "sconto", "scontat[oi]", "cashback", "commission[ei]", "risparmi\\w*",
+    LimitWords, "sconto", "scontat[oi]", CashbackWord, "commission[ei]", "risparmi\\w*",
     "discount", "fee", "fees", "saved", "(?<!(?:presso|da|a|at|to) )new balance",
 )
 internal val AsideAfter = Regex(
-    """\s*(?:di|in|of)?\s*(?:sconto|cashback|commissioni|discount|off|fees?)\b""",
+    """ ?(?:(?:di|in|of) )?(?:sconto|$CashbackWord|commissioni|discount|off|fees?)\b""",
     RegexOption.IGNORE_CASE,
 )
 
@@ -127,14 +127,52 @@ internal val PaidWith = Regex("""\s(?:con|with|mit|avec)\s+\S""")
 private const val GaveYou =
     "ti ha (?:inviato|mandato|pagato|trasferito)|ha pagato la tua richiesta|(?:sent|paid) you|paid your request"
 
-// A payment made, said in so many words. "Hai effettuato tu" only asks: "Se hai effettuato tu il pagamento…".
+// What's sent, or received, to ask for money: "Netflix sent you an invoice for €9.99", "Mario ti ha inviato una
+// richiesta di 9,99 €". A "bill payment" is money, and so is a "bill credit".
+private const val SomeName = """(?: (?-i:\p{Lu})\S*){1,2}"""
+private const val ToPay = "(?:request|(?:e-)?invoice|bill)(?! (?:payment|credit|refund))"
+private val SentToAsk =
+    "(?:(?:ricevuto|inviato|mandato)(?: a$SomeName)? (?:una|la) (?:(?:nuova|tua|sua) )?" +
+        "(?:richiesta|fattura|bolletta)|" +
+        "(?:received|got|sent(?: you|$SomeName)?) (?:an?|the|your|his|her|their|its) (?:\\S+ )?(?:money )?$ToPay)" +
+        "(?=[^.!?]*(?:${AmountPattern.pattern}))|" +
+        "sent you an? (?:${AmountPattern.pattern}) (?:money )?$ToPay"
+
+private const val OnlyIf = "(?:if|when|once|after)"
+private const val NotAsked = """(?!(?:[^.!?\n]|\.(?=\d))*\?)"""
+
+// A payment made, said in so many words. "Hai effettuato tu" only asks: "Se hai effettuato tu il pagamento…", and so
+// does "Spent €50 at Zara?".
 internal val Done = signs(
     "hai (?:pagato|speso|effettuato|prelevato|ricevuto|inviato|rimborsato)(?! tu\\b)",
+    "(?<!(?:se|quando|che) )hai fatto (?:un |il |l['’])(?:pagamento|acquisto|bonifico)$NotAsked",
     "(?:operazione|transazione) (?:autorizzata|eseguita)",
     "pagamento (?:autorizzato|effettuato|eseguito|riuscito)",
     "autorizzat[oa] (?:il |la )?(?:pagamento|operazione)",
     "you(?:['’]ve)? (?:paid|spent|sent|received)",
+    "(?<!$OnlyIf )you have (?:paid|spent|sent|received)",
+    "(?<!(?:$OnlyIf|have) )you(?:['’]ve| have)? made (?:a|the|your) (?:\\S+ ){0,2}" +
+        "(?:payment|purchase|transaction)$NotAsked",
+    // As a sentence starts: "Paid €4.55 at Lidl".
+    "(?<=(?:^|[\n.!?])[^\\p{L}\\p{N}]{0,4})(?:paid|spent|pagat[oi]|spes[oi]):?" +
+        "(?= (?:${AmountPattern.pattern}))$NotAsked",
     GaveYou,
+)
+
+// A purchase told with a noun, as its sentence starts: "Il tuo pagamento di 12,50 €", "€12.50 purchase",
+// "Registrato un acquisto di 12,50 €". Not "Acquisto minimo di 50 €", nor "Con un acquisto di 50 €".
+internal val PurchaseFirst = Regex(
+    """^[^\p{L}\p{N}€\$£¥]*(?:\p{L}+(?: [•*]*\d{4}| (?-i:\p{Lu})\p{L}*){0,2}: |""" +
+        """(?:gentile|ciao|dear|hi|hello) [^,:]+, )?""" +
+        """(?:(?:(?:è stat[oa]|abbiamo) )?(?:effettuat|eseguit|registrat|addebitat|autorizzat)[oa] (?:una? )?|""" +
+        """we(?:['’]ve| have)? (?:processed|taken|approved|authori[sz]ed) (?:a )?|""" +
+        """(?:ti )?confermiamo |we confirm |hai un )?""" +
+        """(?:l['’]|(?:il|la|tuo|tua|nuovo|nuova|the|your|new|card|debit|credit|online|contactless|""" +
+        """${AmountPattern.pattern}) )*""" +
+        """(?:pagamento|acquisto|spesa|addebito|operazione|transazione|utilizzo|""" +
+        """payment|purchase|transaction|charge)""" +
+        """\b(?!.*\b(?:minim[oa]|almeno|minimum|at least)\b)""",
+    RegexOption.IGNORE_CASE,
 )
 
 // What a payment that names no shop, nor how it was paid, has to say to be one: "Get 10 € when you make your
@@ -173,8 +211,10 @@ internal val ToConfirm = signs(
 )
 
 // "Codice operazione 12345678" is only a payment's number.
-private const val CodeWords =
-    "codice(?! (?:operazione|transazione|cliente))|code|otp|pin|password|passcode|verifica|verify|verification"
+private const val OneTimeCode = "codice(?! (?:operazione|transazione|cliente))|code|otp|passcode"
+private const val CodeNouns = "$OneTimeCode|pin|password"
+private const val ToVerify = "verifica|verify|verification"
+private const val CodeWords = "$CodeNouns|$ToVerify"
 internal val CodeWord = signs(CodeWords)
 
 private const val Months =
@@ -191,10 +231,43 @@ private const val CardOrMonth =
     """(?i:carta|card|visa|mastercard|bancomat|termina(?:nte)? con|ending(?: in| with)?|(?:$Months)\p{L}{0,7})"""
 
 // A code: four to eight digits, not a card's, a time, a date or an amount.
-private const val CodeDigits = """(?<![\d•*xX.,:/])(?<!\b$CardOrMonth )\d{4,8}(?![\d.,:/])"""
+private const val CodeStart = """(?<![\d•*xX.,:/])(?<!\b$CardOrMonth )\d{4,8}"""
+private const val CodeDigits = """$CodeStart(?![\d.,:/])"""
 internal val CodeToken = Regex(CodeDigits)
 internal val CodeAfterWord = Regex(
     """\b(?:$CodeWords)\b(?:\s+(?:otp|pin|di (?:verifica|sicurezza|accesso)|è|e'|is)){0,3}:?\s+$CodeDigits""",
+    RegexOption.IGNORE_CASE,
+)
+
+// What's said of a code to type, or to keep to oneself: "Inseriscilo", "Never share it", "Scade tra 5 minuti". A bank
+// can say after any payment that it "non chiederà mai il codice".
+internal val CodeToType = Regex(
+    """\b(?:(?:questo|this) (?:codice|code)|(?<!\b(?:chied|ask)[^.\n]{0,30} )(?:$OneTimeCode)|""" +
+        """(?:inseri|digita|usa|utilizza|condivid|comunic|rivel|dar|forni|tieni)\w*lo|""" +
+        """(?:enter|type|use|keep|share|disclose|give|tell) (?:it|this|anyone)|""" +
+        """(?:valid[oa]?|scad\w*|expires?)(?: \S+){0,2} (?:\d+ (?:min|sec)\w*|(?:alle|at|until) \d+))\b""",
+    RegexOption.IGNORE_CASE,
+)
+
+// And before the payment: "OTP", "Autorizza". One "con QR code" asks for nothing.
+internal val CodeAskedFor = signs("(?<!qr )(?:$OneTimeCode)(?! qr\\b)", ToVerify, "autorizza")
+
+// One that ends its sentence, said so that it's nothing else: "Il codice per il pagamento di 12,50 € è 123456."
+private const val SameClause = """(?:[^.,\n]|[.,](?=\S)){0,120}?"""
+internal val CodeInSentence = Regex(
+    """\b(?:(?:$CodeNouns)\b(?:$SameClause\s(?:è|e['’]|is)| (?:per|for|to)\b$SameClause:)|""" +
+        """(?:otp|pin|password|il tuo codice|codice di (?:verifica|sicurezza)|""" +
+        """(?:your|verification|security) code|(?<!\p{L} )(?:codice|code)):?)""" +
+        """\s+$CodeStart(?![\d:/]|[.,]\d)""",
+    RegexOption.IGNORE_CASE,
+)
+
+// A payment's own number, alone after it: "Codice autorizzazione 123456", "Auth code: 123456".
+internal val PaymentCode = Regex(
+    """(?<=[.,;(\n] ?| [-–·|] )""" +
+        """(?:codice (?:di )?(?:autorizzazione|approvazione|riferimento|transazione|operazione)|""" +
+        """(?:authori[sz]ation|auth|approval|transaction|reference|ref) code)""" +
+        """:? (?:n[.°r]* )?(?-i:[A-Z\d]{4,8})(?=\s*(?:$|[;)\n]|[.,](?!\d)|[-–·|] ))""",
     RegexOption.IGNORE_CASE,
 )
 
@@ -234,7 +307,7 @@ internal val NotMoneySigns = linkedMapOf(
         "in attesa(?! di contabilizzazione)", "programmat[oa]", "avviso di pagamento",
         "richiesta di (?:pagamento|denaro)",
         "will be (?:debited|charged)", "payment due", "is due", "due date", "upcoming", "reminder", "pending",
-        "scheduled", "payment request", "request(?:s|ed)",
+        "scheduled", "payment request", "request(?:s|ed)", SentToAsk,
     ),
     NotPayment.Summary to signs(
         "(?:quest[ao]|scors[ao]|ultim[ao]|quell[ao]) (?:settimana|mese|anno)", "(?:settimana|mese|anno) scors[ao]",
@@ -246,10 +319,29 @@ internal val NotMoneySigns = linkedMapOf(
         "(?:weekly|monthly|(?!may report)(?:$EnglishMonths)) (?:summary|report|recap)", "statement (?:is|of)",
     ),
     NotPayment.Offer to signs(
-        "termini e condizioni", "offerta", "promozione", "promo", "gratis", "spesa minima",
+        "termini e condizioni", "offerta", "promozione", "promo", "gratis", "(?:spesa|acquisto) minim[ao]",
         "spendi", "acquista", "approfitt\\w*", "risparmia", "vinci", "in palio", "coupon", "codice sconto",
-        "terms and conditions", "terms apply", "promotion", "offer", "save up to", "minimum spend",
+        "terms and conditions", "terms apply", "promotion", "offer", "save up to", "minimum (?:spend|purchase)",
     ),
+)
+
+private const val Operation = "(?:pagamento|operazione|transazione|acquisto|addebito|autorizzazione|bonifico)"
+private const val Transaction = "(?:payment|purchase|transaction|charge|transfer|authori[sz]ation)"
+
+// A payment that was cancelled or refused, said with a noun, or that expired, in its sentence or its title:
+// "Annullamento operazione di 12,50 €". Not what's paid for one, "per annullamento operazione", nor what a purchase
+// comes with, "free cancellation of your purchase".
+internal val Undone = signs(
+    "(?<!(?:per|con|senza|commissione|penale) (?:di |la |il |l['’])?)(?:annullamento|rifiuto|revoca):?\\s+" +
+        "(?:(?:di|del|della|un|tuo|tua)\\s+|dell['’]|un['’])*$Operation(?! (?:gratuit|possibil|disponibil|entro))",
+    "errore (?:di |durante il (?:tuo )?)?pagamento",
+    "$Operation(?:(?:\\s+(?!(?:che|perché|poiché|e|ma|carta) )[^\\s,:]+(?:,\\d+)?){0,12}" +
+        "\\s+(?:è|risulta))? scadut[oa]",
+    "$Transaction (?:reversal|cancell?ation|error)(?! (?:fee|cover|insurance|policy))",
+    "(?<!(?:free|for|for the|for a) )(?:reversal|cancell?ation)(?:(?: of|:)\\s+(?:\\S+\\s+){0,2}|\\s+)$Transaction",
+    "error (?:with|in|processing) (?:\\S+ ){0,2}$Transaction",
+    "$Transaction(?:\\s+(?!(?:that|which|as|because|since|and|but|card) )[^\\s,:]+(?:,\\d+)?){0,12}\\s+" +
+        "(?:has expired|expired(?=\\s*(?:$|[.,;:!(\n]|(?:on|at|after) )))",
 )
 
 // What a bank can add after a payment's sentence with the words of a refusal, or of a payment made: what's
@@ -365,7 +457,7 @@ internal val SetAgainst = Regex(
 internal val WaySigns = linkedMapOf(
     MoneyWay.Received to signs(
         "ricevut[oi]", "somma ricevuta", "in entrata", "in arrivo", "accredit\\w*", "(?<!hai )rimbors\\w*",
-        "storno", "cashback", "versament\\w*", "stipendio", "a tuo favore", GaveYou, "received",
+        "storno", CashbackWord, "versament\\w*", "stipendio", "a tuo favore", GaveYou, "received",
         "(?<!you )refund\\w*", "credited", "incoming", "salary",
     ),
     MoneyWay.Sent to signs(
@@ -410,7 +502,7 @@ private fun leadIns(vararg words: String) = Regex(
 )
 
 private const val NotNames =
-    """(?:(?:il|la|un|una|tuo|tua|your|the|my)\s+)*(?:conto|c/c|carta(?! e )|card|account|app|mezzo|""" +
+    """(?:(?:il|la|un|una|tuo|tua|your|the|my|bank)\s+)*(?:conto|c/c|carta(?! e )|card|account|app|mezzo|""" +
         """favore|parte|rate|distanza|te|buon fine|debito|credito|remoto|partire|oggi|domicilio|""" +
         """smartphone|telefono|dispositivo|phone|device|you|me|spesa|acquisto|operazione|ordine|importo|""" +
         """totale|(?-i:$ItalianMonths)|\d)\b"""
@@ -460,16 +552,18 @@ internal val MerchantStop = Regex(
         """\s(?-i:da effettuare|da saldare|con scadenza|oggi|domani)\b""",
         """\s(?-i:received|refunded|approved|can be|today|tomorrow)\b""",
         """\s$ToCome(?!\w)""",
+        """\s(?-i:(?:(?:e|and) )?(?:hai|guadagnato|riceverai|(?:ti )?ha|has|earned|gave|""" +
+            """you(?:['’](?:ve|ll))? (?:earn|receive|g[eo]t)\w*))\s""",
         """\s(?:will be|verrà|sarà|verranno|saranno|sta(?:nno)? per)\s""",
         """\s(?:saldo|$BalanceWord|disponibil\w*|importo|causale)\b""",
         """\s(?:con|with)\s+(?:(?:il|la|un|una|the|a)\s+)?""" +
-            """(?:messaggio|motivo|nota|descrizione|causale|message|note)\b""",
+            """(?:messaggio|motivo|nota|descrizione|causale|message|note|$CashbackWord)\b""",
         """\bIBAN\b""",
         Iban,
         """\s(?-i:(?:nell|sull)['’]\p{Ll})""",
         """\s(?:quest[ao]|nell[ao]|this|last)\s""",
         // Right before the amount: "Acquisto presso CONAD di 12,50 €".
-        """\s(?:di|per|of|for)\s*$""",
+        """\s(?:di|per|of|for|con|with)\s*$""",
     ).joinToString("|"),
     RegexOption.IGNORE_CASE,
 )

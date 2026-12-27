@@ -247,6 +247,67 @@ class PaymentNotificationReaderTest {
     )
 
     @Test
+    fun `a payment's own code isn't one to type`() = expect(
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. Codice autorizzazione 123456") to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD, codice di approvazione: 123456")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD (codice riferimento 123456)") to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD\nCodice di transazione 123456\nSaldo 100,00 €")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. Codice autorizzazione 123456. Usa l'app per i dettagli")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "You paid €12.50 at Lidl. Authorisation code 123456") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "You paid €12.50 at Lidl. Auth code: 123456") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "You received €20.00 from Mario. Transaction code 123456") to money(Received, 2000, "Mario"),
+        bank("Bank", "Payment of €12.50 at Lidl. Approval code 123456") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "Payment of €12.50 at Lidl - reference code 123456") to money(Spent, 1250, "Lidl"),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. Codice autorizzazione n. 0A12B3")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Pagamento con QR code di 12,50 € presso CONAD. Codice autorizzazione 123456")
+            to money(Spent, 1250, "CONAD"),
+        // A bank's advice on codes isn't about this one.
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. Codice autorizzazione 123456. Non ti chiederemo mai il codice")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Payment of €12.50 at Lidl. Auth code 123456. Never share your PIN with anyone")
+            to money(Spent, 1250, "Lidl"),
+        // One to type, or to keep, by what's said of it or by where it is.
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. Codice autorizzazione 123456, inseriscilo per confermare")
+            to Reading.Ignored(Code),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. Codice autorizzazione 123456. Non condividere questo codice")
+            to Reading.Ignored(Code),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. Codice autorizzazione: 123456. Scade tra 5 minuti")
+            to Reading.Ignored(Code),
+        bank("Bank", "Codice autorizzazione 123456 per il pagamento di 12,50 € presso CONAD") to Reading.Ignored(Code),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD: usa il codice autorizzazione 123456") to Reading.Ignored(Code),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. Il tuo codice di autorizzazione è 123456")
+            to Reading.Ignored(Code),
+        bank("Bank", "Conferma il pagamento di 12,50 € presso CONAD. Codice autorizzazione 123456")
+            to Reading.Ignored(Code),
+        bank("Bank", "Payment of €12.50 at Lidl. Authorisation code: 123456. Do not share it") to Reading.Ignored(Code),
+        bank("Bank", "Payment of €12.50 at Lidl. Your authorisation code is 123456") to Reading.Ignored(Code),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. Codice autorizzazione 123456. Non darlo a nessuno")
+            to Reading.Ignored(Code),
+        bank("Bank", "Payment of €12.50 at Lidl. Authorisation code 123456. Never share this with anyone")
+            to Reading.Ignored(Code),
+        bank("Bank", "OTP", "Pagamento di 12,50 € presso CONAD. Codice autorizzazione 123456.")
+            to Reading.Ignored(Code),
+        bank("Bank", "Codice di sicurezza", "Pagamento di 12,50 € presso CONAD. Codice autorizzazione 123456")
+            to Reading.Ignored(Code),
+        bank("Bank", "Autorizza", "Pagamento di 12,50 € presso CONAD. Codice autorizzazione 123456")
+            to Reading.Ignored(Code),
+        bank("Bank", "Security code", "Payment of €12.50 at Lidl. Authorisation code 123456") to Reading.Ignored(Code),
+        // A one-time code, at the end of its sentence too.
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. Codice per autorizzare il pagamento: 123456.")
+            to Reading.Ignored(Code),
+        bank("Bank", "Pagamento di 12,50 € presso CONAD. Codice di sicurezza: 123456.") to Reading.Ignored(Code),
+        bank("Bank", "Il codice per il pagamento di 12,50 € presso CONAD è 123456.") to Reading.Ignored(Code),
+        bank("Bank", "Payment of €12.50 at Lidl. OTP: 123456.") to Reading.Ignored(Code),
+        bank("Bank", "Payment of €12.50 at Lidl. Code: 123456.") to Reading.Ignored(Code),
+        bank("Bank", "Payment of €12.50 at Lidl. To authorise this payment, enter code 123456.")
+            to Reading.Ignored(Code),
+    )
+
+    @Test
     fun `euros in capitals, thousands after a thin space, a sign for a word`() = expect(
         bank("Bank", "Pagamento carta EURO 12,50 presso CONAD") to money(Spent, 1250, "CONAD"),
         bank("Bank", "Pagamento di 12,50 EURO presso CONAD") to money(Spent, 1250, "CONAD"),
@@ -285,6 +346,29 @@ class PaymentNotificationReaderTest {
             to Reading.Ignored(Code),
         bank("Bank", "Pagamento di 12,50 € presso CONAD rifiutato") to Reading.Ignored(Declined),
         bank("Bank", "Pagamento di 12,50 € presso CONAD non autorizzato") to Reading.Ignored(Declined),
+    )
+
+    @Test
+    fun `a request, an invoice or a bill sent to be paid isn't money that came in`() = expect(
+        bank("PayPal", "Netflix sent you a money request for €9.99") to Reading.Ignored(NotYet),
+        bank("PayPal", "Mario Rossi", "Mario Rossi sent you a request for €9.99") to Reading.Ignored(NotYet),
+        bank("PayPal", "Netflix sent you a new invoice for €9.99") to Reading.Ignored(NotYet),
+        bank("PayPal", "Netflix sent you a €9.99 bill") to Reading.Ignored(NotYet),
+        bank("PayPal", "You received an invoice for €9.99 from Netflix") to Reading.Ignored(NotYet),
+        bank("PayPal", "You sent Mario a money request for €9.99") to Reading.Ignored(NotYet),
+        bank("PayPal", "Mario ti ha inviato una richiesta di 9,99 €") to Reading.Ignored(NotYet),
+        bank("PayPal", "ENEL ti ha mandato una nuova bolletta di 45,00 €") to Reading.Ignored(NotYet),
+        bank("PayPal", "ENEL ti ha inviato la bolletta di gennaio: 45,00 €") to Reading.Ignored(NotYet),
+        bank("PayPal", "Netflix sent you the invoice for €9.99") to Reading.Ignored(NotYet),
+        bank("PayPal", "Hai inviato a Mario una richiesta di 9,99 €") to Reading.Ignored(NotYet),
+        // Money sent, whatever it's for, and a request that was paid.
+        bank("PayPal", "Mario sent you €10") to money(Received, 1000, "Mario"),
+        bank("PayPal", "Mario sent you a bill payment of €20.00") to money(Received, 2000, "Mario"),
+        bank("PayPal", "You received a bill credit of €10.00 from Vodafone") to money(Received, 1000, "Vodafone"),
+        bank("PayPal", "Mario sent you €20.00 for an invoice") to money(Received, 2000, "Mario"),
+        bank("PayPal", "Mario ti ha inviato 20,00 € per una bolletta") to money(Received, 2000, "Mario"),
+        bank("PayPal", "Mario ha pagato la tua richiesta di 20,00 €") to money(Received, 2000, "Mario"),
+        bank("PayPal", "You paid €9.99 to Netflix, Netflix sent you an invoice") to money(Spent, 999, "Netflix"),
     )
 
     @Test
