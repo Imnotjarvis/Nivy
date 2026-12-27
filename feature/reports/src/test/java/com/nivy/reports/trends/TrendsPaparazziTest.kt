@@ -27,11 +27,11 @@ class TrendsPaparazziTest(
     /** How far down, in dp, the screen is scrolled for each part: a screenful less a little each. */
     enum class Part(val scrolled: Int) {
         Top(0),
-        Second(816),
-        Third(1_596),
-        Fourth(2_376),
-        Fifth(3_156),
-        Sixth(3_936),
+        Second(844),
+        Third(1_624),
+        Fourth(2_404),
+        Fifth(3_184),
+        Sixth(3_964),
 
         // As far as it goes.
         Bottom(100_000),

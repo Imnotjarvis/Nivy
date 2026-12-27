@@ -12,16 +12,29 @@ import com.nivy.wallet.ui.component.AxisLabels
 
 /**
  * The labels under a chart of [count] months, as [monthAxis] has them, [axis]: a name a month, the
- * [selected] one's marked. Of the years over more months, and of the names with none selected, only
- * those with room are shown, so that no two touch.
+ * [selected] one's marked, or each one's initial where the names have no room, as in larger text. Of the
+ * years over more months, and of the names with none selected, only those with room are shown. So no two
+ * touch.
  */
 @Composable
 internal fun MonthLabels(axis: List<Pair<Float, String>>, count: Int, selected: Int? = null) {
     val named = axis.size == count
     if (named && selected != null) {
-        AxisLabels(axis, selectedIndex = selected)
+        NamesOrInitials(axis, selected)
     } else {
         LabelsWithRoom(axis, gap = if (named) NamesGap else LabelsGap)
+    }
+}
+
+@Composable
+private fun NamesOrInitials(names: List<Pair<Float, String>>, selected: Int) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold)
+    val widest = names.maxOf { (_, name) -> measurer.measure(name, style).size.width }
+    val gap = with(LocalDensity.current) { NamesGap.roundToPx() }
+    BoxWithConstraints {
+        val fit = (widest + gap) * names.size <= constraints.maxWidth
+        AxisLabels(if (fit) names else names.map { (at, name) -> at to name.take(1) }, selectedIndex = selected)
     }
 }
 

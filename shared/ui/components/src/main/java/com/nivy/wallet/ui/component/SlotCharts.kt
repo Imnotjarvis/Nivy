@@ -34,26 +34,27 @@ import kotlin.math.abs
 // the panel; with an onSelect, a tap or a drag across picks one.
 
 /**
- * The slot under a tap, or a drag across, a chart of [count] equal slots goes to [onSelect], those after
- * the [last] that can be chosen as that one. The phone ticks through [haptics] at each slot a drag moves
- * to, not at a tap or where a drag starts. The latest callback is read each time, as gestures started
- * anew for each would end a drag; a chart without one takes no gestures.
+ * The slot under a tap, or a drag across, a chart of [count] equal slots goes to [onSelect], those before
+ * the [first] that can be chosen as that one, and those after the [last] as that. The phone ticks through
+ * [haptics] at each slot a drag moves to, not at a tap or where a drag starts. The latest callback is read
+ * each time, as gestures started anew for each would end a drag; a chart without one takes no gestures.
  */
 fun Modifier.selects(
     count: Int,
     onSelect: State<((Int) -> Unit)?>,
     haptics: HapticFeedback,
+    first: Int = 0,
     last: Int = count - 1,
 ): Modifier {
     if (onSelect.value == null || count == 0) return this
     fun select(x: Float, width: Int): Int {
-        val slot = (x / width * count).toInt().coerceIn(0, count - 1).coerceAtMost(last)
+        val slot = (x / width * count).toInt().coerceIn(first, count - 1).coerceAtMost(last)
         onSelect.value?.invoke(slot)
         return slot
     }
     return this
-        .pointerInput(count, last) { detectTapGestures { select(it.x, size.width) } }
-        .pointerInput(count, last, haptics) {
+        .pointerInput(count, first, last) { detectTapGestures { select(it.x, size.width) } }
+        .pointerInput(count, first, last, haptics) {
             var slot = 0
             detectHorizontalDragGestures(onDragStart = { slot = select(it.x, size.width) }) { change, _ ->
                 val moved = select(change.position.x, size.width)

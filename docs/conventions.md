@@ -721,7 +721,15 @@ One that looks smaller than those around it gives way to another drawing, as
   of what the net worth was, both in green or in red, a line each. The range is said as its panel's
   title says it ("Over the year"), but its first month short ("Since Sep 2025"), so that both changes
   fit a 360 dp phone. In larger text, or with amounts too wide for that, the second goes under the
-  first: nothing is cut or made smaller.
+  first: nothing is cut or made smaller. A range of 3, 6 or 12 months is measured from the end of the
+  month before its first (`RangeStart`), once the app was in use by then, so that it's as long as it
+  says; the chart starts there, at a point that can't be picked. All is from its first month's end.
+- **Adjusted for inflation:** only over a year or all, as over a few months prices move with the
+  season, and only in euros, by Italy's consumer prices. An amount adjusted says which month's prices
+  it's at, those of the month the change is measured from: in grey under the two changes ("Adjusted
+  with prices as in November 2025"), and in the chart's bubble with the month short. Never "in 2025
+  euros". Each balance goes by the prices of the month it's dated in, so with months from the 25th,
+  October's, which ends on November 24, goes by November's.
 - **A change over a range,** in a sentence, is said by the range's length ("in a year") only when
   its first month is a full one. Else it's counted from the first full month, or with none yet from
   the first finished one the app was used in, and says so, as over All ("since October 2026";
@@ -1013,7 +1021,9 @@ One that looks smaller than those around it gives way to another drawing, as
   worth, it's under the title over all of them (`legendUnder`), so the chart stays where it is.
 - **Dates under a chart:** over more than a year, Trends' charts name each January and the first month
   there is. No two touch (`MonthLabels`): the first month's gives way to a January near it, and where
-  the Januaries themselves have no room, every other one is left out, or more.
+  the Januaries themselves have no room, every other one is left out, or more. Where larger text leaves
+  a few months' short names no room, they turn into initials with a month picked, and with none, as in
+  an answer, every other one is left out, or more.
 - **Page headers:** every page has the same header (`PageHeader`), so nothing jumps from one to the
   next: its title in 24 sp, centered on a row 48 dp tall, 20 dp below the status bar. A page opened
   from another has the arrow that leaves it at the row's start, where Home has its menu button, and

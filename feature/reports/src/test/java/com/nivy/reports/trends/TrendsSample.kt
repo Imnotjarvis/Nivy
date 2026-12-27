@@ -125,11 +125,14 @@ internal object TrendsSample {
         }.toList()
     }
 
+    // What the person had at the end of November 2025, which the year is measured from.
+    private val Start = RangeStart(period = Current.minusYears(1).period(), netWorth = 8_600.0)
+
     // What the person held at each month's end: the bank takes what the other accounts don't.
     private val Balances: List<Pair<Account, List<Double>>> = run {
         val saved = Months.map { month -> month.days.toSet().let { days -> Flows.filter { it.day in days } } }
             .map { inMonth -> inMonth.sumOf { if (it.income) it.amount else -it.amount } }
-        val netWorth = saved.runningFold(8_600.0) { worth, month -> worth + month + 35.0 }.drop(1)
+        val netWorth = saved.runningFold(Start.netWorth) { worth, month -> worth + month + 35.0 }.drop(1)
         val savings = Months.indices.map { 2_800.0 + 150.0 * it }
         val revolut = Months.indices.map { 250.0 + 12.5 * it + (it % 3) * 20.0 }
         val cash = Months.indices.map { 340.0 + (it % 4) * 25.0 }
@@ -159,10 +162,10 @@ internal object TrendsSample {
             .sumOf { if (it.income) it.amount else -it.amount }
     }
 
-    // Italy's consumer prices from December 2025, as the app has them built in: none for November yet.
+    // Italy's consumer prices from November 2025, as the app has them built in: none for this one yet.
     private val Prices = ConsumerPrices(
-        listOf(99.973, 100.4, 101.1, 101.6, 102.7, 103.1, 103.1, 103.4, 103.9, 104.6, 105.5)
-            .mapIndexed { index, value -> YearMonth.of(2025, 12).plusMonths(index.toLong()) to value }
+        listOf(99.81, 99.973, 100.4, 101.1, 101.6, 102.7, 103.1, 103.1, 103.4, 103.9, 104.6, 105.5)
+            .mapIndexed { index, value -> YearMonth.of(2025, 11).plusMonths(index.toLong()) to value }
             .toMap()
     )
 
@@ -186,11 +189,13 @@ internal object TrendsSample {
                 random = Random(Today.toEpochDay()),
             ),
             shifts = habitShifts(detail.months, Months, Flows, atLeast = 10.0).toImmutableList(),
+            start = Start,
             adjustedNetWorth = adjustedForInflation(
                 netWorth = NetWorth,
-                months = (Months.lastIndex downTo 0).map { Current.minusMonths(it.toLong()) },
+                months = Months.map { it.period.yearMonth() },
+                pricesOf = Start.period.yearMonth(),
                 prices = Prices,
-            )?.toImmutableList(),
+            ),
         )
     }
 
@@ -258,10 +263,14 @@ internal object TrendsSample {
     )
 }
 
-/** The last of these trends' months, as many as [range] has, with what's drawn month by month. */
+/**
+ * The last of these trends' months, as many as [range] has, 3 or 6, with what's drawn month by month: from
+ * the end of the one before them, and without what's only adjusted over a year.
+ */
 internal fun TrendsState.over(range: TrendsRange): TrendsState {
     val count = requireNotNull(range.months)
     val detail = requireNotNull(detail)
+    val before = detail.months[detail.months.size - count - 1]
     return copy(
         range = range,
         detail = detail.copy(
@@ -269,7 +278,8 @@ internal fun TrendsState.over(range: TrendsRange): TrendsState {
             months = detail.months.last(count),
             accounts = detail.accounts.map { it.copy(values = it.values.last(count)) }.toImmutableList(),
             categories = detail.categories.map { it.copy(values = it.values.last(count)) }.toImmutableList(),
-            adjustedNetWorth = detail.adjustedNetWorth?.last(count),
+            start = RangeStart(before.period, before.netWorth),
+            adjustedNetWorth = null,
         ),
     )
 }

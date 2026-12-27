@@ -38,8 +38,11 @@ import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.wholeAmount
 import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.amountsUnbroken
 import com.nivy.wallet.utils.format
+import com.nivy.wallet.utils.formatAlways
 import com.nivy.wallet.utils.unbroken
+import kotlin.math.abs
 
 // ---- Net worth
 
@@ -51,8 +54,9 @@ internal fun NetWorthPanel(
     onSelect: (Int) -> Unit,
 ) {
     val months = detail.months
-    val chosen = months[selected]
-    val before = months.getOrNull(selected - 1)
+    // What the range is measured from comes before its months, and can't be picked.
+    val start = detail.start
+    val lead = if (start != null) 1 else 0
     val outlook = detail.outlook
     val adjusted = detail.adjustedNetWorth
     ChartPanel(
@@ -62,36 +66,19 @@ internal fun NetWorthPanel(
         legendUnder = true,
     ) {
         NetWorthChart(
-            values = months.map { it.netWorth },
-            selected = selected,
-            bubble = buildList {
-                add(monthYear(chosen.period) to BubbleLine.Label)
-                add(amountAndCode(chosen.netWorth, currency) to BubbleLine.Amount)
-                if (before != null) {
-                    val moved = chosen.netWorth - before.netWorth
-                    val change = stringResource(
-                        R.string.trends_in_month,
-                        signed(moved, currency),
-                        currency,
-                        monthName(chosen.period),
-                    )
-                    add(change to if (moved >= 0) BubbleLine.Gain else BubbleLine.Loss)
-                }
-                // Not for the range's first month, in whose euros the others are adjusted.
-                val worth = adjusted?.get(selected)
-                if (worth != null && worth != chosen.netWorth) {
-                    val line = stringResource(R.string.trends_adjusted_amount, worth.format(currency), currency)
-                    add(line to BubbleLine.Label)
-                }
-            },
-            onSelect = onSelect,
+            values = listOfNotNull(start?.netWorth) + months.map { it.netWorth },
+            selected = selected + lead,
+            bubble = netWorthBubble(detail, selected, currency) { it.format(currency) },
+            bubbleShown = netWorthBubble(detail, selected, currency) { it.formatAlways(currency) },
+            onSelect = { onSelect(it - lead) },
             outlook = outlook?.months,
-            adjusted = adjusted,
+            adjusted = adjusted?.let { listOfNotNull(start?.netWorth) + it.values },
+            first = lead,
         )
         val ahead = ahead(months.last().period, outlook?.months?.size ?: 0)
-        val periods = months.map { it.period } + ahead
-        val axis = monthAxis(periods)
-        MonthLabels(axis, periods.size, selected)
+        val periods = listOfNotNull(start?.period) + months.map { it.period } + ahead
+        val axis = monthAxis(periods, lead)
+        MonthLabels(axis, periods.size, selected + lead)
         if (outlook != null) {
             val end = outlook.months.lastOrNull()
             if (end != null && ahead.isNotEmpty()) {
@@ -141,6 +128,42 @@ internal fun NetWorthPanel(
                 }
             }
         }
+    }
+}
+
+// The lines of the bubble over the [selected] month: its net worth, how it moved in it and, over a range
+// adjusted for inflation, the adjusted one, with the month whose prices it's at. [write] writes an amount.
+@Composable
+@ReadOnlyComposable
+private fun netWorthBubble(
+    detail: TrendsDetail,
+    selected: Int,
+    currency: String,
+    write: (Double) -> String,
+): List<Pair<String, BubbleLine>> = buildList {
+    val chosen = detail.months[selected]
+    val before = detail.months.getOrNull(selected - 1)?.netWorth ?: detail.start?.netWorth
+    add(monthYear(chosen.period) to BubbleLine.Label)
+    add("${write(chosen.netWorth)} $currency".unbroken() to BubbleLine.Amount)
+    if (before != null) {
+        val moved = chosen.netWorth - before
+        val sign = if (moved >= 0) "+" else "-"
+        val change = stringResource(
+            R.string.trends_in_month,
+            sign + write(abs(moved)),
+            currency,
+            monthName(chosen.period),
+        )
+        add(change.amountsUnbroken(currency) to if (moved >= 0) BubbleLine.Gain else BubbleLine.Loss)
+    }
+    // Not for a month whose prices the others are adjusted to, or whose net worth is nothing.
+    val adjusted = detail.adjustedNetWorth
+    val worth = adjusted?.values?.get(selected)
+    if (worth != null && worth != chosen.netWorth) {
+        val line = stringResource(R.string.trends_adjusted_amount, write(worth), currency)
+        add(line.amountsUnbroken(currency) to BubbleLine.Label)
+        val month = shortMonthYear(adjusted.pricesOf.period()).unbroken()
+        add(stringResource(R.string.trends_with_prices_as_in, month) to BubbleLine.Label)
     }
 }
 

@@ -16,10 +16,13 @@ import org.junit.runner.RunWith
 import java.time.YearMonth
 
 /**
- * The net worth's chart on a narrow phone, over a year; since the first month there is, whose date under the
- * chart gives way to the January near it; and with nothing ahead and no consumer prices, its line alone. Its
- * keys are side by side under the title in all of them, so the chart stays where it is. In light and dark, in
- * both color modes. In larger text, the last key goes on a line of its own.
+ * The net worth's chart on a narrow phone, over a year, from the end of the month before it; since the first
+ * month there is, whose date under the chart gives way to the January near it; and with nothing ahead and no
+ * consumer prices, its line alone. Its keys are side by side under the title in all of them, so the chart
+ * stays where it is. In light and dark, in both color modes. In larger text, the last key goes on a line of
+ * its own; in the largest, with nothing ahead, the bubble's lines wrap, the chart is taller for it, and the
+ * months' names are initials over six months too. Over three months, which aren't adjusted, with the first of
+ * them picked: it moved from the end of the one before.
  */
 @RunWith(TestParameterInjector::class)
 class NetWorthPanelPaparazziTest(
@@ -32,13 +35,21 @@ class NetWorthPanelPaparazziTest(
 
     @Test
     fun `snapshot the net worth's chart on a narrow phone`() =
-        panels(phoneAt2x(width = 720, height = 2_792), Year, SinceMarch, LineAlone)
+        panels(phoneAt2x(width = 720, height = 2_792), 7, Year, SinceMarch, LineAlone)
 
     @Test
     fun `snapshot the net worth's chart in larger text`() =
-        panels(phoneAt2x(width = 720, height = 1_280).copy(fontScale = 1.3f), SinceMarch)
+        panels(phoneAt2x(width = 720, height = 1_280).copy(fontScale = 1.3f), 7, SinceMarch)
 
-    private fun panels(phone: DeviceConfig, vararg details: TrendsDetail) {
+    @Test
+    fun `snapshot the net worth's chart in the largest text`() =
+        panels(phoneAt2x(width = 720, height = 1_910).copy(fontScale = 2f), 5, AdjustedYear, SixMonths)
+
+    @Test
+    fun `snapshot the first of three months on a narrow phone`() =
+        panels(phoneAt2x(width = 720, height = 1_060), 0, ThreeMonths)
+
+    private fun panels(phone: DeviceConfig, selected: Int, vararg details: TrendsDetail) {
         paparazzi.unsafeUpdateConfig(deviceConfig = phone)
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(
@@ -47,7 +58,7 @@ class NetWorthPanelPaparazziTest(
             ) {
                 val panels = details.map<_, @Composable () -> Unit> { detail ->
                     {
-                        NetWorthPanel(detail, selected = 7, currency = "EUR", onSelect = {})
+                        NetWorthPanel(detail, selected = selected, currency = "EUR", onSelect = {})
                     }
                 }
                 PanelsFrame(panels)
@@ -58,6 +69,9 @@ class NetWorthPanelPaparazziTest(
     private companion object {
         val Year = TrendsSample.Detail
         val LineAlone = Year.copy(outlook = null, adjustedNetWorth = null)
+        val AdjustedYear = Year.copy(outlook = null)
+        val SixMonths = TrendsSample.State.over(TrendsRange.SixMonths).detail!!.copy(outlook = null)
+        val ThreeMonths = TrendsSample.State.over(TrendsRange.ThreeMonths).detail!!
 
         // From March 2024 on: before the year's months, 21 that each add 150.00 EUR.
         val SinceMarch = run {
@@ -72,8 +86,12 @@ class NetWorthPanelPaparazziTest(
             Year.copy(
                 range = TrendsRange.All,
                 months = months.toImmutableList(),
-                adjustedNetWorth = months.mapIndexed { index, month -> month.netWorth * (1 - 0.002 * index) }
-                    .toImmutableList(),
+                start = null,
+                adjustedNetWorth = AdjustedNetWorth(
+                    pricesOf = months.first().period.yearMonth(),
+                    values = months.mapIndexed { index, month -> month.netWorth * (1 - 0.002 * index) }
+                        .toImmutableList(),
+                ),
             )
         }
     }

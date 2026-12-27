@@ -25,8 +25,8 @@ import org.junit.runner.RunWith
 
 /**
  * The net worth over how it changed, on a narrow phone: over a year; by six digits since a September, the
- * widest first month, where both changes still have a line each; down; and without consumer prices to
- * adjust it by. In light and dark, in both color modes. In larger text, one change goes under the other.
+ * widest first month, where both changes still have a line each; down; and over three months, which aren't
+ * adjusted. In light and dark, in both color modes. In larger text, one change goes under the other.
  */
 @RunWith(TestParameterInjector::class)
 class NetWorthSummaryPaparazziTest(
@@ -39,7 +39,7 @@ class NetWorthSummaryPaparazziTest(
 
     @Test
     fun `snapshot the net worth and its changes on a narrow phone`() = narrow {
-        Summaries(Sample, sinceSeptember(), Fell, Sample.copy(adjustedNetWorth = null))
+        Summaries(Sample, sinceSeptember(), Fell, ThreeMonths)
     }
 
     @Test
@@ -69,23 +69,33 @@ class NetWorthSummaryPaparazziTest(
         ) {
             details.forEach { detail ->
                 NetWorthSummary(detail, currency = "EUR")
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
 
     private companion object {
         val Sample = TrendsSample.Detail
+        val ThreeMonths = TrendsSample.State.over(TrendsRange.ThreeMonths).detail!!
 
-        // The year's months the other way round: from the most the net worth was to the least.
-        val Fell = Sample.copy(
-            months = Sample.months.zip(Sample.months.reversed()) { month, other ->
-                month.copy(netWorth = other.netWorth)
-            }.toImmutableList(),
-            adjustedNetWorth = Sample.adjustedNetWorth?.reversed()?.toImmutableList(),
-        )
+        // What a year's net worth is adjusted by, over the sample's months.
+        val Adjusted = Sample.adjustedNetWorth!!
+        val Factors = Sample.months.zip(Adjusted.values) { month, worth -> worth / month.netWorth }
 
-        // 24 times as much, since September 2023.
+        // The year the other way round: from the most the net worth was to the least.
+        val Fell = run {
+            val worth = (listOf(Sample.start!!.netWorth) + Sample.months.map { it.netWorth }).reversed()
+            Sample.copy(
+                months = Sample.months.zip(worth.drop(1)) { month, other -> month.copy(netWorth = other) }
+                    .toImmutableList(),
+                start = Sample.start.copy(netWorth = worth.first()),
+                adjustedNetWorth = Adjusted.copy(
+                    values = worth.drop(1).zip(Factors) { other, factor -> other * factor }.toImmutableList(),
+                ),
+            )
+        }
+
+        // 24 times as much, since September 2023, which it's measured from the end of.
         fun sinceSeptember(): TrendsDetail {
             val september = TimePeriod(month = Month.fromMonthValue(9), year = 2023)
             return Sample.copy(
@@ -96,7 +106,11 @@ class NetWorthSummaryPaparazziTest(
                         period = if (index == 0) september else month.period,
                     )
                 }.toImmutableList(),
-                adjustedNetWorth = Sample.adjustedNetWorth?.map { it * 24 }?.toImmutableList(),
+                start = null,
+                adjustedNetWorth = AdjustedNetWorth(
+                    pricesOf = september.yearMonth(),
+                    values = Adjusted.values.map { it * 24 / Factors.first() }.toImmutableList(),
+                ),
             )
         }
     }
