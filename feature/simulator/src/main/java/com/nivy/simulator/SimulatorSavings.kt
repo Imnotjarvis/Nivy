@@ -155,7 +155,7 @@ private fun SavingsRow(row: SavingsRowText) {
 
 /**
  * How low a busier month takes the savings and, while they stay above zero, how many months of
- * spending that is, the most months' spending with the simulation.
+ * spending that is, the most months' spending with the simulation; not while that would tell one of them.
  */
 @Composable
 @ReadOnlyComposable
@@ -168,7 +168,7 @@ internal fun busierRow(projection: Projection, currency: String): SavingsRowText
 @Composable
 @ReadOnlyComposable
 internal fun busierRow(low: Double, spending: Double, currency: String): SavingsRowText {
-    val months = if (low > 0 && spending > 0) (low / spending).roundToInt() else null
+    val months = if (low > 0 && spending > 0 && !hidesHints) (low / spending).roundToInt() else null
     return SavingsRowText(
         name = stringResource(R.string.simulator_busier_month),
         figure = "${approxAmount(low)} $currency",

@@ -7,6 +7,7 @@ import com.nivy.data.model.Category
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase.Companion.AdjustTitle
 import com.nivy.domain.usecase.split.Carried
 import com.nivy.wallet.domain.pure.forecast.lowestAhead
 import com.nivy.wallet.domain.pure.spending.DayAmount
@@ -19,6 +20,7 @@ import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.domain.pure.util.SizeEdgesInEuros
 import com.nivy.wallet.ui.component.shareTenths
 import com.nivy.wallet.ui.previewCategory
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -131,6 +133,41 @@ class MonthStatsTest {
         changes.getValue(Shopping).change.shouldBeNull()
         changes.getValue(Groceries).change!! shouldBe ((64.16 - 72.90) / 72.90 plusOrMinus Cent)
         habits.categories.first().category shouldBe Shopping
+    }
+
+    @Test
+    fun `what was spent says a balance too where adjusted ones are all there is of it`() {
+        val adjusted = spend(5, 17, AdjustTitle, Shopping, 3_000.0).copy(kind = AmountKind.Mixed)
+        val rent = spend(3, 9, "Rent", Housing, 550.0, recurring = true)
+
+        with(habits(listOf(adjusted))!!) {
+            listOf(spentKind, chosenKind) shouldBe listOf(AmountKind.Mixed, AmountKind.Mixed)
+        }
+        // With a bill beside it, what's by choice still does, and so does its category.
+        with(habits(listOf(adjusted, rent))!!) {
+            listOf(spentKind, chosenKind) shouldBe listOf(AmountKind.Spending, AmountKind.Mixed)
+            categories.map { it.category to it.kind } shouldBe
+                listOf(Shopping to AmountKind.Mixed, Housing to AmountKind.Spending)
+        }
+        with(habits(Purchases + adjusted)!!) {
+            listOf(spentKind, chosenKind) shouldBe listOf(AmountKind.Spending, AmountKind.Spending)
+            categories.first() shouldBe CategoryChange(Shopping, 3_130.30, change = null, AmountKind.Spending)
+        }
+    }
+
+    @Test
+    fun `a category out of the ordinary by an adjusted balance alone says it too`() {
+        // given: six months with nothing in them
+        val past = (5..10).map { month ->
+            PastMonth(days = (1..30).map { LocalDate.of(2026, month, it) }, spends = emptyList())
+        }
+        val spend = spend(5, 17, AdjustTitle, Shopping, 3_000.0)
+        fun kinds(vararg spends: Flow) =
+            unusual(spends.toList(), elapsed = 9, past, atLeast = 10.0)!!.categories.map { it.kind }
+
+        // then
+        kinds(spend.copy(kind = AmountKind.Mixed)) shouldBe listOf(AmountKind.Mixed)
+        kinds(spend.copy(kind = AmountKind.Mixed), spend) shouldBe listOf(AmountKind.Spending)
     }
 
     @Test

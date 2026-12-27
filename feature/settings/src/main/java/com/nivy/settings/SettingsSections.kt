@@ -33,6 +33,7 @@ import com.nivy.wallet.ui.component.PanelSectionTitle
 import com.nivy.wallet.ui.component.SettingRow
 import com.nivy.wallet.ui.component.SettingSwitchRow
 import com.nivy.wallet.ui.component.transaction.PanelPiece
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.costInDollars
 import java.time.Instant
 
@@ -179,15 +180,16 @@ internal fun AddingTransactionsSection(state: SettingsState, onEvent: (SettingsE
 }
 
 /**
- * The lock, and whether amounts are hidden. "Lock after leaving" is there while Lock app is on: once the
- * settings are [loaded][SettingsState.loaded], switching Lock app opens and closes it in place, the
- * rows under it following; before, as they're read, it's drawn at once.
+ * The lock, and whether amounts are hidden and which. "Lock after leaving" is there while Lock app is
+ * on: once the settings are [loaded][SettingsState.loaded], switching Lock app opens and closes it in
+ * place, the rows under it following; before, as they're read, it's drawn at once.
  */
 @Composable
 internal fun PrivacySection(
     state: SettingsState,
     onEvent: (SettingsEvent) -> Unit,
     onChooseLockDelay: () -> Unit,
+    onChooseAmountsToHide: () -> Unit,
 ) {
     Column {
         PanelSectionTitle(stringResource(R.string.privacy))
@@ -215,8 +217,15 @@ internal fun PrivacySection(
             name = stringResource(R.string.hide_amounts),
             description = stringResource(R.string.hide_amounts_description),
             on = state.hideAmounts,
-            piece = Last,
+            piece = PanelPiece.Middle,
             onChange = { onEvent(SettingsEvent.SetHideAmounts(it)) },
+        )
+        SettingRow(
+            icon = R.drawable.ic_list_checks,
+            name = stringResource(R.string.what_it_hides),
+            value = state.amountsToHide.label(),
+            piece = Last,
+            onClick = onChooseAmountsToHide,
         )
     }
 }
@@ -262,7 +271,7 @@ internal fun InsightsSection(
                         R.string.insights_spent_month_description
                     }
                 ),
-                value = (spent as? InsightsSpent.Known)?.let { costInDollars(it.dollars) },
+                value = (spent as? InsightsSpent.Known)?.let { costInDollars(it.dollars, AmountKind.Spending) },
                 piece = Last,
             )
         }

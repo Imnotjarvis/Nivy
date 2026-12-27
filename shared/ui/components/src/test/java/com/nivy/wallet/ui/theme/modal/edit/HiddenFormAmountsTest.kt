@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
+import com.nivy.base.model.AmountGroup
 import com.nivy.data.model.CreditCard
 import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
@@ -67,6 +68,25 @@ class HiddenFormAmountsTest : HiddenAmountsTest() {
         // then
         words shouldContain "77.00 EUR"
         words shouldNotContain "**** EUR"
+    }
+
+    @Test
+    fun `an account's saved balance hides with the balances, and a card's limit with the spending`() {
+        // given
+        val account = @Composable { Dialog { AccountDialog(balance = 2_500.0) } }
+        val card = @Composable { Dialog { CardDialog() } }
+
+        // then
+        AmountGroup.entries.associateWith { amountsLeftOn(hiding = setOf(it), page = account) } shouldBe mapOf(
+            AmountGroup.BALANCES to emptySet(),
+            AmountGroup.INCOME to setOf("2,500.00 EUR"),
+            AmountGroup.SPENDING to setOf("2,500.00 EUR"),
+        )
+        AmountGroup.entries.associateWith { amountsLeftOn(hiding = setOf(it), page = card) } shouldBe mapOf(
+            AmountGroup.BALANCES to setOf("1,500.00 EUR"),
+            AmountGroup.INCOME to setOf("1,500.00 EUR"),
+            AmountGroup.SPENDING to emptySet(),
+        )
     }
 
     private fun typed(vararg keys: String, dialog: @Composable BoxWithConstraintsScope.() -> Unit) =

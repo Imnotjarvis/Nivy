@@ -27,6 +27,8 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.haptics.pointPassed
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import kotlin.math.abs
 
 // Charts of equal slots, a month's each on Trends, a bucket's in Insights' answers: income beside
@@ -77,7 +79,9 @@ fun DrawScope.pickedSlot(index: Int, count: Int, color: Color) {
 
 /**
  * Income beside expenses, slot by slot, in green and in the text's color as on Home's cards; each
- * slot's bars as its [looks] has them, filled without one.
+ * slot's bars as its [looks] has them, filled without one. The bars hidden by [incomeKind] or
+ * [expensesKind] beside others that show are left out ([AmountPrivacy.hidesBeside]), the others then in
+ * the middle of their slots.
  */
 @Composable
 fun PairedBars(
@@ -86,8 +90,12 @@ fun PairedBars(
     selected: Int?,
     modifier: Modifier = Modifier,
     looks: List<BarLook>? = null,
+    incomeKind: AmountKind = AmountKind.Mixed,
+    expensesKind: AmountKind = AmountKind.Mixed,
     onSelect: ((Int) -> Unit)? = null,
 ) {
+    val hidesIncome = AmountPrivacy.hidesBeside(incomeKind, expensesKind)
+    val hidesExpenses = AmountPrivacy.hidesBeside(expensesKind, incomeKind)
     val panel = MaterialTheme.colorScheme.surfaceVariant
     val incomeColor = incomeGreen(panel)
     val expenseColor = MaterialTheme.colorScheme.onSurface
@@ -105,7 +113,8 @@ fun PairedBars(
         val width = size.width / income.size
         val bar = width * PairedBarFraction
         val gap = BarGap.toPx()
-        val max = maxOf(income.max(), expenses.max()).takeIf { it > 0 }?.times(Headroom) ?: 1.0
+        val shown = listOfNotNull(income.takeUnless { hidesIncome }, expenses.takeUnless { hidesExpenses })
+        val max = shown.maxOf { it.max() }.takeIf { it > 0 }?.times(Headroom) ?: 1.0
         if (selected != null) pickedSlot(selected, income.size, highlight)
         // A bar standing on the chart's bottom.
         fun bar(index: Int, amount: Double, color: Color, left: Float) {
@@ -114,9 +123,16 @@ fun PairedBars(
             lookBar(look, color, Offset(left, size.height - height), Size(bar, height), minOf(bar, height) / 2)
         }
         income.indices.forEach { index ->
-            val left = index * width + (width - 2 * bar - gap) / 2
-            bar(index, income[index], incomeColor, left)
-            bar(index, expenses[index], expenseColor, left + bar + gap)
+            val start = index * width
+            when {
+                hidesIncome -> bar(index, expenses[index], expenseColor, start + (width - bar) / 2)
+                hidesExpenses -> bar(index, income[index], incomeColor, start + (width - bar) / 2)
+                else -> {
+                    val left = start + (width - 2 * bar - gap) / 2
+                    bar(index, income[index], incomeColor, left)
+                    bar(index, expenses[index], expenseColor, left + bar + gap)
+                }
+            }
         }
     }
 }

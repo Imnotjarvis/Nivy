@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.backup.BackupSettings
@@ -92,6 +93,7 @@ class SettingsInsightsTest {
             nav = mockk(),
             appPreferences = mockk<AppPreferences>(relaxed = true) {
                 every { hideAmounts } returns flowOf(false)
+                every { amountsToHide } returns flowOf(AmountGroup.All)
                 every { appLockDelay } returns flowOf(AppLockDelay.Default)
             },
             backupDataUseCase = mockk(),

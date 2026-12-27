@@ -9,6 +9,9 @@ import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.ui.component.evenly
 import com.nivy.wallet.ui.component.monthName
 import com.nivy.wallet.ui.component.monthYear
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.HiddenAmount
 import com.nivy.wallet.utils.formatAmount
 import com.nivy.wallet.utils.formatDecimals
 import com.nivy.wallet.utils.unbroken
@@ -33,6 +36,16 @@ internal fun monthAxis(months: List<YearMonth>): List<Pair<Float, String>> = whe
 /** [share] of the money in, as a percent: "89%"; more than all of it when nothing comes in. */
 internal fun sharePercent(share: Double): String =
     if (share.isFinite()) "${(share * Hundred).roundToInt()}%" else "∞"
+
+/**
+ * Whether what only hints at an amount is hidden here too, as the share of the income going out: while the app
+ * hides some of its amounts and shows others, which, with a share, would tell a hidden one. The simulator
+ * mixes balances, income and spending, so all of its amounts are hidden once any of the app's are.
+ */
+internal val hidesHints: Boolean get() = AmountPrivacy.hidesHint(AmountKind.Mixed)
+
+/** A share as it's shown: as [sharePercent] writes it, or [HiddenAmount] while the simulator [hidesHints]. */
+internal fun shownShare(share: Double): String = if (hidesHints) HiddenAmount else sharePercent(share)
 
 /** A yearly rate as a percent, to two decimals: "6.45%". */
 internal fun ratePercent(rate: Double): String = "${(rate * Hundred).formatDecimals(2)}%"

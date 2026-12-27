@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.TransactionType
 import com.nivy.design.system.colors.Palette
 import com.nivy.ui.testing.HiddenAmountsTest
@@ -21,17 +22,28 @@ import org.junit.Test
 class MainHiddenAmountsTest : HiddenAmountsTest() {
     @Test
     fun `the add menu's quick adds hide their amounts`() {
-        // given
-        val quickAdds = persistentListOf(Metro, Lunch, Tips)
-
         // when
-        val left = amountsLeftOn {
-            Screen { SampleBottomBar(expanded = true, quickAdds = quickAdds, baseData = Data) }
-        }
+        val left = amountsLeftOn { AddMenu() }
 
         // then
         left shouldBe emptySet()
         said shouldContainAll listOf("Metro", "-**** EUR", "Lunch", "Any amount", "Tips", "+**** EUR")
+    }
+
+    @Test
+    fun `a quick add hides its amount with the income or the spending, as it's one or the other`() {
+        mapOf(
+            setOf(AmountGroup.BALANCES) to setOf("-2.20 EUR", "+20.00 EUR"),
+            setOf(AmountGroup.INCOME) to setOf("-2.20 EUR"),
+            setOf(AmountGroup.SPENDING) to setOf("+20.00 EUR"),
+        ).forEach { (hidden, shown) ->
+            amountsLeftOn(hiding = hidden) { AddMenu() } shouldBe shown
+        }
+    }
+
+    @Composable
+    private fun AddMenu() = Screen {
+        SampleBottomBar(expanded = true, quickAdds = persistentListOf(Metro, Lunch, Tips), baseData = Data)
     }
 
     @Composable

@@ -1,6 +1,8 @@
 package com.nivy.wallet.ui.component
 
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.NumberDisplayFormat
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.matchers.shouldBe
@@ -21,6 +23,7 @@ class StatsAmountsTest {
     @After
     fun restore() {
         AmountPrivacy.hidden = false
+        AmountPrivacy.groups = AmountGroup.All
         AppNumberFormat.chosen = NumberDisplayFormat.Default
         Locale.setDefault(locale)
     }
@@ -35,6 +38,22 @@ class StatsAmountsTest {
 
         amounts.map(::wholeAmount) shouldBe listOf("****", "-****", "****")
         amounts.map(::approxAmount) shouldBe listOf("****", "-****", "****")
+    }
+
+    @Test
+    fun `they hide by their kind, without their minus where that would tell another amount`() {
+        // given
+        val kinds = listOf(AmountKind.Balance, AmountKind.Spending, AmountKind.Flow)
+        AmountPrivacy.hidden = true
+
+        // when
+        AmountPrivacy.groups = setOf(AmountGroup.SPENDING)
+
+        // then
+        kinds.map { wholeAmount(-8_449.6, it) } shouldBe listOf("-8,450", "-****", "****")
+        kinds.map { approxAmount(-8_449.6, it) } shouldBe listOf("-8,450", "-****", "****")
+        wholeAmount(-8_449.6) shouldBe "****"
+        approxAmount(-8_449.6) shouldBe "****"
     }
 
     @Test

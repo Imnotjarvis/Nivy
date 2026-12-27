@@ -6,6 +6,7 @@ import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.ui.time.DateFormatState
 import com.nivy.ui.time.impl.NivyTimeFormatter
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -102,6 +103,27 @@ class TimePeriodTest {
             TimePeriod(fromToRange = range("2026-06-01", "2026-11-30").copy(to = null)),
             TimePeriod(),
         ).forEach { it.isAllTime shouldBe false }
+    }
+
+    @Test
+    fun `a total since the first transaction tells a balance too, whatever it's of, and any other doesn't`() {
+        // given: all time, and up to a day with no first one
+        val sinceTheFirst = listOf(
+            TimePeriod.allTime(timeProvider(LocalDate.of(2026, 10, 10))),
+            TimePeriod(fromToRange = range("2026-06-01", "2026-11-30").copy(from = null)),
+        )
+        val others = listOf(
+            month(10, 2026),
+            TimePeriod(lastNRange = LastNTimeRange(periodN = 3, periodType = IntervalType.MONTH)),
+            TimePeriod(fromToRange = range("2026-06-01", "2026-11-30")),
+            TimePeriod(fromToRange = range("2026-06-01", "2026-11-30").copy(to = null)),
+        )
+
+        // then
+        listOf(AmountKind.Income, AmountKind.Spending, AmountKind.Flow).forEach { kind ->
+            sinceTheFirst.forEach { it.totalKind(kind) shouldBe AmountKind.Mixed }
+            others.forEach { it.totalKind(kind) shouldBe kind }
+        }
     }
 
     @Test

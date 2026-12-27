@@ -35,6 +35,7 @@ import com.nivy.design.system.colors.readableOn
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.ui.theme.wallet.figureAndCode
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.format
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.accountColor
@@ -147,7 +148,10 @@ private fun AccountCard(
             )
 
             Text(
-                text = figureAndCode(accountBalance.balance.format(account.asset.code), account.asset.code),
+                text = figureAndCode(
+                    accountBalance.balance.format(account.asset.code, AmountKind.Balance),
+                    account.asset.code
+                ),
                 style = MaterialTheme.typography.numberTitleLarge.copy(color = readableOn(headerColor)),
             )
         }

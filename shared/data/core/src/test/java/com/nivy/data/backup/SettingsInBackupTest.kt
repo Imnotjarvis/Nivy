@@ -3,6 +3,7 @@ package com.nivy.data.backup
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
@@ -68,6 +69,7 @@ class SettingsInBackupTest {
         restored.showNotifications() shouldBe false
         restored.tellPayments() shouldBe false
         restored.hideAmounts.first() shouldBe true
+        restored.amountsToHide.first() shouldBe setOf(AmountGroup.BALANCES, AmountGroup.SPENDING)
         restored.transfersAsIncomeExpense() shouldBe true
         restored.minimalColors.first() shouldBe true
         restored.pieChartByAccount() shouldBe true
@@ -210,10 +212,55 @@ class SettingsInBackupTest {
         backup.keys.filter { it.startsWith("hide_") } shouldBe listOf("hide_amounts")
     }
 
+    @Test
+    fun `a backup has the amounts to hide by name, all of them until some are chosen`() = runTest {
+        // given
+        val written = SettingsInBackup(here)
+        written.current()["amounts_to_hide"] shouldBe "BALANCES,INCOME,SPENDING"
+
+        // when
+        here.setAmountsToHide(setOf(AmountGroup.SPENDING, AmountGroup.INCOME))
+
+        // then
+        written.current()["amounts_to_hide"] shouldBe "INCOME,SPENDING"
+    }
+
+    @Test
+    fun `the amounts to hide a backup has that this version knows are taken from it, and none leaves them`() = runTest {
+        // given
+        here.setAmountsToHide(setOf(AmountGroup.BALANCES))
+
+        listOf(
+            "" to setOf(AmountGroup.BALANCES),
+            "SAVINGS" to setOf(AmountGroup.BALANCES),
+            "INCOME,SAVINGS" to setOf(AmountGroup.INCOME),
+        ).forEach { (inFile, hidden) ->
+            // when
+            SettingsInBackup(here).restore(mapOf("amounts_to_hide" to inFile))
+
+            // then
+            withClue(inFile) { here.amountsToHide.first() shouldBe hidden }
+        }
+    }
+
+    @Test
+    fun `a backup from before the choice of what to hide leaves the one made here`() = runTest {
+        // given
+        here.setAmountsToHide(setOf(AmountGroup.INCOME))
+
+        // when
+        SettingsInBackup(here).restore(mapOf("hide_amounts" to "true"))
+
+        // then
+        here.hideAmounts.first() shouldBe true
+        here.amountsToHide.first() shouldBe setOf(AmountGroup.INCOME)
+    }
+
     private suspend fun AppPreferences.changeEverySetting() {
         setShowNotifications(false)
         setTellPayments(false)
         setHideAmounts(true)
+        setAmountsToHide(setOf(AmountGroup.SPENDING, AmountGroup.BALANCES))
         setTransfersAsIncomeExpense(true)
         setMinimalColors(true)
         setPieChartByAccount(true)

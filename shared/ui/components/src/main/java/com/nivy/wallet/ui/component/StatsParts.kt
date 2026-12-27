@@ -20,6 +20,7 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.simulator.Pressure
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.formatGrouped
 import com.nivy.wallet.utils.masked
@@ -161,15 +162,16 @@ fun accountColor(account: Account): Color = account.color.value.toComposeColor()
  */
 fun wholeOrCents(amount: Double): String = amount.formatGrouped(decimals = if (amount == floor(amount)) 0 else 2)
 
-/** An amount whole, with its thousands apart: 8,450; while amounts are hidden, [masked]. */
-fun wholeAmount(amount: Double): String = if (AmountPrivacy.hidden) amount.masked() else amount.formatGrouped(0)
+/** An amount whole, with its thousands apart: 8,450; while amounts of its [kind] are hidden, [masked]. */
+fun wholeAmount(amount: Double, kind: AmountKind = AmountKind.Mixed): String =
+    if (AmountPrivacy.hides(kind)) amount.masked(kind) else amount.formatGrouped(0)
 
 /**
- * A forecast's amount, as round as it deserves: to 10 from 100 on, whole below; while amounts are
- * hidden, [masked].
+ * A forecast's amount, as round as it deserves: to 10 from 100 on, whole below; while amounts of its
+ * [kind] are hidden, [masked].
  */
-fun approxAmount(amount: Double): String {
-    if (AmountPrivacy.hidden) return amount.masked()
+fun approxAmount(amount: Double, kind: AmountKind = AmountKind.Mixed): String {
+    if (AmountPrivacy.hides(kind)) return amount.masked(kind)
     val step = if (abs(amount) >= ApproxFrom) ApproxStep else 1.0
     return numberFormat("#,##0").format((amount / step).roundToInt() * step)
 }

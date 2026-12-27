@@ -4,12 +4,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
+import com.nivy.base.model.AmountGroup
 import com.nivy.design.system.colors.Black
-import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
@@ -18,7 +18,10 @@ import org.junit.Rule
 import org.junit.Test
 import java.awt.image.BufferedImage
 
-/** A chart whose ends have their amounts keeps its lines where they are while amounts are hidden, without them. */
+/**
+ * A chart whose ends have their amounts keeps its lines where they are while amounts are hidden, without them,
+ * but for a line that could be measured against one that shows.
+ */
 class AddedUpLinesHiddenTest {
     private lateinit var frame: BufferedImage
 
@@ -28,6 +31,7 @@ class AddedUpLinesHiddenTest {
     @After
     fun showAmounts() {
         AmountPrivacy.hidden = false
+        AmountPrivacy.groups = AmountGroup.All
     }
 
     @Test
@@ -42,39 +46,64 @@ class AddedUpLinesHiddenTest {
         hidden.count(Black) shouldBe 0
     }
 
-    private fun draw(hidden: Boolean): BufferedImage {
+    @Test
+    fun `a line hidden beside one that shows is left out, and the other is drawn as if it were alone`() {
+        // given
+        val alone = draw(hidden = false, lines = listOf(expenses))
+
+        // when
+        val drawn = draw(hidden = true, groups = setOf(AmountGroup.INCOME))
+
+        // then
+        drawn.count(Color.Blue) shouldBe 0
+        drawn.box(Color.Red) shouldBe alone.box(Color.Red)
+        // With what it came to, which shows.
+        drawn.count(Black) shouldBe alone.count(Black)
+    }
+
+    @Test
+    fun `with neither of them hidden, both lines stay with their amounts`() {
+        // when
+        val shown = draw(hidden = false)
+        val drawn = draw(hidden = true, groups = setOf(AmountGroup.BALANCES))
+
+        // then
+        listOf(Color.Blue, Color.Red, Black).forEach { drawn.count(it) shouldBe shown.count(it) }
+    }
+
+    @Test
+    fun `lines hidden with any amount, as an answer's are, both stay where they are, without their amounts`() {
+        // given
+        val lines = listOf(income, expenses).map { it.copy(kind = AmountKind.Mixed) }
+
+        // when
+        val shown = draw(hidden = false, lines = lines)
+        val drawn = draw(hidden = true, groups = setOf(AmountGroup.INCOME), lines = lines)
+
+        // then
+        listOf(Color.Blue, Color.Red).forEach { line -> drawn.box(line) shouldBe shown.box(line) }
+        drawn.count(Black) shouldBe 0
+    }
+
+    private fun draw(
+        hidden: Boolean,
+        groups: Set<AmountGroup> = AmountGroup.All,
+        lines: List<AddedUpLine> = listOf(income, expenses),
+    ): BufferedImage {
+        AmountPrivacy.groups = groups
         AmountPrivacy.hidden = hidden
         paparazzi.snapshot {
             NivyPreview {
                 Box(Modifier.padding(16.dp)) {
-                    AddedUpLines(
-                        count = 30,
-                        lines = listOf(
-                            List(20) { it * 100.0 } to Color.Blue,
-                            List(20) { it * 40.0 } to Color.Red,
-                        ),
-                        currency = "EUR",
-                    )
+                    AddedUpLines(count = 30, lines = lines, currency = "EUR")
                 }
             }
         }
         return frame
     }
 
-    // Where [color] starts and ends, across and down.
-    private fun BufferedImage.box(color: Color): List<Int> {
-        val points = points(color)
-        val (across, down) = points.unzip()
-        return listOf(across.min(), across.max(), down.min(), down.max())
-    }
-
-    private fun BufferedImage.count(color: Color): Int = points(color).size
-
-    private fun BufferedImage.points(color: Color): List<Pair<Int, Int>> = (0 until height).flatMap { y ->
-        (0 until width).filter { x -> colorDistance(getRGB(x, y), color.toArgb()) < Same }.map { x -> x to y }
-    }
-
     private companion object {
-        const val Same = 30
+        val income = AddedUpLine(List(20) { it * 100.0 }, Color.Blue, AmountKind.Income)
+        val expenses = AddedUpLine(List(20) { it * 40.0 }, Color.Red, AmountKind.Spending)
     }
 }

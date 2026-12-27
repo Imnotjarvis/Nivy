@@ -31,6 +31,7 @@ import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyDividerDot
 import com.nivy.wallet.ui.theme.components.NivyIcon
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.springBounce
 
@@ -188,7 +189,7 @@ private fun SectionDividerIncomeExpenseRow(
         content = {
             if (expenses > 0) {
                 SectionTotal(
-                    amount = amountAndCode(expenses, baseCurrency),
+                    amount = amountAndCode(expenses, baseCurrency, AmountKind.Spending),
                     amountColor = MaterialTheme.colorScheme.onSurface,
                     label = stringResource(R.string.expenses_lowercase),
                     tag = "upcoming_expense"
@@ -203,7 +204,7 @@ private fun SectionDividerIncomeExpenseRow(
             }
             if (income > 0) {
                 SectionTotal(
-                    amount = amountAndCode(income, baseCurrency),
+                    amount = amountAndCode(income, baseCurrency, AmountKind.Income),
                     // Readable on light pages.
                     amountColor = incomeGreen(background),
                     label = stringResource(R.string.income_lowercase),

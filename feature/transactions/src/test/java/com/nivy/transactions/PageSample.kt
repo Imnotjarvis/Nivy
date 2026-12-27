@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.data.model.Transaction
 import com.nivy.design.system.colors.Palette
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.wallet.data.model.Month
@@ -89,13 +90,21 @@ internal object PageSample {
     val Today24 = FixedTimeProvider(LocalDateTime.of(2026, 11, 24, 12, 0))
 }
 
-/** The page of [state]'s account, or category, [withoutPeriod] as a search or a report opens one. */
+/**
+ * The page of [state]'s account, or category, [withoutPeriod] as a search or a report opens one, or with the
+ * [transactions] a pie chart gives it.
+ */
 @Composable
-internal fun BoxWithConstraintsScope.SamplePage(state: TransactionsState, withoutPeriod: Boolean = false) {
+internal fun BoxWithConstraintsScope.SamplePage(
+    state: TransactionsState,
+    withoutPeriod: Boolean = false,
+    transactions: List<Transaction> = emptyList(),
+) {
     UI(
         screen = TransactionsScreen(
             accountId = state.account?.id?.value,
             categoryId = state.category?.id?.value,
+            transactions = transactions,
             withoutPeriod = withoutPeriod,
         ),
         state = state,

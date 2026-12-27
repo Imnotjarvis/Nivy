@@ -41,6 +41,7 @@ import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.ui.time.impl.DateTimePicker
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.shouldBe
 import io.mockk.Called
 import io.mockk.coEvery
@@ -337,7 +338,7 @@ class LoanDetailsViewModelTest {
         viewModel.runTest(events = listOf(LoanRecordModalEvent.OnDeleteLoanRecord(payment))) {}
 
         // then
-        coVerify(exactly = 1) { deleteWithUndo.loanPayment(payment.id, Eur) }
+        coVerify(exactly = 1) { deleteWithUndo.loanPayment(payment.id, Eur, AmountKind.Spending) }
         coVerify(exactly = 2) { loanRepository.findRecordsByLoanId(loan.id) }
     }
 

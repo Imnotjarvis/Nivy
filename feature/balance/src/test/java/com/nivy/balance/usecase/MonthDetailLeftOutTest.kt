@@ -30,6 +30,7 @@ import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
+import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase.Companion.AdjustTitle
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.CountedDueUseCase
@@ -39,6 +40,7 @@ import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.data.LeftOut
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -199,6 +201,21 @@ class MonthDetailLeftOutTest {
             detail.leftOut.spending shouldBe 10_000.0
             detail.leftOut.income shouldBe 9_500.0
         }
+
+    @Test
+    fun `what's left out says a balance too where nothing but adjusted ones are`() = runTest {
+        // given
+        transactions += expense(day = 7, amount = 3_000.0, title = AdjustTitle).leftOut()
+        transactions += income(day = 8, amount = 8_000.0, title = AdjustTitle).leftOut()
+        transactions += income(day = 9, amount = 40.0, title = "Paid back").leftOut()
+
+        // when
+        val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+
+        // then
+        detail.spendingLeftOutKind shouldBe AmountKind.Mixed
+        detail.incomeLeftOutKind shouldBe AmountKind.Income
+    }
 
     private fun Transaction.leftOut(): Transaction = copy(metadata = metadata.copy(leftOut = true))
 

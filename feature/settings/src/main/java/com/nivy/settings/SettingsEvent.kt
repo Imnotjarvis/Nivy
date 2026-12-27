@@ -1,5 +1,6 @@
 package com.nivy.settings
 
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
@@ -21,6 +22,9 @@ sealed interface SettingsEvent {
     data class SetLockDelay(val delay: AppLockDelay) : SettingsEvent
     data class SetShowNotifications(val showNotifications: Boolean) : SettingsEvent
     data class SetHideAmounts(val hide: Boolean) : SettingsEvent
+
+    /** Which amounts Hide amounts hides: never none. */
+    data class SetAmountsToHide(val groups: Set<AmountGroup>) : SettingsEvent
     data class SetTransfersAsIncomeExpense(val treatTransfersAsIncomeExpense: Boolean) :
         SettingsEvent
 

@@ -635,20 +635,45 @@ One that looks smaller than those around it gives way to another drawing, as
   stored, backed up, exported or sent to a model are never written this way: those are plain
   numbers, with a dot. What Insights' chat keeps is written again as it's drawn; only the words of
   Nivy's own panels in it stay as they were written.
-- **Hidden amounts:** one switch, Privacy's "Hide amounts", hides every amount in the app, in the
+- **Hidden amounts:** one switch, Privacy's "Hide amounts", hides the amounts in the app, in the
   balance widget and in the notification of a payment added; the eye beside Home's balance does the
-  same (`AmountPrivacy`). An amount reads `****`, with its sign and its code: "-**** EUR". What
-  isn't an amount stays: colors, percentages, counts, a chart's shape, exchange rates, and the fixed
-  sizes purchases are sorted by ("under 15 EUR"). An amount written on a chart is left out, its room
-  kept, so that the chart stays as it is. What's being typed shows, on the number keys and in its
-  form; the amount a form opened with stays hidden until another is typed (`hiddenInForm`), as does
-  one worked out from it, which would tell it, and a tap shows it on the number keys. A text kept
-  with an amount in it, as the questions asked in Insights and their answers are, keeps the real one
-  and is masked where it's drawn. An import shows what the picked file holds, its amounts too, so
-  that how it's read can be checked. The shared formatters do all this, while the page is composed:
-  an amount written ahead, in a view model or in `remember`, wouldn't follow the switch, and one
-  compared or searched by its text would be the same as any other. `formatAlways` writes one that's
-  never hidden, for what's typed, kept, compared or searched.
+  same (`AmountPrivacy`). "What it hides", under the switch, chooses which: balances, income and
+  spending (`AmountGroup`), all three until then, and never none. An amount reads `****`, with its
+  sign and its code: "-**** EUR". What isn't an amount stays, but for what would tell a hidden one
+  from one that shows (below): colors, percentages, counts, a chart's shape, exchange rates, and the
+  fixed sizes purchases are sorted by ("under 15 EUR"). An amount written on a chart is left out,
+  its room kept, so that the chart stays as it is. What's being typed shows, on the number keys and
+  in its form; the amount a form opened with stays hidden until another is typed (`hiddenInForm`),
+  as does one worked out from it, which would tell it, and a tap shows it on the number keys. A text
+  kept with an amount in it, as the questions asked in Insights and their answers are, keeps the
+  real one and is masked where it's drawn. An import shows what the picked file holds, its amounts
+  too, so that how it's read can be checked. The shared formatters do all this, while the page is
+  composed: an amount written ahead, in a view model or in `remember`, wouldn't follow the switch,
+  and one compared or searched by its text would be the same as any other. `formatAlways` writes one
+  that's never hidden, for what's typed, kept, compared or searched.
+- **What an amount is, to hide it by:** the formatters, and the parts that write amounts, take its
+  `AmountKind`, the groups it's worked out from, and hide it while any of those is hidden. One whose
+  kind isn't said is `Mixed` and hides with any, so a new amount is never left showing. A balance is
+  only what's held or owed now. One at another time, a change between two, what a loan started as
+  and an "Adjust balance" are `Mixed`: two balances and what went out between them tell what came
+  in. So are the income, the expenses and what they come to since the first transaction, as over All
+  time, on a page that shows them all: they'd tell the balance (`TimePeriod.totalKind`). So is a
+  total on a page with balances where all it counts is such amounts, as in the month an account was
+  added with what it held (`totalKind`), but for what Budgets counts, which reads as on its tab.
+  Transfers, budgets, what a card used and a loan's payments that go out are spending, and those
+  that come in are income; cash flow, what's saved, set aside or left a day are income and spending
+  (`Flow`); what was put in an investment and its gain, balances and spending (`Invested`).
+- **What would tell a hidden amount:** while some amounts hide and some show, what isn't an amount
+  but comes from both hides too (`hidesHint`), and with all of them hidden it stays: a percentage of
+  another group's amount, how long the money lasts, an account's share of what's owned, the plus or
+  minus and the color of what's worked out from several (`hidesSign`). It reads `****`, or is left
+  out where nothing else in its place needs it. A line or bars hidden beside others that show, on
+  one scale, are left out (`hidesBeside`), and a panel with nothing else to say goes with them.
+  Insights and the simulator mix everything: they hide all their amounts, and the percentages of
+  them, once any is hidden. It keeps a glance or a screenshot from telling them, not someone with
+  the phone in hand, who can add up an account's transactions, or take a page's rows from their
+  total; and while balances show, how they change tells what comes in and goes out, as Settings says
+  under the choice.
 - **One name for a total:** "Active balance" is what the accounts in the balance hold: Home's figure,
   the Balance page it opens, the widget, Accounts' total and what Insights sends. "Net worth" is
   every account's, on Accounts and Trends. Neither has another name, nor goes by the other's.
@@ -894,13 +919,15 @@ One that looks smaller than those around it gives way to another drawing, as
   text's color, its name, a grey line under it where the name alone doesn't say what changes, and at
   its end the value set, in the text's color, or a switch that the whole row turns. A row that only
   says something, as what Insights' key was charged this month, takes no tap. A setting with a few
-  values opens a sheet of `ChoiceRow`s that applies a tap and closes. Values are said in words,
-  never units ("Round", not "16 dp"), and "Like my phone" where Nivy follows the phone's setting. A
-  switch is named for what it shows or turns on ("Total above accounts"), except where hiding is the
-  point, as Privacy's "Hide amounts". When what a switch turns on has failed, its grey line says so
-  instead, and what to do, in the text's color, as the weekly backup's does when it can't get to its
-  folder. Deleting everything is a panel of its own under Your data's, away from what's tapped more
-  often, in the text's color, behind two confirmations: no red, and no Danger zone.
+  values opens a sheet of `ChoiceRow`s that applies a tap and closes; one where several hold at
+  once, as "What it hides", a sheet of switches that stays and saves each as it's turned, the last
+  one on taking no tap where one has to be. Values are said in words, never units ("Round", not "16
+  dp"), and "Like my phone" where Nivy follows the phone's setting. A switch is named for what it
+  shows or turns on ("Total above accounts"), except where hiding is the point, as Privacy's "Hide
+  amounts". When what a switch turns on has failed, its grey line says so instead, and what to do,
+  in the text's color, as the weekly backup's does when it can't get to its folder. Deleting
+  everything is a panel of its own under Your data's, away from what's tapped more often, in the
+  text's color, behind two confirmations: no red, and no Danger zone.
 - **Payments from notifications:** before any app is chosen, the page says what Nivy reads and what
   leaves the phone, and leads to the apps. After that its first panel says how it's going: while it
   can't listen, the switch's line says why in the text's color, and the row under it does something
@@ -910,10 +937,10 @@ One that looks smaller than those around it gives way to another drawing, as
   Esselunga", but "from Mario Rossi" for money received and "to" for money sent), and "Add it" at its
   end, except where nothing was paid.
 - **The notification of a payment added:** silent, one a payment, with Undo: "12.50 EUR at
-  Esselunga" over "Added to Intesa Sanpaolo", or "Payment at Esselunga" while amounts are hidden or
+  Esselunga" over "Added to Intesa Sanpaolo", or "Payment at Esselunga" while spending is hidden or
   Nivy has its lock on. Once either is turned on, those there with an amount go. It shows on the
-  unlocked phone alone, never on the lock screen, on a watch or in a car (`PaymentsOnPhone`), and goes
-  with its payment, once the app is left if it's undone there.
+  unlocked phone alone, never on the lock screen, on a watch or in a car (`PaymentsOnPhone`), and
+  goes with its payment, once the app is left if it's undone there.
 - **The page you're on:** on an account's or a category's page, a row leaves out that account's or
   category's chip, which every row there would repeat; a transfer keeps its two accounts, which say
   which way the money went, one over the other where both names don't fit on a line. A compact row

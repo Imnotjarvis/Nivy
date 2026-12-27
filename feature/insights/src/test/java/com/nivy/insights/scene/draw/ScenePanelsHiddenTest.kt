@@ -1,8 +1,10 @@
 package com.nivy.insights.scene.draw
 
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.wallet.utils.AppNumberFormat
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
@@ -65,6 +67,31 @@ class ScenePanelsHiddenTest : HiddenAmountsTest() {
         amountsLeftOn(mayStay = setOf("100 EUR")) { DrawnPanels(sampleChats() + twoViews()) } shouldBe emptySet()
         said shouldContainAll
             listOf("Shopping at ****\u00A0EUR", "****\u00A0EUR in October", "Shopping took 17,7% of it")
+    }
+
+    @Test
+    fun `while only some amounts are hidden, all of theirs are, without a sign, and their shares`() {
+        val some = AmountGroup.entries.map { setOf(it) } + setOf(setOf(AmountGroup.BALANCES, AmountGroup.INCOME))
+        some.forEach { hiding ->
+            // when: "of every 100 EUR" isn't said either
+            val left = amountsLeftOn(hiding = hiding, shares = true) {
+                DrawnPanels(sampleChats() + twoViews() + listOf(bike(), yearInParts(), longAndLarge()))
+            }
+
+            // then
+            withClue("hiding $hiding") {
+                left shouldBe emptySet()
+                said shouldContainAll listOf(
+                    "October ****\u00A0EUR, Shopping ****\u00A0EUR, The rest ****\u00A0EUR, Groceries ****\u00A0EUR, " +
+                        "November ****\u00A0EUR, ****\u00A0EUR",
+                    "**** EUR",
+                    "****",
+                    "Shopping took **** of it",
+                )
+                // what counts something stays
+                said shouldContainAll listOf("62", "59 in October")
+            }
+        }
     }
 
     @Test

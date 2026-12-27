@@ -45,6 +45,7 @@ import com.nivy.wallet.ui.component.plannedLine
 import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.ui.component.selects
 import com.nivy.wallet.ui.component.wholeAmount
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 
 /**
@@ -53,8 +54,9 @@ import com.nivy.wallet.utils.AmountPrivacy
  * balances. With the [likely] ones, from today on, the balance ahead is also drawn as likely, less the
  * everyday spending to come, in a band that 8 runs in 10 stay within. Where today's balance would
  * crowd the end's figures, only the end's and the likely end's are written, the legend naming the
- * lines; while amounts are hidden none is, their room kept, so the lines stay as they were. The [held]
- * point is marked; with an [onHold], a finger on the chart tells it which it holds.
+ * lines. One that's hidden, today's by its [todayKind] and those ahead with any amount, isn't written,
+ * its room kept, so the lines stay as they were. The [held] point is marked; with an [onHold], a finger
+ * on the chart tells it which it holds.
  */
 @Composable
 internal fun MonthBalanceChart(
@@ -62,6 +64,7 @@ internal fun MonthBalanceChart(
     actual: Int,
     likely: List<Band>? = null,
     held: Int? = null,
+    todayKind: AmountKind = AmountKind.Mixed,
     onHold: ((Int?) -> Unit)? = null,
 ) {
     val line = Nivy
@@ -74,7 +77,7 @@ internal fun MonthBalanceChart(
         fontWeight = FontWeight.ExtraBold,
     )
     // Today's balance and the end's whole, as the likely end's is, so that the labels stay short.
-    val todayText = balances.getOrNull(actual - 1)?.let { measurer.measure(wholeAmount(it), label) }
+    val todayText = balances.getOrNull(actual - 1)?.let { measurer.measure(wholeAmount(it, todayKind), label) }
     val endText = if (actual < balances.size) measurer.measure(wholeAmount(balances.last()), label) else null
     val likelyText = likely?.lastOrNull()?.let { measurer.measure(approxAmount(it.likely), label) }
     val hold = rememberUpdatedState(onHold)
@@ -116,7 +119,15 @@ internal fun MonthBalanceChart(
         }
         val end = Offset(x(balances.lastIndex), y(balances.last()))
         val likelyEnd = likely?.lastOrNull()?.let { Offset(end.x, y(it.likely)) }
-        balanceLabels(listOf(todayText to today, endText to end, likelyText to likelyEnd), drawn, ring)
+        balanceLabels(
+            listOf(
+                todayText.unlessHidden(todayKind) to today,
+                endText.unlessHidden(AmountKind.Mixed) to end,
+                likelyText.unlessHidden(AmountKind.Mixed) to likelyEnd,
+            ),
+            drawn,
+            ring,
+        )
         // After today, on the planned line.
         held?.takeIf { it in balances.indices }?.let { index ->
             heldMarker(Offset(x(index), y(balances[index])), if (index < actual) line else planned, ring, guide)
@@ -130,14 +141,12 @@ private fun Modifier.holds(points: Int, haptics: HapticFeedback, onHold: State<(
 
 // Today's balance and the end's over their points, the likely end's under its own: [labels] in
 // that order, those with no text or point left out, apart and off the [lines]. Where today's, by
-// its point, would crowd the end's or the likely end's, by theirs, only those two are written. While
-// amounts are hidden none is: a **** by each point would say nothing.
+// its point, would crowd the end's or the likely end's, by theirs, only those two are written.
 private fun DrawScope.balanceLabels(
     labels: List<Pair<TextLayoutResult?, Offset?>>,
     lines: List<List<Offset>>,
     ring: Color,
 ) {
-    if (AmountPrivacy.hidden) return
     val room = labelRoom()
     val written = labels.mapIndexedNotNull { index, (text, point) ->
         if (text == null || point == null) return@mapIndexedNotNull null
@@ -164,6 +173,10 @@ private fun DrawScope.balanceLabels(
         drawLabel(shown[index].second, placed, ring)
     }
 }
+
+// This label, or none while amounts of its [kind] are hidden: a **** by a point would say nothing.
+private fun TextLayoutResult?.unlessHidden(kind: AmountKind): TextLayoutResult? =
+    takeUnless { AmountPrivacy.hides(kind) }
 
 // Whether [label] and [other], each by its point on its own side, come nearer than the room's gap:
 // a run of labels side by side, where [label] is the one to leave out.

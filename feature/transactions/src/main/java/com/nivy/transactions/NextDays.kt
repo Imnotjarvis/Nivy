@@ -4,6 +4,8 @@ import androidx.compose.runtime.Immutable
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.TransactionType
 import com.nivy.wallet.domain.data.NivyCurrency
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.amountKind
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.math.RoundingMode
@@ -36,7 +38,8 @@ sealed interface NextDayKind {
 /**
  * What moves an account's balance on [day]: [amount], in above zero and out below, in its
  * currency. It goes by its [title], its category's name when it has none; with neither, by its
- * [type]. One not paid yet that a card charges that day has the [card]'s name.
+ * [type]. One not paid yet that a card charges that day has the [card]'s name. [amountKind] is what its
+ * amount is, to hide it by.
  */
 @Immutable
 data class NextDayEntry(
@@ -46,6 +49,7 @@ data class NextDayEntry(
     val type: TransactionType,
     val kind: NextDayKind,
     val card: String? = null,
+    val amountKind: AmountKind = type.amountKind,
 )
 
 /**

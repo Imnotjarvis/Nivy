@@ -7,12 +7,14 @@ import com.nivy.data.model.Category
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase.Companion.AdjustTitle
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.spending.DayAmount
 import com.nivy.wallet.domain.pure.spending.EveningPart
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.ui.previewCategory
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -64,6 +66,26 @@ class TrendsStatsTest {
         trend.fixed shouldBe 550.0
         // The groceries and the coffee.
         trend.flexible shouldBe 24.0
+    }
+
+    @Test
+    fun `what came in, went out and was saved says a balance too in a month of nothing but adjusted ones`() {
+        fun october(vararg flows: Flow) = monthTrend(October, flows.toList(), 0.0, 15.0, Today, LongAgo)
+        val held = income(Oct(1), 8_000.0).adjusted()
+        val owed = spend(Oct(1), 3_000.0).adjusted()
+
+        with(october(held, owed)) {
+            listOf(incomeKind, expenseKind, savedKind) shouldBe List(3) { AmountKind.Mixed }
+        }
+        // One of them is enough for what's saved to say it, with the other beside it.
+        with(october(held, spend(Oct(6), 12.0))) {
+            listOf(incomeKind, expenseKind, savedKind) shouldBe
+                listOf(AmountKind.Mixed, AmountKind.Spending, AmountKind.Mixed)
+        }
+        with(october(held, owed, income(Oct(2), 1_650.0), spend(Oct(6), 12.0))) {
+            listOf(incomeKind, expenseKind, savedKind) shouldBe
+                listOf(AmountKind.Income, AmountKind.Spending, AmountKind.Flow)
+        }
     }
 
     @Test
@@ -215,6 +237,38 @@ class TrendsStatsTest {
     }
 
     @Test
+    fun `a category says a balance too in the months it has nothing but adjusted ones in`() {
+        val flows = listOf(
+            spend(Oct(10), 3_000.0).adjusted(),
+            spend(Nov(2), 500.0).adjusted(),
+            spend(Nov(3), 5.0),
+            spend(Oct(11), 120.0, Groceries),
+        )
+
+        val series = categorySeries(listOf(October, November), flows)
+
+        series.map { it.category to it.kinds } shouldBe listOf(
+            null to listOf(AmountKind.Mixed, AmountKind.Spending),
+            Groceries to listOf(AmountKind.Spending, AmountKind.Spending),
+        )
+    }
+
+    @Test
+    fun `a change says a balance too where nothing but adjusted ones is on either side of it`() {
+        val months = (5..10).map { month(it, complete = true) }
+        val flows = listOf(
+            spend(LocalDate.of(2026, 5, 10), 300.0),
+            spend(Oct(10), 3_000.0).adjusted(),
+            spend(LocalDate.of(2026, 5, 10), 300.0, Groceries),
+            spend(Oct(10), 600.0, Groceries),
+            spend(Oct(11), 90.0, Groceries).adjusted(),
+        )
+
+        categoryShifts(months, flows).map { it.category to it.kind } shouldBe
+            listOf(null to AmountKind.Mixed, Groceries to AmountKind.Spending)
+    }
+
+    @Test
     fun `the biggest changes set the last 3 months against the 3 before, the largest moves first`() {
         val months = (5..10).map { month(it, complete = true) }
         val flows = listOf(
@@ -267,6 +321,7 @@ class TrendsStatsTest {
         // Tuesday's evening.
         card[1][EveningPart] shouldBe 20.0
         card.sumOf { it.sum() } shouldBe 20.0
+        busiestCell(card) shouldBe (1 to EveningPart)
         punchCard(days, emptyList()).shouldBeNull()
     }
 
@@ -285,11 +340,36 @@ class TrendsStatsTest {
         // After today.
         calendar.amounts[22].shouldBeNull()
         calendar.levels shouldBe listOf(20.0, 30.0, 40.0)
-        calendar.top shouldBe DayAmount(Oct(24), 50.0)
+        calendar.top shouldBe DayAmount(Oct(24), 50.0, AmountKind.Spending)
         calendarLevel(0.0, calendar.levels) shouldBe 0
         calendarLevel(10.0, calendar.levels) shouldBe 1
         calendarLevel(35.0, calendar.levels) shouldBe 3
         calendarLevel(50.0, calendar.levels) shouldBe 4
+    }
+
+    @Test
+    fun `the day most was spent on, and the records, say a balance too with nothing but adjusted ones in them`() {
+        // given: a whole week, from Monday the 5th
+        val days = (5..11).map { Oct(it) }
+        val adjusted = listOf(income(Oct(5), 8_000.0).adjusted(), spend(Oct(8), 3_000.0).adjusted())
+        val more = adjusted + income(Oct(5), 1_650.0) + spend(Oct(9), 12.0)
+        fun records(flows: List<Flow>) =
+            records(listOf(monthTrend(October, flows, 0.0, 15.0, Today, LongAgo)), days, flows)
+
+        // then
+        with(records(adjusted)) {
+            listOf(mostSaved?.kind, mostSpent?.kind, cheapestWeek?.kind) shouldBe List(3) { AmountKind.Mixed }
+        }
+        with(records(more)) {
+            listOf(mostSaved?.kind, mostSpent?.kind, cheapestWeek?.kind) shouldBe
+                listOf(AmountKind.Flow, AmountKind.Spending, AmountKind.Spending)
+        }
+        rangeHabits(adjusted, days, smallEdge = 15.0).typicalKind shouldBe AmountKind.Mixed
+        rangeHabits(more, days, smallEdge = 15.0).typicalKind shouldBe AmountKind.Spending
+        // The day is the same, and still has the adjusted one alone.
+        listOf(adjusted, more).forEach { flows ->
+            spendingCalendar(days, flows, today = Oct(11))!!.top shouldBe DayAmount(Oct(8), 3_000.0, AmountKind.Mixed)
+        }
     }
 
     @Test
@@ -320,12 +400,12 @@ class TrendsStatsTest {
 
         val records = records(months, days, flows)
 
-        records.mostSaved shouldBe MonthAmount(month(9, complete = true).period, 900.0)
+        records.mostSaved shouldBe MonthAmount(month(9, complete = true).period, 900.0, AmountKind.Flow)
         records.mostSpent!!.amount shouldBe (874.0 plusOrMinus Cent)
         records.biggest!!.title shouldBe "Laptop"
         records.noSpendStreak shouldBe DaySpan(Sep(12), Sep(20))
         records.noSpendStreak!!.days shouldBe 9
-        records.cheapestWeek shouldBe WeekAmount(Sep(14), 0.0)
+        records.cheapestWeek shouldBe WeekAmount(Sep(14), 0.0, AmountKind.Spending)
         records.busiestDay shouldBe DayCount(Sep(2), 2)
     }
 
@@ -399,6 +479,9 @@ class TrendsStatsTest {
             recurring = false,
             purchase = false,
         )
+
+        // This one as adjusting a balance makes it.
+        fun Flow.adjusted() = copy(title = AdjustTitle, kind = AmountKind.Mixed)
 
         fun category(name: String, n: Long) = previewCategory(name, id = UUID(9L, n), orderNum = n.toDouble())
 

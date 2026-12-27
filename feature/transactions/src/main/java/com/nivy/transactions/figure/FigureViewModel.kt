@@ -18,6 +18,8 @@ import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.domain.pure.spending.Figure
 import com.nivy.wallet.domain.pure.spending.Flow
+import com.nivy.wallet.domain.pure.transaction.amountKind
+import com.nivy.wallet.utils.AmountKind
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -39,6 +41,8 @@ data class FigureContent(
     val total: Double,
     val count: Int,
     val biggest: Flow?,
+    // What its amount is, to hide it by: a balance's adjustment, or a loan, says more than its type.
+    val biggestKind: AmountKind,
     // Counted by the figure, and still due.
     val planned: ImmutableList<Flow>,
     // Those paid, by day.
@@ -88,6 +92,8 @@ class FigureViewModel @Inject constructor(
                 total = found.total,
                 count = found.count,
                 biggest = found.biggest,
+                // One still planned is a bill.
+                biggestKind = found.paid.find { it.id == found.biggest?.id }?.amountKind ?: AmountKind.Spending,
                 planned = found.planned.toImmutableList(),
                 history = transactionsWithDateDividersUseCase
                     .withDateDividers(baseCurrency = currency.code, transactions = found.paid)

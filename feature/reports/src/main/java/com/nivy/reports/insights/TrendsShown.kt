@@ -117,7 +117,7 @@ internal data class CalendarShown(
     @Serializable(with = KSerializerLocalDate::class) val topDay: LocalDate,
     val topAmount: Double,
 ) {
-    /** The calendar, for its panel to draw. */
+    /** The calendar, for its panel to draw: its top day's amount hides with any, as an answer's all do. */
     fun calendar(): SpendingCalendar = SpendingCalendar(
         start = start,
         amounts = amounts.toImmutableList(),

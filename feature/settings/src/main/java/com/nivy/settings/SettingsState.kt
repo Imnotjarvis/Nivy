@@ -1,5 +1,6 @@
 package com.nivy.settings
 
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.NumberDisplayFormat
@@ -16,6 +17,8 @@ data class SettingsState(
     val lockDelay: AppLockDelay,
     val showNotifications: Boolean,
     val hideAmounts: Boolean,
+    // Which amounts it hides while it's on: never none.
+    val amountsToHide: ImmutableSet<AmountGroup>,
     val treatTransfersAsIncomeExpense: Boolean,
     val startDateOfMonth: Int,
     val dateFormat: DateDisplayFormat,

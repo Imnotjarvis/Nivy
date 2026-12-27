@@ -141,8 +141,11 @@ internal val AdjustedColor: Color
     @Composable @ReadOnlyComposable
     get() = if (ColorMode.minimal) minimalTone(2) else MaterialTheme.colorScheme.onSurface
 
-/** What a line of the net worth chart's bubble tells: the month, the amount, a gain or a loss. */
-internal enum class BubbleLine { Label, Amount, Gain, Loss }
+/**
+ * What a line of the net worth chart's bubble tells: the month, the amount, a gain or a loss, or a change
+ * that doesn't say which it is.
+ */
+internal enum class BubbleLine { Label, Amount, Gain, Loss, Change }
 
 // The bubble's lines as they're drawn, how tall it is with them, and the [room] it has: as tall as it is
 // with amounts shown, so that the chart stays as it is while they're hidden.
@@ -170,6 +173,10 @@ private fun bubbleLines(
         ),
         BubbleLine.Loss to MaterialTheme.typography.labelSmall.copy(
             color = expenseRed(block),
+            fontWeight = FontWeight.Bold,
+        ),
+        BubbleLine.Change to MaterialTheme.typography.labelSmall.copy(
+            color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Bold,
         ),
     )

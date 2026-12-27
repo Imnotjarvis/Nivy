@@ -1,7 +1,11 @@
 package com.nivy.wallet.ui.theme.components
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import com.nivy.base.model.AmountGroup
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.shouldBe
 import org.junit.Test
@@ -25,6 +29,33 @@ class BalanceRowTest : HiddenAmountsTest() {
         // then
         read.first() shouldBe listOf("1,234.50 EUR")
         said shouldBe listOf("Hidden")
+    }
+
+    @Test
+    fun `the figure hides by its kind, without its sign where that would tell another amount`() {
+        // given
+        val figure = @Composable {
+            NivyPreview {
+                Column {
+                    BalanceRow(currency = "EUR", balance = -1_234.5, kind = AmountKind.Balance)
+                    BalanceRow(currency = "EUR", balance = -200.0, kind = AmountKind.Flow)
+                }
+            }
+        }
+
+        // then
+        amountsLeftOn(hiding = setOf(AmountGroup.BALANCES), page = figure) shouldBe setOf("-200.00 EUR")
+        amountsLeftOn(hiding = setOf(AmountGroup.INCOME), page = figure) shouldBe setOf("-1,234.50 EUR")
+        amountsLeftOn(hiding = setOf(AmountGroup.BALANCES, AmountGroup.INCOME), page = figure) shouldBe emptySet()
+        amountsLeftOn(page = figure) shouldBe emptySet()
+
+        // when
+        AmountPrivacy.groups = setOf(AmountGroup.INCOME)
+        AmountPrivacy.hidden = true
+
+        // then
+        balanceText(-200.0, "EUR", prefix = null, hidden = true, AmountKind.Flow) shouldBe "****"
+        balanceText(-200.0, "EUR", prefix = null, hidden = true, AmountKind.Spending) shouldBe "-****"
     }
 
     @Test

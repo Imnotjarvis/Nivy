@@ -1,6 +1,9 @@
 package com.nivy.simulator.item
 
+import com.nivy.simulator.shownShare
 import com.nivy.wallet.ui.theme.modal.hiddenInForm
+import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.HiddenAmount
 import com.nivy.wallet.utils.formatAlways
 import com.nivy.wallet.utils.formatAmount
 
@@ -38,6 +41,13 @@ internal class SheetAmounts(
 
     /** [workedNumber] with its code. */
     fun worked(amount: Double, from: Set<Field>): String = "${workedNumber(amount, from)} $currency"
+
+    /**
+     * The [share] of the income going out in a month with the item, or without it, as it's shown beside the item's
+     * amount: hidden while that one shows, as typed, and the app hides its own, as the two would tell the income.
+     */
+    fun share(share: Double): String =
+        if (AmountPrivacy.hidden && !hides(Field.Amount)) HiddenAmount else shownShare(share)
 
     // The payment typed starts from the one worked out, which nobody typed: that's the one hidden.
     private fun hides(field: Field): Boolean = saved != null && hiddenInForm(

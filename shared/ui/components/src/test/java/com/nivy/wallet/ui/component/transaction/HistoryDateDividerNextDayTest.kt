@@ -11,6 +11,7 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import org.junit.Test
@@ -45,7 +46,7 @@ class HistoryDateDividerNextDayTest : PageTapTest() {
     private fun Page() = NivyPreview(timeProvider = clock) {
         CompositionLocalProvider(LocalOutsideChanges provides outsideChanges) {
             LazyColumn {
-                item { HistoryDateDivider(date = Friday, baseCurrency = "EUR", income = 0.0, expenses = 12.5) }
+                item { HistoryDateDivider(Friday, "EUR", income = 0.0, expenses = 12.5, AmountKind.Spending) }
             }
         }
     }

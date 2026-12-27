@@ -68,9 +68,9 @@ internal fun LazyListScope.nextDaysItem(
 
 /**
  * An account's next 30 days, under its balance: a strip of the days, red where the balance closes
- * below zero, what that comes to in a few lines, and the list of what's scheduled, which opens
- * under them. A finger held on the strip reads a day. The list starts folded and stays as it's
- * left while the page is shown. [onFoldingChange] as [ChartPanel]'s.
+ * below zero, if that shows ([showsBelowZero]), what that comes to in a few lines, and the list of
+ * what's scheduled, which opens under them. A finger held on the strip reads a day. The list starts
+ * folded and stays as it's left while the page is shown. [onFoldingChange] as [ChartPanel]'s.
  */
 @Composable
 internal fun NextDaysPanel(
@@ -116,7 +116,7 @@ internal fun NextDaysPanel(
         legend = {
             if (holding != null) {
                 HeldReading(nextDays, holding)
-            } else if (nextDays.firstBelow != null) {
+            } else if (nextDays.closes.any(::showsBelowZero)) {
                 Text(
                     text = stringResource(R.string.account_next_days_below_zero),
                     maxLines = 1,

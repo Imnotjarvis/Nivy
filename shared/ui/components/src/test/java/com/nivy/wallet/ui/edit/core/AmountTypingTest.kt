@@ -3,9 +3,11 @@ package com.nivy.wallet.ui.edit.core
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.retain.ManagedRetainedValuesStore
 import androidx.compose.runtime.retain.withLocalRetainedValuesStore
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.wallet.ui.component.amount.amountKeys
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.assertions.withClue
@@ -32,6 +34,7 @@ class AmountTypingTest {
     fun tearDown() {
         Locale.setDefault(phoneLanguage)
         AmountPrivacy.hidden = false
+        AmountPrivacy.groups = AmountGroup.All
         AppNumberFormat.chosen = NumberDisplayFormat.Default
     }
 
@@ -224,6 +227,44 @@ class AmountTypingTest {
         // None at all shows, as there's nothing to hide.
         edited.value = edited.value.copy(amount = 0.0)
         typing.isHidden shouldBe false
+    }
+
+    @Test
+    fun `a saved amount hides by its kind, as that changes on the page`() {
+        // given: an expense, whose type is changed to income as it's edited
+        AmountPrivacy.hidden = true
+        AmountPrivacy.groups = setOf(AmountGroup.SPENDING)
+        val edited = mutableStateOf(EditedAmount(42.5, "EUR", emptyAmount = null, AmountKind.Spending))
+        val typing = AmountTyping(edited, mutableStateOf(::given), EditorKeys(startsUp = false))
+        typing.isHidden shouldBe true
+
+        // when
+        edited.value = edited.value.copy(kind = AmountKind.Income)
+
+        // then
+        typing.isHidden shouldBe false
+        // One whose kind isn't said hides with any.
+        edited.value = EditedAmount(42.5, "EUR", emptyAmount = null)
+        typing.isHidden shouldBe true
+    }
+
+    @Test
+    fun `the page's typing has the kind it's given`() {
+        // given
+        AmountPrivacy.hidden = true
+        AmountPrivacy.groups = setOf(AmountGroup.INCOME)
+
+        listOf(AmountKind.Income to true, AmountKind.Spending to false).forEach { (kind, hidden) ->
+            lateinit var typing: AmountTyping
+            runComposeTest(
+                present = {
+                    typing = rememberAmountTyping(42.5, currency = "EUR", kind = kind, onAmountChange = ::given)
+                },
+            ) {
+                // then
+                withClue(kind) { typing.isHidden shouldBe hidden }
+            }
+        }
     }
 
     @Test

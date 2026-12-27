@@ -30,6 +30,7 @@ import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.edit.core.AccountSheet
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.formatInt
 import com.nivy.wallet.utils.keptAmount
 
@@ -158,7 +159,7 @@ private fun tryItText(tryIt: TryIt?): String = when (tryIt) {
     TryIt.Waiting -> stringResource(R.string.payments_try_waiting)
     TryIt.Read -> stringResource(
         R.string.payments_try_read,
-        keptAmount(MadeUpPayment.Amount, MadeUpPayment.Currency),
+        keptAmount(MadeUpPayment.Amount, MadeUpPayment.Currency, AmountKind.Spending),
         stringResource(R.string.payments_try_shop),
     )
 

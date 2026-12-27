@@ -41,6 +41,7 @@ import com.nivy.wallet.ui.component.likelyLine
 import com.nivy.wallet.ui.component.plannedLine
 import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.ui.theme.wallet.figureAndCode
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 
@@ -58,14 +59,14 @@ internal fun DaysLeftText(legend: DaysLegend) {
     )
 }
 
-/** The spending money [left], the panel's headline: in red below zero. */
+/** The spending money [left], the panel's headline: in red below zero, where that shows. */
 @Composable
-internal fun LeftAmount(left: Double, currency: String) {
+internal fun LeftAmount(left: Double, currency: String, kinds: BucketKinds = BucketKinds.OnTab) {
     Text(
         modifier = Modifier.padding(horizontal = 8.dp),
-        text = figureAndCode(left.format(currency), currency),
+        text = figureAndCode(left.format(currency, kinds.flow), currency),
         style = MaterialTheme.typography.numberHeadlineMedium.copy(
-            color = if (left < 0) {
+            color = if (kinds.showsOver(left)) {
                 expenseRed(MaterialTheme.colorScheme.surfaceVariant)
             } else {
                 MaterialTheme.colorScheme.onSurface
@@ -146,26 +147,41 @@ internal fun LeftLabels(byDay: LeftByDay, today: String?, endsGiveWay: Boolean =
 
 /**
  * What's under the chart and its labels: the key of its lines, then the month's finding, how it keeps
- * to an even [pace] ([paceNoteText]), and in grey what's spent and [chargedLater], while something is.
+ * to an even [pace] ([paceNoteText]), unless its words would tell what's left ([BucketKinds.hidesHints]),
+ * and in grey what's spent and [chargedLater], while something is.
  */
 @Composable
-internal fun LeftNotes(pace: PaceNote, chargedLater: Double?, currency: String, thisMonth: Boolean = false) {
+internal fun LeftNotes(
+    pace: PaceNote,
+    chargedLater: Double?,
+    currency: String,
+    thisMonth: Boolean = false,
+    kinds: BucketKinds = BucketKinds.OnTab,
+) {
     Spacer(Modifier.height(12.dp))
     LinesLegend(chargedLater = chargedLater != null)
-    Spacer(Modifier.height(16.dp))
-    PanelNote(
-        text = paceNoteText(pace, thisMonth, currency),
-        // How far a finished month went over is adverse, as the range page's "over" is.
-        color = if (pace is PaceNote.Over) {
-            expenseRed(MaterialTheme.colorScheme.surfaceVariant)
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
-    )
-    if (chargedLater != null) {
-        Spacer(Modifier.height(4.dp))
-        ContextNote(stringResource(R.string.buckets_spent_charged_later, amountAndCode(chargedLater, currency)))
+    if (!kinds.hidesHints) {
+        Spacer(Modifier.height(16.dp))
+        PanelNote(
+            text = paceNoteText(pace, thisMonth, currency),
+            // How far a finished month went over is adverse, as the range page's "over" is.
+            color = if (pace is PaceNote.Over) {
+                expenseRed(MaterialTheme.colorScheme.surfaceVariant)
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+        )
     }
+    if (chargedLater != null) {
+        Spacer(Modifier.height(if (kinds.hidesHints) 16.dp else 4.dp))
+        ChargedLaterNote(chargedLater, currency, kinds.spending)
+    }
+}
+
+/** What's spent and [chargedLater] in the month, in grey. */
+@Composable
+internal fun ChargedLaterNote(chargedLater: Double, currency: String, kind: AmountKind) {
+    ContextNote(stringResource(R.string.buckets_spent_charged_later, amountAndCode(chargedLater, currency, kind)))
 }
 
 /**
@@ -175,18 +191,21 @@ internal fun LeftNotes(pace: PaceNote, chargedLater: Double?, currency: String, 
  */
 @Composable
 @ReadOnlyComposable
-internal fun paceNoteText(note: PaceNote, thisMonth: Boolean, currency: String): String = when (note) {
-    is PaceNote.FromSetAside -> stringResource(R.string.buckets_from_set_aside, amountAndCode(note.amount, currency))
-    is PaceNote.Ahead -> stringResource(
-        if (thisMonth) R.string.buckets_ahead_this_month else R.string.buckets_ahead,
-        amountAndCode(note.amount, currency),
-    )
-    is PaceNote.Behind -> stringResource(
-        if (thisMonth) R.string.buckets_behind_this_month else R.string.buckets_behind,
-        amountAndCode(note.amount, currency),
-    )
-    is PaceNote.NotSpent -> stringResource(R.string.buckets_not_spent_amount, amountAndCode(note.amount, currency))
-    is PaceNote.Over -> stringResource(R.string.buckets_over, amountAndCode(note.amount, currency))
+internal fun paceNoteText(note: PaceNote, thisMonth: Boolean, currency: String): String {
+    fun written(amount: Double) = amountAndCode(amount, currency, AmountKind.Flow)
+    return when (note) {
+        is PaceNote.FromSetAside -> stringResource(R.string.buckets_from_set_aside, written(note.amount))
+        is PaceNote.Ahead -> stringResource(
+            if (thisMonth) R.string.buckets_ahead_this_month else R.string.buckets_ahead,
+            written(note.amount),
+        )
+        is PaceNote.Behind -> stringResource(
+            if (thisMonth) R.string.buckets_behind_this_month else R.string.buckets_behind,
+            written(note.amount),
+        )
+        is PaceNote.NotSpent -> stringResource(R.string.buckets_not_spent_amount, written(note.amount))
+        is PaceNote.Over -> stringResource(R.string.buckets_over, written(note.amount))
+    }
 }
 
 // The chart's lines as it draws them: the even pace and, while something is charged later, its

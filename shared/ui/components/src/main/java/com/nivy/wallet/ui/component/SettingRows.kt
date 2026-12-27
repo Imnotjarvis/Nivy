@@ -79,7 +79,8 @@ fun SettingRow(
 /**
  * A setting that's on or off, its switch at the end: a tap anywhere on the row turns it the other
  * way, and TalkBack reads the row as the switch. When what it turns on has [failed], its
- * [description] says so, in the text's color.
+ * [description] says so, in the text's color. One that has to stay as it is isn't [enabled]: it looks
+ * the same but takes no tap, and TalkBack says it's disabled.
  */
 @Composable
 fun SettingSwitchRow(
@@ -90,6 +91,7 @@ fun SettingSwitchRow(
     modifier: Modifier = Modifier,
     description: String? = null,
     failed: Boolean = false,
+    enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
     SettingRowLayout(
@@ -99,7 +101,7 @@ fun SettingSwitchRow(
         failed = failed,
         modifier = modifier
             .panelPiece(piece, MaterialTheme.colorScheme.surfaceVariant)
-            .toggleable(value = on, role = Role.Switch, onValueChange = onChange),
+            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange),
     ) {
         Spacer(Modifier.width(16.dp))
         NivySwitch(enabled = on, onEnabledChange = null)

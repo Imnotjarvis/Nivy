@@ -17,10 +17,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.nivy.base.model.TransactionType
 import com.nivy.design.system.colors.Gray
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.spending.DayParts
 import com.nivy.wallet.domain.pure.spending.EveningPart
+import com.nivy.wallet.domain.pure.transaction.transactionAmountKind
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
@@ -30,9 +32,11 @@ import com.nivy.wallet.ui.component.dayPartHours
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.weekdayName
 import com.nivy.wallet.ui.component.wholeOrCents
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.amountsUnbroken
 import com.nivy.wallet.utils.format
+import com.nivy.wallet.utils.plusSign
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import kotlin.math.roundToInt
@@ -60,7 +64,7 @@ internal fun habitStats(months: List<MonthTrend>, habits: RangeHabits, currency:
             add(
                 Stat(
                     label = stringResource(R.string.month_typical_purchase),
-                    value = amountAndCode(typical, currency),
+                    value = amountAndCode(typical, currency, habits.typicalKind),
                     note = changeNote(trendChange(typicals), phrase),
                     trend = typicals,
                 )
@@ -133,12 +137,17 @@ private fun changeNote(change: Double?, phrase: String): String =
 
 /**
  * What's spent on average on each weekday in each part of the day, [cells] having a row a weekday, and
- * the busiest of them all. [whole], as an answer's panel is, it never parts an amount and its code.
+ * the busiest of them all. [whole], as an answer's panel is, it never parts an amount and its code. The
+ * amount hides by its [kind]: an answer's is of every one, as it hides them all once any is.
  */
 @Composable
-internal fun WhenPanel(cells: List<List<Double>>, currency: String, whole: Boolean = false) {
-    val busiest = cells.indices.flatMap { row -> cells[row].indices.map { column -> row to column } }
-        .maxBy { (row, column) -> cells[row][column] }
+internal fun WhenPanel(
+    cells: List<List<Double>>,
+    currency: String,
+    whole: Boolean = false,
+    kind: AmountKind = AmountKind.Mixed,
+) {
+    val busiest = busiestCell(cells)
     val weekdays = DayOfWeek.entries
     val parts =
         listOf(
@@ -169,7 +178,7 @@ internal fun WhenPanel(cells: List<List<Double>>, currency: String, whole: Boole
             R.string.trends_most_on,
             weekdayName(weekdays[row], TextStyle.FULL),
             stringResource(parts[column]),
-            cells[row][column].format(currency),
+            cells[row][column].format(currency, kind),
             currency,
         )
         PanelNote(if (whole) most.amountsUnbroken(currency) else most)
@@ -211,7 +220,7 @@ internal fun CalendarPanel(calendar: SpendingCalendar, currency: String, whole: 
             val most = stringResource(
                 R.string.trends_most_spent_day,
                 weekdayDate(top.day),
-                top.amount.format(currency),
+                top.amount.format(currency, top.kind),
                 currency
             )
             PanelNote(if (whole) most.amountsUnbroken(currency) else most)
@@ -228,20 +237,26 @@ internal fun recordStats(records: Records, currency: String): List<Stat> = build
         add(
             Stat(
                 stringResource(R.string.trends_most_saved),
-                "+${amountAndCode(it.amount, currency)}",
+                plusSign(it.amount, it.kind) + amountAndCode(it.amount, currency, it.kind),
                 monthYear(it.period),
             )
         )
     }
     records.mostSpent?.let {
-        add(Stat(stringResource(R.string.trends_most_spent), amountAndCode(it.amount, currency), monthYear(it.period)))
+        add(
+            Stat(
+                stringResource(R.string.trends_most_spent),
+                amountAndCode(it.amount, currency, it.kind),
+                monthYear(it.period),
+            )
+        )
     }
     records.biggest?.let {
         val what = it.title ?: it.category?.name?.value ?: stringResource(R.string.unspecified)
         add(
             Stat(
                 stringResource(R.string.trends_biggest_purchase),
-                amountAndCode(it.amount, currency),
+                amountAndCode(it.amount, currency, transactionAmountKind(TransactionType.EXPENSE, it.title)),
                 stringResource(R.string.trends_what_when, what, dayLabel(it.day)),
             )
         )
@@ -259,7 +274,7 @@ internal fun recordStats(records: Records, currency: String): List<Stat> = build
         add(
             Stat(
                 stringResource(R.string.trends_cheapest_week),
-                amountAndCode(it.amount, currency),
+                amountAndCode(it.amount, currency, it.kind),
                 stringResource(
                     R.string.trends_from_to,
                     dayLabel(it.from),

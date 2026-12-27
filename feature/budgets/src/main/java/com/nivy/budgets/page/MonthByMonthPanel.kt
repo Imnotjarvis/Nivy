@@ -26,6 +26,7 @@ import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.TrackBars
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.formatAmount
 import com.nivy.wallet.utils.keptAmount
 
@@ -49,7 +50,8 @@ internal fun MonthByMonthPanel(
         modifier = modifier,
         title = stringResource(if (years) R.string.month_year_by_year else R.string.month_month_by_month),
         legend = {
-            LegendText(stringResource(R.string.buckets_a_month, keptAmount(figure.budget.amount.value, currency)))
+            val limit = keptAmount(figure.budget.amount.value, currency, AmountKind.Spending)
+            LegendText(stringResource(R.string.buckets_a_month, limit))
         },
     ) {
         TrackBars(
@@ -65,7 +67,13 @@ internal fun MonthByMonthPanel(
             Spacer(Modifier.height(12.dp))
             PanelNote(withinText(figure, years, upToNow = ofMonth && parts.parts.last().running))
             Spacer(Modifier.height(4.dp))
-            ContextNote(stringResource(R.string.month_average_a_month, formatAmount(average, currency), currency))
+            ContextNote(
+                stringResource(
+                    R.string.month_average_a_month,
+                    formatAmount(average, currency, kind = AmountKind.Spending),
+                    currency,
+                )
+            )
         }
     }
 }

@@ -33,11 +33,12 @@ fun DrawScope.eachBar(count: Int, draw: (index: Int, left: Float, width: Float) 
 
 /**
  * A bar for each time of what it spent, its [fills], as its [looks] has it, red past what it had, its
- * [tracks]: a grey tick where that ends, or, once past it, a gap in the bar.
+ * [tracks]: a grey tick where that ends, or, once past it, a gap in the bar. Without [tracks] the bars stand
+ * alone, none of them red.
  */
 @Composable
 fun TrackBars(
-    tracks: List<Double>,
+    tracks: List<Double>?,
     fills: List<Double>,
     looks: List<BarLook>,
     color: Color,
@@ -52,12 +53,13 @@ fun TrackBars(
             .padding(horizontal = 8.dp)
             .height(height)
     ) {
-        val top = barsTop(tracks + fills)
+        val top = barsTop(tracks.orEmpty() + fills)
         fun h(amount: Double) = (amount.coerceAtLeast(0.0) / top).toFloat() * size.height
         eachBar(fills.size) { index, left, bar ->
             val radius = minOf(bar / 2, TrackBarRadius.toPx())
-            val over = fills[index] > tracks[index]
-            val had = h(tracks[index])
+            val track = tracks?.get(index)
+            val over = track != null && fills[index] > track
+            val had = h(track ?: 0.0)
             val spent = h(fills[index])
             val fill = if (over) red else color
             lookBar(looks[index], fill, Offset(left, size.height - spent), Size(bar, spent), radius)

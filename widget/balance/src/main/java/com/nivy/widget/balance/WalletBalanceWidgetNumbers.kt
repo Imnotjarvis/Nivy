@@ -1,5 +1,6 @@
 package com.nivy.widget.balance
 
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.NumberDisplayFormat
@@ -16,6 +17,8 @@ import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.data.IncomeExpensePair
+import com.nivy.wallet.utils.AmountKind
 import kotlinx.coroutines.flow.first
 import java.time.Duration
 import java.time.LocalDate
@@ -25,9 +28,9 @@ import javax.inject.Inject
 
 /**
  * What the balance widget shows, and how: whether the app is locked, the balance, this month's
- * income and expenses and the month's name, whether the settings hide the amounts, the format they
- * write numbers in, and the theme and colors they choose. All read from what's stored, not from what
- * the app's screens hold, so it's the same in a process started for the widget alone.
+ * income and expenses and the month's name, which amounts the settings hide, the format they write
+ * numbers in, and the theme and colors they choose. All read from what's stored, not from what the
+ * app's screens hold, so it's the same in a process started for the widget alone.
  */
 class WalletBalanceWidgetNumbers @Inject constructor(
     private val appPreferences: AppPreferences,
@@ -48,7 +51,8 @@ class WalletBalanceWidgetNumbers @Inject constructor(
         val expense: Double,
         // The month the income and expenses are summed over, as Home's month chip names it.
         val period: String,
-        val hideAmounts: Boolean,
+        // The groups of amounts hidden now: none while Hide amounts is off.
+        val hidden: Set<AmountGroup>,
         val numberFormat: NumberDisplayFormat,
         val theme: Theme,
         val palette: ColorPalette,
@@ -74,12 +78,21 @@ class WalletBalanceWidgetNumbers @Inject constructor(
             income = incomeExpense.income.toDouble(),
             expense = incomeExpense.expense.toDouble(),
             period = periodName(period, month, startDayOfMonth),
-            hideAmounts = appPreferences.hideAmounts.first(),
+            hidden = hidden(incomeExpense),
             numberFormat = appPreferences.numberFormat.first(),
             // Until onboarding saves a theme, the app follows the phone's light or dark.
             theme = appPreferences.settings()?.theme ?: Theme.AUTO,
             palette = appPreferences.colorPalette.first(),
             minimalColors = appPreferences.minimalColors.first(),
+        )
+    }
+
+    // With the groups to hide, a month's side that says a balance: all it has is what an account was added with.
+    private suspend fun hidden(month: IncomeExpensePair): Set<AmountGroup> {
+        if (!appPreferences.hideAmounts.first()) return emptySet()
+        return appPreferences.amountsToHide.first() + listOfNotNull(
+            AmountGroup.INCOME.takeIf { month.incomeKind == AmountKind.Mixed },
+            AmountGroup.SPENDING.takeIf { month.expenseKind == AmountKind.Mixed },
         )
     }
 

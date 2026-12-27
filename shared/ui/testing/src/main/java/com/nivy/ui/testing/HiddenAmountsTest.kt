@@ -6,13 +6,15 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import app.cash.paparazzi.DeviceConfig
+import com.nivy.base.model.AmountGroup
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.utils.AmountPrivacy
 import org.junit.After
 
 /**
  * A test that no amount can be read on a page, nor on the sheets it opens, once the app hides its
- * amounts: [amountsLeftOn] gives back those that still can, and there should be none.
+ * amounts: [amountsLeftOn] gives back those that still can, and there should be none; or, once it hides
+ * only some of them, that just the others can.
  *
  * It goes by what the page and its sheets say to TalkBack, which every text is part of. What a chart
  * writes on its canvas isn't: a picture shows that.
@@ -28,6 +30,7 @@ abstract class HiddenAmountsTest : PageTapTest() {
     @After
     fun showAmounts() {
         AmountPrivacy.hidden = false
+        AmountPrivacy.groups = AmountGroup.All
     }
 
     /**
@@ -40,15 +43,22 @@ abstract class HiddenAmountsTest : PageTapTest() {
      * or a shortened one (123.46k), in a text, or in what an icon or a control says for itself. What's
      * typed in a field isn't looked at, as it shows on purpose. [mayStay] names the few that stay, as
      * they're written: "under 15 EUR".
+     *
+     * Only the amounts of the groups [hiding] are hidden, all of them unless it says so. With [shares],
+     * the texts with a percentage in them are given back too, as one can tell a hidden amount from one
+     * that shows.
      */
     protected fun amountsLeftOn(
         vararg steps: () -> Unit,
         mayStay: Set<String> = emptySet(),
         phone: DeviceConfig = phoneAt2x(height = WholePage),
+        hiding: Set<AmountGroup> = AmountGroup.All,
+        shares: Boolean = false,
         page: @Composable () -> Unit,
     ): Set<String> {
         saidHidden = null
         AmountPrivacy.hidden = false
+        AmountPrivacy.groups = hiding
         try {
             tapThrough(
                 { AmountPrivacy.hidden = true },
@@ -59,11 +69,11 @@ abstract class HiddenAmountsTest : PageTapTest() {
                 page = page,
             )
         } finally {
-            AmountPrivacy.hidden = false
+            showAmounts()
         }
         val frames = saidHidden.orEmpty()
         check(frames.any { it.isNotEmpty() }) { "The page says nothing at all: is it drawn?" }
-        return frames.flatMapTo(mutableSetOf()) { amountsIn(it, mayStay) }
+        return frames.flatMapTo(mutableSetOf()) { amountsIn(it, mayStay, shares) }
     }
 
     override fun onFrame(root: RootForTest) {
@@ -85,9 +95,13 @@ abstract class HiddenAmountsTest : PageTapTest() {
 /**
  * Those of the texts [said], in the order they're read, that have an amount in them besides what
  * [mayStay], their no-break spaces written as spaces. A number with its code in the text after it, as
- * a figure has them, counts as one text.
+ * a figure has them, counts as one text. With [shares], those with a percentage in them too.
  */
-internal fun amountsIn(said: List<String>, mayStay: Set<String> = emptySet()): List<String> {
+internal fun amountsIn(
+    said: List<String>,
+    mayStay: Set<String> = emptySet(),
+    shares: Boolean = false,
+): List<String> {
     val texts = said.map(::plainSpaces)
     val figures = texts.zipWithNext().filter { (number, code) -> NumberAlone.matches(number) && code in Codes }
         .map { (number, code) -> "$number $code" }
@@ -95,7 +109,7 @@ internal fun amountsIn(said: List<String>, mayStay: Set<String> = emptySet()): L
     val staying = mayStay.map { Regex("(?<![\\d.,])${Regex.escape(plainSpaces(it))}(?!\\d)") }
     return (texts + figures).filter { text ->
         val rest = staying.fold(text) { left, stays -> stays.replace(left, "…") }
-        Money.any { it.containsMatchIn(rest) }
+        Money.any { it.containsMatchIn(rest) } || shares && Share.containsMatchIn(rest)
     }
 }
 
@@ -107,6 +121,8 @@ private val Codes: Set<String> by lazy { NivyCurrency.getAvailable().map { it.co
 private const val Number = """\d[\d,]*(?:\.\d+)?"""
 
 private val NumberAlone = Regex("""[-+\u2212]?$Number""")
+
+private val Share = Regex("""\d ?%""")
 
 private val Money: List<Regex> by lazy {
     val code = Codes.joinToString("|", prefix = "(?:", postfix = ")")

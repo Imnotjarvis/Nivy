@@ -10,13 +10,16 @@ import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import app.cash.paparazzi.Paparazzi
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.domain.AppStarter
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -55,10 +58,28 @@ class WalletBalanceWidgetDrawnTest {
         wordsOf(kept) shouldBe listOf("-2,419.50", "EUR", "December", "2,500.00 EUR", "80.50 EUR")
 
         // when
-        kept.store(Shown.copy(hideAmounts = true))
+        kept.store(Shown.copy(hidden = AmountGroup.All))
 
         // then
         wordsOf(kept) shouldBe Hidden
+    }
+
+    @Test
+    fun `each figure hides with its own group of amounts, the others still showing`() {
+        val balance = setOf(AmountGroup.BALANCES)
+        val income = setOf(AmountGroup.INCOME)
+        val spending = setOf(AmountGroup.SPENDING)
+        val drawn = mapOf(
+            balance to listOf("-****", "EUR", "December", "2,500.00 EUR", "80.50 EUR"),
+            income to listOf("-2,419.50", "EUR", "December", "**** EUR", "80.50 EUR"),
+            spending to listOf("-2,419.50", "EUR", "December", "2,500.00 EUR", "**** EUR"),
+            balance + income to listOf("-****", "EUR", "December", "**** EUR", "80.50 EUR"),
+        )
+        for ((hidden, words) in drawn) {
+            withClue(hidden) {
+                wordsOf(mutablePreferencesOf().apply { store(Shown.copy(hidden = hidden)) }) shouldBe words
+            }
+        }
     }
 
     @Test
@@ -71,12 +92,12 @@ class WalletBalanceWidgetDrawnTest {
     }
 
     @Test
-    fun `a widget kept with only its balance or only its income hidden is drawn with no amount`() {
-        listOf("hideBalance", "hideIncome").forEach { before ->
-            // given: kept before the app was updated, so without Hide amounts
+    fun `a widget kept with its amounts, only its balance or only its income hidden is drawn with no amount`() {
+        listOf("hideAmounts", "hideBalance", "hideIncome").forEach { before ->
+            // given: kept before the app was updated, so without which amounts are hidden
             val kept = mutablePreferencesOf().apply {
                 store(Shown)
-                remove(booleanPreferencesKey(PrefsKey.HIDE_AMOUNTS))
+                remove(stringSetPreferencesKey(PrefsKey.HIDDEN_AMOUNTS))
                 this[booleanPreferencesKey(before)] = true
             }
 
@@ -112,7 +133,7 @@ class WalletBalanceWidgetDrawnTest {
             income = 2_500.0,
             expense = 80.5,
             period = "December",
-            hideAmounts = false,
+            hidden = emptySet(),
             numberFormat = NumberDisplayFormat.PHONE,
             theme = Theme.AUTO,
             palette = ColorPalette.NIVY,

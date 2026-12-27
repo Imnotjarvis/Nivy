@@ -7,6 +7,7 @@ import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.chart.chartPoints
 import com.nivy.wallet.domain.pure.chart.chartStep
 import com.nivy.wallet.domain.pure.data.periodMonths
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.withDayOfMonthSafe
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -21,7 +22,8 @@ internal data class Flow(val day: LocalDate, val income: Double = 0.0, val expen
 /**
  * A period's money added up a [step] at a time, a point at each step's end: [income] and [expenses]
  * up to the point the period got to, null where the page doesn't draw them. On a category's page,
- * [before] is the period before's, to compare with.
+ * [before] is the period before's, to compare with. What came in and what went out hide by [incomeKind] and
+ * [expensesKind].
  */
 @Immutable
 data class PeriodChart(
@@ -33,6 +35,8 @@ data class PeriodChart(
     /** The day the lines get to: today, or the period's last when it's over. */
     val through: LocalDate,
     val before: PeriodBefore? = null,
+    val incomeKind: AmountKind = AmountKind.Income,
+    val expensesKind: AmountKind = AmountKind.Spending,
 )
 
 /** The period before's line, all of it, and what it had come to by its [sameDay], to compare with the period. */

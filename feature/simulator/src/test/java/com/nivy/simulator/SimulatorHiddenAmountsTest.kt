@@ -2,12 +2,14 @@ package com.nivy.simulator
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
+import com.nivy.base.model.AmountGroup
 import com.nivy.simulator.insights.LentPressure
 import com.nivy.simulator.insights.LentRoom
 import com.nivy.simulator.insights.LentWhatIfSavings
@@ -19,6 +21,7 @@ import com.nivy.simulator.item.ItemSheetModal
 import com.nivy.simulator.item.ItemType
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.wallet.NivyPreview
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
@@ -29,7 +32,8 @@ import kotlin.random.Random
 /**
  * What if with its amounts hidden: none can be read on the page, over any range, nor in the sheet that
  * adds it as planned payments, nor in the panels it lends an answer. The sheet that changes an item shows
- * what's typed in it, and hides what's still as it was saved, and what would tell it.
+ * what's typed in it, and hides what's still as it was saved, and what would tell it. While only some of the
+ * app's amounts are hidden all of these are, and the shares of them too.
  */
 class SimulatorHiddenAmountsTest : HiddenAmountsTest() {
     private val loan = ItemDraft.of(SimulatorSample.Items.first())
@@ -174,31 +178,137 @@ class SimulatorHiddenAmountsTest : HiddenAmountsTest() {
 
     @Test
     fun `no amount can be read in the panels lent to an answer`() {
-        // given
-        val ahead = SimulatorSample.Ahead
-        fun draws() = Random(SimulatorSample.November9.localDateNow().toEpochDay())
-        val savings = checkNotNull(whatIfSavingsShown(ahead, 250.0, "EUR", draws()))
-        val pressure = checkNotNull(pressureShown(ahead, -250.0, "EUR", draws()))
-        val room = checkNotNull(roomShown(ahead, price = 1_400.0, floor = 3_000.0, "EUR", draws()))
-
         // when
-        val left = amountsLeftOn {
-            NivyPreview(timeProvider = SimulatorSample.November9) {
-                Column {
-                    LentWhatIfSavings(savings)
-                    LentPressure(pressure)
-                    LentRoom(room)
-                }
-            }
-        }
+        val left = amountsLeftOn { LentPanels() }
 
         // then
         left shouldBe emptySet()
         said shouldNotContain "****"
+
+        SomeHidden.forEach { hiding ->
+            // when
+            val some = amountsLeftOn(hiding = hiding, shares = true) { LentPanels() }
+
+            // then
+            withClue("hiding $hiding") {
+                some shouldBe setOf(
+                    "Up to **** EUR keeps the risk of dipping below **** EUR under 10%",
+                    "At **** EUR, the risk is under 1%",
+                )
+                said.filter { "of your income" in it || "of spending" in it } shouldBe
+                    listOf("Most months, **** of your income would go out, down from ****")
+            }
+        }
+    }
+
+    @Test
+    fun `the share of the income going out hides beside an amount typed, which with it would tell the income`() {
+        // given the tyres, saved at 420 EUR
+        val tyres = ItemDraft.of(SimulatorSample.Items.last())
+        sheet = SimulatorSample.sheet(tyres)
+
+        // when
+        val asSaved = amountsLeftOn(shares = true) { Sheet() }
+
+        // then: with none of its amounts showing, it stays
+        asSaved shouldBe setOf("110% of your income would go out that month, from 89%")
+
+        // when
+        val bigger = { sheet = SimulatorSample.sheet(tyres.copy(amount = 510.0)) }
+        val typed = amountsLeftOn(bigger, shares = true) { Sheet() }
+
+        // then
+        said shouldContainAll listOf("510.00 EUR", "**** of your income would go out that month, from ****")
+        typed shouldContain "510.00 EUR"
+
+        // when: a new one, all typed, that repeats
+        sheet = SimulatorSample.sheet(
+            SimulatorSample.draft().copy(type = ItemType.Repeating, title = "Fuel", amount = 480.0),
+        )
+        val new = amountsLeftOn(shares = true) { Sheet() }
+
+        // then
+        new shouldBe setOf("480.00 EUR", "480.00 EUR a month")
+        said shouldContain "**** of your income"
+    }
+
+    @Test
+    fun `while only some amounts are hidden, What if hides all of its own, and their shares`() {
+        SomeHidden.forEach { hiding ->
+            SimulatorRange.entries.forEach { range ->
+                // given
+                val simulator = SimulatorSample.state(range = range, floor = 3_000.0)
+
+                // when
+                val left = amountsLeftOn(hiding = hiding, shares = true) { Page(simulator) }
+
+                // then: a risk, a rate and what the levels mean are no shares of an amount
+                withClue("hiding $hiding over $range") {
+                    left shouldBe setOf(
+                        "Up to **** EUR keeps the risk of dipping below **** EUR under 10%",
+                        "At **** EUR, the risk is under 1%",
+                        "8.69% TAEG",
+                        "from a 6.45% TAN",
+                        "Banks allow 33%",
+                        "Pressure is the share of income going out: low up to 80%, moderate up to 100%, high above",
+                    )
+                    said.filter { "of your income" in it || "of spending" in it } shouldBe
+                        listOf("Most months, **** of your income would go out, up from ****")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `that nothing comes in isn't said while only some amounts are hidden`() {
+        // given
+        val nothing = Double.POSITIVE_INFINITY
+
+        // when
+        amountsLeftOn { Preview { Text(mostMonthsText(nothing, nothing, planned = false)) } }
+
+        // then
+        said shouldBe listOf("Most months, nothing comes in to set the spending against")
+
+        // when
+        amountsLeftOn(hiding = setOf(AmountGroup.INCOME)) {
+            Preview { Text(mostMonthsText(nothing, nothing, planned = false)) }
+        }
+
+        // then
+        said shouldBe listOf("Most months, **** of your income goes out")
+    }
+
+    @Test
+    fun `while only some are hidden, an item's sheet hides its amounts as they were saved, and its shares`() {
+        SomeHidden.forEach { hiding ->
+            SimulatorSample.Items.drop(1).forEach { item ->
+                // given
+                sheet = SimulatorSample.sheet(ItemDraft.of(item))
+
+                // when
+                val left = amountsLeftOn(hiding = hiding, shares = true) { Sheet() }
+
+                // then
+                withClue("hiding $hiding, ${item.title.value}") { left shouldBe emptySet() }
+            }
+        }
     }
 
     @Composable
     private fun Page(state: SimulatorState) = Preview { SimulatorUi(state = state, onEvent = {}) }
+
+    // The savings, the pressure and the prices as an answer has them.
+    @Composable
+    private fun LentPanels() = NivyPreview(timeProvider = SimulatorSample.November9) {
+        val ahead = SimulatorSample.Ahead
+        fun draws() = Random(SimulatorSample.November9.localDateNow().toEpochDay())
+        Column {
+            LentWhatIfSavings(checkNotNull(whatIfSavingsShown(ahead, 250.0, "EUR", draws())))
+            LentPressure(checkNotNull(pressureShown(ahead, -250.0, "EUR", draws())))
+            LentRoom(checkNotNull(roomShown(ahead, price = 1_400.0, floor = 3_000.0, "EUR", draws())))
+        }
+    }
 
     // The sheet, changed by what's typed in it as the view model changes it.
     @Composable
@@ -214,5 +324,14 @@ class SimulatorHiddenAmountsTest : HiddenAmountsTest() {
             // The keypad asks the app for a setting of its own, which a preview doesn't have.
             CompositionLocalProvider(LocalInspectionMode provides true) { content() }
         }
+    }
+
+    private companion object {
+        val SomeHidden = listOf(
+            setOf(AmountGroup.BALANCES),
+            setOf(AmountGroup.INCOME),
+            setOf(AmountGroup.SPENDING),
+            setOf(AmountGroup.BALANCES, AmountGroup.INCOME),
+        )
     }
 }

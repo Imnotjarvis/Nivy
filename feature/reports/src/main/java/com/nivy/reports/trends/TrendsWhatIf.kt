@@ -24,6 +24,9 @@ import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.pressureName
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.signedAmount
 
 /**
  * What if: the saved simulations, each with its money pressure and what it changes in a year,
@@ -54,8 +57,12 @@ internal fun WhatIfPanel(simulations: List<SimulationSummary>, currency: String,
                     .padding(vertical = 4.dp),
                 title = simulation.name,
                 note = simulation.pressure?.let { stringResource(R.string.trends_what_if_pressure, pressureName(it)) },
-                value = change?.let { "${signed(it, currency)} $currency" }.orEmpty(),
-                valueColor = if (change != null && change < 0) expenseRed(panel) else incomeGreen(panel),
+                value = change?.let { "${signedAmount(it, currency)} $currency" }.orEmpty(),
+                valueColor = when {
+                    AmountPrivacy.hidesSign(AmountKind.Mixed) -> MaterialTheme.colorScheme.onSurface
+                    change != null && change < 0 -> expenseRed(panel)
+                    else -> incomeGreen(panel)
+                },
             )
         }
         Spacer(Modifier.height(16.dp))

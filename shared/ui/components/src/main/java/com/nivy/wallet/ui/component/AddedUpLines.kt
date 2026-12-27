@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -15,33 +16,40 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.format
 import java.time.LocalDate
+
+/** A line of [AddedUpLines]: the money of one [kind] it adds up, its [values], and its [color]. */
+@Immutable
+data class AddedUpLine(val values: List<Double>, val color: Color, val kind: AmountKind = AmountKind.Mixed)
 
 /**
  * A period's money added up a point at a time, on a chart of [count] points: the [lines], each in
  * its color, to the point the period got to, ending in a ringed one; the period [before]'s, grey
  * and thinner under them, a smaller point where it was by then. With a [currency], each end is
- * labeled with what it came to, the highest over it, the others under theirs; while amounts are
- * hidden the labels are left out, their room kept, so the lines stay as they were.
+ * labeled with what it came to, the highest over it, the others under theirs. While amounts are
+ * hidden the labels are left out, their room kept, so the lines stay as they were; one hidden beside
+ * one that shows is left out whole ([AmountPrivacy.hidesBeside]).
  */
 @Composable
 fun AddedUpLines(
     count: Int,
-    lines: List<Pair<List<Double>, Color>>,
+    lines: List<AddedUpLine>,
     currency: String?,
     modifier: Modifier = Modifier,
     before: List<Double>? = null,
 ) {
+    val shown = lines.filterNot { line -> lines.any { AmountPrivacy.hidesBeside(line.kind, it.kind) } }
     val ring = MaterialTheme.colorScheme.surfaceVariant
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelSmall.copy(
         color = MaterialTheme.colorScheme.onSurface,
         fontWeight = FontWeight.ExtraBold,
     )
-    val ends = currency?.takeUnless { AmountPrivacy.hidden }?.let {
-        lines.map { (values, _) -> measurer.measure(values.last().format(currency), style) }
+    val ends = currency?.takeUnless { shown.any { AmountPrivacy.hides(it.kind) } }?.let {
+        shown.map { measurer.measure(it.values.last().format(currency, it.kind), style) }
     }
     Canvas(
         modifier = modifier
@@ -50,7 +58,7 @@ fun AddedUpLines(
             .testTag("added_up_lines")
     ) {
         if (count < 2) return@Canvas
-        val highest = (lines.map { it.first.last() } + listOfNotNull(before?.last())).max()
+        val highest = (shown.map { it.values.last() } + listOfNotNull(before?.last())).max()
         val max = highest.takeIf { it > 0 }?.times(LinesHeadroom) ?: 1.0
         val top = if (currency != null) LabelSpace.toPx() else ChartPointRing.toPx()
         val bottom = size.height - ChartPointRing.toPx()
@@ -58,19 +66,19 @@ fun AddedUpLines(
         fun y(value: Double) = bottom - (value / max).toFloat() * (bottom - top)
         fun points(values: List<Double>) = values.indices.map { Offset(x(it), y(values[it])) }
         if (before != null) chartLine(points(before), Gray, BeforeWidth)
-        lines.forEach { (values, color) -> chartLine(points(values), color) }
-        val reached = lines.first().first.lastIndex
+        shown.forEach { chartLine(points(it.values), it.color) }
+        val reached = shown.first().values.lastIndex
         before?.getOrNull(reached)?.let {
             pointInRing(Offset(x(reached), y(it)), Gray, ring, SmallPoint, SmallRing)
         }
         fun end(values: List<Double>) = Offset(x(values.lastIndex), y(values.last()))
-        lines.forEach { (values, color) -> pointInRing(end(values), color, ring) }
+        shown.forEach { pointInRing(end(it.values), it.color, ring) }
         if (ends == null) return@Canvas
         // Each end's amount, the highest over it, the others under theirs, apart and off the lines.
-        val highestLine = lines.indices.maxBy { lines[it].first.last() }
-        val labels = lines.mapIndexed { index, (values, _) ->
+        val highestLine = shown.indices.maxBy { shown[it].values.last() }
+        val labels = shown.mapIndexed { index, line ->
             ChartLabel(
-                end(values),
+                end(line.values),
                 ends[index].size.width.toFloat(),
                 ends[index].size.height.toFloat(),
                 above = index == highestLine,
@@ -78,7 +86,7 @@ fun AddedUpLines(
                 gapBelow = EndBelowGap.toPx(),
             )
         }
-        val drawn = listOfNotNull(before?.let(::points)) + lines.map { points(it.first) }
+        val drawn = listOfNotNull(before?.let(::points)) + shown.map { points(it.values) }
         placeLabels(labels, drawn, labelRoom()).forEachIndexed { index, placed -> drawLabel(ends[index], placed, ring) }
     }
 }

@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
@@ -22,7 +23,7 @@ class WalletBalanceWidgetStateTest {
             income = 2_500.0,
             expense = 80.5,
             period = "Nov 15 - Dec 14",
-            hideAmounts = true,
+            hidden = setOf(AmountGroup.BALANCES, AmountGroup.INCOME),
             numberFormat = NumberDisplayFormat.COMMA,
             theme = Theme.DARK,
             palette = ColorPalette.PINK,
@@ -63,25 +64,41 @@ class WalletBalanceWidgetStateTest {
                     val kept = mutablePreferencesOf(HideBalance to balance, HideIncome to income)
 
                     // then
-                    kept.shown().hideAmounts shouldBe (balance || income)
+                    kept.shown().hidden shouldBe if (balance || income) AmountGroup.All else emptySet()
                 }
             }
         }
-        mutablePreferencesOf(HideIncome to true).shown().hideAmounts shouldBe true
+        mutablePreferencesOf(HideIncome to true).shown().hidden shouldBe AmountGroup.All
+    }
+
+    @Test
+    fun `a widget kept before there was a choice of what to hide hides every amount or none until it's read again`() {
+        // given: drawn before the app was updated, and not since; Hide balance and Hide income count no more
+        val hiding = mutablePreferencesOf(HideAmounts to true, HideBalance to false)
+        val showing = mutablePreferencesOf(HideAmounts to false, HideBalance to true)
+
+        // then
+        hiding.shown().hidden shouldBe AmountGroup.All
+        showing.shown().hidden shouldBe emptySet()
     }
 
     @Test
     fun `once the worker has read Hide amounts, what the widget kept before it no longer counts`() {
-        for (hidden in listOf(false, true)) {
+        for (hidden in listOf(emptySet(), setOf(AmountGroup.SPENDING), AmountGroup.All)) {
             withClue("amounts hidden: $hidden") {
                 // given: the other way round before the app was updated
-                val kept = mutablePreferencesOf(HideBalance to !hidden, HideIncome to !hidden)
+                val before = hidden.isEmpty()
+                val kept = mutablePreferencesOf(
+                    HideAmounts to before,
+                    HideBalance to before,
+                    HideIncome to before,
+                )
 
                 // when
-                kept.store(kept.shown().copy(hideAmounts = hidden))
+                kept.store(kept.shown().copy(hidden = hidden))
 
                 // then
-                kept.shown().hideAmounts shouldBe hidden
+                kept.shown().hidden shouldBe hidden
             }
         }
     }
@@ -122,7 +139,7 @@ class WalletBalanceWidgetStateTest {
             income = 0.0,
             expense = 0.0,
             period = "",
-            hideAmounts = false,
+            hidden = emptySet(),
             numberFormat = NumberDisplayFormat.PHONE,
             theme = Theme.AUTO,
             palette = ColorPalette.NIVY,
@@ -132,6 +149,7 @@ class WalletBalanceWidgetStateTest {
 
     private companion object {
         // By the names on phones, which an update must still find.
+        val HideAmounts = booleanPreferencesKey("hideAmounts")
         val HideBalance = booleanPreferencesKey("hideBalance")
         val HideIncome = booleanPreferencesKey("hideIncome")
         val NumberFormat = stringPreferencesKey("numberFormat")

@@ -34,7 +34,9 @@ import com.nivy.base.model.TransactionType
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
+import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.countedInStats
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
@@ -46,12 +48,18 @@ import com.nivy.design.system.typography.numberTitleLarge
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.domain.data.TransactionHistoryItem
+import com.nivy.wallet.domain.pure.transaction.totalKind
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.wallet.figureAndCode
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.HiddenAmount
+import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.formatAmount
 import com.nivy.wallet.utils.formatGainPercent
+import com.nivy.wallet.utils.plusSign
 import com.nivy.wallet.utils.unbroken
 
 /**
@@ -63,7 +71,8 @@ import com.nivy.wallet.utils.unbroken
  * neither there are no tiles. The tiles are [tileColor]: on a page's tinted header, the page's
  * surface, which the tint stands off; on the page, the panels' surfaceVariant.
  * Where the totals count transfers, as Reports' can, [transfersCountedFor] names the accounts they
- * were counted for, and the counts take them in as the totals do (see [tileCounts]).
+ * were counted for, and the counts take them in as the totals do (see [tileTransactions]).
+ * The totals hide by [incomeKind] and [expensesKind], or with any amount where all they count says a balance.
  * A tile opens what it's given to, [incomeHeaderCardClicked] or [expenseHeaderCardClicked]; with
  * none, as on a category's page, it takes no tap.
  */
@@ -78,14 +87,16 @@ fun IncomeExpensesCards(
     tileColor: Color,
     modifier: Modifier = Modifier,
     transfersCountedFor: Set<AccountId> = emptySet(),
+    incomeKind: AmountKind = AmountKind.Mixed,
+    expensesKind: AmountKind = AmountKind.Mixed,
 
     incomeHeaderCardClicked: (() -> Unit)? = null,
     expenseHeaderCardClicked: (() -> Unit)? = null,
     onAddTransaction: (TransactionType) -> Unit = {},
 ) {
-    val (incomeCount, expenseCount) = tileCounts(history, transfersCountedFor)
-    val showIncome = showsTile(hasAddButtons, count = incomeCount, total = income)
-    val showExpenses = showsTile(hasAddButtons, count = expenseCount, total = expenses)
+    val (countedIn, countedOut) = tileTransactions(history, transfersCountedFor)
+    val showIncome = showsTile(hasAddButtons, count = countedIn.size, total = income)
+    val showExpenses = showsTile(hasAddButtons, count = countedOut.size, total = expenses)
     if (!showIncome && !showExpenses) return
 
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
@@ -94,9 +105,9 @@ fun IncomeExpensesCards(
             Tile(
                 glyph = R.drawable.ic_income,
                 label = stringResource(R.string.income),
-                figure = figureAndCode(income.format(currency), currency),
+                figure = figureAndCode(income.format(currency, countedIn.tileKind(incomeKind)), currency),
                 figureColor = incomeGreen(tileColor),
-                detail = greyText(countText(incomeCount), grey),
+                detail = greyText(countText(countedIn.size), grey),
                 addButtonText = if (hasAddButtons) stringResource(R.string.add_income) else null,
                 tileColor = tileColor,
                 onClick = incomeHeaderCardClicked,
@@ -109,10 +120,10 @@ fun IncomeExpensesCards(
             Tile(
                 glyph = R.drawable.ic_expense,
                 label = stringResource(R.string.expenses),
-                figure = figureAndCode(expenses.format(currency), currency),
+                figure = figureAndCode(expenses.format(currency, countedOut.tileKind(expensesKind)), currency),
                 // Money out, in the tile's text color.
                 figureColor = readableOn(tileColor),
-                detail = greyText(countText(expenseCount), grey),
+                detail = greyText(countText(countedOut.size), grey),
                 addButtonText = if (hasAddButtons) stringResource(R.string.add_expense) else null,
                 mainButton = true,
                 tileColor = tileColor,
@@ -126,7 +137,7 @@ fun IncomeExpensesCards(
 
 /**
  * Home's income and expense tiles: as [IncomeExpensesCards]', each with its total alone, shortened
- * from 100k on.
+ * from 100k on, hidden by [incomeKind] and [expensesKind].
  * @param figuresModifier draws the two totals, apart from their tiles and labels.
  */
 @Composable
@@ -138,13 +149,15 @@ fun IncomeExpensesTotals(
     onExpensesClick: () -> Unit,
     modifier: Modifier = Modifier,
     figuresModifier: Modifier = Modifier,
+    incomeKind: AmountKind = AmountKind.Mixed,
+    expensesKind: AmountKind = AmountKind.Mixed,
 ) {
     val tileColor = MaterialTheme.colorScheme.surfaceVariant
     TilesRow(modifier) {
         Tile(
             glyph = R.drawable.ic_income,
             label = stringResource(R.string.income),
-            figure = figureAndCode(formatAmount(income, currency, shorten = true), currency),
+            figure = figureAndCode(formatAmount(income, currency, shorten = true, incomeKind), currency),
             figureColor = incomeGreen(tileColor),
             tileColor = tileColor,
             figuresModifier = figuresModifier,
@@ -154,7 +167,7 @@ fun IncomeExpensesTotals(
         Tile(
             glyph = R.drawable.ic_expense,
             label = stringResource(R.string.expenses),
-            figure = figureAndCode(formatAmount(expenses, currency, shorten = true), currency),
+            figure = figureAndCode(formatAmount(expenses, currency, shorten = true, expensesKind), currency),
             // Money out, in the tile's text color.
             figureColor = readableOn(tileColor),
             tileColor = tileColor,
@@ -166,20 +179,23 @@ fun IncomeExpensesTotals(
 }
 
 /**
- * How many transactions each tile counts, income first: the [history]'s income and its expenses,
+ * The transactions each tile counts, income first: the [history]'s income and its expenses,
  * and, where the totals count transfers, each transfer into one of the [transfersCountedFor]
  * accounts as income and each one out of them as an expense, as the totals add them up. A transfer
  * between two of them counts on both sides; with none named, transfers count on neither.
  */
-internal fun tileCounts(
+internal fun tileTransactions(
     history: List<TransactionHistoryItem>,
     transfersCountedFor: Set<AccountId>,
-): Pair<Int, Int> {
+): Pair<List<Transaction>, List<Transaction>> {
     val transactions = history.filterIsInstance<TransactionHistoryEntry>().map { it.transaction }
-    val income = transactions.count { it is Income || (it is Transfer && it.toAccount in transfersCountedFor) }
-    val expenses = transactions.count { it is Expense || (it is Transfer && it.fromAccount in transfersCountedFor) }
+    val income = transactions.filter { it is Income || (it is Transfer && it.toAccount in transfersCountedFor) }
+    val expenses = transactions.filter { it is Expense || (it is Transfer && it.fromAccount in transfersCountedFor) }
     return income to expenses
 }
+
+// The totals leave out what's left out of the statistics, though the tiles count it.
+private fun List<Transaction>.tileKind(kind: AmountKind): AmountKind = countedInStats().totalKind(kind)
 
 /**
  * Whether a side, income or expenses, has its tile: always where the page has Add buttons,
@@ -193,7 +209,8 @@ internal fun showsTile(hasAddButtons: Boolean, count: Int, total: Double): Boole
  * An investment account's tiles: the money invested, with the cash beside it (or the transfers in,
  * when its cash isn't entered) and a button to transfer more; and the gain on it, or a dash before a
  * value was entered, with a button to enter one, the page's main action. There's no glyph for them,
- * and only their buttons take a tap.
+ * and only their buttons take a tap. Where the gain hides and what tells it with it, so do its return and
+ * the color that says whether it's one.
  */
 @Composable
 fun InvestmentCards(
@@ -212,11 +229,11 @@ fun InvestmentCards(
     TilesRow(modifier) {
         Tile(
             label = stringResource(R.string.invested),
-            figure = figureAndCode(invested.format(currency), currency),
+            figure = figureAndCode(invested.format(currency, AmountKind.Invested), currency),
             figureColor = text,
             detail = if (cash != null) {
                 figureThenWords(
-                    figure = "${cash.format(currency)} $currency",
+                    figure = amountAndCode(cash, currency, AmountKind.Balance),
                     figureColor = text,
                     words = stringResource(R.string.not_invested),
                     grey = grey,
@@ -231,17 +248,20 @@ fun InvestmentCards(
 
         // Green for a gain, red for a loss, below zero, also in minimal colors.
         val tone = when {
-            gain == null -> text
+            gain == null || AmountPrivacy.hidesSign(AmountKind.Invested) -> text
             gain < 0 -> expenseRed(tileColor)
             else -> incomeGreen(tileColor)
         }
         Tile(
             label = stringResource(R.string.gain),
-            figure = gain?.let { figureAndCode((if (it > 0) "+" else "") + it.format(currency), currency) }
+            figure = gain?.let {
+                figureAndCode(plusSign(it, AmountKind.Invested) + it.format(currency, AmountKind.Invested), currency)
+            }
                 ?: buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(NoValue) } },
             figureColor = tone,
             detail = figureThenWords(
-                figure = gain?.let { formatGainPercent(it, invested) } ?: NoValue,
+                figure = gain?.let { formatGainPercent(it, invested) }
+                    ?.let { if (AmountPrivacy.hidesHint(AmountKind.Invested)) HiddenAmount else it } ?: NoValue,
                 figureColor = tone,
                 words = stringResource(R.string.investment_return),
                 grey = grey,
@@ -256,13 +276,14 @@ fun InvestmentCards(
 
 private const val NoValue = "–"
 
-/** A tile of [TotalsTiles]: its [label], its [total] in [currency], and what it counts, [count]. */
+/** A tile of [TotalsTiles]: its [label], its [total] in [currency], hidden by its [kind], and its [count]. */
 @Immutable
 data class TotalTile(
     val label: String,
     val total: Double,
     val currency: String,
     val count: String,
+    val kind: AmountKind = AmountKind.Mixed,
 )
 
 /**
@@ -282,7 +303,7 @@ fun TotalsTiles(
         tiles.forEach { tile ->
             Tile(
                 label = tile.label,
-                figure = figureAndCode(tile.total.format(tile.currency), tile.currency),
+                figure = figureAndCode(tile.total.format(tile.currency, tile.kind), tile.currency),
                 figureColor = readableOn(tileColor),
                 detail = greyText(tile.count.unbroken(), grey),
                 tileColor = tileColor,

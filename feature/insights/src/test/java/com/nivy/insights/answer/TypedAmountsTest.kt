@@ -82,6 +82,29 @@ class TypedAmountsTest {
     }
 
     @Test
+    fun `with the hints a percent is hidden whole, however it's written, and so are the months the balance lasts`() {
+        // given: written to their tenth
+        val typed = TypedAmounts("What if I spent 40% less?", "EUR", months = listOf(4.674))
+
+        // then
+        mapOf(
+            "What if I spent 40% less, or 120 percent more?" to "What if I spent **** less, or **** more?",
+            "Up 5 percentage points, to 41,2 % or twenty per cent" to "Up **** points, to **** or ****",
+            "It lasts 4.7 months, or 4,7, for 5 cars in 2026" to "It lasts **** months, or ****, for 5 cars in 2026",
+        ).forEach { (words, hidden) ->
+            typed.hiddenIn(words, hints = true) shouldBe hidden
+            typed.hiddenIn(words) shouldBe words
+        }
+    }
+
+    @Test
+    fun `a day and a count stay, also where the balance lasts as many months to the tenth`() {
+        TypedAmounts("How long would it last?", "EUR", months = listOf(3.0))
+            .hiddenIn("It lasts 3.0 months, since Nov 3, after 3 purchases", hints = true) shouldBe
+            "It lasts **** months, since Nov 3, after 3 purchases"
+    }
+
+    @Test
     fun `an answer's words hide the typed amounts alone, whichever way they're written`() {
         // given
         val typed = TypedAmounts("How long until I've saved 5.000 EUR, in 2026?", "EUR")

@@ -18,7 +18,9 @@ import com.nivy.wallet.domain.pure.spending.fixed
 import com.nivy.wallet.domain.pure.spending.median
 import com.nivy.wallet.domain.pure.spending.noSpendDays
 import com.nivy.wallet.domain.pure.spending.percentile
+import com.nivy.wallet.domain.pure.spending.totalKind
 import com.nivy.wallet.domain.pure.spending.trackedSince
+import com.nivy.wallet.utils.AmountKind
 import kotlinx.collections.immutable.toImmutableList
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -82,6 +84,7 @@ internal fun trends(
     val trend = months.mapIndexed { index, month ->
         monthTrend(month, inRange, netWorth[index], smallEdge, today, trackedSince)
     }
+    val punchCard = punchCard(tracked, inRange)
     return TrendsDetail(
         range = range,
         months = trend.toImmutableList(),
@@ -90,7 +93,8 @@ internal fun trends(
         categories = categorySeries(months, inRange).toImmutableList(),
         changes = categoryShifts(changeMonths, flows, trackedSince).toImmutableList(),
         habits = rangeHabits(inRange, tracked, smallEdge),
-        punchCard = punchCard(tracked, inRange)?.map { it.toImmutableList() }?.toImmutableList(),
+        punchCard = punchCard?.map { it.toImmutableList() }?.toImmutableList(),
+        punchCardKind = punchCard?.let { busiestKind(it, inRange) } ?: AmountKind.Spending,
         calendar = spendingCalendar(tracked, inRange, today),
         records = records(trend, tracked, inRange),
     )
@@ -107,14 +111,14 @@ internal fun monthTrend(
 ): MonthTrend {
     val days = month.days.toSet()
     val inMonth = flows.filter { it.day in days }
-    val expenses = inMonth.filter { !it.income }
+    val (incomes, expenses) = inMonth.partition { it.income }
     val purchases = expenses.chosen()
     val timed = purchases.filter { it.timed }
     val tracked = month.days.trackedSince(trackedSince).filter { !it.isAfter(today) }
     return MonthTrend(
         period = month.period,
         complete = month.complete,
-        income = inMonth.filter { it.income }.sumOf { it.amount },
+        income = incomes.sumOf { it.amount },
         expense = expenses.sumOf { it.amount },
         netWorth = netWorth,
         fixed = expenses.fixed().sumOf { it.amount },
@@ -130,6 +134,8 @@ internal fun monthTrend(
             timed = timed.sumOf { it.amount },
         ),
         full = month.complete && !month.days.first().isBefore(trackedSince),
+        incomeKind = incomes.totalKind(AmountKind.Income),
+        expenseKind = expenses.totalKind(AmountKind.Spending),
     )
 }
 
@@ -200,12 +206,18 @@ internal fun categorySeries(months: List<MonthSpan>, flows: List<Flow>): List<Ca
         .mapValues { (_, inCategory) -> inCategory.sumOf { it.amount } }
         .entries.sortedByDescending { it.value }
         .map { it.key }
-    fun series(categories: Set<Category?>) = byMonth.map { inMonth ->
-        inMonth.filter { it.category in categories }.sumOf { it.amount }
-    }.toImmutableList()
-    val listed = ranked.take(ListedCategories).map { CategorySeries(it, other = false, series(setOf(it))) }
+    fun series(category: Category?, other: Boolean, counted: Set<Category?>): CategorySeries {
+        val taken = byMonth.map { inMonth -> inMonth.filter { it.category in counted } }
+        return CategorySeries(
+            category = category,
+            other = other,
+            values = taken.map { inMonth -> inMonth.sumOf { it.amount } }.toImmutableList(),
+            kinds = taken.map { it.totalKind(AmountKind.Spending) }.toImmutableList(),
+        )
+    }
+    val listed = ranked.take(ListedCategories).map { series(it, other = false, setOf(it)) }
     val others = ranked.drop(ListedCategories).toSet()
-    return if (others.isEmpty()) listed else listed + CategorySeries(null, other = true, series(others))
+    return if (others.isEmpty()) listed else listed + series(null, other = true, others)
 }
 
 /**
@@ -232,6 +244,7 @@ internal fun rangeHabits(flows: List<Flow>, days: List<LocalDate>, smallEdge: Do
         eveningShare = share(timed.filter { it.made.hour in DayParts[EveningPart] }.sumOf { it.amount }, timedSpent),
         weekendDays = if (days.isEmpty()) 0.0 else days.count { it.dayOfWeek in Weekend }.toDouble() / days.size,
         smallUnder = smallEdge,
+        typicalKind = purchases.totalKind(AmountKind.Spending),
     )
 }
 
@@ -251,6 +264,19 @@ internal fun punchCard(days: List<LocalDate>, flows: List<Flow>): List<List<Doub
     }
 }
 
+/** The row and the column of the most of [cells], as a [punchCard] has them. */
+internal fun busiestCell(cells: List<List<Double>>): Pair<Int, Int> =
+    cells.indices.flatMap { row -> cells[row].indices.map { column -> row to column } }
+        .maxBy { (row, column) -> cells[row][column] }
+
+// What the most of a [punchCard]'s [cells] is, by the purchases it's of.
+private fun busiestKind(cells: List<List<Double>>, flows: List<Flow>): AmountKind {
+    val (row, column) = busiestCell(cells)
+    return flows
+        .filter { it.habit && it.timed && it.made.dayOfWeek.ordinal == row && it.made.hour in DayParts[column] }
+        .totalKind(AmountKind.Spending)
+}
+
 /** The last [weeks] weeks to today's of [days], what was spent on each; null without days. */
 internal fun spendingCalendar(
     days: List<LocalDate>,
@@ -265,14 +291,17 @@ internal fun spendingCalendar(
         thisWeek.minusWeeks(weeks - 1L),
         days.first().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),
     )
-    val spentOn = flows.filter { it.habit }.groupBy { it.day }.mapValues { (_, onDay) -> onDay.sumOf { it.amount } }
+    val byDay = flows.filter { it.habit }.groupBy { it.day }
+    val spentOn = byDay.mapValues { (_, onDay) -> onDay.sumOf { it.amount } }
     val end = thisWeek.plusDays(DaysInWeek - 1L)
     val calendar = generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }.toList()
     val amounts = calendar.map { day -> if (day in counted) spentOn[day] ?: 0.0 else null }
     val spending = amounts.filterNotNull().filter { it > 0 }.sorted()
     val top = calendar.zip(amounts).filter { (_, amount) -> amount != null && amount > 0 }
         .maxByOrNull { (_, amount) -> amount ?: 0.0 }
-        ?.let { (day, amount) -> DayAmount(day, amount ?: 0.0) }
+        ?.let { (day, amount) ->
+            DayAmount(day, amount ?: 0.0, byDay[day].orEmpty().totalKind(AmountKind.Spending))
+        }
     val levels = if (spending.isEmpty()) emptyList() else CalendarLevels.map { percentile(spending, it) }
     return SpendingCalendar(
         start = start,
@@ -295,8 +324,8 @@ internal fun records(months: List<MonthTrend>, days: List<LocalDate>, flows: Lis
     val mostSpent = full.maxByOrNull { it.expense }?.takeIf { it.expense > 0 }
     val biggest = purchases.maxByOrNull { it.amount }
     return Records(
-        mostSaved = mostSaved?.let { MonthAmount(it.period, it.saved) },
-        mostSpent = mostSpent?.let { MonthAmount(it.period, it.expense) },
+        mostSaved = mostSaved?.let { MonthAmount(it.period, it.saved, it.savedKind) },
+        mostSpent = mostSpent?.let { MonthAmount(it.period, it.expense, it.expenseKind) },
         biggest = biggest?.let { BiggestPurchase(it.amount, it.title, it.category, it.day) },
         noSpendStreak = longestWithout(days, byDay.keys),
         cheapestWeek = cheapestWeek(days, byDay),
@@ -328,10 +357,8 @@ private fun cheapestWeek(days: List<LocalDate>, byDay: Map<LocalDate, List<Flow>
     val counted = days.toSet()
     return days.filter { it.dayOfWeek == DayOfWeek.MONDAY && it.plusDays(DaysInWeek - 1L) in counted }
         .map { monday ->
-            WeekAmount(
-                monday,
-                (0L until DaysInWeek).sumOf { byDay[monday.plusDays(it)].orEmpty().sumOf { flow -> flow.amount } }
-            )
+            val inWeek = (0L until DaysInWeek).flatMap { byDay[monday.plusDays(it)].orEmpty() }
+            WeekAmount(monday, inWeek.sumOf { it.amount }, inWeek.totalKind(AmountKind.Spending))
         }
         .minByOrNull { it.amount }
 }

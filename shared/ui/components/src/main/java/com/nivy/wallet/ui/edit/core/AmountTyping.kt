@@ -15,6 +15,7 @@ import com.nivy.wallet.ui.component.amount.AmountKey
 import com.nivy.wallet.ui.component.amount.AmountRules
 import com.nivy.wallet.ui.component.amount.TypedAmount
 import com.nivy.wallet.ui.theme.modal.hiddenInForm
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AppNumberFormat
 import com.nivy.wallet.utils.formatGrouped
 
@@ -50,13 +51,14 @@ class AmountTyping internal constructor(
         get() = typed?.withRules(rules) ?: TypedAmount.of(edited.value.amount, rules)
 
     /**
-     * Whether the amount doesn't show, as the app hides its amounts: one the keys gave does, as it was
+     * Whether the amount doesn't show, as the app hides amounts of its kind: one the keys gave does, as it was
      * typed here, and any does while they're up. Any other was saved before, or filled in from what was.
      */
     val isHidden: Boolean
         get() {
             val (amount, currency) = edited.value
-            return !isOpen && hiddenInForm(amount, saved = amount.takeUnless { it == keys.given }, currency)
+            val saved = amount.takeUnless { it == keys.given }
+            return !isOpen && hiddenInForm(amount, saved, currency, edited.value.kind)
         }
 
     /** What's typed so far, 0 while that's nothing; null until a key changes the amount there is. */
@@ -113,16 +115,21 @@ internal class EditorKeys(startsUp: Boolean) {
 
 private fun nothingTyped(): MutableState<TypedAmount?> = mutableStateOf(null)
 
-/** The amount a page edits, in [currency]; [emptyAmount] stands for none, where it can be left empty. */
+/** The amount a page edits, in [currency] and of this [kind]; [emptyAmount] stands for none, where it can be empty. */
 @Immutable
-internal data class EditedAmount(val amount: Double, val currency: String, val emptyAmount: String?)
+internal data class EditedAmount(
+    val amount: Double,
+    val currency: String,
+    val emptyAmount: String?,
+    val kind: AmountKind = AmountKind.Mixed,
+)
 
 /**
  * The typing of an editor's [amount]; the keys are up from the first frame when it [startsOpen], as for
- * a new transaction. What's typed goes to [onAmountChange]. [emptyAmount] is for an amount that can be
- * left empty, as a quick add's: shown in its place, and given as 0. The keys and what's typed on them stay as
- * they are while the page is drawn anew, as once the app is unlocked, and so does that an amount was typed
- * here ([AmountTyping.isHidden]).
+ * a new transaction. What's typed goes to [onAmountChange]; the amount it starts from hides by its [kind].
+ * [emptyAmount] is for an amount that can be left empty, as a quick add's: shown in its place, and given
+ * as 0. The keys and what's typed on them stay as they are while the page is drawn anew, as once the app is
+ * unlocked, and so does that an amount was typed here ([AmountTyping.isHidden]).
  */
 @Composable
 fun rememberAmountTyping(
@@ -130,9 +137,10 @@ fun rememberAmountTyping(
     currency: String,
     startsOpen: Boolean = false,
     emptyAmount: String? = null,
+    kind: AmountKind = AmountKind.Mixed,
     onAmountChange: (Double) -> Unit,
 ): AmountTyping {
-    val edited = rememberUpdatedState(EditedAmount(amount, currency, emptyAmount))
+    val edited = rememberUpdatedState(EditedAmount(amount, currency, emptyAmount, kind))
     val changed = rememberUpdatedState(onAmountChange)
     val keys = retain { EditorKeys(startsUp = startsOpen) }
     // What's typed is text, and goes once numbers are written otherwise, as another language of the phone's

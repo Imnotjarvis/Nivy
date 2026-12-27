@@ -14,6 +14,7 @@ import com.nivy.data.model.getFromValue
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.wallet.domain.pure.spending.Flow
+import com.nivy.wallet.domain.pure.transaction.amountKind
 import java.time.Instant
 
 /**
@@ -60,6 +61,7 @@ private suspend fun Transaction.asFlow(
             // A loan's money isn't a purchase.
             purchase = !income && metadata.loanId == null && metadata.loanRecordId == null,
             id = id,
+            kind = amountKind,
         )
     }
 }

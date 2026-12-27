@@ -46,6 +46,7 @@ import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.amountKind
 
 /**
  * A quick add as a row of the add menu: its category's icon on its color, its name, and at the
@@ -170,7 +171,7 @@ fun QuickAdd.name(baseData: AppBaseData): String =
 
 /** Its amount, signed, in its account's currency; null when it's entered each time. */
 internal fun QuickAdd.signedAmount(baseData: AppBaseData): String? =
-    amount?.let { amountPrefix(type) + amountAndCode(it.value, currency(baseData)) }
+    amount?.let { amountPrefix(type) + amountAndCode(it.value, currency(baseData), type.amountKind) }
 
 /**
  * The color of an amount of [type] on [background], in the add menu and in the list alike: income's

@@ -23,6 +23,7 @@ internal val EmptyMonth = MonthDetail(
     comingUp = persistentListOf(),
     moreComingUp = 0,
     spentByPoint = persistentListOf(),
+    spentKindByPoint = persistentListOf(),
     plannedDays = persistentSetOf(),
     pace = null,
     habits = null,

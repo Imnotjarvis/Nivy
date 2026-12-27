@@ -21,11 +21,15 @@ import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.countedInStats
 import com.nivy.wallet.ui.component.IncomeExpensesCards
 import com.nivy.ui.time.TimeFormatter
+import com.nivy.wallet.domain.data.TransactionHistoryEntry
+import com.nivy.wallet.domain.pure.transaction.netKind
 import com.nivy.wallet.ui.component.InvestmentCards
 import com.nivy.wallet.ui.component.ItemStatisticToolbar
 import com.nivy.wallet.utils.balancePrefix
+import com.nivy.wallet.utils.flowKind
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.design.utils.StatusBarDarkText
@@ -37,6 +41,8 @@ import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.isDarkColor
 import com.nivy.design.system.motion.ChangingContent
@@ -74,10 +80,20 @@ internal fun Header(
     Column(
         modifier = Modifier.background(itemColor)
     ) {
+        // The account transfers Reports opens, as a category.
+        val transfers = screen.transactions.any { it is Transfer }
+
         // Only an account, or a category of the person's, can be edited or deleted: not the
-        // Unspecified page, nor the account transfers Reports opens.
-        val editable = (account != null || category != null) &&
-            !screen.unspecifiedCategory && screen.transactions.none { it is Transfer }
+        // Unspecified page, nor the account transfers.
+        val editable = (account != null || category != null) && !screen.unspecifiedCategory && !transfers
+
+        // What a total by its side is, to hide it by: an account's over all time would tell its balance, and
+        // transfers are spending on either side.
+        fun totalKind(side: AmountKind): AmountKind = when {
+            transfers -> AmountKind.Spending
+            account != null -> state.period.totalKind(side)
+            else -> side
+        }
 
         ItemStatisticToolbar(
             onEdit = onEdit,
@@ -98,17 +114,27 @@ internal fun Header(
 
         // A category's figure, or the unspecified one's, is its month's; an account's, its balance, isn't.
         if (account == null) {
+            val kind = totalKind(state.figureKind)
             InPlace(month) {
                 PageFigure(
                     balance = state.balance,
                     currency = currency,
                     textColor = contrastColor,
-                    prefix = category?.let { balancePrefix(state.income, state.expenses) },
+                    prefix = category?.let { balancePrefix(state.income, state.expenses) }
+                        ?.takeUnless { AmountPrivacy.hidesSign(kind) },
+                    kind = kind,
                     onClick = onBalanceClick,
                 )
             }
         } else {
-            PageFigure(state.balance, currency, textColor = contrastColor, prefix = null, onClick = onBalanceClick)
+            PageFigure(
+                balance = state.balance,
+                currency = currency,
+                textColor = contrastColor,
+                prefix = null,
+                kind = AmountKind.Balance,
+                onClick = onBalanceClick,
+            )
         }
 
         if (currency != state.baseCurrency && state.balanceBaseCurrency != null) {
@@ -122,6 +148,7 @@ internal fun Header(
                 currency = state.baseCurrency,
                 balance = state.balanceBaseCurrency,
                 balanceFontSize = 26.sp,
+                kind = AmountKind.Balance,
             )
         }
 
@@ -190,6 +217,8 @@ internal fun Header(
 
                     // The page's surface, which the header's tint is made to stand off.
                     tileColor = MaterialTheme.colorScheme.surface,
+                    incomeKind = totalKind(AmountKind.Income),
+                    expensesKind = totalKind(AmountKind.Spending),
                     incomeHeaderCardClicked = pieChart(TransactionType.INCOME),
                     expenseHeaderCardClicked = pieChart(TransactionType.EXPENSE),
                 ) { trnType ->
@@ -209,9 +238,23 @@ internal fun Header(
     }
 }
 
+// What a category's figure is, its income less its expenses, to hide it by.
+private val TransactionsState.figureKind: AmountKind
+    get() = history.filterIsInstance<TransactionHistoryEntry>()
+        .map { it.transaction }
+        .countedInStats()
+        .netKind(flowKind(income, expenses))
+
 // What the account holds, or what the category's month comes to, under its name.
 @Composable
-private fun PageFigure(balance: Double, currency: String, textColor: Color, prefix: String?, onClick: () -> Unit) {
+private fun PageFigure(
+    balance: Double,
+    currency: String,
+    textColor: Color,
+    prefix: String?,
+    kind: AmountKind,
+    onClick: () -> Unit,
+) {
     BalanceRow(
         modifier = Modifier
             .padding(start = 32.dp)
@@ -221,6 +264,7 @@ private fun PageFigure(balance: Double, currency: String, textColor: Color, pref
         currency = currency,
         balance = balance,
         balanceAmountPrefix = prefix,
+        kind = kind,
     )
 }
 

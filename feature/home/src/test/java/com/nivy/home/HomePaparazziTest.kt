@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import com.nivy.base.model.AmountGroup
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.base.model.Theme
@@ -39,6 +40,7 @@ class HomePaparazziTest(
     @After
     fun showAmounts() {
         AmountPrivacy.hidden = false
+        AmountPrivacy.groups = AmountGroup.All
     }
 
     @Test
@@ -61,9 +63,17 @@ class HomePaparazziTest(
 
     // The crossed eye beside the balance, and asterisks for every amount, its sign, code and color kept.
     @Test
-    fun `snapshot Home with its amounts hidden`(@TestParameter colors: Colors) {
+    fun `snapshot Home with its amounts hidden`(@TestParameter colors: Colors) =
+        snapshotHiding(AmountGroup.All, minimal = colors == Colors.Minimal)
+
+    // The balance's asterisks, over a month and days that read as ever.
+    @Test
+    fun `snapshot Home with only its balance hidden`() = snapshotHiding(setOf(AmountGroup.BALANCES))
+
+    private fun snapshotHiding(groups: Set<AmountGroup>, minimal: Boolean = false) {
+        AmountPrivacy.groups = groups
         AmountPrivacy.hidden = true
-        snapshot(theme, minimal = colors == Colors.Minimal) {
+        snapshot(theme, minimal = minimal) {
             NivyPreview(
                 theme = if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT,
                 timeProvider = FullHomeDay,
@@ -86,10 +96,10 @@ class HomePaparazziTest(
                     for (balance in listOf(4_812.35, 123_456.78)) {
                         CashFlowInfo(
                             month = rememberChangeInPlace(target = Unit),
+                            period = SampleHomeState.period,
                             currency = "EUR",
                             balance = balance,
-                            monthlyIncome = 2_400.0,
-                            monthlyExpenses = 1_187.65,
+                            stats = month(2_400.0, 1_187.65),
                             leftADay = LeftADay(34.72, lastDay = false),
                             onBalanceClick = {},
                             onHideAmounts = {},
@@ -117,10 +127,10 @@ class HomePaparazziTest(
                     for ((expenses, leftADay) in months) {
                         CashFlowInfo(
                             month = rememberChangeInPlace(target = Unit),
+                            period = SampleHomeState.period,
                             currency = "EUR",
                             balance = 4_812.35,
-                            monthlyIncome = 2_400.0,
-                            monthlyExpenses = expenses,
+                            stats = month(2_400.0, expenses),
                             leftADay = leftADay,
                             onBalanceClick = {},
                             onHideAmounts = {},
@@ -152,10 +162,10 @@ class HomePaparazziTest(
                     HomeSearchBar(pull = pull) {}
                     CashFlowInfo(
                         month = rememberChangeInPlace(target = Unit),
+                        period = SampleHomeState.period,
                         currency = "EUR",
                         balance = 2_400.0,
-                        monthlyIncome = 1_000.0,
-                        monthlyExpenses = 400.0,
+                        stats = month(1_000.0, 400.0),
                         leftADay = null,
                         onBalanceClick = {},
                         onHideAmounts = {},
@@ -165,6 +175,9 @@ class HomePaparazziTest(
             }
         }
     }
+
+    private fun month(income: Double, expenses: Double) =
+        IncomeExpensePair(income = income.toBigDecimal(), expense = expenses.toBigDecimal())
 
     private companion object {
         // 360 dp wide at the Pixel 6 Pro's density, 3.5 pixels a dp.

@@ -19,6 +19,8 @@ import com.nivy.wallet.ui.iconName
 import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.components.ListItem
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.formatGainPercent
@@ -289,10 +291,11 @@ private fun AccountCard(
         accountData.creditCards.forEach { (card, usedAmount) ->
             Spacer(Modifier.height(12.dp))
 
-            val used = usedAmount.format(currency)
+            val used = usedAmount.format(currency, AmountKind.Spending)
             val amounts = card.creditLimit?.let {
-                stringResource(R.string.credit_used_of_limit, used, it.value.format(currency), currency)
-            } ?: amountAndCode(usedAmount, currency)
+                val limit = it.value.format(currency, AmountKind.Spending)
+                stringResource(R.string.credit_used_of_limit, used, limit, currency)
+            } ?: amountAndCode(usedAmount, currency, AmountKind.Spending)
             Text(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -323,21 +326,25 @@ private fun AccountCard(
 
             val gain = accountData.gain
             if (gain != null) {
-                // An investment account with a value: what was invested, and what it made.
+                // An investment account with a value: what was invested, and what it made, without its
+                // percentage and its color where they'd tell a hidden amount.
                 val invested = invested(accountData.balance, gain, accountData.cash)
                 TwoAmountsRow(
                     currency = currency,
                     startLabel = stringResource(R.string.invested),
                     startAmount = invested,
                     endLabel = formatGainPercent(gain, invested)
+                        ?.takeUnless { AmountPrivacy.hidesHint(AmountKind.Invested) }
                         ?.let { stringResource(R.string.gain_percent, it) }
                         ?: stringResource(R.string.gain),
                     endAmount = gain,
-                    endColor = if (gain < 0) {
-                        expenseRed(MaterialTheme.colorScheme.surface)
-                    } else {
-                        incomeGreen(MaterialTheme.colorScheme.surface)
+                    endColor = when {
+                        AmountPrivacy.hidesSign(AmountKind.Invested) -> MaterialTheme.colorScheme.onSurface
+                        gain < 0 -> expenseRed(MaterialTheme.colorScheme.surface)
+                        else -> incomeGreen(MaterialTheme.colorScheme.surface)
                     },
+                    startKind = AmountKind.Invested,
+                    endKind = AmountKind.Invested,
                 )
             } else {
                 // Their month said once, over the cards: each figure has the glyph Home's cards
@@ -353,6 +360,8 @@ private fun AccountCard(
                     startColor = incomeGreen(MaterialTheme.colorScheme.surface),
                     startIcon = R.drawable.ic_income,
                     endIcon = R.drawable.ic_expense,
+                    startKind = accountData.incomeKind,
+                    endKind = accountData.expensesKind,
                 )
             }
 
@@ -450,6 +459,7 @@ private fun AccountHeader(
             // A step under the totals' figure, which leads.
             balanceFontSize = 24.sp,
 
+            kind = AmountKind.Balance,
         )
 
         if (currency != baseCurrency && accountData.balanceBaseCurrency != null) {
@@ -464,6 +474,7 @@ private fun AccountHeader(
                 currency = baseCurrency,
                 balance = accountData.balanceBaseCurrency,
                 balanceFontSize = 16.sp,
+                kind = AmountKind.Balance,
             )
         }
 
@@ -488,7 +499,7 @@ private fun Totals(currency: String, activeBalance: Double, netWorth: Double) {
 
         Spacer(Modifier.height(4.dp))
 
-        BalanceRow(currency = currency, balance = activeBalance)
+        BalanceRow(currency = currency, balance = activeBalance, kind = AmountKind.Balance)
 
         Spacer(Modifier.height(4.dp))
 
@@ -502,7 +513,7 @@ private fun Totals(currency: String, activeBalance: Double, netWorth: Double) {
 
             Text(
                 modifier = Modifier.alignByBaseline(),
-                text = amountAndCode(netWorth, currency),
+                text = amountAndCode(netWorth, currency, AmountKind.Balance),
                 style = MaterialTheme.typography.numberBodyLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold

@@ -182,11 +182,11 @@ private fun HomeLazyColumn(
         item {
             CashFlowInfo(
                 month = month,
+                period = state.period,
                 currency = state.baseData.baseCurrency,
                 balance = state.balance.toDouble(),
 
-                monthlyIncome = state.stats.income.toDouble(),
-                monthlyExpenses = state.stats.expense.toDouble(),
+                stats = state.stats,
                 leftADay = state.leftADay.takeIf { state.showsLeftADay },
 
                 onBalanceClick = { onEvent(HomeEvent.BalanceClick) },

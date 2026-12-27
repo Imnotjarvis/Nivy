@@ -3,9 +3,11 @@ package com.nivy.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
+import com.nivy.base.model.AmountGroup
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.NivyPreview
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
@@ -29,6 +31,18 @@ class SettingsHiddenAmountsTest : HiddenAmountsTest() {
         amountsLeftOn { Page(state) } shouldBe emptySet()
 
         said shouldContain "****\u00A0USD"
+    }
+
+    @Test
+    fun `with only some amounts hidden, what the key was charged is spending`() {
+        val state = SampleSettingsState.copy(insightsKeyAdded = true, insightsSpent = InsightsSpent.Known(0.012))
+
+        for (group in AmountGroup.entries) {
+            withClue(group) {
+                amountsLeftOn(hiding = setOf(group)) { Page(state) } shouldBe
+                    if (group == AmountGroup.SPENDING) emptySet() else setOf("0.012 USD")
+            }
+        }
     }
 
     @Test

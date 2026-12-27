@@ -31,6 +31,7 @@ import com.nivy.insights.answer.ChosenSeries
 import com.nivy.insights.answer.FixedSeries
 import com.nivy.insights.answer.writtenShare
 import com.nivy.ui.R
+import com.nivy.wallet.ui.component.AddedUpLine
 import com.nivy.wallet.ui.component.AddedUpLines
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.BarLook
@@ -122,7 +123,7 @@ internal fun SavedBarsPanel(panel: SavedPanel) {
 /**
  * The share of income saved in each whole bucket, the average dashed and in the legend, and the
  * picked one's by its point, to a tenth of a percent as the model's words have it: over it, or, below
- * zero, where the line comes down to it, under it.
+ * zero, where the line comes down to it, under it. While shares are hidden, its room alone is kept.
  */
 @Composable
 internal fun RateLinePanel(panel: SavedPanel) {
@@ -132,7 +133,7 @@ internal fun RateLinePanel(panel: SavedPanel) {
             rates = rates,
             average = panel.against?.value,
             selected = panel.highlight,
-            written = ::writtenShare,
+            written = { if (hidesHints) "" else writtenShare(it) },
             writtenUnder = panel.highlight?.let(rates::get)?.let { it < 0 } ?: false,
         )
         BucketLabels(panel.buckets, panel.highlight)
@@ -212,7 +213,7 @@ internal fun AddedUpPanel(panel: SavedPanel, currency: String) {
     ChartPanel(title = panel.title, legend = { LegendKeys(keys, LegendMark.Line) }) {
         AddedUpLines(
             count = panel.buckets.size,
-            lines = lines.zip(keys) { line, (color, _) -> line to color },
+            lines = lines.zip(keys) { line, (color, _) -> AddedUpLine(line, color) },
             currency = currency,
         )
         pointsOf(panel.buckets)?.let { (points, step) ->

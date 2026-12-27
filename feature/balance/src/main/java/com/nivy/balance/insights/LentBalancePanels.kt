@@ -42,7 +42,8 @@ import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 // The Balance page's panels in an answer: its own charts, labels and notes over what the answer
-// kept, standing still, under titles that say what they're of without the screen around them.
+// kept, standing still, under titles that say what they're of without the screen around them. An answer
+// mixes every amount, so none says its kind: they all hide once any does.
 
 /**
  * A month's balance day by day, as Day by day draws it. Where nothing ahead is lower than today's, or

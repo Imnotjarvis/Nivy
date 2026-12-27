@@ -33,6 +33,7 @@ import com.nivy.wallet.ui.edit.core.typedTitle
 import com.nivy.wallet.ui.theme.modal.ModalAdd
 import com.nivy.wallet.ui.theme.modal.ModalCheck
 import com.nivy.wallet.ui.theme.modal.ModalSave
+import com.nivy.wallet.utils.amountKind
 import java.util.UUID
 
 @Composable
@@ -134,10 +135,12 @@ private fun rememberTransactionTyping(
     onEvent: (EditTransactionViewEvent) -> Unit,
 ): AmountTyping {
     val isNew = screen.initialTransactionId == null
+    val ofScreen = isNew && !state.loaded
     return rememberAmountTyping(
-        amount = if (isNew && !state.loaded) screen.amount ?: 0.0 else state.amount,
+        amount = if (ofScreen) screen.amount ?: 0.0 else state.amount,
         currency = state.currency,
         startsOpen = isNew && screen.amount == null,
+        kind = if (ofScreen) screen.type.amountKind else state.amountKind,
     ) {
         onEvent(EditTransactionViewEvent.OnAmountChanged(it))
     }

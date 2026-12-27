@@ -11,6 +11,7 @@ import com.nivy.data.model.Simulation
 import com.nivy.data.model.SimulationItem
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.primitive.AssetCode
+import com.nivy.wallet.utils.AmountKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,8 +42,8 @@ sealed interface Undoable {
 
     data class DeletedBudget(val budget: Budget) : Undoable
 
-    /** A loan's payment deleted, its amount in [currency]. */
-    data class DeletedLoanPayment(val record: LoanRecord, val currency: AssetCode) : Undoable
+    /** A loan's payment deleted, its amount in [currency] and of this [kind]: money in, or money out. */
+    data class DeletedLoanPayment(val record: LoanRecord, val currency: AssetCode, val kind: AmountKind) : Undoable
 
     data class DeletedSimulation(val simulation: Simulation) : Undoable
 

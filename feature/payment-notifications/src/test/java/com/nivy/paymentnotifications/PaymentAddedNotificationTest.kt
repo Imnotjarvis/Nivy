@@ -1,5 +1,6 @@
 package com.nivy.paymentnotifications
 
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.resource.AndroidResourceProvider
 import com.nivy.data.model.PositiveValue
@@ -39,6 +40,7 @@ class PaymentAddedNotificationTest {
     val paparazzi = measuringPaparazzi {}
 
     private val hidden = MutableStateFlow(false)
+    private val toHide = MutableStateFlow(AmountGroup.All)
     private val locked = MutableStateFlow(false)
     private var format = NumberDisplayFormat.POINT
     private val phone = FakePaymentsOnPhone()
@@ -46,6 +48,7 @@ class PaymentAddedNotificationTest {
     private val kept = mockk<KeptNotifications>()
     private val preferences = mockk<AppPreferences> {
         every { hideAmounts } returns hidden
+        every { amountsToHide } returns toHide
         every { appLockEnabled } returns locked
         every { numberFormat } answers { flowOf(format) }
     }
@@ -85,6 +88,28 @@ class PaymentAddedNotificationTest {
         // then
         phone.payments[First] shouldBe "Payment at Esselunga\nAdded to Intesa Sanpaolo"
         phone.payments[Second] shouldBe "Payment added\nAdded to Intesa Sanpaolo"
+    }
+
+    @Test
+    fun `it has its amount while only balances and income are hidden, and none while spending is`() = runTest {
+        // given
+        hidden.value = true
+        toHide.value = setOf(AmountGroup.BALANCES, AmountGroup.INCOME)
+
+        // when
+        notification.tell(Payment)
+
+        // then
+        phone.payments[First] shouldBe "1,234.50\u00A0EUR at Esselunga\nAdded to Intesa Sanpaolo"
+
+        // given
+        toHide.value = setOf(AmountGroup.SPENDING)
+
+        // when
+        notification.tell(Payment)
+
+        // then
+        phone.payments[First] shouldBe "Payment at Esselunga\nAdded to Intesa Sanpaolo"
     }
 
     @Test
@@ -158,6 +183,31 @@ class PaymentAddedNotificationTest {
         // then
         phone.payments.shouldBeEmpty()
         coVerify(exactly = 0) { actions.undo(any()) }
+    }
+
+    @Test
+    fun `those there stay as balances or income are hidden, and go once spending is too`() = runTest {
+        // given
+        toHide.value = setOf(AmountGroup.BALANCES)
+        backgroundScope.launch { notification.takeAwayOnceHidden() }
+        runCurrent()
+        notification.tell(Payment)
+
+        // when
+        hidden.value = true
+        runCurrent()
+        toHide.value = setOf(AmountGroup.BALANCES, AmountGroup.INCOME)
+        runCurrent()
+
+        // then
+        phone.shown() shouldContainExactly setOf(First)
+
+        // when
+        toHide.value = AmountGroup.All
+        runCurrent()
+
+        // then
+        phone.payments.shouldBeEmpty()
     }
 
     @Test

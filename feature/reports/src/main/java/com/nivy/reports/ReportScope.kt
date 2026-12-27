@@ -26,6 +26,7 @@ import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.capitalizeLocal
 import com.nivy.wallet.utils.formatAmount
@@ -128,18 +129,19 @@ private fun typesInWords(types: List<TransactionType>): String? {
     }
 }
 
-// The amounts the filter keeps, both ends included: "50.00 to 2,000.00 EUR", "50.00 EUR or more".
+// The amounts the filter keeps, both ends included: "50.00 to 2,000.00 EUR", "50.00 EUR or more". They
+// bound income and expenses alike, and hide with either.
 @Composable
 @ReadOnlyComposable
 private fun amountsInWords(min: Double?, max: Double?, currency: String): String? = when {
     min != null && max != null -> stringResource(
         R.string.report_scope_amounts_between,
-        formatAmount(min, currency),
-        amountAndCode(max, currency),
+        formatAmount(min, currency, kind = AmountKind.Flow),
+        amountAndCode(max, currency, AmountKind.Flow),
     )
 
-    min != null -> stringResource(R.string.report_scope_amounts_from, amountAndCode(min, currency))
-    max != null -> stringResource(R.string.report_scope_amounts_up_to, amountAndCode(max, currency))
+    min != null -> stringResource(R.string.report_scope_amounts_from, amountAndCode(min, currency, AmountKind.Flow))
+    max != null -> stringResource(R.string.report_scope_amounts_up_to, amountAndCode(max, currency, AmountKind.Flow))
     else -> null
 }
 

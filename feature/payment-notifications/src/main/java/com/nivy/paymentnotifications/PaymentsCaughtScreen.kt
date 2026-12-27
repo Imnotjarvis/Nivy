@@ -27,6 +27,8 @@ import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.amountPrefix
 import com.nivy.wallet.ui.edit.core.PanelChip
 import com.nivy.wallet.ui.theme.components.EmptyState
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.amountKind
 import com.nivy.wallet.utils.keptAmount
 import kotlin.math.absoluteValue
 
@@ -118,7 +120,7 @@ private fun NotAddedRow(payment: NotAddedFromNotification, piece: PanelPiece, on
 @Composable
 @ReadOnlyComposable
 private fun NotAddedFromNotification.what(): String? {
-    val kept = keptAmount(amount ?: return shop, currency ?: return shop)
+    val kept = keptAmount(amount ?: return shop, currency ?: return shop, way.amountKind)
     val withWhom = when (way) {
         MoneyWay.Received -> R.string.payments_amount_from
         MoneyWay.Sent -> R.string.payments_amount_to
@@ -126,6 +128,14 @@ private fun NotAddedFromNotification.what(): String? {
     }
     return shop?.let { stringResource(withWhom, kept, it) } ?: kept
 }
+
+// What nothing says the way of can be anything, a balance too.
+private val MoneyWay?.amountKind: AmountKind
+    get() = when (this) {
+        MoneyWay.Received -> AmountKind.Income
+        MoneyWay.Spent, MoneyWay.Sent, MoneyWay.Cash -> AmountKind.Spending
+        null -> AmountKind.Mixed
+    }
 
 /** Why it wasn't added; without a reason it was, and the person took it back. */
 @get:StringRes
@@ -157,7 +167,8 @@ private fun AddedRow(payment: AddedPayment, piece: PanelPiece, onClick: () -> Un
     PanelRow(
         name = payment.shop ?: stringResource(R.string.payments_payment),
         note = apps + "\n" + momentText(payment.time),
-        value = amountPrefix(payment.type) + keptAmount(payment.amount.absoluteValue, payment.currency),
+        value = amountPrefix(payment.type) +
+            keptAmount(payment.amount.absoluteValue, payment.currency, payment.type.amountKind),
         valueColor = with(MaterialTheme.colorScheme) {
             if (payment.type == TransactionType.INCOME) incomeGreen(surfaceVariant) else onSurface
         },

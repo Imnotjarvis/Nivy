@@ -2,6 +2,7 @@ package com.nivy.data.preferences
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.NumberDisplayFormat
@@ -30,13 +31,14 @@ class BalanceWidgetChangesTest {
         preferences.setColorPalette(ColorPalette.OCEAN)
         preferences.setMinimalColors(true)
         preferences.setHideAmounts(true)
+        preferences.setAmountsToHide(setOf(AmountGroup.BALANCES))
         preferences.setAppLockEnabled(true)
         preferences.setStartDayOfMonth(15)
         preferences.setDateFormat(DateDisplayFormat.ISO)
         preferences.setNumberFormat(NumberDisplayFormat.COMMA)
 
         // then
-        changes.size shouldBe 8
+        changes.size shouldBe 9
     }
 
     @Test

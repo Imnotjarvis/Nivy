@@ -8,6 +8,7 @@ import arrow.core.right
 import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
@@ -72,11 +73,16 @@ class SettingsViewModelTest {
     // Whether amounts are hidden, as the settings keep it.
     private val hidden = MutableStateFlow(false)
 
+    // Which ones are.
+    private val toHide = MutableStateFlow(AmountGroup.All)
+
     // Whether payments are added from notifications.
     private val addsPayments = MutableStateFlow(false)
     private val appPreferences = mockk<AppPreferences>(relaxed = true) {
         every { hideAmounts } returns hidden
         coEvery { setHideAmounts(any()) } answers { hidden.value = firstArg() }
+        every { amountsToHide } returns toHide
+        coEvery { setAmountsToHide(any()) } answers { toHide.value = firstArg() }
         every { paymentsFromNotifications } returns addsPayments
     }
 
@@ -184,6 +190,7 @@ class SettingsViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
         AmountPrivacy.hidden = false
+        AmountPrivacy.groups = AmountGroup.All
         AppNumberFormat.chosen = NumberDisplayFormat.Default
     }
 
@@ -331,6 +338,39 @@ class SettingsViewModelTest {
             hideAmounts shouldBe true
         }
         shown.distinct() shouldBe listOf(true)
+    }
+
+    @Test
+    fun `choosing which amounts to hide saves them at once, and Settings follows`() {
+        // given
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+        val balances = setOf(AmountGroup.BALANCES)
+
+        // when
+        viewModel.runTest(events = listOf(SettingsEvent.SetAmountsToHide(balances))) {
+            // then
+            amountsToHide shouldBe balances
+            hideAmounts shouldBe false
+        }
+        coVerify(exactly = 1) { appPreferences.setAmountsToHide(balances) }
+        coVerify(exactly = 0) { appPreferences.setHideAmounts(any()) }
+    }
+
+    @Test
+    fun `with some amounts to hide, Settings says which from the first frame`() {
+        // given: as the app starts, the root view model sets them
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+        val spending = setOf(AmountGroup.SPENDING)
+        toHide.value = spending
+        AmountPrivacy.groups = spending
+        val shown = mutableListOf<Set<AmountGroup>>()
+
+        // when
+        runComposeTest(present = { viewModel.uiState().also { shown += it.amountsToHide } }) {
+            // then
+            amountsToHide shouldBe spending
+        }
+        shown.distinct() shouldBe listOf(spending)
     }
 
     @Test

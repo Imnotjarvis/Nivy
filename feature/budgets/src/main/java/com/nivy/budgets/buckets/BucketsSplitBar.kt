@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.Placeholder
@@ -40,6 +41,8 @@ import com.nivy.design.system.motion.appearTween
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.component.lightFilled
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountAndCode
 
 /**
@@ -48,40 +51,44 @@ import com.nivy.wallet.utils.amountAndCode
  * on the month's last day what's left today; while the draft changes it, a grey line under it says
  * what it was, after a small mark like the bar's, as the mark shows where the saved split was. Once
  * more is spent than the spending money leaves, how far below zero it goes instead, in red. The
- * text wraps rather than leave the sheet.
+ * text wraps rather than leave the sheet. Without [showsBar], only the text.
  */
 @Composable
-internal fun SplitBar(figures: SplitBarFigures, currency: String) {
+internal fun SplitBar(figures: SplitBarFigures, currency: String, showsBar: Boolean = true) {
     // The sheet's own color, between the parts and around the mark.
     val sheet = MaterialTheme.colorScheme.surface
     val ink = MaterialTheme.colorScheme.onSurface
     val red = expenseRed(sheet)
 
     Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-        BucketsBar(
-            bar = BarParts(figures.parts, figures.whole, figures.salaryEnd),
-            background = sheet,
-            mark = figures.savedEnd,
-        )
+        if (showsBar) {
+            BucketsBar(
+                bar = BarParts(figures.parts, figures.whole, figures.salaryEnd),
+                background = sheet,
+                modifier = Modifier.testTag("buckets_draft_bar"),
+                mark = figures.savedEnd,
+            )
+        }
+        val textTop = if (showsBar) 8.dp else 0.dp
         val aDay = figures.aDay
         val leftToday = figures.leftToday
         val belowZero = figures.belowZero
         if (belowZero != null) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(textTop))
             Text(
                 text = stringResource(
                     if (figures.edited) R.string.buckets_would_go_below else R.string.buckets_is_below,
-                    amountAndCode(belowZero, currency),
+                    amountAndCode(belowZero, currency, AmountKind.Flow),
                 ),
                 style = MaterialTheme.typography.labelMedium.copy(color = red, fontWeight = FontWeight.ExtraBold),
             )
         } else if (aDay != null) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(textTop))
             Row(modifier = Modifier.fillMaxWidth()) {
                 // It wraps in its own width rather than push the days out.
                 Text(
                     modifier = Modifier.weight(1f),
-                    text = stringResource(R.string.buckets_a_day, amountAndCode(aDay, currency)),
+                    text = stringResource(R.string.buckets_a_day, amountAndCode(aDay, currency, AmountKind.Flow)),
                     style = MaterialTheme.typography.labelMedium.copy(color = ink, fontWeight = FontWeight.ExtraBold),
                 )
                 Spacer(Modifier.width(12.dp))
@@ -92,16 +99,16 @@ internal fun SplitBar(figures: SplitBarFigures, currency: String) {
                 )
             }
             figures.wasADay?.let {
-                WasLine(stringResource(R.string.buckets_was_a_day, amountAndCode(it, currency)))
+                WasLine(stringResource(R.string.buckets_was_a_day, amountAndCode(it, currency, AmountKind.Flow)))
             }
         } else if (leftToday != null) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(textTop))
             Text(
-                text = stringResource(R.string.buckets_left_today, amountAndCode(leftToday, currency)),
+                text = stringResource(R.string.buckets_left_today, amountAndCode(leftToday, currency, AmountKind.Flow)),
                 style = MaterialTheme.typography.labelMedium.copy(color = ink, fontWeight = FontWeight.ExtraBold),
             )
             figures.wasLeftToday?.let {
-                WasLine(stringResource(R.string.buckets_was_left_today, amountAndCode(it, currency)))
+                WasLine(stringResource(R.string.buckets_was_left_today, amountAndCode(it, currency, AmountKind.Flow)))
             }
         }
     }
@@ -222,12 +229,15 @@ internal fun BucketsBar(
 
 /**
  * The sheet's [SplitBar] of [split] as the [draft] splits it, then the sheet's 24 dp to the next
- * row; nothing without a split, or before the draft has a salary.
+ * row; nothing without a split, or before the draft has a salary. The bar goes with the shares of the
+ * salary ([hidesShares]), and the text with it while only some amounts are hidden: what's left hides with
+ * any of them, and that it's below zero would tell it.
  */
 @Composable
-internal fun DraftSplitBar(split: MonthSplit?, draft: BucketsDraft, currency: String) {
+internal fun DraftSplitBar(split: MonthSplit?, draft: BucketsDraft, untyped: BucketsDraft, currency: String) {
     val figures = split?.let { splitBar(it, draft) } ?: return
-    SplitBar(figures, currency)
+    if (AmountPrivacy.hidesHint(AmountKind.Flow)) return
+    SplitBar(figures, currency, showsBar = !draft.hidesShares(untyped, currency))
     Spacer(Modifier.height(24.dp))
 }
 

@@ -11,6 +11,7 @@ import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TagRepository
+import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase.Companion.AdjustTitle
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.spending.FigureTransactions
 import com.nivy.domain.usecase.spending.FigureTransactionsUseCase
@@ -19,6 +20,7 @@ import com.nivy.ui.testing.runTest
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.ui.previewTransaction
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -88,6 +90,23 @@ class FigureViewModelTest {
     }
 
     @Test
+    fun `the biggest hides by what it is, a balance's adjustment as more than money out`() {
+        // given
+        val adjusted = laptop(1_240.0, title = AdjustTitle)
+        val sample = checkNotNull(checkNotNull(FigureSample.ExpensesState.content).biggest)
+        fun kind(biggest: Transaction): AmountKind? {
+            found = figure(laptop(35.0), biggest).copy(biggest = sample.copy(id = biggest.id))
+            var kind: AmountKind? = null
+            viewModel.runTest(events = listOf(FigureEvent.Load(figure))) { kind = content?.biggestKind }
+            return kind
+        }
+
+        // then
+        kind(biggest = laptop(1_240.0)) shouldBe AmountKind.Spending
+        kind(biggest = adjusted) shouldBe AmountKind.Mixed
+    }
+
+    @Test
     fun `asked for again, as back from one of them, it's read as it is by then`() {
         viewModel.runTest(events = listOf(FigureEvent.Load(figure))) { content?.total shouldBe 1_240.0 }
         found = figure(laptop(1_190.0))
@@ -101,11 +120,11 @@ class FigureViewModelTest {
         biggest = null,
     )
 
-    private fun laptop(amount: Double) = previewTransaction(
+    private fun laptop(amount: Double, title: String = "Laptop") = previewTransaction(
         type = TransactionType.EXPENSE,
         account = FigureSample.Bank,
         amount = amount,
         time = Instant.parse("2026-03-14T16:00:00Z"),
-        title = "Laptop",
+        title = title,
     )
 }

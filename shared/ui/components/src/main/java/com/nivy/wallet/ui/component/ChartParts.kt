@@ -218,10 +218,17 @@ data class ShareRow(val label: String, val note: String, val share: Double)
  * their notes take the width of the widest of them, and 12 dp more, 108 dp at least, so that the
  * bars start level, but no more than half the row: a label or note wider than that goes on onto
  * more lines, never cut. The shares take the width of the widest of them, and 8 dp more, 60 dp at
- * least, so large text never cuts one either.
+ * least, so large text never cuts one either. Without [showsShares], as where one would tell a hidden
+ * amount, the bars take their room.
  */
 @Composable
-fun ShareRows(rows: List<ShareRow>, color: Color, modifier: Modifier = Modifier, highlight: Int? = null) {
+fun ShareRows(
+    rows: List<ShareRow>,
+    color: Color,
+    modifier: Modifier = Modifier,
+    highlight: Int? = null,
+    showsShares: Boolean = true,
+) {
     val track = MaterialTheme.colorScheme.surface
     val max = rows.maxOfOrNull { it.share }?.takeIf { it > 0 } ?: 1.0
     val tenths = tenthsOfWhole(rows.map { it.share })
@@ -264,13 +271,15 @@ fun ShareRows(rows: List<ShareRow>, color: Color, modifier: Modifier = Modifier,
                         cornerRadius = CornerRadius(size.height / 2),
                     )
                 }
-                Text(
-                    modifier = Modifier.width(percentWidth),
-                    text = percentTenths(tenths[index]),
-                    maxLines = 1,
-                    textAlign = TextAlign.End,
-                    style = percentStyle,
-                )
+                if (showsShares) {
+                    Text(
+                        modifier = Modifier.width(percentWidth),
+                        text = percentTenths(tenths[index]),
+                        maxLines = 1,
+                        textAlign = TextAlign.End,
+                        style = percentStyle,
+                    )
+                }
             }
         }
     }

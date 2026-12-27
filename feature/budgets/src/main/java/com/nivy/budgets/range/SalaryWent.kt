@@ -34,6 +34,12 @@ internal data class SalaryBar(val salary: Double, val stack: List<Double>) {
     init {
         require(stack.size == Bucket.entries.size) { "A bar stacks each of the buckets" }
     }
+
+    /** What went out alone: without the [salary], and with nothing in what's set aside of it. */
+    fun outOnly(): SalaryBar = SalaryBar(
+        salary = 0.0,
+        stack = stack.mapIndexed { index, amount -> if (index == Bucket.SetAside.ordinal) 0.0 else amount },
+    )
 }
 
 /**

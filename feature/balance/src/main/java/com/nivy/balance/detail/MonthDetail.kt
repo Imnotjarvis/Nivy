@@ -10,6 +10,7 @@ import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.spending.DayAmount
 import com.nivy.wallet.domain.pure.spending.Runway
+import com.nivy.wallet.utils.AmountKind
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
@@ -50,6 +51,8 @@ data class MonthDetail(
     val moreComingUp: Int,
     // What was spent in each of the [points], none in those still to come.
     val spentByPoint: ImmutableList<Double>,
+    // What each of those is, to hide it by.
+    val spentKindByPoint: ImmutableList<AmountKind>,
     // The days ahead with an expense planned.
     val plannedDays: ImmutableSet<LocalDate>,
     val pace: Pace?,
@@ -64,6 +67,11 @@ data class MonthDetail(
     // and its spending, out of and into the accounts in the balance: no figure here counts them, but
     // the balances do.
     val leftOut: LeftOut = LeftOut(),
+    // What that spending and that income are, to hide them by.
+    val spendingLeftOutKind: AmountKind = AmountKind.Spending,
+    val incomeLeftOutKind: AmountKind = AmountKind.Income,
+    // What the income less what went out of it is, to hide the share saved by.
+    val savedKind: AmountKind = AmountKind.Flow,
 ) {
     /** The point today is in, when it's one of [days]. */
     val todayPoint: Int? get() = today?.let { day -> points.indexOfLast { it <= day } }?.takeIf { it >= 0 }
@@ -81,6 +89,9 @@ data class MonthDetail(
             }
         )?.takeIf { it > 0 && actualPoints > 0 }
 
+    /** What all that was spent is, to hide its average by: spending where nothing was. */
+    val spentKind: AmountKind get() = habits?.spentKind ?: AmountKind.Spending
+
     /**
      * The point Spent each day marks: the one [picked], by its first day, or, without one, today's, or,
      * of a finished period, the one where the most was spent. None where nothing was spent.
@@ -95,6 +106,9 @@ data class MonthDetail(
 
     /** What Day by day reads at the point [index] while a finger holds it. */
     fun reading(index: Int): DayReading = DayReading(points[index], balances[index], planned = index >= actualPoints)
+
+    /** What the balance at the point [index] is, to hide it by: today's is held now, any other at another time. */
+    fun balanceKind(index: Int): AmountKind = if (index == todayPoint) AmountKind.Balance else AmountKind.Mixed
 }
 
 /** A point's [balance] as Day by day reads it: [planned] after today, where the planned line has it. */
@@ -146,6 +160,8 @@ data class Pace(
     val previous: ImmutableList<Double>,
     val previousMonth: Month,
     val comparedTo: LocalDate?,
+    // What the two are set against each other, to hide it by.
+    val kind: AmountKind = AmountKind.Spending,
 )
 
 /** How the money went, from the month's purchases so far. */
@@ -179,6 +195,9 @@ data class Habits(
     val fixed: Portion,
     val flexible: Portion,
     val categories: ImmutableList<CategoryChange>,
+    // What [spent] and [chosenSpent] are, to hide them by.
+    val spentKind: AmountKind,
+    val chosenKind: AmountKind,
 ) {
     val perDay: Double get() = if (trackedDays > 0) spent / trackedDays else 0.0
 }
@@ -201,9 +220,12 @@ data class SizeBand(val from: Double, val to: Double?, val count: Int, val share
 @Immutable
 data class Portion(val amount: Double, val count: Int)
 
-/** A category's spending so far, and its change from what's compared of the month before; null if new. */
+/**
+ * A category's spending so far, with its [kind], to hide it by, and its change from what's compared of the
+ * month before; null if new.
+ */
 @Immutable
-data class CategoryChange(val category: Category?, val amount: Double, val change: Double?)
+data class CategoryChange(val category: Category?, val amount: Double, val change: Double?, val kind: AmountKind)
 
 /** The accounts in the balance, as now: what's owned, what's owed, and the balance. */
 @Immutable

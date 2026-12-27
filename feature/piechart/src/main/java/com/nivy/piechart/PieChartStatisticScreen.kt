@@ -48,6 +48,7 @@ import com.nivy.wallet.ui.theme.components.TotalPageHeader
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
+import com.nivy.wallet.utils.amountKind
 import com.nivy.wallet.utils.springBounce
 
 @Composable
@@ -99,6 +100,8 @@ internal fun BoxWithConstraintsScope.UI(
     val split = rememberChangeInPlace(target = whole, contentKey = { it.contentPeriod?.to(it.breakdown) })
     // The part picked on the chart: another month or split starts with none.
     var picked by remember(split.shown.contentPeriod, split.shown.breakdown) { mutableStateOf<PickedPart?>(null) }
+    // All that's on the page is of its type, over all time too.
+    val kind = state.transactionType.amountKind
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -118,6 +121,7 @@ internal fun BoxWithConstraintsScope.UI(
                 amount = month.shown.totalAmount,
                 change = month,
                 onBack = { nav.back() },
+                kind = kind,
             )
         }
 
@@ -160,6 +164,7 @@ internal fun BoxWithConstraintsScope.UI(
                         .alpha(if (state.waiting) 0f else percentExpanded),
                     currency = state.baseCurrency,
                     balance = month.shown.totalAmount,
+                    kind = kind,
                 )
 
                 // What the total leaves out of the statistics, with the month it's of: its text at the
@@ -169,6 +174,7 @@ internal fun BoxWithConstraintsScope.UI(
                     lines = LeftOut(spending = month.shown.leftOut).lines(spending = true),
                     currency = state.baseCurrency,
                     modifier = Modifier.padding(horizontal = 16.dp),
+                    kind = kind,
                 )
             }
         }

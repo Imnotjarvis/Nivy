@@ -6,6 +6,7 @@ import com.nivy.data.model.Income
 import com.nivy.domain.usecase.HomeNumbers
 import com.nivy.domain.usecase.HomeNumbers.Companion.Today
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -42,6 +43,24 @@ class AccountNumbersTest {
         val with = incomeExpense.incomeExpense(bank, allTime, includeTransfersInCalc = true)
         with.income.toDouble() shouldBe (1_050.0 plusOrMinus Cent)
         with.expense.toDouble() shouldBe (340.0 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `an account's income tells its balance while all of it is what the account was added with`() = runTest {
+        // given: 100 the account was added with
+        val bank = home.account("Bank")
+        val allTime = ClosedTimeRange.allTimeNivy(Today)
+        adjust.adjust(bank, newBalance = 100.0)
+
+        // when
+        val atFirst = incomeExpense.incomeExpense(bank, allTime)
+        home.income(bank, 1_000.0)
+        val paid = incomeExpense.incomeExpense(bank, allTime)
+
+        // then
+        atFirst.incomeKind shouldBe AmountKind.Mixed
+        atFirst.expenseKind shouldBe AmountKind.Spending
+        paid.incomeKind shouldBe AmountKind.Income
     }
 
     @Test

@@ -23,10 +23,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nivy.wallet.utils.balancePrefix
+import com.nivy.wallet.utils.flowKind
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.TwoAmountsRow
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.design.system.colors.categoryColor
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.incomeGreen
@@ -81,6 +84,8 @@ internal fun CategoryCard(
                 startColor = incomeGreen(MaterialTheme.colorScheme.surface),
                 startIcon = R.drawable.ic_income,
                 endIcon = R.drawable.ic_expense,
+                startKind = AmountKind.Income,
+                endKind = AmountKind.Spending,
             )
 
             Spacer(Modifier.height(12.dp))
@@ -95,10 +100,11 @@ private fun CategoryHeader(
     contrastColor: Color,
 ) {
     val category = categoryData.category
+    val balanceKind = flowKind(categoryData.monthlyIncome, categoryData.monthlyExpenses)
     val balancePrefixValue = balancePrefix(
         income = categoryData.monthlyIncome,
         expenses = categoryData.monthlyExpenses
-    )
+    )?.takeUnless { AmountPrivacy.hidesSign(balanceKind) }
 
     Column(
         modifier = Modifier
@@ -142,7 +148,8 @@ private fun CategoryHeader(
             // As an account card's: a step under a page's figure.
             balanceFontSize = 24.sp,
 
-            balanceAmountPrefix = balancePrefixValue
+            balanceAmountPrefix = balancePrefixValue,
+            kind = balanceKind,
         )
 
         Spacer(Modifier.height(16.dp))

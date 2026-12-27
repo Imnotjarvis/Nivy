@@ -38,6 +38,7 @@ import com.nivy.domain.UndoOffers
 import com.nivy.domain.Undoable
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -392,7 +393,7 @@ class LoanTransactionsUseCaseTest {
                 listOf(mockk<Expense>(relaxed = true))
             coEvery { loanRepository.findRecordsByLoanId(BorrowedLoan.id) } returns listOf(repaid)
             // A payment of it deleted just before, which could still be taken back.
-            undoOffers.offer(Undoable.DeletedLoanPayment(repaid, Bgn)) {}
+            undoOffers.offer(Undoable.DeletedLoanPayment(repaid, Bgn, AmountKind.Spending)) {}
 
             // when
             useCase.deleteLoan(BorrowedLoan.id)

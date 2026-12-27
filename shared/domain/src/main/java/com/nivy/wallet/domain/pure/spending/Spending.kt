@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.data.model.TransactionId
+import com.nivy.wallet.utils.AmountKind
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -15,7 +16,8 @@ import kotlin.math.floor
  * A paid income or expense in the base currency, as the stats screens count it: the [day] it
  * counts on, the moment it was [made] (for a card, when it was bought, not when it's charged), and
  * what it was. [purchase] for an expense that isn't a loan's money; [recurring] when a planned
- * payment made it: a bill or a subscription. [id] is the transaction's.
+ * payment made it: a bill or a subscription. [id] is the transaction's, and [kind] what its amount is, to
+ * hide it by.
  */
 @Immutable
 data class Flow(
@@ -29,6 +31,7 @@ data class Flow(
     val recurring: Boolean,
     val purchase: Boolean,
     val id: TransactionId? = null,
+    val kind: AmountKind = if (income) AmountKind.Income else AmountKind.Spending,
 ) {
     /**
      * A purchase made by choice: a planned payment's bill or subscription is paid when it's due, on
@@ -43,9 +46,9 @@ data class Flow(
     val timed: Boolean get() = made.toLocalTime() != LocalTime.MIDNIGHT
 }
 
-/** A day, and an amount on it. */
+/** A day, and an amount on it, with its [kind], to hide it by. */
 @Immutable
-data class DayAmount(val day: LocalDate, val amount: Double)
+data class DayAmount(val day: LocalDate, val amount: Double, val kind: AmountKind = AmountKind.Mixed)
 
 /** The biggest purchase of a time: what it was, and the day it counts on. */
 @Immutable
@@ -84,6 +87,20 @@ fun List<Flow>.chosen(): List<Flow> = filter { it.habit }
 
 /** The fixed part of the purchases: the bills and subscriptions planned payments made. Loans' money isn't one. */
 fun List<Flow>.fixed(): List<Flow> = filter { it.fixed }
+
+/**
+ * What the total of these is, to hide it by: of this [kind], or [AmountKind.Mixed] where nothing is in it but
+ * what says a balance too, as on the day an account was added with what it held.
+ */
+fun List<Flow>.totalKind(kind: AmountKind): AmountKind =
+    if (isNotEmpty() && all { it.kind == AmountKind.Mixed }) AmountKind.Mixed else kind
+
+/**
+ * What the total of these set against the [others]' is, to hide it by: [AmountKind.Mixed] where either of the
+ * two is, as the other and the change would tell it.
+ */
+fun List<Flow>.comparedKind(others: List<Flow>, kind: AmountKind): AmountKind =
+    if (totalKind(kind) == AmountKind.Mixed) AmountKind.Mixed else others.totalKind(kind)
 
 /** The days from [since], the day of the first paid transaction, on: those before weren't tracked. */
 fun List<LocalDate>.trackedSince(since: LocalDate?): List<LocalDate> =

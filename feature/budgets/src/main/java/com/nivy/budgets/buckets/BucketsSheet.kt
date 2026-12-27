@@ -64,6 +64,8 @@ import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.HiddenAmount
 import com.nivy.wallet.utils.amountAndCode
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.YearMonth
@@ -138,7 +140,7 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
         Spacer(Modifier.height(24.dp))
         BucketLines(split, draft, untyped, currency) { openPad(PadField.SetAside) }
         Spacer(Modifier.height(24.dp))
-        DraftSplitBar(split, draft, currency)
+        DraftSplitBar(split, draft, untyped, currency)
         CarryOverSection(
             shown = shown,
             picked = draft.carrySince,
@@ -157,9 +159,8 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
         currency = currency,
         dismiss = { pad = null },
         onSwitch = {
+            untyped = draft.untypedOnceSwitched(untyped, currency)
             draft = draft.switched()
-            // Worked out from a hidden salary, the amount would tell it.
-            if (draft.hidesSalary(untyped, currency)) untyped = untyped.copy(amount = draft.setAside)
             padId = UUID.randomUUID()
         },
         onDraft = { draft = it },
@@ -205,8 +206,8 @@ private fun SalaryLines(
 // The four buckets, a line each, 16 dp apart: [split]'s bills and investments, what's set aside,
 // which a tap types, [onSetAside], and the spending money they leave of the [draft]'s salary. Each
 // has its amount on top and its share of the salary under it, to a tenth, as the month's split
-// writes it. What's set aside can be hidden while it's [untyped], and the other three always, as
-// they're worked out from the month's own figures.
+// writes it, unless the shares would tell a hidden amount ([hidesShares]). What's set aside can be hidden
+// while it's [untyped], and the other three always, as they're worked out from the month's own figures.
 @Composable
 private fun BucketLines(
     split: MonthSplit?,
@@ -217,12 +218,12 @@ private fun BucketLines(
 ) {
     val bills = split?.bills?.total ?: 0.0
     val investments = split?.investments?.total ?: 0.0
-    val tenths = draft.shareTenths(bills, investments)
+    val tenths = draft.shareTenths(bills, investments).takeUnless { draft.hidesShares(untyped, currency) }
     val shares = Bucket.entries.associateWith { bucket -> tenths?.get(bucket.ordinal)?.let(::percentTenths) }
     EditRow(
         name = bucketName(Bucket.Bills),
         counts = stringResource(R.string.buckets_bills_note),
-        value = amountAndCode(bills, currency),
+        value = amountAndCode(bills, currency, AmountKind.Spending),
         under = shares[Bucket.Bills],
         dot = bucketColor(Bucket.Bills),
     )
@@ -230,7 +231,7 @@ private fun BucketLines(
     EditRow(
         name = bucketName(Bucket.Investments),
         counts = stringResource(R.string.buckets_investments_note),
-        value = amountAndCode(investments, currency),
+        value = amountAndCode(investments, currency, AmountKind.Spending),
         under = shares[Bucket.Investments],
         dot = bucketColor(Bucket.Investments),
     )
@@ -242,7 +243,7 @@ private fun BucketLines(
         name = bucketName(Bucket.SetAside),
         counts = stringResource(R.string.buckets_set_aside_note, currency),
         value = draft.setAsideText(untyped, currency),
-        under = share?.let(::percent) ?: shares[Bucket.SetAside],
+        under = share?.let { if (draft.hidesShare(untyped)) HiddenAmount else percent(it) } ?: shares[Bucket.SetAside],
         dot = bucketColor(Bucket.SetAside),
         fieldUnder = share != null,
         onClick = onSetAside,
@@ -251,7 +252,7 @@ private fun BucketLines(
     EditRow(
         name = bucketName(Bucket.SpendingMoney),
         counts = stringResource(R.string.buckets_spending_money_note),
-        value = amountAndCode(draft.free(bills, investments), currency),
+        value = amountAndCode(draft.free(bills, investments), currency, AmountKind.Flow),
         under = shares[Bucket.SpendingMoney],
         dot = bucketColor(Bucket.SpendingMoney),
     )

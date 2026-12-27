@@ -10,6 +10,7 @@ import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.countedInStats
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.IconAsset
 import com.nivy.data.model.primitive.NotBlankTrimmedString
@@ -21,6 +22,10 @@ import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.chartDays
 import com.nivy.wallet.data.model.monthBefore
+import com.nivy.wallet.domain.pure.transaction.expenses
+import com.nivy.wallet.domain.pure.transaction.incomes
+import com.nivy.wallet.domain.pure.transaction.totalKind
+import com.nivy.wallet.utils.AmountKind
 import kotlinx.collections.immutable.toImmutableList
 import java.time.Instant
 import java.util.UUID
@@ -115,7 +120,8 @@ class CategoryPeriodLoader @Inject constructor(
     /**
      * The chart of the [now] transactions in the [period]'s [range], over what moved in the period
      * before, which [before] reads: a month's is the month before, and what of it counts, as Expenses
-     * has them. None before a period that starts at the first transaction.
+     * has them. None before a period that starts at the first transaction. Where all that came in, or
+     * all that went out, in either of the two says a balance, so does how much more it is than the other.
      */
     private suspend fun chartOf(
         period: TimePeriod,
@@ -130,9 +136,15 @@ class CategoryPeriodLoader @Inject constructor(
         val startDay = periodState.startDayOfMonth
         val month = monthBefore(period, startDay, timeConverter, timeProvider)
         val daysBefore = month?.whole?.chartDays(first = null, today, timeConverter) ?: periodBefore(days, startDay)
-        val earlier = daysBefore.takeIf { range.from != null }?.let {
-            it to categoryLogic.flows(before(it.toTimeRange(timeConverter)), day)
-        }
-        return categoryChart(days, today, flows, earlier, sameDay = month?.let { day(it.then.to()) })
+        val then = if (range.from != null) before(daysBefore.toTimeRange(timeConverter)) else null
+        val earlier = then?.let { daysBefore to categoryLogic.flows(it, day) }
+        val counted = listOfNotNull(now, then).map { it.countedInStats() }
+        fun kindOf(side: (List<Transaction>) -> List<Transaction>, kind: AmountKind) =
+            if (counted.any { side(it).totalKind(kind) == AmountKind.Mixed }) AmountKind.Mixed else kind
+
+        return categoryChart(days, today, flows, earlier, sameDay = month?.let { day(it.then.to()) })?.copy(
+            incomeKind = kindOf(::incomes, AmountKind.Income),
+            expensesKind = kindOf(::expenses, AmountKind.Spending),
+        )
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.budgets.buckets.Bucket
+import com.nivy.budgets.buckets.BucketKinds
 import com.nivy.budgets.buckets.PanelLeftOut
 import com.nivy.budgets.buckets.SetUpBucketsPanel
 import com.nivy.budgets.buckets.WhereItWentRows
@@ -44,6 +45,7 @@ import com.nivy.wallet.ui.component.StatTiles
 import com.nivy.wallet.ui.component.TrackBars
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.component.pointLabel
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.keptAmount
 import com.nivy.wallet.utils.unbroken
@@ -91,9 +93,8 @@ internal fun ColumnScope.RangeSections(
         ChartPanel(
             title = stringResource(R.string.buckets_where_it_went),
             legend = {
-                LegendText(
-                    stringResource(R.string.buckets_spent_amount, keptAmount(spent.sumOf { it.amount }, currency))
-                )
+                val amount = keptAmount(spent.sumOf { it.amount }, currency, AmountKind.Spending)
+                LegendText(stringResource(R.string.buckets_spent_amount, amount))
             },
         ) {
             if (spent.isNotEmpty()) WhereItWentRows(spent, currency)
@@ -111,7 +112,9 @@ internal fun ColumnScope.RangeSections(
  * left of all of it while none is whole, or that nothing has come in yet while all of it waits for its
  * income; a bar a part of what it spent, a tick where what it had ends. The legend names what the bars
  * draw, and under them their looks besides filled. Its finding, how many of the whole parts stayed
- * within it, has the ones that went over named under it.
+ * within it, has the ones that went over named under it. While only some amounts are hidden, the bars
+ * stand without their ticks, or are left out where what was spent is hidden, and nothing says what went
+ * over.
  */
 @Composable
 private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: PartLabels) {
@@ -120,13 +123,17 @@ private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: Par
     val years = range.step == ChartStep.Year
     val kept = kept(range)
     val amount = kept?.amount ?: leftOverall(range)
-    val tracks = range.parts.map { it.free }
+    val over = BucketKinds.OnTab.showsOver(amount)
+    val hidesHints = BucketKinds.OnTab.hidesHints
+    val showsBars = !BucketKinds.OnTab.hidesCharts
     val fills = range.parts.map { it.spent }
+    // What each had is left out where it would tell what hides: no part then goes past it.
+    val tracks = range.parts.map { it.free }.takeUnless { hidesHints }
     ChartPanel(
         modifier = Modifier.testTag("range_spending_money"),
         title = stringResource(R.string.buckets_spending_money),
         legend = {
-            spendingSeries(tracks, fills).forEachIndexed { index, series ->
+            spendingSeries(tracks ?: fills, fills).takeIf { showsBars }.orEmpty().forEachIndexed { index, series ->
                 if (index > 0) Spacer(Modifier.width(12.dp))
                 when (series) {
                     SpendingSeries.Spent -> LegendDot(color, stringResource(R.string.buckets_spent))
@@ -138,12 +145,15 @@ private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: Par
         Text(
             modifier = Modifier.padding(horizontal = 8.dp),
             text = when {
-                amount < 0 -> stringResource(R.string.buckets_over, keptAmount(-amount, currency))
-                kept != null -> stringResource(R.string.buckets_not_spent_amount, keptAmount(amount, currency))
-                else -> stringResource(R.string.buckets_left, keptAmount(amount, currency))
+                // Neither left nor over: with what it is hidden, either could be wrong.
+                hidesHints -> keptAmount(amount, currency, AmountKind.Flow)
+                over -> stringResource(R.string.buckets_over, keptAmount(-amount, currency, AmountKind.Flow))
+                kept != null ->
+                    stringResource(R.string.buckets_not_spent_amount, keptAmount(amount, currency, AmountKind.Flow))
+                else -> stringResource(R.string.buckets_left, keptAmount(amount, currency, AmountKind.Flow))
             },
             style = MaterialTheme.typography.headlineSmall.copy(
-                color = if (amount < 0) expenseRed(panel) else MaterialTheme.colorScheme.onSurface,
+                color = if (over) expenseRed(panel) else MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.ExtraBold,
             ),
         )
@@ -154,19 +164,21 @@ private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: Par
                 kept != null -> pluralStringResource(
                     if (years) R.plurals.buckets_of_finished_years else R.plurals.buckets_of_finished_months,
                     kept.parts,
-                    keptAmount(kept.of, currency),
+                    keptAmount(kept.of, currency, AmountKind.Flow),
                     kept.parts,
                 )
                 range.awaitsIncome && range.months.all { it.awaitsIncome } ->
                     stringResource(R.string.buckets_no_income_yet)
-                else -> stringResource(R.string.buckets_of, keptAmount(freeOverall(range), currency))
+                else -> stringResource(R.string.buckets_of, keptAmount(freeOverall(range), currency, AmountKind.Flow))
             },
         )
-        Spacer(Modifier.height(20.dp))
-        TrackBars(tracks, fills, looks = range.parts.map { it.look }, color = color, height = 132.dp)
-        RangeAxisLabels(labels)
-        PartLooksLegend(range.parts, years) { fills[it] > 0 }
-        if (kept != null) {
+        if (showsBars) {
+            Spacer(Modifier.height(20.dp))
+            TrackBars(tracks, fills, range.parts.map { it.look }, color, height = 132.dp)
+            RangeAxisLabels(labels)
+            PartLooksLegend(range.parts, years) { fills[it] > 0 }
+        }
+        if (kept != null && !hidesHints) {
             Spacer(Modifier.height(16.dp))
             PanelNote(
                 pluralStringResource(
@@ -206,37 +218,40 @@ private fun overInText(range: BudgetRange): String? {
 private fun spansYears(range: BudgetRange): Boolean = range.parts.first().first.year != range.parts.last().last.year
 
 // The range's figures, two tiles a row, or one the whole row where it would leave a hole or break a
-// word, as "11 of 15 times" on a narrow phone.
+// word, as "11 of 15 times" on a narrow phone. While only some amounts are hidden, no share of the salary
+// shows, nor which part was the best and which the tightest: what they had left hides, and with what was
+// spent in each it would tell.
 @Composable
 private fun RangeStatTiles(range: BudgetRange, currency: String) {
     val tiles = rangeTiles(range)
     val years = range.step == ChartStep.Year
     val spansYears = spansYears(range)
+    val hidesHints = BucketKinds.OnTab.hidesHints
     StatTiles(
         stats = listOfNotNull(
             tiles.spentAMonth?.let {
                 Stat(
                     label = stringResource(R.string.buckets_spent_a_month),
-                    value = amountAndCode(it, currency),
+                    value = amountAndCode(it, currency, AmountKind.Spending),
                     // What there was to spend a month: the tile's note is short enough for a narrow phone.
-                    note = tiles.toSpendAMonth
-                        ?.let { free -> stringResource(R.string.buckets_of, keptAmount(free, currency)) }
-                        .orEmpty(),
+                    note = tiles.toSpendAMonth?.let { free ->
+                        stringResource(R.string.buckets_of, keptAmount(free, currency, AmountKind.Flow))
+                    }.orEmpty(),
                 )
             },
             Stat(
                 label = stringResource(R.string.buckets_put_away),
-                value = amountAndCode(tiles.putAway, currency),
-                note = tiles.putAwayTenths?.let { salaryShare(it) }.orEmpty(),
+                value = amountAndCode(tiles.putAway, currency, AmountKind.Flow),
+                note = tiles.putAwayTenths?.takeUnless { hidesHints }?.let { salaryShare(it) }.orEmpty(),
             ),
-            tiles.best?.let {
+            tiles.best?.takeUnless { hidesHints }?.let {
                 Stat(
                     label = stringResource(if (years) R.string.buckets_best_year else R.string.buckets_best_month),
                     value = partName(it.part, range.step, spansYears),
                     note = leftOrOver(it.left, currency),
                 )
             },
-            tiles.tightest?.let {
+            tiles.tightest?.takeUnless { hidesHints }?.let {
                 Stat(
                     label = stringResource(
                         if (years) R.string.buckets_tightest_year else R.string.buckets_tightest_month
@@ -248,8 +263,9 @@ private fun RangeStatTiles(range: BudgetRange, currency: String) {
             tiles.billsAMonth?.let {
                 Stat(
                     label = stringResource(R.string.buckets_bills_a_month),
-                    value = amountAndCode(it, currency),
-                    note = tiles.billsTenths?.let { tenths -> salaryShare(tenths) }.orEmpty(),
+                    value = amountAndCode(it, currency, AmountKind.Spending),
+                    note = tiles.billsTenths?.takeUnless { hidesHints }?.let { tenths -> salaryShare(tenths) }
+                        .orEmpty(),
                 )
             },
             tiles.budgetsKept?.let {
@@ -280,9 +296,9 @@ private fun salaryShare(tenths: Int): String =
 @Composable
 @ReadOnlyComposable
 private fun leftOrOver(left: Double, currency: String): String = if (left >= 0) {
-    stringResource(R.string.buckets_left, keptAmount(left, currency))
+    stringResource(R.string.buckets_left, keptAmount(left, currency, AmountKind.Flow))
 } else {
-    stringResource(R.string.buckets_over, keptAmount(-left, currency))
+    stringResource(R.string.buckets_over, keptAmount(-left, currency, AmountKind.Flow))
 }
 
 // A part by name in a tile: its month, with its year when the range spans years, or its year.
@@ -324,7 +340,10 @@ private fun BudgetsPanel(range: BudgetRange, currency: String, labels: PartLabel
             ) {
                 InfoRow(
                     title = figure.budget.name.value,
-                    value = stringResource(R.string.buckets_a_month, keptAmount(figure.budget.amount.value, currency)),
+                    value = stringResource(
+                        R.string.buckets_a_month,
+                        keptAmount(figure.budget.amount.value, currency, AmountKind.Spending),
+                    ),
                 )
                 Spacer(Modifier.height(12.dp))
                 TrackBars(
@@ -353,8 +372,9 @@ private fun BudgetsPanel(range: BudgetRange, currency: String, labels: PartLabel
                     },
                     end = {
                         LegendText(
-                            figure.aMonth?.let { stringResource(R.string.buckets_a_month, keptAmount(it, currency)) }
-                                .orEmpty()
+                            figure.aMonth?.let {
+                                stringResource(R.string.buckets_a_month, keptAmount(it, currency, AmountKind.Spending))
+                            }.orEmpty()
                         )
                     },
                 )

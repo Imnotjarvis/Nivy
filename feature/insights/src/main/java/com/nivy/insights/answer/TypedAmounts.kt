@@ -8,18 +8,27 @@ import kotlin.math.abs
  * 100 or more, but for a year's, and any with a currency beside it: a symbol, a code, [currency]'s in
  * small letters too, or its name, as "euros". A percent is none, nor is a smaller number, as of months.
  * They're read however they're typed: "5,000", "5 000", "5k", "1.2 million" or "five thousand". The amounts
- * [set] another way, as with a slider, are hidden however small they are, as those are amounts for sure.
+ * [set] another way, as with a slider, are hidden however small they are, as those are amounts for sure. The
+ * [months] are how long the balance lasts, which an answer may say: with a month's spending, they'd tell it.
  */
-internal class TypedAmounts(question: String, private val currency: String, set: List<Double> = emptyList()) {
+internal class TypedAmounts(
+    question: String,
+    private val currency: String,
+    set: List<Double> = emptyList(),
+    private val months: List<Double> = emptyList(),
+) {
     // Of the two "5.000" may be, the larger: the other, 5, isn't what was typed.
     private val given = set + numbersIn(question).filter { !it.percent && !it.isYear }
         .mapNotNull { number -> number.values.maxOrNull() }
         .filter { it >= Large }
 
-    /** [words], the question's or its answer's, with [HiddenAmount] in the place of each of them. */
-    fun hiddenIn(words: String): String = buildString {
+    /**
+     * [words], the question's or its answer's, with [HiddenAmount] in the place of each of them, and, with [hints],
+     * of each percent, whole, and of the months the balance lasts.
+     */
+    fun hiddenIn(words: String, hints: Boolean = false): String = buildString {
         var from = 0
-        numbersIn(words).filter { it.isAmountIn(words) }.forEach { number ->
+        numbersIn(words).filter { it.isAmountIn(words) || hints && it.isHint }.forEach { number ->
             append(words, from, number.range.first).append(HiddenAmount)
             from = number.range.last + 1
         }
@@ -29,21 +38,28 @@ internal class TypedAmounts(question: String, private val currency: String, set:
     private fun WrittenNumber.isAmountIn(words: String): Boolean = !percent &&
         (values.any { value -> given.any { abs(it - value) < Closeness } } || words.hasCurrencyBeside(range, currency))
 
+    private val WrittenNumber.isHint: Boolean
+        get() = percent || toTenth && values.any { value -> months.any { abs(it - value) <= HalfTenth } }
+
     private companion object {
         const val Large = 100.0
 
         // Less than a cent: 8.2 million, worked out, isn't 8,200,000 to the last digit.
         const val Closeness = 0.005
+
+        // The months are written to their tenth.
+        const val HalfTenth = 0.05
     }
 }
 
 // A number as it's written in a text, over [range]: what it may stand for, its [values], none for a date,
-// and whether it's a [percent] or [isYear].
+// and whether it's a [percent] or [isYear], or written [toTenth].
 private class WrittenNumber(
     val range: IntRange,
     val values: List<Double>,
     val percent: Boolean,
     val isYear: Boolean,
+    val toTenth: Boolean,
 )
 
 private fun numbersIn(text: String): Sequence<WrittenNumber> = NumberPattern.findAll(text.inAscii()).map { match ->
@@ -53,6 +69,7 @@ private fun numbersIn(text: String): Sequence<WrittenNumber> = NumberPattern.fin
         values = if (digits.isEmpty()) listOf(valueOf(words)) else valuesOf(digits).map { it * timesOf(scale) },
         percent = match.groupValues.last().isNotEmpty(),
         isYear = match.value.matches(Year),
+        toTenth = digits.matches(ToTenth),
     )
 }
 
@@ -112,14 +129,17 @@ private const val Digits = """$DigitsWithGaps|[0-9]+(?:[.,][0-9]+)*"""
 
 private val Word = (Units.keys + ScalesInWords.keys).joinToString("|", prefix = "(?:", postfix = ")")
 
-// Digits and then "k", "million" or the like, or words; then, for a percent, "%" or "percent".
+// Digits and then "k", "million" or the like, or words; then, for a percent, "%", "percent" or "percentage".
 private val NumberPattern = Regex(
     """(?:($Digits)(?:\s?(${Scales.keys.joinToString("|")})s?\b)?|\b($Word(?:(?: and |[ -])$Word)*)\b)""" +
-        """(\s*(?:%|per\s?cent))?""",
+        """(\s*(?:%|per\s?cent(?:age)?))?""",
     RegexOption.IGNORE_CASE,
 )
 
 private val Year = Regex("""20[1-9][0-9]""")
+
+// As the months the balance lasts are always written, "3.0" too, and a day or a count isn't.
+private val ToTenth = Regex("""[0-9]+[.,][0-9]""")
 
 private val EnglishNumber = Regex("""[0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?""")
 

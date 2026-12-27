@@ -6,14 +6,18 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.Theme
 import com.nivy.loans.loan.LoanScreenState
 import com.nivy.loans.loan.LoansOneList
+import com.nivy.ui.testing.PxPerDp
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -22,8 +26,8 @@ import java.util.Locale
 /**
  * What the loans list offers for the loans it has: the reorder button only with two open loans or
  * more, as only the open loans are put in order, however many are paid back; and a tile for each
- * side with a loan open, none for a side with none. Read from the nodes laid out, by the button's
- * tag and the tiles' labels.
+ * side with a loan open, none for a side with none. And its bar, but while only some amounts are
+ * hidden. Read from the nodes laid out, by the button's tag, the tiles' labels and a row's height.
  */
 class LoansListTest {
     private var root: RootForTest? = null
@@ -37,6 +41,12 @@ class LoansListTest {
     @Before
     fun setup() {
         Locale.setDefault(Locale.US)
+    }
+
+    @After
+    fun showAmounts() {
+        AmountPrivacy.hidden = false
+        AmountPrivacy.groups = AmountGroup.All
     }
 
     @Test
@@ -96,6 +106,28 @@ class LoansListTest {
 
         // then: with the same key twice, the list would have thrown
         texts().count { it == LoanSamples.CarShown.loan.name.value } shouldBe 2
+    }
+
+    @Test
+    fun `an open loan's bar goes, with the space over it, while only some amounts are hidden`() {
+        // given
+        val shown = rowHeight()
+
+        // when
+        AmountPrivacy.hidden = true
+        val allHidden = rowHeight()
+        AmountPrivacy.groups = setOf(AmountGroup.BALANCES)
+        val balancesHidden = rowHeight()
+
+        // then: a bar of 12 dp, 12 dp under the name
+        allHidden shouldBe shown
+        shown - balancesHidden shouldBe (24 * PxPerDp).toInt()
+    }
+
+    // The car's row, the only open loan's, in px.
+    private fun rowHeight(): Int {
+        list(LoanSamples.listState(open = listOf(LoanSamples.CarShown), paidBack = emptyList()))
+        return nodes.single { it.config.getOrNull(SemanticsProperties.TestTag) == "loan_item" }.size.height
     }
 
     // The list with [state], its loans paid back folded unless said, on the samples' stopped clock.

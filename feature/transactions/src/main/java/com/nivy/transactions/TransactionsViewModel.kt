@@ -278,7 +278,10 @@ class TransactionsViewModel @Inject constructor(
                 baseCurrency = page.baseCurrency,
                 transactions = transactions.filter { it.settled }
             ).toImmutableList(),
-            chart = accountChartOf(account, range, transactions, transfersCounted),
+            chart = accountChartOf(account, range, transactions, transfersCounted)?.copy(
+                incomeKind = incomeExpense.incomeKind,
+                expensesKind = incomeExpense.expenseKind,
+            ),
             // A budget's page lists only what the budget spent, so nothing due, and doesn't look ahead.
             upcoming = if (budget == null) dueOf(accountLogic.upcoming(account, range), accountLogic::total) else Due(),
             overdue = if (budget == null) dueOf(accountLogic.overdue(account, range), accountLogic::total) else Due(),

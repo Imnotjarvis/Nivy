@@ -45,6 +45,8 @@ import com.nivy.wallet.ui.component.dashedLine
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.component.tenthsOfWhole
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.amountsUnbroken
 import com.nivy.wallet.utils.format
@@ -79,10 +81,13 @@ internal fun CategoriesPanel(
         MonthLabels(axis, categories.first().values.size, selected)
         val taken = categories.map { it.values[selected] }
         val spent = taken.sum()
+        // All of it says a balance too where every category that took something does.
+        val spentKind = categories.filter { it.values[selected] > 0 }.map { it.kinds[selected] }
+            .distinct().singleOrNull() ?: AmountKind.Spending
         Spacer(Modifier.height(12.dp))
         PanelNote(stringResource(R.string.trends_in_the_month, monthInYear(month)), fontWeight = FontWeight.Normal)
         Spacer(Modifier.height(4.dp))
-        PanelNote(stringResource(R.string.amount_spent, amountAndCode(spent, currency)))
+        PanelNote(stringResource(R.string.amount_spent, amountAndCode(spent, currency, spentKind)))
         Spacer(Modifier.height(8.dp))
         // Rounded together, so the shares come to 100.0%; a month without spending has none to share.
         val shares = tenthsOfWhole(taken.map { if (spent > 0) it / spent else 0.0 })
@@ -99,7 +104,7 @@ internal fun CategoriesPanel(
                 dot = colors[index],
                 title = name,
                 wrapsTitle = true,
-                value = amountAndCode(taken[index], currency),
+                value = amountAndCode(taken[index], currency, series.kinds[selected]),
                 trailing = percentTenths(shares[index]),
                 onOpen = { onOpen(figure) }.takeIf { taken[index] > 0 },
                 // The same when the category took nothing, so that the rows stay put as months are picked.
@@ -133,11 +138,11 @@ internal fun ChangesPanel(
                 title = name,
                 wrapsTitle = true,
                 note = if (shift.before > 0) {
-                    stringResource(R.string.trends_from, shift.before.format(currency), currency)
+                    stringResource(R.string.trends_from, shift.before.format(currency, shift.kind), currency)
                 } else {
                     stringResource(R.string.trends_a_month_plain)
                 },
-                value = amountAndCode(shift.average, currency),
+                value = amountAndCode(shift.average, currency, shift.kind),
                 trailing = when {
                     change == null -> stringResource(R.string.month_new)
                     abs(change) < SameChange -> stringResource(R.string.month_same)
@@ -159,9 +164,16 @@ internal fun ChangesPanel(
  * The categories whose spending shifted over the range's full months: to a new level from a
  * month on, or steadily, each over its months, the level it moved from and the one it's at.
  * [whole], as an answer's panel is, it never cuts a name or a note, nor parts an amount and its code.
+ * The amounts hide by their [kind]: an answer's are of every one, as it hides them all once any is, and how
+ * much each category moved by with them.
  */
 @Composable
-internal fun ShiftsPanel(shifts: List<ShiftRow>, currency: String, whole: Boolean = false) {
+internal fun ShiftsPanel(
+    shifts: List<ShiftRow>,
+    currency: String,
+    whole: Boolean = false,
+    kind: AmountKind = AmountKind.Mixed,
+) {
     ChartPanel(
         modifier = Modifier.testTag("trends_habit_shifts"),
         title = stringResource(R.string.trends_habit_shifts),
@@ -177,13 +189,13 @@ internal fun ShiftsPanel(shifts: List<ShiftRow>, currency: String, whole: Boolea
                     is Shift.Step -> stringResource(
                         if (up) R.string.trends_up_since else R.string.trends_down_since,
                         monthName(item.from.plusMonths(shift.at.toLong()).period()),
-                        approxAmount(shift.before),
-                        approxAmount(shift.after),
+                        approxAmount(shift.before, kind),
+                        approxAmount(shift.after, kind),
                         currency,
                     )
                     is Shift.Drift -> stringResource(
                         if (up) R.string.trends_rising else R.string.trends_falling,
-                        approxAmount(abs(shift.perMonth)),
+                        approxAmount(abs(shift.perMonth), kind),
                         currency,
                     )
                 }
@@ -193,8 +205,9 @@ internal fun ShiftsPanel(shifts: List<ShiftRow>, currency: String, whole: Boolea
                     wrapsTitle = whole,
                     noteLines = if (whole) Int.MAX_VALUE else 2,
                     note = if (whole) note.amountsUnbroken(currency) else note,
-                    value = "${approxAmount(shift.after)} $currency",
-                    trailing = signedPercent((shift.after - shift.before) / shift.before),
+                    value = "${approxAmount(shift.after, kind)} $currency",
+                    trailing = signedPercent((shift.after - shift.before) / shift.before)
+                        .takeUnless { AmountPrivacy.hidesSign(kind) },
                     // Up or down, a finding in the text's color.
                     trailingColor = MaterialTheme.colorScheme.onSurface,
                 )

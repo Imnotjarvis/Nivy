@@ -32,6 +32,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -340,6 +341,24 @@ class NextDaysLoaderTest {
 
         // then
         days.scheduled.map { it.title } shouldBe listOf("Housing", null)
+    }
+
+    @Test
+    fun `a loan come in ahead hides as one, and any other entry by its type`() = runTest {
+        // given
+        val loan = income(5_000.0, at("2026-12-20T09:00:00Z"))
+        rows = listOf(
+            loan.copy(metadata = Metadata.copy(loanId = UUID.randomUUID())),
+            income(60.0, at("2026-12-21T09:00:00Z")),
+            expense(15.0, at("2026-12-22T09:00:00Z"), settled = false),
+        )
+
+        // when
+        val days = checkNotNull(loader().load(Checking, balance = 1_000.0))
+
+        // then
+        days.scheduled.map { it.amountKind } shouldBe
+            listOf(AmountKind.Mixed, AmountKind.Income, AmountKind.Spending)
     }
 
     @Test

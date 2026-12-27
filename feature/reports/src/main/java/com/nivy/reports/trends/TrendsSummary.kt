@@ -24,6 +24,9 @@ import com.nivy.ui.R
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.period
 import com.nivy.wallet.ui.theme.components.BalanceRow
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.signedAmount
 import com.nivy.wallet.utils.unbroken
 
 /**
@@ -43,6 +46,7 @@ internal fun NetWorthSummary(detail: TrendsDetail, currency: String) {
             modifier = Modifier.testTag("trends_net_worth"),
             currency = currency,
             balance = months.last().netWorth,
+            kind = AmountKind.Balance,
         )
         Spacer(Modifier.height(12.dp))
         SideBySide {
@@ -79,20 +83,25 @@ private fun changeLabel(range: TrendsRange, first: TimePeriod): String = when (r
 }
 
 // How much the net worth changed [from] what it was [to] what it is, under what the change is, [label],
-// and over its share of what it was, when that's above nothing. TalkBack reads the three as one.
+// and over its share of what it was, when that's above nothing. TalkBack reads the three as one. Hidden while
+// other amounts show, it has neither its color nor its share, which would tell it.
 @Composable
 private fun Change(label: String, from: Double, to: Double, currency: String) {
     val change = to - from
     val page = MaterialTheme.colorScheme.background
-    val color = if (change >= 0) incomeGreen(page) else expenseRed(page)
+    val color = when {
+        AmountPrivacy.hidesSign(AmountKind.Mixed) -> MaterialTheme.colorScheme.onSurface
+        change >= 0 -> incomeGreen(page)
+        else -> expenseRed(page)
+    }
     Column(Modifier.semantics(mergeDescendants = true) {}) {
         FigureLabel(label)
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "${signed(change, currency)} $currency".unbroken(),
+            text = "${signedAmount(change, currency)} $currency".unbroken(),
             style = MaterialTheme.typography.bodyMedium.copy(color = color, fontWeight = FontWeight.Bold),
         )
-        if (from > 0) {
+        if (from > 0 && !AmountPrivacy.hidesHint(AmountKind.Mixed)) {
             Text(
                 text = signedPercent(change / from),
                 style = MaterialTheme.typography.bodyMedium.copy(color = color),

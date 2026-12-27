@@ -1,6 +1,7 @@
 package com.nivy.domain.usecase.transaction
 
 import com.nivy.base.TestDispatchersProvider
+import com.nivy.data.model.Income
 import com.nivy.data.model.getFromAccount
 import com.nivy.domain.usecase.HomeNumbers
 import com.nivy.domain.usecase.HomeNumbers.Companion.Euros
@@ -8,10 +9,14 @@ import com.nivy.domain.usecase.HomeNumbers.Companion.Nov1
 import com.nivy.domain.usecase.HomeNumbers.Companion.Nov3
 import com.nivy.domain.usecase.HomeNumbers.Companion.Nov30
 import com.nivy.domain.usecase.HomeNumbers.Companion.Oct20
+import com.nivy.domain.usecase.HomeNumbers.Companion.Today
 import com.nivy.domain.usecase.HomeNumbers.Companion.timeConverter
+import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
+import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -71,6 +76,33 @@ class TransactionListsTest {
     }
 
     @Test
+    fun `what a day came to is of the kind of what's in it, all of them with a balance adjusted`() = runTest {
+        // given: a day of income, one of expenses, one of both, and today, when the balance was adjusted too
+        val bank = home.account("Bank")
+        home.income(bank, 1_000.0, on = Nov1)
+        home.income(bank, 50.0, on = Nov3)
+        home.expense(bank, 20.0, on = Nov3)
+        home.expense(bank, 8.0, on = Nov4)
+        home.transfer(bank, home.account("Cash"), 100.0, on = Nov4)
+        home.expense(bank, 12.0, on = Today.utcNow())
+        AdjustAccountBalanceUseCase(home.accountBalance, home.transactions, Today).adjust(bank, newBalance = 2_000.0)
+        val all = home.transactions.findAll()
+
+        // then
+        withDividers.withDateDividers(Euros, all).kinds() shouldBe
+            listOf(AmountKind.Mixed, AmountKind.Spending, AmountKind.Flow, AmountKind.Income)
+
+        // when: the adjustment is left out of the statistics, and so of what the day came to
+        val leftOut = all.map {
+            if (it is Income && it.title != null) it.copy(metadata = it.metadata.copy(leftOut = true)) else it
+        }
+
+        // then
+        withDividers.withDateDividers(Euros, leftOut).kinds() shouldBe
+            listOf(AmountKind.Spending, AmountKind.Spending, AmountKind.Flow, AmountKind.Income)
+    }
+
+    @Test
     fun `an account's list shows its transactions' tags, as Home's does`() = runTest {
         val bank = home.account("Bank")
         val lunch = home.expense(bank, 12.0)
@@ -86,6 +118,9 @@ class TransactionListsTest {
         onHome.filterIsInstance<TransactionHistoryEntry>().single().tags shouldBe listOf(trip)
         onTheAccountsPage.filterIsInstance<TransactionHistoryEntry>().single().tags shouldBe listOf(trip)
     }
+
+    private fun List<TransactionHistoryItem>.kinds(): List<AmountKind> =
+        filterIsInstance<TransactionHistoryDateDivider>().map { it.kind }
 
     private companion object {
         const val Cent = 0.005

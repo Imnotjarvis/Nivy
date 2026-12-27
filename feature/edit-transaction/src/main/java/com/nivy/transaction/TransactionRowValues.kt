@@ -1,7 +1,9 @@
 package com.nivy.transaction
 
 import com.nivy.base.model.TransactionType
+import com.nivy.wallet.domain.pure.transaction.transactionAmountKind
 import com.nivy.wallet.ui.theme.modal.workedOutAmount
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.rateText
 import com.nivy.wallet.utils.unbroken
 
@@ -28,6 +30,18 @@ internal fun EditTransactionViewState.receivedLabel(typed: Double?, hidden: Bool
     val received = if (typed == null) rate.convertedAmount else rate.exchangeRate?.let { it * typed }
     return received?.let { workedOutAmount(it, rate.toCurrencyCode ?: currency, hidden) }
 }
+
+/**
+ * What the transaction's amount is, to hide it by, as its row has it: by the type it has now, or mixed where
+ * it tells a balance too, as the one a balance was adjusted with and the one a loan came to its account with.
+ * Mixed too until it's read, as whether it's a loan's is known last.
+ */
+internal val EditTransactionViewState.amountKind: AmountKind
+    get() {
+        if (!loaded) return AmountKind.Mixed
+        val isWholeLoan = displayLoanHelper.isLoan && !displayLoanHelper.isLoanRecord
+        return transactionAmountKind(transactionType, initialTitle, isWholeLoan)
+    }
 
 /** Between two currencies, a transfer has a rate it's made at. */
 internal val EditTransactionViewState.isBetweenCurrencies: Boolean

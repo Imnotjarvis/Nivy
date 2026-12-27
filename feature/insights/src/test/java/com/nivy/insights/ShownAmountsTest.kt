@@ -1,5 +1,6 @@
 package com.nivy.insights
 
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedValue
@@ -7,6 +8,7 @@ import com.nivy.insights.answer.count
 import com.nivy.insights.answer.eur
 import com.nivy.insights.answer.savedAmount
 import com.nivy.insights.answer.share
+import com.nivy.insights.scene.draw.inFull as laidOutBy
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.assertions.withClue
@@ -32,6 +34,7 @@ class ShownAmountsTest {
     fun tearDown() {
         Locale.setDefault(phoneLanguage)
         AmountPrivacy.hidden = false
+        AmountPrivacy.groups = AmountGroup.All
         AppNumberFormat.chosen = NumberDisplayFormat.Default
         AppNumberFormat.phoneLanguage = Locale::getDefault
     }
@@ -124,6 +127,34 @@ class ShownAmountsTest {
         eur(960.0, "960.00").asShown("EUR") shouldBe eur(960.0, "****")
         share(0.412, "41.2%").asShown("EUR") shouldBe share(0.412, "41.2%")
         count(301.0, "301").asShown("EUR") shouldBe count(301.0, "301")
+    }
+
+    @Test
+    fun `while only some are hidden, every amount is, without its sign, every share, and a count to its tenth`() {
+        AmountPrivacy.hidden = true
+
+        AmountGroup.entries.forEach { group ->
+            // when
+            AmountPrivacy.groups = setOf(group)
+
+            // then
+            withClue("hiding $group") {
+                eur(-133.16, "-133.16").asShown("EUR") shouldBe eur(-133.16, "****")
+                share(0.412, "41.2%").asShown("EUR") shouldBe share(0.412, "****")
+                count(4.67, "4.7").asShown("EUR") shouldBe count(4.67, "****")
+                count(301.0, "301").asShown("EUR") shouldBe count(301.0, "301")
+                // in full it's as it was
+                share(0.412, "41.2%").inFull("EUR") shouldBe share(0.412, "41.2%")
+                count(4.67, "4.7").asShown("EUR").laidOutBy("EUR") shouldBe "4.7"
+            }
+        }
+    }
+
+    @Test
+    fun `the sign before a hidden amount goes, and not the hyphen of a range`() {
+        "-****\u00A0EUR left, or +**** more".signsHidden() shouldBe "****\u00A0EUR left, or **** more"
+        "\u2212****\u00A0SEK, \u061C-****\u00A0EGP".signsHidden() shouldBe "****\u00A0SEK, \u061C****\u00A0EGP"
+        "10-****, ****-****, and - **** or -5".let { it.signsHidden() shouldBe it }
     }
 
     @Test

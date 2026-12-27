@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.data.LeftOut
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.HalfCent
 import com.nivy.wallet.utils.amountAndCode
 import kotlinx.collections.immutable.ImmutableList
@@ -19,7 +20,11 @@ import kotlinx.collections.immutable.toImmutableList
 
 /** A line saying how much a statistic leaves out: its [text], a string with the [amount] in it. */
 @Immutable
-data class LeftOutLine(@StringRes val text: Int, val amount: Double)
+data class LeftOutLine(@StringRes val text: Int, val amount: Double) {
+    /** What the [amount] is: money in, or money out as any other line's. */
+    val kind: AmountKind
+        get() = if (text == R.string.left_out_income_amount) AmountKind.Income else AmountKind.Spending
+}
 
 /**
  * The lines saying what these figures leave out of a statistic: the [spending], the [income], the
@@ -42,15 +47,22 @@ fun LeftOut.lines(
 
 /**
  * A quiet grey line under the figures it concerns for each of [lines], the amounts in [currency],
- * the base one: nothing when nothing was left out.
+ * the base one: nothing when nothing was left out. Each hides by its own kind, or by the page's [kind]
+ * where all that's on it is of one.
  */
 @Composable
-fun LeftOutNote(lines: ImmutableList<LeftOutLine>, currency: String, modifier: Modifier = Modifier) {
+fun LeftOutNote(
+    lines: ImmutableList<LeftOutLine>,
+    currency: String,
+    modifier: Modifier = Modifier,
+    kind: AmountKind? = null,
+) {
     if (lines.isEmpty()) return
     Column(modifier) {
         lines.forEachIndexed { index, line ->
             if (index > 0) Spacer(Modifier.height(4.dp))
-            PanelNote(text = stringResource(line.text, amountAndCode(line.amount, currency)), color = Gray)
+            val amount = amountAndCode(line.amount, currency, kind ?: line.kind)
+            PanelNote(text = stringResource(line.text, amount), color = Gray)
         }
     }
 }

@@ -21,6 +21,7 @@ import com.nivy.wallet.ui.edit.core.Toolbar
 import com.nivy.wallet.ui.edit.core.rememberAmountTyping
 import com.nivy.wallet.ui.edit.core.typedTitle
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
+import com.nivy.wallet.utils.amountKind
 import kotlinx.collections.immutable.persistentListOf
 
 @Composable
@@ -58,6 +59,7 @@ internal fun BoxWithConstraintsScope.UI(
         amount = plan.amount,
         currency = plan.currency,
         startsOpen = steps.next(lacks) == NewItemStep.Amount,
+        kind = plan.transactionType.amountKind,
     ) {
         onEvent(EditPlannedScreenEvent.OnAmountChanged(it))
     }

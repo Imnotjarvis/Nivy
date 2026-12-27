@@ -39,6 +39,7 @@ import com.nivy.wallet.ui.theme.modal.ModalAmountSection
 import com.nivy.wallet.ui.theme.modal.ModalDelete
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
+import com.nivy.wallet.utils.AmountKind
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 import kotlinx.collections.immutable.ImmutableList
@@ -185,7 +186,8 @@ internal fun BoxWithConstraintsScope.BudgetModal(
             amount = amount,
             saved = initialBudget?.amount?.value,
             amountPaddingTop = 24.dp,
-            amountPaddingBottom = 0.dp
+            amountPaddingBottom = 0.dp,
+            kind = AmountKind.Spending,
         ) {
             amountModalVisible = true
         }

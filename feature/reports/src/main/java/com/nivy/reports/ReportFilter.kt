@@ -5,6 +5,7 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.data.model.TagId
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.utils.AmountKind
 
 data class ReportFilter(
     val trnTypes: List<TransactionType>,
@@ -45,6 +46,20 @@ data class ReportFilter(
                 accounts = accounts,
                 categories = categories,
             )
+    }
+
+    /**
+     * What a total of this [kind] in the report is, to hide it by. Over all time it's a balance too
+     * ([TimePeriod.totalKind]), in a report of both income and expenses that nothing but its accounts
+     * narrows; [allCategories] are those there are to pick from.
+     */
+    fun totalKind(kind: AmountKind, allCategories: List<Category>): AmountKind {
+        val bothTypes = trnTypes.containsAll(listOf(TransactionType.INCOME, TransactionType.EXPENSE))
+        val everyCategory = categories.map { it.id }.containsAll(allCategories.map { it.id })
+        // By amount, keyword or tag.
+        val narrowed = emptyFilter() !=
+            copy(trnTypes = emptyList(), period = null, accounts = emptyList(), categories = emptyList())
+        return if (bothTypes && everyCategory && !narrowed) period?.totalKind(kind) ?: kind else kind
     }
 
     fun validate(): Boolean {

@@ -25,8 +25,10 @@ import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.ui.SearchInput
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.wallet.ui.theme.components.PageHeaderTop
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.navigation.screenScopedViewModel
+import com.nivy.search.usecase.hasInName
 import com.nivy.ui.R
 import androidx.compose.material3.MaterialTheme
 import com.nivy.base.model.TransactionType
@@ -135,7 +137,8 @@ private val SearchState.foundAny: Boolean
     get() = transactions.isNotEmpty() || upcoming.trns.isNotEmpty() || overdue.trns.isNotEmpty()
 
 // What the matches paid came to, in the account page's tiles, a side without any left out; tapped,
-// one splits its side by category, as there. The first section or day keeps 24 dp above it.
+// one splits its side by category, as there. The first section or day keeps 24 dp above it. Found by its
+// account's name, they're all that came into the account and went out of it, which tells its balance.
 @Composable
 private fun Totals(uiState: SearchState) {
     val nav = navigation()
@@ -143,6 +146,7 @@ private fun Totals(uiState: SearchState) {
     val paid = remember(uiState.transactions) {
         uiState.transactions.filterIsInstance<TransactionHistoryEntry>().map { it.transaction }.toImmutableList()
     }
+    val wholeAccount = uiState.accounts.any { it.hasInName(uiState.searchQuery.trim()) }
     IncomeExpensesCards(
         history = uiState.transactions,
         currency = uiState.baseCurrency,
@@ -151,6 +155,8 @@ private fun Totals(uiState: SearchState) {
         hasAddButtons = false,
         // On the page, as every panel.
         tileColor = MaterialTheme.colorScheme.surfaceVariant,
+        incomeKind = if (wholeAccount) AmountKind.Mixed else AmountKind.Income,
+        expensesKind = if (wholeAccount) AmountKind.Mixed else AmountKind.Spending,
         incomeHeaderCardClicked = {
             if (paid.any { it is Income }) {
                 nav.navigateTo(PieChartStatisticScreen(type = TransactionType.INCOME, transactions = paid))

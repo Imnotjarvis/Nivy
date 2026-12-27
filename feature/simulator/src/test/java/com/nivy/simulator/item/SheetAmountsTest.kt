@@ -1,5 +1,6 @@
 package com.nivy.simulator.item
 
+import com.nivy.base.model.AmountGroup
 import com.nivy.simulator.SimulatorSample
 import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.shouldBe
@@ -25,6 +26,7 @@ class SheetAmountsTest {
     @After
     fun showAmounts() {
         AmountPrivacy.hidden = false
+        AmountPrivacy.groups = AmountGroup.All
     }
 
     @Test
@@ -145,6 +147,29 @@ class SheetAmountsTest {
         // then
         amounts(saved.copy(amount = 60.46), saved).of(Field.Amount) shouldBe "**** EUR"
         amounts(saved.copy(amount = 60.47), saved).of(Field.Amount) shouldBe "60.47 EUR"
+    }
+
+    @Test
+    fun `the share of the income going out hides once the amount beside it shows, or only some are hidden`() {
+        val new = SheetAmounts(fuel.copy(id = null), saved = null, currency = "EUR")
+
+        // then
+        amounts(fuel, fuel).share(0.93) shouldBe "93%"
+        amounts(fuel.copy(every = 12), fuel).share(0.93) shouldBe "93%"
+        amounts(fuel.copy(amount = 90.0), fuel).share(0.93) shouldBe "****"
+        new.share(0.93) shouldBe "****"
+
+        // when
+        AmountPrivacy.groups = setOf(AmountGroup.INCOME)
+
+        // then
+        amounts(fuel, fuel).share(0.93) shouldBe "****"
+
+        // when
+        AmountPrivacy.hidden = false
+
+        // then
+        new.share(0.93) shouldBe "93%"
     }
 
     @Test

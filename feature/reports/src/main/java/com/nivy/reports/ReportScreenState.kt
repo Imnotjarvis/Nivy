@@ -5,6 +5,7 @@ import com.nivy.data.model.Category
 import com.nivy.data.model.Tag
 import com.nivy.data.model.Transaction
 import com.nivy.wallet.domain.data.TransactionHistoryItem
+import com.nivy.wallet.utils.AmountKind
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.util.*
@@ -47,4 +48,7 @@ data class ReportScreenState(
     val hasResults: Boolean
         get() = filter != null &&
             (transactions.isNotEmpty() || upcomingTransactions.isNotEmpty() || overdueTransactions.isNotEmpty())
+
+    /** What the report's total of this [kind] is, to hide it by ([ReportFilter.totalKind]). */
+    fun totalKind(kind: AmountKind): AmountKind = filter?.totalKind(kind, categories) ?: kind
 }

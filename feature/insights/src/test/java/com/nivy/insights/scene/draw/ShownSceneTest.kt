@@ -1,7 +1,9 @@
 package com.nivy.insights.scene.draw
 
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.data.insights.SavedTurn
+import com.nivy.insights.InsightsSample
 import com.nivy.insights.scene.ScenePart
 import com.nivy.insights.scene.andAsked
 import com.nivy.insights.scene.answered
@@ -36,6 +38,7 @@ class ShownSceneTest {
     @After
     fun showAmounts() {
         AmountPrivacy.hidden = false
+        AmountPrivacy.groups = AmountGroup.All
         AppNumberFormat.chosen = NumberDisplayFormat.Default
     }
 
@@ -80,6 +83,60 @@ class ShownSceneTest {
             }
             chat.scene.asShown(givenBy(chat.last(), chat)).sentences shouldContainExactly
                 listOf("**** is a lot with ****\u00A0EUR saved a month")
+        }
+
+    @Test
+    fun `while only some amounts are hidden, so are percents, signs and how long the balance lasts`() = runTest {
+        // given: a total below zero, as the reader leaves out a formula that is
+        val payload = InsightsSample.Payload.run { copy(split = split?.copy(spent = 1_240.0, left = -80.0)) }
+        val question = "Is 25% or 30 percentage points in 3 months right?"
+        val sentence = "{split.left} is {calcPct:c.3.2026-11/income.2026-11}, or 25% " +
+            "for {balance.monthsCovered} months and {purchases.2026-11} purchases"
+        val reply = answered(emptyList(), sentence = sentence)
+        val chat = emptyList<SavedTurn>().andAsked(question, reply, payload)
+        val given = givenBy(chat.last(), chat)
+        AmountPrivacy.hidden = true
+
+        // then
+        given.shown(question) shouldBe question
+        chat.scene.asShown(given).sentences shouldContainExactly
+            listOf("-****\u00A0EUR is 17.7%, or 25% for 4.7 months and 62 purchases")
+
+        AmountGroup.entries.forEach { group ->
+            // when
+            AmountPrivacy.groups = setOf(group)
+
+            // then
+            withClue("hiding $group") {
+                given.shown(question) shouldBe "Is **** or **** points in 3 months right?"
+                chat.scene.asShown(given).sentences shouldContainExactly
+                    listOf("****\u00A0EUR is ****, or **** for **** months and 62 purchases")
+            }
+        }
+    }
+
+    @Test
+    fun `while only some amounts are hidden, so is how long the balance lasts as a figure, and a count stays`() =
+        runTest {
+            // given
+            val lasts = """{"label":"Months","value":"{calcCount:balance.now/balance.monthlySpending}"}"""
+            val purchases = """{"label":"Purchases","value":"{purchases.2026-11}"}"""
+            val figures = part("x1", "Figures", """"items":[$lasts,$purchases]""")
+            val panel = part("p1", "Panel", """"title":"The balance",${children("x1")}""")
+            val chat = emptyList<SavedTurn>()
+                .andAsked("How long would my money last?", answered(listOf("p1"), panel, figures))
+            fun written() = chat.scene.asShown(givenBy(chat.last(), chat)).first<ScenePart.Figures>().items
+                .map { it.value.written }
+            AmountPrivacy.hidden = true
+
+            // then
+            written() shouldContainExactly listOf("4.7", "62")
+
+            // when
+            AmountPrivacy.groups = setOf(AmountGroup.BALANCES)
+
+            // then
+            written() shouldContainExactly listOf("****", "62")
         }
 
     @Test
