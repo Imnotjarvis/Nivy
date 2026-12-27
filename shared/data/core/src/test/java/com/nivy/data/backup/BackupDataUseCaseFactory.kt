@@ -2,6 +2,7 @@ package com.nivy.data.backup
 
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.data.DataObserver
+import com.nivy.data.backup.fake.FakeBaseCurrencyOnRestore
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.fake.FakeAccountDao
 import com.nivy.data.db.dao.fake.FakeAccountValueDao
@@ -93,6 +94,7 @@ internal fun BackupTestSetup.newBackupDataUseCase(
         ),
         simulationDao = simulationDao,
         simulationWriter = simulationDao,
+        baseCurrency = FakeBaseCurrencyOnRestore(),
         transaction = FakeDatabaseTransaction(),
     )
 }

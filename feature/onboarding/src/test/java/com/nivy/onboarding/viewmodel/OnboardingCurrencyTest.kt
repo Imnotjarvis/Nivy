@@ -145,6 +145,7 @@ class OnboardingCurrencyTest {
         baseCurrencyAmountsUseCase = BaseCurrencyAmountsUseCase(
             currencyRepository = currencies,
             exchangeUseCase = ExchangeUseCase(rates, currencies),
+            exchangeRatesRepository = rates,
             syncExchangeRatesUseCase = syncExchangeRates,
             appPreferences = preferences,
             accountRepository = accounts,

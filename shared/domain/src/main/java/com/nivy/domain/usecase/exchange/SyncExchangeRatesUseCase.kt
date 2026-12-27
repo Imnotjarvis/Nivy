@@ -35,7 +35,17 @@ class SyncExchangeRatesUseCase @Inject constructor(
     }
 
     /** Downloads the rates for [baseCurrency], and tells the page on screen once they're saved. */
-    suspend fun sync(baseCurrency: AssetCode): Either<String, Unit> = either {
+    suspend fun sync(baseCurrency: AssetCode): Either<String, Unit> = download(baseCurrency, leaving = null)
+
+    /**
+     * Downloads the rates, and puts the market's for [currency] in the place of the one set by hand: that one
+     * is there until then, and goes too when the market has none. One set meanwhile stays.
+     */
+    suspend fun backToMarket(baseCurrency: AssetCode, currency: AssetCode): Either<String, Unit> =
+        download(baseCurrency, leaving = repository.findRate(baseCurrency, currency))
+
+    // The rates set by hand stay as they are, but for the one [leaving].
+    private suspend fun download(baseCurrency: AssetCode, leaving: ExchangeRate?): Either<String, Unit> = either {
         val eurRates = repository.fetchEurExchangeRates().bind()
             .associateBy(ExchangeRate::currency)
             .mapValues { it.value.rate }
@@ -63,7 +73,9 @@ class SyncExchangeRatesUseCase @Inject constructor(
             }.getOrNull()
         }.toList()
         Timber.d("Updating %d exchange rates", baseCurrencyRates.size)
-        val manuallyOverridden = repository.findAllManuallyOverridden()
+        val setByHand = repository.findAllManuallyOverridden()
+        val manuallyOverridden = setByHand
+            .filter { it != leaving }
             .map { it.identifier() }
             .toSet()
         val newRatesToSave = baseCurrencyRates.mapNotNull { newRate ->
@@ -72,6 +84,9 @@ class SyncExchangeRatesUseCase @Inject constructor(
             newRate.takeIf { !hasManualOverride }
         }
         repository.saveManyRates(newRatesToSave)
+        if (leaving != null && leaving in setByHand && newRatesToSave.none { it.currency == leaving.currency }) {
+            repository.deleteByBaseCurrencyAndCurrency(leaving.baseCurrency, leaving.currency)
+        }
         appPreferences.setExchangeRatesSynced(baseCurrency.code, timeProvider.utcNow())
         // Last: Home loads again on it, and then syncs what's due, which this no longer is.
         if (newRatesToSave.isNotEmpty()) dataObserver.post(DataWriteEvent.ExchangeRatesChanged)

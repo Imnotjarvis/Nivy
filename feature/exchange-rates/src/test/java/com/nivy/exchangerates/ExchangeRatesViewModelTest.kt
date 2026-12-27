@@ -39,6 +39,7 @@ class ExchangeRatesViewModelTest {
     private var downloaded: Either<String, Unit> = Unit.right()
     private val syncExchangeRates = mockk<SyncExchangeRatesUseCase> {
         coEvery { sync(any()) } answers { downloaded }
+        coEvery { backToMarket(any(), any()) } answers { downloaded }
     }
     private val exchangeRatesRepo = mockk<ExchangeRatesRepository>(relaxUnitFun = true) {
         every { findAll() } returns flowOf(
@@ -195,26 +196,27 @@ class ExchangeRatesViewModelTest {
     }
 
     @Test
-    fun `removing a rate entered by hand deletes it, then downloads the real one`() {
+    fun `removing a rate entered by hand asks for the market's, in silence`() {
         viewModel.runTest(events = listOf(RatesEvent.RemoveOverride(RateUi("EUR", "GBP", 0.85)))) {}
 
         coVerifyOrder {
             // when the screen opens
             syncExchangeRates.sync(Eur)
-            exchangeRatesRepo.deleteByBaseCurrencyAndCurrency(baseCurrency = Eur, currency = AssetCode.unsafe("GBP"))
-            syncExchangeRates.sync(Eur)
+            syncExchangeRates.backToMarket(baseCurrency = Eur, currency = AssetCode.unsafe("GBP"))
         }
+        coVerify(exactly = 0) { toaster.show(any<Int>()) }
         verify { saveHaptics wasNot Called }
     }
 
     @Test
-    fun `a removal the database refuses says so, and downloads nothing more`() {
-        coEvery { exchangeRatesRepo.deleteByBaseCurrencyAndCurrency(any(), any()) } throws
+    fun `a removal the database refuses says so, and nothing else`() {
+        coEvery { syncExchangeRates.backToMarket(any(), any()) } throws
             SQLiteFullException("database or disk is full")
 
         viewModel.runTest(events = listOf(RatesEvent.RemoveOverride(RateUi("EUR", "GBP", 0.85)))) {}
 
         coVerify(exactly = 1) { toaster.show(R.string.msg_rate_not_removed) }
+        coVerify(exactly = 0) { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
         // Once, when the screen opened.
         coVerify(exactly = 1) { syncExchangeRates.sync(any()) }
     }

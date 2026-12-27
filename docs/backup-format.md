@@ -52,7 +52,8 @@ deleted. Nivy gets into that folder alone, without a storage permission.
 
 - Every write happens in one database transaction: an import that fails leaves the wallet as it
   was.
-- Rows an older version marked as deleted (`isDeleted`, for its cloud sync) are left out.
+- Rows an older version marked as deleted (`isDeleted`, for its cloud sync) are left out, before
+  names are compared: one's name counts for nothing.
 - An account or category with the same name as one already in the app (and, for an account, the
   same currency) is merged into it, unless the backup and the app both know either of them by its
   id: one they both know is updated, whatever its name is by now, and never merged with another.
@@ -77,6 +78,12 @@ deleted. Nivy gets into that folder alone, without a storage permission.
   (`TransfersOfDeletedAccounts.kt`). Older versions left those behind when an account was deleted.
 - The settings are applied once the data is in. One the backup doesn't mention, or with a value it
   can't have, stays as it is.
+- A backup in another base currency than the app's brings its own. What the app has in the one
+  before, and the backup doesn't replace, is converted first, as when the currency is changed in
+  Settings (`BaseCurrencyOnRestore`): the budgets, the loans and their records without an account,
+  the salary, and the exchange rates set by hand, where one of the backup's wins. All of it is in
+  the same transaction, and so are the settings then. A rate the phone doesn't have is downloaded
+  before it starts; with none to be had the numbers stay as they are, and a message says so.
 - A backup from before "Hide amounts" has the two settings it took the place of, `hide_current_balance`
   and `hide_income`: either one on turns it on, and both off leave it as it is.
 - A backup from before there was a choice of which amounts it hides (`amounts_to_hide`), or one that

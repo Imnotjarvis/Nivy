@@ -1,5 +1,7 @@
 package com.nivy.domain.usecase.exchange
 
+import com.nivy.data.backup.BaseCurrencyOnRestore
+import com.nivy.data.backup.NivyCompleteData
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.primitive.AssetCode
@@ -8,6 +10,7 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CurrencyRepository
+import com.nivy.data.repository.ExchangeRatesRepository
 import com.nivy.data.repository.LoanRepository
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -25,19 +28,20 @@ private val DownloadWait = 15.seconds
  * The amounts with no currency of their own, which are in the base currency: the budgets', the salary
  * and what's set aside of it, and those of the loans and loan records without an account. They're
  * converted as their currency changes, to be worth what they were; without a rate, they keep their
- * numbers.
+ * numbers. The exchange rates set by hand carry over with them.
  */
 @Singleton
 class BaseCurrencyAmountsUseCase @Inject constructor(
     private val currencyRepository: CurrencyRepository,
     private val exchangeUseCase: ExchangeUseCase,
+    private val exchangeRatesRepository: ExchangeRatesRepository,
     private val syncExchangeRatesUseCase: SyncExchangeRatesUseCase,
     private val appPreferences: AppPreferences,
     private val accountRepository: AccountRepository,
     private val budgetRepository: BudgetRepository,
     private val loanRepository: LoanRepository,
     private val databaseTransaction: DatabaseTransaction,
-) {
+) : BaseCurrencyOnRestore {
     // One change at a time: while one waits for its rates, the amounts are still in the currency it
     // leaves, and the next converts from the one it sets.
     private val oneChange = Mutex()
@@ -52,35 +56,104 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
     suspend fun changeBaseCurrency(
         to: AssetCode,
         following: Set<AccountId> = emptySet(),
+    ): Boolean = change(to) { rate ->
+        if (following.isNotEmpty()) {
+            val accounts = accountRepository.findAll().filter { it.id in following }
+            accountRepository.saveMany(accounts.map { it.copy(asset = to) })
+        }
+        appPreferences.setBaseCurrency(to.code, rate)
+    }
+
+    /** [changeBaseCurrency], together with what an [import] saves, which is in [to] already. */
+    suspend fun changeWithImport(to: AssetCode, import: suspend () -> Unit): Boolean = change(to) { rate ->
+        import()
+        appPreferences.setBaseCurrency(to.code, rate)
+    }
+
+    override suspend fun changeTo(backup: NivyCompleteData, restore: suspend (rate: Double) -> Unit): Boolean =
+        change(
+            to = backup.settings.firstOrNull()?.let { AssetCode.from(it.currency).getOrNull() },
+            replaced = backup,
+            save = restore,
+        )
+
+    /**
+     * Converts what's in the base currency to [to], if it's another, and runs [save] in the same database
+     * transaction, with the rate: 1 without one, or with nothing to convert. What's [replaced] by a backup asks
+     * for no rate. False when there's no rate to be had.
+     */
+    private suspend fun change(
+        to: AssetCode?,
+        replaced: NivyCompleteData = NivyCompleteData(),
+        save: suspend (rate: Double) -> Unit,
     ): Boolean = oneChange.withLock {
         // Before the switch: the stored rates are relative to the old base currency.
-        val rate = if (hasAmounts()) exchangeRate(from = currencyRepository.getBaseCurrency(), to = to) else 1.0
-        save(to, rate, following)
+        val from = currencyRepository.getBaseCurrency()
+        if (to == null || to == from) {
+            save(1.0)
+            return@withLock true
+        }
+        val rate = if (hasAmounts(from, replaced)) exchangeRate(from, to) else 1.0
+        // Stopped while it's saved, it's saved whole: the settings' file, which has the currency, isn't the
+        // database's, and may be written by then.
+        withContext(NonCancellable) {
+            databaseTransaction.run {
+                if (rate != null) {
+                    if (rate != 1.0) convertAmounts(to, rate)
+                    carryRatesByHand(from, to, rate)
+                }
+                save(rate ?: 1.0)
+            }
+        }
         rate != null
     }
 
-    // Stopped while it's saved, it's saved whole: the settings' file, which has the currency, isn't the
-    // database's, and may be written by then.
-    private suspend fun save(to: AssetCode, rate: Double?, following: Set<AccountId>) = withContext(NonCancellable) {
-        databaseTransaction.run {
-            if (rate != null && rate != 1.0) {
-                budgetRepository.saveMany(budgetRepository.findAll().map { it.copy(amount = it.amount.at(rate)) })
-                val currencies = accountRepository.findAll().associate { it.id to it.asset }
-                convertLoans(rate, to, currencies) { it !in currencies }
-            }
-            if (following.isNotEmpty()) {
-                val accounts = accountRepository.findAll().filter { it.id in following }
-                accountRepository.saveMany(accounts.map { it.copy(asset = to) })
-            }
-            appPreferences.setBaseCurrency(to.code, rate ?: 1.0)
-        }
+    private suspend fun convertAmounts(to: AssetCode, rate: Double) {
+        budgetRepository.saveMany(budgetRepository.findAll().map { it.copy(amount = it.amount.at(rate)) })
+        val currencies = accountRepository.findAll().associate { it.id to it.asset }
+        convertLoans(rate, to, currencies) { it !in currencies }
     }
 
-    /** Whether there's anything to convert: a new wallet has nothing, and needs no rate. */
-    private suspend fun hasAmounts(): Boolean {
+    /**
+     * The rates set by hand are what one of the base currency buys: divided by [rate], what one of [from] is
+     * worth in [to], they say the same of the new one, and the one between the two is turned around. They leave
+     * the old one, so that going back to it brings none that was changed or removed meanwhile.
+     */
+    private suspend fun carryRatesByHand(from: AssetCode, to: AssetCode, rate: Double) {
+        val byHand = exchangeRatesRepository.findAllManuallyOverridden()
+        byHand.filter { it.baseCurrency == from || it.baseCurrency == to }.forEach {
+            exchangeRatesRepository.deleteByBaseCurrencyAndCurrency(it.baseCurrency, it.currency)
+        }
+        exchangeRatesRepository.saveManyRates(
+            byHand.filter { it.baseCurrency == from && it.currency != from }.mapNotNull {
+                val between = it.currency == to
+                PositiveDouble.from(if (between) 1 / rate else it.rate.value / rate).getOrNull()?.let { carried ->
+                    it.copy(baseCurrency = to, currency = if (between) from else it.currency, rate = carried)
+                }
+            }
+        )
+    }
+
+    /**
+     * Whether there's anything in the base currency, [base], but for what's [replaced]: a new wallet has nothing,
+     * and needs no rate.
+     */
+    private suspend fun hasAmounts(base: AssetCode, replaced: NivyCompleteData): Boolean {
         val setAside = appPreferences.settings()?.bufferAmount ?: 0.0
-        return appPreferences.salary() != 0.0 || setAside != 0.0 ||
-            budgetRepository.findAll().isNotEmpty() || loanRepository.findAll().isNotEmpty()
+        val budgets = replaced.budgets.mapTo(mutableSetOf()) { it.id }
+        return (appPreferences.salary() != 0.0 && AppPreferences.BackupSalary !in replaced.sharedPrefs) ||
+            (setAside != 0.0 && replaced.settings.isEmpty()) ||
+            budgetRepository.findAll().any { it.id.value !in budgets } ||
+            hasLoans(replaced) ||
+            exchangeRatesRepository.findAllManuallyOverridden().any { it.baseCurrency == base }
+    }
+
+    private suspend fun hasLoans(replaced: NivyCompleteData): Boolean {
+        val loans = replaced.loans.mapTo(mutableSetOf()) { it.id }
+        val records = replaced.loanRecords.mapTo(mutableSetOf()) { it.id }
+        return loanRepository.findAll().any { loan ->
+            loan.id.value !in loans || loanRepository.findRecordsByLoanId(loan.id).any { it.id.value !in records }
+        }
     }
 
     /** What one of [from] is worth in [to]: at the phone's rate, or else at one downloaded for it. */

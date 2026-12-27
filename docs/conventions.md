@@ -90,10 +90,17 @@ One that looks smaller than those around it gives way to another drawing, as
   (`DataWriteEvent.ExchangeRatesChanged`), and keeps what's typed or picked on it, and its place.
 - **An amount with no currency of its own** is in the base currency: a budget's, the salary, what's
   set aside, and a loan's or its record's without an account. `BaseCurrencyAmountsUseCase` converts
-  them when that currency changes, and a loan's when its account is deleted; a new one goes there.
-  With no rate kept for a change of currency it downloads them first; with none to be had the
-  numbers stay as they are, and a message says so. At the first start another currency chosen
-  meanwhile takes its place: the last one is the wallet's.
+  them when that currency changes, in Settings, at the first start or with an import that brings
+  another, and a loan's when its account is deleted; a new one goes there. What the import brings is
+  in its currency already, and stays as it is. With no rate kept for a change of currency it
+  downloads them first; with none to be had the numbers stay as they are, and a message says so. At
+  the first start another currency chosen meanwhile takes its place: the last one is the wallet's.
+- **An exchange rate set by hand** stays until a person changes or removes it: a download never
+  replaces it (`SyncExchangeRatesUseCase`). When the base currency changes, all of them carry over
+  to the new one, worth the same and still set by hand, and leave the old one
+  (`BaseCurrencyAmountsUseCase`); with no rate between the two they stay where they are. One going
+  "Back to the market rate" is there until the market's rates are downloaded: with none to be had,
+  its currency would be without.
 - **An account nobody chose a currency for** at the first start, a starter one or one of a CSV file
   that doesn't say, takes the base currency chosen on the next page, and again if it's changed
   there, until the account is edited (`OnboardingViewModel`), whatever import fails in between. Its

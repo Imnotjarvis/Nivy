@@ -18,6 +18,11 @@ data class ImportResult(
      * the base currency. One that was there before is here only when the file says the currency it has.
      */
     val currencyStated: ImmutableMap<AccountId, Boolean> = persistentMapOf(),
+    /**
+     * Whether the import changed the base currency with no rate to be had for it: the wallet's own amounts in
+     * the one before kept their numbers.
+     */
+    val ratesMissing: Boolean = false,
 ) {
     /**
      * Whether the import went well: more than half the rows came in. The result page says so, and
