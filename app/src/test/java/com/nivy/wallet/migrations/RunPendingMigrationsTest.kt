@@ -42,6 +42,23 @@ class RunPendingMigrationsTest {
     }
 
     @Test
+    fun `a migration the phone can't mark done runs again on the next launch, and stops none after it`() = runTest {
+        // given
+        val first = CountingMigration("first")
+        val second = CountingMigration("second")
+
+        // when
+        dataStore.full = true
+        runPendingMigrations(listOf(first, second), dataStore)
+        dataStore.full = false
+        runPendingMigrations(listOf(first, second), dataStore)
+
+        // then
+        first.runs shouldBe 2
+        second.runs shouldBe 2
+    }
+
+    @Test
     fun `a cancelled migration stops the run and isn't marked done`() = runTest {
         val cancelled = CountingMigration("cancelled", cancellations = 1)
 

@@ -123,9 +123,9 @@ class RootActivity : ComponentActivity(), RootScreen {
     // A backup's type too, though it's a zip: Android knows no extension for this one, so it saves
     // each file under the name it's given.
     private val createFileLauncher =
-        registerForActivityResult(CreateDocument("application/csv")) { it?.let(viewModel::filePicked) }
+        registerForActivityResult(CreateDocument("application/csv")) { it?.let(viewModel::fileCreated) }
 
-    private val openFileLauncher = registerForActivityResult(OpenFile) { it?.let(viewModel::filePicked) }
+    private val openFileLauncher = registerForActivityResult(OpenFile) { it?.let(viewModel::fileOpened) }
 
     private val openFolderLauncher =
         registerForActivityResult(OpenDocumentTree()) { it?.let(viewModel::folderPicked) }
@@ -424,12 +424,14 @@ class RootActivity : ComponentActivity(), RootScreen {
         )
     }
 
+    // A file saved while the app is locked is offered to the other apps once it's unlocked: the page to
+    // choose one shows its name.
     override fun shareFile(fileUri: Uri, mimeType: String) {
         val intent = Intent(Intent.ACTION_SEND)
             .setType(mimeType)
             .putExtra(Intent.EXTRA_STREAM, fileUri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        startActivity(Intent.createChooser(intent, null))
+        viewModel.onceUnlocked { startActivity(Intent.createChooser(intent, null)) }
     }
 
     override val buildVersionName: String

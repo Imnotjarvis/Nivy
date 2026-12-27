@@ -1,6 +1,8 @@
 package com.nivy.domain.usecase.exchange
 
+import android.database.sqlite.SQLiteException
 import arrow.core.Either
+import arrow.core.left
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.right
@@ -13,6 +15,7 @@ import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.ExchangeRatesRepository
 import timber.log.Timber
+import java.io.IOException
 import java.time.Duration
 import javax.inject.Inject
 
@@ -34,12 +37,29 @@ class SyncExchangeRatesUseCase @Inject constructor(
         return if (due) sync(baseCurrency) else Unit.right()
     }
 
-    /** Downloads the rates for [baseCurrency], and tells the page on screen once they're saved. */
-    suspend fun sync(baseCurrency: AssetCode): Either<String, Unit> = download(baseCurrency, leaving = null)
+    /**
+     * Downloads the rates for [baseCurrency], and tells the page on screen once they're saved. Rates the
+     * phone has no room for end as a failed download does.
+     */
+    suspend fun sync(baseCurrency: AssetCode): Either<String, Unit> = try {
+        syncOrThrow(baseCurrency)
+    } catch (e: SQLiteException) {
+        notSaved(e)
+    } catch (e: IOException) {
+        notSaved(e)
+    }
+
+    /**
+     * [sync] for a change that converts amounts at the rates.
+     * @throws SQLiteException or IOException when the phone has no room for them: the change isn't to be made
+     * without, as it is offline.
+     */
+    suspend fun syncOrThrow(baseCurrency: AssetCode): Either<String, Unit> = download(baseCurrency, leaving = null)
 
     /**
      * Downloads the rates, and puts the market's for [currency] in the place of the one set by hand: that one
      * is there until then, and goes too when the market has none. One set meanwhile stays.
+     * @throws SQLiteException or IOException when the phone has no room for them.
      */
     suspend fun backToMarket(baseCurrency: AssetCode, currency: AssetCode): Either<String, Unit> =
         download(baseCurrency, leaving = repository.findRate(baseCurrency, currency))
@@ -83,13 +103,17 @@ class SyncExchangeRatesUseCase @Inject constructor(
             // Only save exchange rates that are not overridden
             newRate.takeIf { !hasManualOverride }
         }
+        val gone = leaving?.takeIf { it in setByHand && newRatesToSave.none { new -> new.currency == it.currency } }
         repository.saveManyRates(newRatesToSave)
-        if (leaving != null && leaving in setByHand && newRatesToSave.none { it.currency == leaving.currency }) {
-            repository.deleteByBaseCurrencyAndCurrency(leaving.baseCurrency, leaving.currency)
-        }
+        gone?.let { repository.deleteByBaseCurrencyAndCurrency(it.baseCurrency, it.currency) }
         appPreferences.setExchangeRatesSynced(baseCurrency.code, timeProvider.utcNow())
         // Last: Home loads again on it, and then syncs what's due, which this no longer is.
         if (newRatesToSave.isNotEmpty()) dataObserver.post(DataWriteEvent.ExchangeRatesChanged)
+    }
+
+    private fun notSaved(e: Exception): Either<String, Unit> {
+        Timber.e(e)
+        return "The rates couldn't be saved.".left()
     }
 
     private fun ExchangeRate.identifier(): AssetCodeId = AssetCodeId(

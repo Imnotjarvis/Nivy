@@ -1,16 +1,22 @@
 package com.nivy.insights
 
+import com.nivy.base.SaveHaptics
+import com.nivy.base.Toaster
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.SavedChat
 import com.nivy.data.insights.SavedTurn
 import com.nivy.domain.UndoOffers
 import com.nivy.domain.Undoable
+import com.nivy.domain.UserWrites
 import com.nivy.insights.scene.sampleChat
+import com.nivy.ui.R
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -45,8 +51,10 @@ class KeptChatTest {
         }
     }
     private val undoOffers = UndoOffers(mockk(relaxUnitFun = true))
+    private val toaster = mockk<Toaster>(relaxed = true)
 
-    private fun TestScope.keptChat() = KeptChat(settings, undoOffers, backgroundScope)
+    private fun TestScope.keptChat() =
+        KeptChat(settings, undoOffers, UserWrites(toaster, SaveHaptics()), backgroundScope)
 
     @Test
     fun `of what's kept while a save is on its way, the last is what the phone has`() = runTest {
@@ -121,6 +129,48 @@ class KeptChatTest {
         // then
         undone shouldBe listOf(onPage(2) to chat(2), failed to null)
         written shouldBe listOf(null, chat(2), null)
+    }
+
+    @Test
+    fun `a chat the phone has no room for says so, and the next one is kept once there is`() = runTest {
+        // given
+        val kept = keptChat()
+        coEvery { settings.saveChat(chat(1)) } throws IOException("No space left on device")
+
+        // when
+        kept.keep(chat(1))
+        runCurrent()
+
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved) }
+
+        // when
+        kept.keep(chat(2))
+        runCurrent()
+
+        // then
+        written shouldBe listOf(chat(2))
+    }
+
+    @Test
+    fun `a Clear the phone can't write says so, and the chat is back on its page with nothing to undo`() = runTest {
+        // given
+        val kept = keptChat()
+        val back = mutableListOf<ChatOnPage>()
+        backgroundScope.launch { kept.undone.collect { back += it } }
+        kept.keep(chat(2))
+        runCurrent()
+        coEvery { settings.clearChat() } throws IOException("No space left on device")
+
+        // when
+        kept.clear(onPage(2))
+        runCurrent()
+
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved) }
+        back shouldBe listOf(onPage(2))
+        undoOffers.current.value shouldBe null
+        phone.value shouldBe chat(2)
     }
 
     @Test

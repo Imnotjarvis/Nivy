@@ -13,6 +13,7 @@ import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
+import com.nivy.data.file.FileSystem
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.AppCornerRadius
@@ -56,6 +57,7 @@ class RootViewModel @Inject constructor(
     private val features: Features,
     private val dispatchers: DispatchersProvider,
     private val clock: ElapsedClock,
+    private val fileSystem: FileSystem,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -77,7 +79,7 @@ class RootViewModel @Inject constructor(
     // When the app left the screen unlocked, on the clock; null while it's on screen.
     private var leftAt: Long? = null
 
-    // A file picker the app opened is on screen: going to it isn't leaving the app.
+    // A file picker the app opened is on screen: the app gives it a minute at least before it locks.
     private var pickingFile = false
 
     // The activity is recreated on configuration changes (dark mode, language, and from
@@ -98,28 +100,50 @@ class RootViewModel @Inject constructor(
     // activity, which Android may recreate (a rotation on a tablet) while the picker is open.
     private var onFilePicked: ((Uri) -> Unit)? = null
 
+    // Whether the app asked for a file since Android last closed it.
+    private var askedForFile = false
+
     fun awaitFile(onPicked: (Uri) -> Unit) {
         onFilePicked = onPicked
+        askedForFile = true
         pickingFile = true
     }
 
-    fun filePicked(uri: Uri) {
-        onFilePicked?.invoke(uri)
+    // Hands [uri] to what asked for it: once, as a double tap can open the picker twice. False when nothing
+    // asked: Android closed the app while the picker was open, and what waited for it went with it.
+    private fun filePicked(uri: Uri): Boolean {
+        val onPicked = onFilePicked ?: return askedForFile
         onFilePicked = null
+        onPicked(uri)
+        return true
     }
 
     /**
-     * A folder for the weekly backup, the one thing that asks for one. If Android closed the app while
-     * the picker was open, nothing waits for it any more: it's turned on here, rather than left off
-     * without a word.
+     * The empty file an export asked for. If Android closed the app meanwhile there's no export left to
+     * fill it: it's deleted, and the person is told to start again.
+     */
+    fun fileCreated(file: Uri) {
+        if (filePicked(file)) return
+        viewModelScope.launch {
+            toaster.show(R.string.msg_export_app_closed)
+            withContext(dispatchers.io) { fileSystem.deleteIfEmpty(file) }
+        }
+    }
+
+    /** The file to import, chosen by the person: told likewise if Android closed the app meanwhile. */
+    fun fileOpened(file: Uri) {
+        if (filePicked(file)) return
+        viewModelScope.launch { toaster.show(R.string.msg_import_app_closed) }
+    }
+
+    /**
+     * A folder for the weekly backup, the one thing that asks for one. If Android closed the app
+     * meanwhile it's turned on here: unlike a file, a folder says all there is to know.
      */
     fun folderPicked(folder: Uri) {
-        if (onFilePicked != null) {
-            filePicked(folder)
-        } else {
-            viewModelScope.launch {
-                if (!weeklyBackupUseCase.turnOn(folder)) toaster.show(R.string.msg_weekly_backup_not_saved)
-            }
+        if (filePicked(folder)) return
+        viewModelScope.launch {
+            if (!weeklyBackupUseCase.turnOn(folder)) toaster.show(R.string.msg_weekly_backup_not_saved)
         }
     }
 
@@ -324,13 +348,13 @@ class RootViewModel @Inject constructor(
 
     /**
      * The app left the screen: home, another app, or the screen turned off. With the lock on, it
-     * locks at once if the settings say so; otherwise it notes when, for [onAppShown]. Going to a
-     * file picker the app opened isn't leaving it, and a locked app has nothing to count: its
-     * unlock can show the phone's own PIN screen.
+     * locks at once if the settings say so; otherwise it notes when, for [onAppShown], as it does for a
+     * file picker the app opened, whatever they say. A locked app has nothing to count: its unlock can
+     * show the phone's own PIN screen.
      */
     fun onAppHidden() {
-        if (!lockOn.value || isAppLocked() || pickingFile) return
-        if (appLockDelay == AppLockDelay.IMMEDIATELY) {
+        if (!lockOn.value || isAppLocked()) return
+        if (appLockDelay == AppLockDelay.IMMEDIATELY && !pickingFile) {
             lockApp()
         } else {
             leftAt = clock.millis()
@@ -338,14 +362,28 @@ class RootViewModel @Inject constructor(
     }
 
     /**
-     * The app is back on screen: it locks if it was away at least as long as the settings allow.
-     * The time away is measured on the clock, not counted while the app runs, as Android freezes
-     * the apps it moves to the background.
+     * The app is back on screen: it locks if it was away at least as long as the settings allow, and a
+     * minute at least for a file picker. What was picked still goes to what asked for it. The time away
+     * is measured on the clock, not counted while the app runs, as Android freezes the apps it moves to
+     * the background.
      */
     fun onAppShown() {
+        val atLeast = if (pickingFile) AppLockDelay.ONE_MINUTE else AppLockDelay.IMMEDIATELY
+        val allowed = maxOf(appLockDelay.millis, atLeast.millis)
         pickingFile = false
         val left = leftAt ?: return
         leftAt = null
-        if (lockOn.value && clock.millis() - left >= appLockDelay.millis) lockApp()
+        if (lockOn.value && clock.millis() - left >= allowed) lockApp()
+    }
+
+    /**
+     * Runs [show], which puts something of the wallet over the app, once the app is unlocked: at once, or
+     * after the lock it came back to with a file picked.
+     */
+    fun onceUnlocked(show: () -> Unit) {
+        viewModelScope.launch {
+            appLocked.first { it == false }
+            show()
+        }
     }
 }

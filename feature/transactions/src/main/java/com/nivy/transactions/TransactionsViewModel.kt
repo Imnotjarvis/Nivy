@@ -331,7 +331,12 @@ class TransactionsViewModel @Inject constructor(
     // Kept for every account's and category's page from then on.
     private fun setPeriodChartExpanded(expanded: Boolean) {
         periodChartExpanded.value = expanded
-        viewModelScope.launch { appPreferences.setPeriodChartExpanded(expanded) }
+        viewModelScope.launch {
+            val saved = userWrites.run(R.string.msg_change_not_saved) {
+                appPreferences.setPeriodChartExpanded(expanded)
+            }
+            if (!saved) periodChartExpanded.value = appPreferences.periodChartExpanded()
+        }
     }
 
     // A period chosen in the dialog is the one the app's screens show from then on.

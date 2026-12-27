@@ -1,5 +1,6 @@
 package com.nivy.exchangerates
 
+import android.database.sqlite.SQLiteFullException
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
@@ -8,6 +9,7 @@ import com.nivy.base.Toaster
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.DataObserver
 import com.nivy.data.db.dao.fake.FakeExchangeRatesDao
+import com.nivy.data.db.dao.write.WriteExchangeRatesDao
 import com.nivy.data.db.entity.ExchangeRateEntity
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.InMemoryPreferencesDataStore
@@ -35,6 +37,15 @@ import java.time.Instant
 /** "Back to the market rate" over the real use case and an in-memory DAO: 1 EUR = 0.86 GBP on the market. */
 class BackToMarketRateTest {
     private val dao = FakeExchangeRatesDao()
+
+    // Whether the phone has no room for the rates of a download.
+    private var full = false
+    private val writeDao = object : WriteExchangeRatesDao by dao {
+        override suspend fun saveMany(value: List<ExchangeRateEntity>) {
+            if (full) throw SQLiteFullException("database or disk is full")
+            dao.saveMany(value)
+        }
+    }
     private var downloading = CompletableDeferred(Unit)
     private var download: Either<String, ExchangeRatesResponse> =
         ExchangeRatesResponse(mapOf("eur" to 1.0, "gbp" to 0.86)).right()
@@ -44,7 +55,7 @@ class BackToMarketRateTest {
     private val repository = ExchangeRatesRepository(
         mapper = ExchangeRateMapper(),
         exchangeRatesDao = dao,
-        writeExchangeRatesDao = dao,
+        writeExchangeRatesDao = writeDao,
         remoteExchangeRatesDataSource = mockk<RemoteExchangeRatesDataSource> {
             coEvery { fetchEurExchangeRates() } coAnswers {
                 downloading.await()
@@ -96,6 +107,23 @@ class BackToMarketRateTest {
         // then
         rates()["GBP"] shouldBe (0.5 to true)
         coVerify(exactly = 1) { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
+    }
+
+    @Test
+    fun `on a phone with no room for the market's rate the one set by hand is there still, and it's told`() {
+        // given
+        byHand("GBP", 0.5)
+
+        // when
+        onThePage {
+            full = true
+            backToMarket("GBP")
+        }
+
+        // then
+        rates()["GBP"] shouldBe (0.5 to true)
+        coVerify(exactly = 1) { toaster.show(R.string.msg_rate_not_removed) }
+        coVerify(exactly = 0) { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
     }
 
     @Test

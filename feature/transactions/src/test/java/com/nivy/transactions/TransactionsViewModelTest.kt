@@ -3,6 +3,7 @@ package com.nivy.transactions
 import arrow.core.Some
 import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
+import com.nivy.base.Toaster
 import com.nivy.base.model.AccountType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
@@ -43,6 +44,7 @@ import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.navigation.BudgetPage
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.TransactionsScreen
+import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
@@ -59,6 +61,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import java.io.IOException
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CompletableDeferred
@@ -133,6 +136,7 @@ class TransactionsViewModelTest {
     }
     private val nav = mockk<Navigation>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
+    private val toaster = mockk<Toaster>(relaxed = true)
     private val accountLogic = mockk<AccountTransactionsLogic> {
         coEvery { upcoming(any(), any()) } returns emptyList()
         coEvery { overdue(any(), any()) } returns emptyList()
@@ -186,7 +190,7 @@ class TransactionsViewModelTest {
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
         features = mockk(relaxed = true),
-        userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
+        userWrites = UserWrites(toaster, saveHaptics),
         dispatchers = TestDispatchersProvider,
         nav = nav,
     )
@@ -690,6 +694,20 @@ class TransactionsViewModelTest {
             periodChartExpanded shouldBe true
         }
         coVerify { appPreferences.setPeriodChartExpanded(true) }
+    }
+
+    @Test
+    fun `the chart of the period folded on a phone that can't keep it says so, and opens again`() {
+        // given
+        coEvery { appPreferences.setPeriodChartExpanded(any()) } throws IOException("No space left on device")
+        viewModel.start(bankPage)
+
+        // when
+        viewModel.runTest(events = listOf(TransactionsEvent.SetPeriodChartExpanded(false))) {
+            // then
+            periodChartExpanded shouldBe true
+        }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved) }
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.nivy.insights
 
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
@@ -11,6 +12,7 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.UndoOffers
+import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.insights.InsightsPayloadUseCase
 import com.nivy.navigation.InsightsScreen
 import com.nivy.navigation.MainScreen
@@ -59,7 +61,8 @@ abstract class InsightsTapTest : PageTapTest() {
             kept.value = firstArg()
         }
     }
-    private val keptChat = KeptChat(settings, undoOffers, CoroutineScope(Dispatchers.Unconfined))
+    private val userWrites = UserWrites(mockk(relaxed = true), SaveHaptics())
+    private val keptChat = KeptChat(settings, undoOffers, userWrites, CoroutineScope(Dispatchers.Unconfined))
 
     @Before
     fun setMain() {

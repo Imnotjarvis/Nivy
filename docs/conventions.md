@@ -1183,6 +1183,18 @@ another file of the split uses becomes `internal`.
   `UserWrites.run(message) { }` for the rest: when the database, or the settings' file, refuses, they
   show the message, and the screen stays as it was. `UserWrites.refuse(message)` says why a save
   isn't tried.
+- A write the phone has no room for never closes the app. A setting shown before it's written goes
+  back to what's kept when `UserWrites` says it wasn't; what the app notes by itself, that nobody
+  asked for (the account last chosen, when a backup was saved), is only logged; and exchange rates
+  or consumer prices that can't be stored end as a failed download. What the rates are downloaded for,
+  a new base currency or "Back to the market rate", isn't saved then either, and its message says so.
+- Android can close the app while its file picker is open, and what waited for the file goes with
+  it. `RootViewModel` then says that the file wasn't saved, or that nothing was imported, and to
+  start again, and deletes the empty file just made; only the weekly backup's folder goes on by
+  itself.
+- Time in the file picker counts for the app lock, which gives it a minute at least. The file picked
+  is still saved or read once the app is locked; what then shows over the app, as a share sheet,
+  waits for the unlock (`RootViewModel.onceUnlocked`).
 - Nothing of a payment read from a notification is ever logged, nor the message of a failure on its
   way in, which can hold it: `orLogged` logs only its kind and where it was.
 

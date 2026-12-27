@@ -1,5 +1,6 @@
 package com.nivy.piechart
 
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
@@ -9,6 +10,7 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.design.system.colors.Palette
+import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.category.CategoryIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsInRangeUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
@@ -99,6 +101,7 @@ class CategoryPageAccountsTest {
             timeProvider = FixedTime,
             timeConverter = TestTimeConverter(),
             dispatchers = TestDispatchersProvider,
+            userWrites = UserWrites(mockk(relaxed = true), SaveHaptics()),
         )
     }
 

@@ -48,7 +48,15 @@ class AppPreferences @Inject constructor(
     suspend fun setOnboardingCompleted(completed: Boolean) = set(OnboardingCompleted, completed)
 
     suspend fun lastSelectedAccountId(): String? = dataStore.data.first()[LastSelectedAccountId]
-    suspend fun setLastSelectedAccountId(id: String) = set(LastSelectedAccountId, id)
+
+    /** Nobody asks for it to be kept: on a phone with no room for it, the one before stays. */
+    suspend fun setLastSelectedAccountId(id: String) {
+        try {
+            set(LastSelectedAccountId, id)
+        } catch (e: IOException) {
+            Timber.e(e, "The account last chosen wasn't kept")
+        }
+    }
 
     suspend fun isAppLockEnabled(): Boolean = get(AppLockEnabled, false)
     suspend fun setAppLockEnabled(enabled: Boolean) = set(AppLockEnabled, enabled)

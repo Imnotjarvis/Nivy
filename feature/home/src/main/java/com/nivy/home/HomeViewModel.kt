@@ -162,7 +162,8 @@ class HomeViewModel @Inject constructor(
             when (event) {
                 HomeEvent.BalanceClick -> onBalanceClick()
                 // Saved; the root view model hides or shows the amounts, here and everywhere.
-                is HomeEvent.HideAmounts -> appPreferences.setHideAmounts(event.hide)
+                is HomeEvent.HideAmounts ->
+                    userWrites.run(R.string.msg_change_not_saved) { appPreferences.setHideAmounts(event.hide) }
                 is HomeEvent.PayOrGetPlanned -> payOrGetPlanned(event.transaction)
                 is HomeEvent.SkipPlanned -> skipPlanned(event.transaction)
                 is HomeEvent.SkipAllPlanned -> skipAllPlanned(event.transactions)
@@ -326,8 +327,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun dismissCustomerJourneyCard(card: CustomerJourneyCardModel) {
-        customerJourneyLogic.dismissCard(card)
-        reload()
+        if (userWrites.run(R.string.msg_change_not_saved) { customerJourneyLogic.dismissCard(card) }) reload()
     }
 
     private suspend fun stepMonths(increment: Long) {

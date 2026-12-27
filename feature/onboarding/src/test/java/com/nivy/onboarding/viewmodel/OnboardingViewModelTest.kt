@@ -1,5 +1,7 @@
 package com.nivy.onboarding.viewmodel
 
+import android.database.sqlite.SQLiteFullException
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
 import com.nivy.base.model.Theme
@@ -7,6 +9,8 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
+import com.nivy.data.repository.CategoryRepository
+import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
 import com.nivy.navigation.MainScreen
@@ -15,6 +19,7 @@ import com.nivy.navigation.OnboardingScreen
 import com.nivy.onboarding.OnboardingEvent
 import com.nivy.onboarding.OnboardingState
 import com.nivy.onboarding.StarterData
+import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -24,6 +29,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import java.io.IOException
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +51,7 @@ class OnboardingViewModelTest {
         coEvery { settings() } returns null
     }
     private val accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns emptyList() }
+    private val categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() }
     private val starterData = mockk<StarterData>(relaxed = true) {
         every { accountSuggestions(any()) } returns persistentListOf()
         every { categorySuggestions() } returns persistentListOf()
@@ -55,12 +62,14 @@ class OnboardingViewModelTest {
         coEvery { changeBaseCurrency(any(), any()) } returns true
     }
 
+    private val toaster = mockk<Toaster>(relaxed = true)
+
     private val viewModel = OnboardingViewModel(
         nav = nav,
         appPreferences = appPreferences,
         accountBalanceUseCase = mockk(relaxed = true),
         categoryCreator = mockk(relaxed = true),
-        categoryRepository = mockk { coEvery { findAll() } returns emptyList() },
+        categoryRepository = categoryRepository,
         accountCreator = mockk(relaxed = true),
         accountRepository = accountRepository,
         baseCurrencyAmountsUseCase = baseCurrencyAmounts,
@@ -68,7 +77,8 @@ class OnboardingViewModelTest {
         starterData = starterData,
         deleteAllDataUseCase = deleteAllData,
         dispatchers = TestDispatchersProvider,
-        toaster = mockk<Toaster>(relaxed = true),
+        toaster = toaster,
+        userWrites = UserWrites(toaster, SaveHaptics()),
     )
 
     @Before
@@ -332,6 +342,117 @@ class OnboardingViewModelTest {
         }
     }
 
+    @Test
+    fun `a first start the phone has no room for says so, and goes on to the welcome`() {
+        // given
+        coEvery { appPreferences.saveSettings(any()) } throws Full
+
+        // when
+        viewModel.start(isSystemDarkMode = false)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        // then
+        saysNotSaved(times = 1)
+        step shouldBe OnboardingState.WELCOME
+    }
+
+    @Test
+    fun `a currency the phone can't keep says so, stays to be chosen, and can be chosen again`() {
+        // given
+        coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } throws Full
+        viewModel.onEvent(OnboardingEvent.StartFresh)
+
+        // when
+        viewModel.onEvent(OnboardingEvent.SetBaseCurrency(Usd))
+
+        // then
+        saysNotSaved(times = 1)
+        step shouldBe OnboardingState.CURRENCY
+
+        // when
+        coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } returns true
+        viewModel.onEvent(OnboardingEvent.SetBaseCurrency(Usd))
+
+        // then
+        step shouldBe OnboardingState.ACCOUNTS
+    }
+
+    @Test
+    fun `starter accounts and categories the phone can't keep say so, and their step stays`() {
+        // given
+        coEvery { starterData.preloadAccounts() } throws SQLiteFullException("database or disk is full")
+        coEvery { starterData.preloadCategories() } throws SQLiteFullException("database or disk is full")
+        viewModel.onEvent(OnboardingEvent.SetBaseCurrency(Eur))
+
+        // when
+        viewModel.onEvent(OnboardingEvent.OnAddAccountsSkip)
+
+        // then
+        saysNotSaved(times = 1)
+        step shouldBe OnboardingState.ACCOUNTS
+
+        // when
+        viewModel.onEvent(OnboardingEvent.OnAddAccountsDone)
+        viewModel.onEvent(OnboardingEvent.OnAddCategoriesSkip)
+
+        // then
+        saysNotSaved(times = 2)
+        step shouldBe OnboardingState.CATEGORIES
+        verify(exactly = 0) { nav.navigateTo(MainScreen) }
+    }
+
+    @Test
+    fun `an end of onboarding the phone can't keep says so, and its last step stays`() {
+        // given: opened again, the app would start with onboarding
+        coEvery { appPreferences.setOnboardingCompleted(any()) } throws Full
+        toTheCategories()
+
+        // when
+        viewModel.onEvent(OnboardingEvent.OnAddCategoriesDone)
+
+        // then
+        saysNotSaved(times = 1)
+        step shouldBe OnboardingState.CATEGORIES
+        verify(exactly = 0) { nav.navigateTo(MainScreen) }
+    }
+
+    @Test
+    fun `skipping the categories again, once the end couldn't be kept, doesn't add the starter ones twice`() {
+        // given: the database took them, and the settings' file has no room
+        coEvery { starterData.preloadCategories() } answers {
+            coEvery { categoryRepository.findAll() } returns listOf(mockk())
+        }
+        coEvery { appPreferences.setOnboardingCompleted(any()) } throws Full
+        toTheCategories()
+        viewModel.onEvent(OnboardingEvent.OnAddCategoriesSkip)
+        step shouldBe OnboardingState.CATEGORIES
+
+        // when
+        coEvery { appPreferences.setOnboardingCompleted(any()) } returns Unit
+        viewModel.onEvent(OnboardingEvent.OnAddCategoriesSkip)
+
+        // then
+        coVerify(exactly = 1) { starterData.preloadCategories() }
+        verify(exactly = 1) { nav.navigateTo(MainScreen) }
+    }
+
+    @Test
+    fun `a restored wallet the phone can't discard says so, and stays`() {
+        // given
+        coEvery { deleteAllData() } throws SQLiteFullException("database or disk is full")
+        viewModel.importFinished(success = true)
+
+        // when
+        viewModel.onBack()
+
+        // then
+        saysNotSaved(times = 1)
+        step shouldBe OnboardingState.CURRENCY
+        verify(exactly = 0) { nav.navigateTo(OnboardingScreen) }
+    }
+
+    private fun saysNotSaved(times: Int) = coVerify(exactly = times) { toaster.show(R.string.msg_change_not_saved) }
+
     private val step get() = viewModel.state.value
 
     // Through every step of a new wallet to its last.
@@ -343,6 +464,7 @@ class OnboardingViewModelTest {
     ).forEach(viewModel::onEvent)
 
     private companion object {
+        val Full = IOException("No space left on device")
         val Eur = NivyCurrency(code = "EUR", name = "Euro", isCrypto = false)
         val Usd = NivyCurrency(code = "USD", name = "US Dollar", isCrypto = false)
     }

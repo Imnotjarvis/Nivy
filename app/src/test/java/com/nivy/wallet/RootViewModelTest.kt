@@ -144,6 +144,7 @@ class RootViewModelTest {
         features = mockk<Features> { every { allFeatures } returns emptyList() },
         dispatchers = dispatchers,
         clock = clock,
+        fileSystem = mockk(),
         appContext = mockk<Context>(relaxed = true),
     )
 
@@ -634,7 +635,7 @@ class RootViewModelTest {
     }
 
     @Test
-    fun `a file picker the app opened isn't leaving it, until the app is back`() = runTest(dispatcher) {
+    fun `a moment in a file picker the app opened isn't leaving it, until the app is back`() = runTest(dispatcher) {
         // given
         lockDelaySetting.value = AppLockDelay.IMMEDIATELY
         val viewModel = startedViewModel()

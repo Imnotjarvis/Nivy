@@ -36,6 +36,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Before
 import org.junit.Test
@@ -420,6 +421,16 @@ class OneBudgetViewModelTest : ComposeViewModelTest() {
         open { breakdown shouldBe Breakdown.Accounts }
         open(BudgetPageEvent.OnBreakdown(Breakdown.Categories)) { breakdown shouldBe Breakdown.Categories }
         coVerify(exactly = 1) { appPreferences.setPieChartByAccount(false) }
+    }
+
+    @Test
+    fun `a split the phone can't keep says so, and the page is split as it was`() {
+        // given
+        coEvery { appPreferences.setPieChartByAccount(any()) } throws IOException("No space left on device")
+
+        // then
+        open(BudgetPageEvent.OnBreakdown(Breakdown.Accounts)) { breakdown shouldBe Breakdown.Categories }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved) }
     }
 
     // The page loads as it shows, then takes the [events].

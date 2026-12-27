@@ -165,18 +165,17 @@ class CategoriesViewModel @Inject constructor(
     ) {
         val sortedList = newOrder.inOrder(sortOrder).toImmutableList()
 
-        if (sortOrder == SortOrder.DEFAULT) {
-            val saved = userWrites.run(R.string.msg_change_not_saved) {
+        val saved = userWrites.run(R.string.msg_change_not_saved) {
+            if (sortOrder == SortOrder.DEFAULT) {
                 withContext(dispatchers.io) {
                     sortedList.forEachIndexed { index, categoryData ->
                         categoryRepository.save(categoryData.category.copy(orderNum = index.toDouble()))
                     }
                 }
             }
-            if (!saved) return
+            appPreferences.setCategorySortOrder(sortOrder.orderNum)
         }
-
-        appPreferences.setCategorySortOrder(sortOrder.orderNum)
+        if (!saved) return
 
         this.categories.value = sortedList
         this.sortOrder.value = sortOrder

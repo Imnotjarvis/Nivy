@@ -16,6 +16,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.IOException
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -56,12 +57,20 @@ class WeeklyBackupUseCase @Inject constructor(
         turnedOn != null
     }
 
-    /** Turns it off, cutting short one being saved. The backups already saved stay in their folder. */
+    /**
+     * Turns it off, cutting short one being saved. The backups already saved stay in their folder.
+     * @throws IOException when the phone has no room to write that it's off: it goes on.
+     */
     suspend fun turnOff() {
         scheduler.cancel()
         alone {
             backupSettings.weekly.first()?.let { weekly ->
-                backupSettings.turnWeeklyOff()
+                try {
+                    backupSettings.turnWeeklyOff()
+                } catch (e: IOException) {
+                    scheduler.schedule()
+                    throw e
+                }
                 backupFolder.giveBackAccess(weekly.folder.toUri())
             }
         }

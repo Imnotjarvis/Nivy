@@ -1,7 +1,9 @@
 package com.nivy.piechart
 
 import androidx.compose.ui.graphics.Color
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
+import com.nivy.base.Toaster
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
@@ -18,9 +20,11 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.UserWrites
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.piechart.usecase.PieChartData
 import com.nivy.piechart.usecase.PieChartUseCase
+import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
@@ -38,6 +42,7 @@ import io.mockk.Runs
 import io.mockk.coVerify
 import io.mockk.just
 import io.mockk.mockk
+import java.io.IOException
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Test
@@ -71,6 +76,7 @@ class PieChartStatisticViewModelTest {
         coEvery { setPieChartByAccount(any()) } just Runs
     }
     private val periodState = PeriodState(FixedTime)
+    private val toaster = mockk<Toaster>(relaxed = true)
     private val viewModel = PieChartStatisticViewModel(
         currencyRepository = mockk { coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR") },
         transactionRepository = transactionRepository,
@@ -80,6 +86,7 @@ class PieChartStatisticViewModelTest {
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,
+        userWrites = UserWrites(toaster, SaveHaptics()),
     )
 
     @Test
@@ -120,6 +127,20 @@ class PieChartStatisticViewModelTest {
             accountAmounts shouldBe byAccount.accountAmounts
         }
         coVerify { appPreferences.setPieChartByAccount(true) }
+    }
+
+    @Test
+    fun `a split the phone can't keep says so, and the page is split as it was`() {
+        // given
+        coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns byAccount
+        coEvery { appPreferences.setPieChartByAccount(any()) } throws IOException("No space left on device")
+
+        // when
+        viewModel.runTest(events = listOf(start, PieChartStatisticEvent.OnBreakdownSelected(Breakdown.Accounts))) {
+            // then
+            breakdown shouldBe Breakdown.Categories
+        }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved) }
     }
 
     @Test

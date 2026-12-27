@@ -18,10 +18,12 @@ import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.monthBefore
 import com.nivy.wallet.ui.component.Breakdown
 import com.nivy.navigation.PieChartStatisticScreen
+import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.transaction.asTheyAreNow
 import com.nivy.piechart.usecase.PieChartData
 import com.nivy.piechart.usecase.PieChartUseCase
 import com.nivy.ui.ComposeViewModel
+import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.persistentListOf
@@ -41,6 +43,7 @@ class PieChartStatisticViewModel @Inject constructor(
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
     private val dispatchers: DispatchersProvider,
+    private val userWrites: UserWrites,
 ) : ComposeViewModel<PieChartStatisticState, PieChartStatisticEvent>() {
 
     // What was loaded last, of the page and the period it says: one view model serves every page,
@@ -112,11 +115,14 @@ class PieChartStatisticViewModel @Inject constructor(
         screen = opened
         if (content?.screen != opened) content = null
         loadLatest {
-            // The split last chosen, by category or by account.
-            breakdown = if (appPreferences.pieChartByAccount()) Breakdown.Accounts else Breakdown.Categories
+            breakdown = lastBreakdown()
             load(periodState.selected, readsAgain)
         }
     }
+
+    // The split last chosen, by category or by account.
+    private suspend fun lastBreakdown() =
+        if (appPreferences.pieChartByAccount()) Breakdown.Accounts else Breakdown.Categories
 
     // The [period]'s content of the page that opened last, shown all at once. A page that was given its
     // transactions [readsAgain] those, which may have changed since.
@@ -177,6 +183,9 @@ class PieChartStatisticViewModel @Inject constructor(
     // The split chosen is the one the page opens with next time.
     private suspend fun onBreakdownSelected(value: Breakdown) {
         breakdown = value
-        appPreferences.setPieChartByAccount(value == Breakdown.Accounts)
+        val saved = userWrites.run(R.string.msg_change_not_saved) {
+            appPreferences.setPieChartByAccount(value == Breakdown.Accounts)
+        }
+        if (!saved) breakdown = lastBreakdown()
     }
 }

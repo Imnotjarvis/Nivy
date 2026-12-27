@@ -29,6 +29,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.mockk
+import java.io.IOException
 import org.junit.Test
 import java.math.BigDecimal
 import java.time.LocalDateTime
@@ -151,6 +152,18 @@ class CategoriesViewModelTest {
 
         coVerify(exactly = 1) { appPreferences.setCategorySortOrder(SortOrder.ALPHABETICAL.orderNum) }
         coVerify(exactly = 0) { categoryRepository.save(any()) }
+    }
+
+    @Test
+    fun `a sort order the phone can't keep says so, and the list stays in the one it had`() {
+        coEvery { appPreferences.setCategorySortOrder(any()) } throws IOException("No space left on device")
+
+        stateAfter(CategoriesScreenEvent.OnReorder(listOf(transport, food, salary).data(), SortOrder.ALPHABETICAL)) {
+            allCategories.names() shouldBe listOf("Transport", "Food", "Salary")
+            sortOrder shouldBe SortOrder.DEFAULT
+        }
+
+        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved) }
     }
 
     /** The state once the screen has loaded and each of [events] has run to its end, one after the other. */

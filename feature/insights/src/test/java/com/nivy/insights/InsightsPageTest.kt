@@ -1,5 +1,6 @@
 package com.nivy.insights
 
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
@@ -15,6 +16,7 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.UndoOffers
+import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.insights.InsightsPayloadUseCase
 import com.nivy.insights.answer.replyOf
 import com.nivy.insights.answer.sentence
@@ -81,7 +83,8 @@ abstract class InsightsPageTest {
 
     // What outlives the page goes by a clock the test moves.
     private val clock = TestCoroutineScheduler()
-    private val keptChat = KeptChat(settings, undoOffers, CoroutineScope(UnconfinedTestDispatcher(clock)))
+    private val userWrites = UserWrites(mockk(relaxed = true), SaveHaptics())
+    private val keptChat = KeptChat(settings, undoOffers, userWrites, CoroutineScope(UnconfinedTestDispatcher(clock)))
 
     protected val viewModel = viewModelWith(lentBy())
 

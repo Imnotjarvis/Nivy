@@ -44,8 +44,8 @@ class MigrationsManager @Inject constructor(
 }
 
 /**
- * Runs each migration not done yet, and marks it done. One that fails isn't marked: it runs
- * again on the next launch (it used to be marked done all the same, and never ran again).
+ * Runs each migration not done yet, and marks it done. One that fails isn't marked, nor is one the
+ * phone has no room to mark: it runs again on the next launch.
  *
  * The settings are read first, so a migration finds them as DataStore's own migrations left them:
  * the old settings table's values copied.
@@ -55,26 +55,22 @@ internal suspend fun runPendingMigrations(migrations: List<Migration>, dataStore
     for (migration in migrations) {
         val key = booleanPreferencesKey("migration_${migration.key}")
         val isExecuted = data?.get(key) ?: false
-        if (!isExecuted && migrate(migration)) {
-            dataStore.edit { it[key] = true }
-        }
+        if (!isExecuted) migrate(migration) { dataStore.edit { it[key] = true } }
     }
 }
 
-/** False when [migration] failed. */
 @Suppress("TooGenericExceptionCaught")
-private suspend fun migrate(migration: Migration): Boolean {
+private suspend fun migrate(migration: Migration, markDone: suspend () -> Unit) {
     Timber.i("[MIGRATION] Executing '${migration.key}' migration...")
-    return try {
+    try {
         withContext(Dispatchers.IO) {
             migration.migrate()
         }
+        markDone()
         Timber.i("[MIGRATION] Finished '${migration.key}' migration.")
-        true
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         Timber.e(e, "[MIGRATION] '${migration.key}' failed: it runs again on the next launch")
-        false
     }
 }

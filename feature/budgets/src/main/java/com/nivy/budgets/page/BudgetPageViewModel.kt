@@ -103,10 +103,13 @@ class BudgetPageViewModel @Inject constructor(
         }
         screen = opened
         load {
-            // The split last chosen, by category or by account, here or on Expenses.
-            breakdown = if (appPreferences.pieChartByAccount()) Breakdown.Accounts else Breakdown.Categories
+            breakdown = lastBreakdown()
         }
     }
+
+    // The split last chosen, by category or by account, here or on Expenses.
+    private suspend fun lastBreakdown() =
+        if (appPreferences.pieChartByAccount()) Breakdown.Accounts else Breakdown.Categories
 
     // The budget as it is now and what it spent, after [first]. One that's gone, as with its only category
     // deleted from a page opened from here, has no page.
@@ -145,7 +148,12 @@ class BudgetPageViewModel @Inject constructor(
     // The split the page opens with next time too, and Expenses.
     private fun split(by: Breakdown) {
         breakdown = by
-        viewModelScope.launch { appPreferences.setPieChartByAccount(by == Breakdown.Accounts) }
+        viewModelScope.launch {
+            val saved = userWrites.run(R.string.msg_change_not_saved) {
+                appPreferences.setPieChartByAccount(by == Breakdown.Accounts)
+            }
+            if (!saved) breakdown = lastBreakdown()
+        }
     }
 
     // The budget's dialog, over the accounts and categories as they are now.
