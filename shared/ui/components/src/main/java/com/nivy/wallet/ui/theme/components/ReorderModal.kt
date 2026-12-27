@@ -44,17 +44,16 @@ import com.nivy.design.system.haptics.letGo
 import com.nivy.design.system.haptics.pickedUp
 import com.nivy.design.system.haptics.stopPassed
 import com.nivy.ui.R
-import com.nivy.wallet.domain.data.Reorderable
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 
 /**
  * The dialog that puts a page's [initialItems] in another order, each row moved by its handle. Done tells
- * [onReordered] the order the list shows, each item numbered by its place, if a row was moved.
+ * [onReordered] the order the list shows, if a row was moved.
  */
 @Suppress("ParameterNaming")
 @Composable
-fun <T : Reorderable> BoxScope.ReorderModal(
+fun <T> BoxScope.ReorderModal(
     visible: Boolean,
     initialItems: List<T>,
     dismiss: () -> Unit,
@@ -82,10 +81,7 @@ fun <T : Reorderable> BoxScope.ReorderModal(
                 icon = R.drawable.ic_check,
                 tint = White
             ) {
-                reordered?.let { items ->
-                    @Suppress("UNCHECKED_CAST")
-                    onReordered(items.mapIndexed { place, item -> item.withNewOrderNum(place.toDouble()) as T })
-                }
+                reordered?.let(onReordered)
                 dismiss()
             }
         }

@@ -29,7 +29,6 @@ import com.nivy.design.system.colors.White
 import com.nivy.wallet.ui.theme.components.BackButton
 import com.nivy.wallet.ui.theme.components.CurrencyPicker
 import com.nivy.wallet.ui.theme.components.GradientCutBottom
-import com.nivy.wallet.ui.theme.components.OnboardingButton
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.isLight
 import com.nivy.navigation.rememberOnBack
@@ -108,8 +107,7 @@ internal fun BoxWithConstraintsScope.OnboardingSetCurrency(
         text = stringResource(R.string.next),
         textColor = White,
         backgroundColor = Nivy,
-        hasNext = true,
-        enabled = true
+        hasNext = true
     ) {
         onSetCurrency(currency)
     }

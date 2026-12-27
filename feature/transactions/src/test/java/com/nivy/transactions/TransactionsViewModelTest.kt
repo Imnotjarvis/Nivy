@@ -170,7 +170,6 @@ class TransactionsViewModelTest {
         accountBalanceUseCase = accountBalanceUseCase,
         accountIncomeExpenseUseCase = AccountIncomeExpenseUseCase(
             accountTransactionsUseCase = accountTransactionsUseCase,
-            timeProvider = FixedTime,
             dispatchers = TestDispatchersProvider,
         ),
         exchangeUseCase = mockk<ExchangeUseCase> {
@@ -543,13 +542,13 @@ class TransactionsViewModelTest {
         viewModel.start(bankPage)
 
         // when, then
-        viewModel.runTest(events = listOf(TransactionsEvent.OnDeleteModal1Visible(true))) {
-            deleteModal1Visible shouldBe true
+        viewModel.runTest(events = listOf(TransactionsEvent.OnDeleteModalVisible(true))) {
+            deleteModalVisible shouldBe true
             budgetsDeletedToo shouldBe listOf("Pets")
         }
         // Closing, it still names them.
-        viewModel.runTest(events = listOf(TransactionsEvent.OnDeleteModal1Visible(false))) {
-            deleteModal1Visible shouldBe false
+        viewModel.runTest(events = listOf(TransactionsEvent.OnDeleteModalVisible(false))) {
+            deleteModalVisible shouldBe false
             budgetsDeletedToo shouldBe listOf("Pets")
         }
     }

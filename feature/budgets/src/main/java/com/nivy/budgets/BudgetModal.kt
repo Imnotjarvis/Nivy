@@ -180,7 +180,7 @@ internal fun BoxWithConstraintsScope.BudgetModal(
         Spacer(Modifier.height(24.dp))
 
         ModalAmountSection(
-            label = stringResource(R.string.budget_amount_uppercase),
+            label = stringResource(R.string.budget_amount),
             currency = shown?.baseCurrency ?: "",
             amount = amount,
             saved = initialBudget?.amount?.value,
@@ -197,7 +197,7 @@ internal fun BoxWithConstraintsScope.BudgetModal(
     AmountModal(
         id = amountModalId,
         visible = amountModalVisible,
-        title = stringResource(R.string.budget_amount_uppercase),
+        title = stringResource(R.string.budget_amount),
         currency = shown?.baseCurrency ?: "",
         initialAmount = amount,
         dismiss = { amountModalVisible = false }

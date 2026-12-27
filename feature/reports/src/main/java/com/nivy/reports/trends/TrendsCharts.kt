@@ -211,7 +211,7 @@ private fun DrawScope.bubble(texts: List<TextLayoutResult>, x: Float, color: Col
  * the busiest weekday's.
  */
 @Composable
-internal fun PunchCard(cells: List<List<Double>>, rows: List<String>, columns: List<String>, strongRow: Int?) {
+internal fun PunchCard(cells: List<List<Double>>, rows: List<String>, columns: List<String>, strongRow: Int) {
     // Money out, in the text's color: red means over or below zero.
     val color = MaterialTheme.colorScheme.onSurface
     val measurer = rememberTextMeasurer()

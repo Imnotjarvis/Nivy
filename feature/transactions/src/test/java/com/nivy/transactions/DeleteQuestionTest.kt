@@ -46,7 +46,7 @@ class DeleteQuestionTest : PageTapTest() {
     private fun ask(state: TransactionsState) = tapThrough({}) {
         NivyPreview {
             BoxWithConstraints {
-                DeleteModals(TransactionsScreen(), state.copy(deleteModal1Visible = true), onEvent = {})
+                DeleteModals(TransactionsScreen(), state.copy(deleteModalVisible = true), onEvent = {})
             }
         }
     }

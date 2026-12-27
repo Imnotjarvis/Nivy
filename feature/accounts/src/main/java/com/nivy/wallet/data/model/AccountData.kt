@@ -3,7 +3,6 @@ package com.nivy.wallet.data.model
 import androidx.compose.runtime.Immutable
 import com.nivy.data.model.Account
 import com.nivy.data.model.CreditCard
-import com.nivy.wallet.domain.data.Reorderable
 import kotlinx.collections.immutable.ImmutableList
 
 /**
@@ -22,13 +21,7 @@ data class AccountData(
     val creditCards: ImmutableList<CreditCardUse>,
     val gain: Double? = null,
     val cash: Double? = null,
-) : Reorderable {
-    override fun withNewOrderNum(newOrderNum: Double) = this.copy(
-        account = account.copy(
-            orderNum = newOrderNum
-        )
-    )
-}
+)
 
 /** What a credit [card] owes: the purchases it hasn't charged yet, in its account's currency. */
 @Immutable

@@ -14,7 +14,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.unit.dp
 import com.nivy.ui.testing.FingerTest
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.domain.data.Reorderable
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.Test
@@ -24,9 +23,7 @@ import org.junit.Test
  * row moved by its handle: what the phone plays meanwhile, and what Done saves, the order it shows.
  */
 class ReorderModalTest : FingerTest() {
-    private data class Row(val name: Char, val order: Double, val amount: Int) : Reorderable {
-        override fun withNewOrderNum(newOrderNum: Double) = copy(order = newOrderNum)
-    }
+    private data class Row(val name: Char, val amount: Int)
 
     // The dialog as its page has it: open until it's dismissed, with the amounts the page has loaded.
     private var open by mutableStateOf(true)
@@ -86,7 +83,7 @@ class ReorderModalTest : FingerTest() {
     }
 
     @Test
-    fun `rows are numbered by their place in the list, whichever numbers they had`() {
+    fun `a row dragged past the next one is saved after it`() {
         // when
         touches({ Rows() }) {
             touch(listOf(handle(row = 0f), handle(row = 1.2f)))
@@ -96,7 +93,6 @@ class ReorderModalTest : FingerTest() {
 
         // then
         saved.names() shouldBe listOf("BACDE")
-        saved.single().map { it.order } shouldBe listOf(0.0, 1.0, 2.0, 3.0, 4.0)
     }
 
     @Test
@@ -193,12 +189,11 @@ class ReorderModalTest : FingerTest() {
         after shouldBe before
     }
 
-    // Their numbers aren't in their order, as those of categories listed by name.
     @Composable
     private fun Rows() = NivyPreview {
         ReorderModal(
             visible = open,
-            initialItems = names.map { Row(name = it, order = (names.last() - it).toDouble(), amount = amount) },
+            initialItems = names.map { Row(name = it, amount = amount) },
             dismiss = { open = false },
             onReordered = { saved += it },
         ) { _, _ -> Box(Modifier.fillMaxWidth().height(RowHeight.dp)) }

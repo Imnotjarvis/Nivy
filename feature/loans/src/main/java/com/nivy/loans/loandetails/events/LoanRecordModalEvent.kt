@@ -2,8 +2,8 @@ package com.nivy.loans.loandetails.events
 
 import com.nivy.data.model.LoanRecord
 import com.nivy.loans.loan.data.DisplayLoanRecord
-import com.nivy.wallet.domain.logic.model.CreateLoanRecordData
-import com.nivy.wallet.domain.logic.model.EditLoanRecordData
+import com.nivy.loans.model.CreateLoanRecordData
+import com.nivy.loans.model.EditLoanRecordData
 
 sealed interface LoanRecordModalEvent : LoanDetailsScreenEvent {
     data class OnClickLoanRecord(val displayLoanRecord: DisplayLoanRecord) : LoanRecordModalEvent

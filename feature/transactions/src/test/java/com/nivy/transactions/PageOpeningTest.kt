@@ -265,7 +265,6 @@ class PageOpeningTest {
         },
         accountIncomeExpenseUseCase = AccountIncomeExpenseUseCase(
             accountTransactionsUseCase = mockk(),
-            timeProvider = PageSample.Today24,
             dispatchers = TestDispatchersProvider,
         ),
         exchangeUseCase = mockk(),

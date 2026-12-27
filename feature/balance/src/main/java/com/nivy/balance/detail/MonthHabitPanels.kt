@@ -373,7 +373,9 @@ internal fun CategoriesPanel(habits: Habits, currency: String, previous: Pace?, 
     ChartPanel(
         title = stringResource(R.string.categories),
         legend = {
-            previous?.previousMonth?.let { LegendText(stringResource(R.string.month_versus, it.displayName())) }
+            previous?.let {
+                LegendText(stringResource(R.string.month_versus, it.previousMonth.displayName()))
+            }
         },
     ) {
         habits.categories.forEach { change ->

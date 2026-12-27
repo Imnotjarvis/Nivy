@@ -27,7 +27,6 @@ import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.White
 import com.nivy.wallet.ui.theme.components.CloseButton
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButtonFillMaxWidth
-import com.nivy.wallet.ui.theme.components.OnboardingButton
 import androidx.compose.material3.MaterialTheme
 import com.nivy.navigation.rememberOnBack
 
@@ -119,8 +118,7 @@ internal fun OnboardingType(
             text = stringResource(R.string.start_fresh),
             textColor = White,
             backgroundColor = Nivy,
-            hasNext = true,
-            enabled = true
+            hasNext = true
         ) {
             onStartFresh()
         }

@@ -26,6 +26,7 @@ import com.nivy.design.system.motion.InPlace
 import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.period
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.domain.pure.forecast.Curve
 import com.nivy.wallet.domain.pure.forecast.ForecastRuns

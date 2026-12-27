@@ -101,7 +101,7 @@ class TransactionsViewModel @Inject constructor(
     private val periodChartExpanded = mutableStateOf(true)
     private val enableDeletionButton = mutableStateOf(false)
     private val skipAllModalVisible = mutableStateOf(false)
-    private val deleteModal1Visible = mutableStateOf(false)
+    private val deleteModalVisible = mutableStateOf(false)
     private val budgetsDeletedToo = mutableStateOf<ImmutableList<String>>(persistentListOf())
     private val choosePeriodModal = mutableStateOf<ChoosePeriodModalData?>(null)
 
@@ -144,7 +144,7 @@ class TransactionsViewModel @Inject constructor(
             overdueExpenses = content.overdue.expenses,
             enableDeletionButton = enableDeletionButton.value,
             skipAllModalVisible = skipAllModalVisible.value,
-            deleteModal1Visible = deleteModal1Visible.value,
+            deleteModalVisible = deleteModalVisible.value,
             budgetsDeletedToo = budgetsDeletedToo.value,
             choosePeriodModal = choosePeriodModal.value,
             showAccountColorsInTransactions =
@@ -180,7 +180,7 @@ class TransactionsViewModel @Inject constructor(
             is TransactionsEvent.SaveValue -> saveValue(event.value)
             is TransactionsEvent.DeleteValue -> deleteValue(event.value)
             is TransactionsEvent.SetSkipAllModalVisible -> setSkipAllModalVisible(event.visible)
-            is TransactionsEvent.OnDeleteModal1Visible -> setDeleteModal1Visible(event.delete)
+            is TransactionsEvent.OnDeleteModalVisible -> setDeleteModalVisible(event.delete)
             is TransactionsEvent.OnChoosePeriodModalData -> setChoosePeriodModalData(event.data)
         }
     }
@@ -362,7 +362,7 @@ class TransactionsViewModel @Inject constructor(
         }
     }
 
-    private fun setDeleteModal1Visible(visible: Boolean) {
+    private fun setDeleteModalVisible(visible: Boolean) {
         val content = pages.value.lastOrNull()?.content ?: return
         viewModelScope.launch {
             if (visible) {
@@ -371,7 +371,7 @@ class TransactionsViewModel @Inject constructor(
                     .map { it.name.value }
                     .toImmutableList()
             }
-            deleteModal1Visible.value = visible
+            deleteModalVisible.value = visible
         }
     }
 

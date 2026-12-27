@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.Color
 import com.nivy.base.kotlinxserilzation.KSerializerYearMonth
 import com.nivy.design.system.colors.asMark
 import com.nivy.design.system.colors.toComposeColor
-import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.forecast.Shift
 import kotlinx.serialization.Serializable
@@ -93,6 +92,3 @@ internal fun HabitShift.row(): ShiftRow = ShiftRow(
 
 /** The month this period is: the trends' periods all are months. */
 internal fun TimePeriod.yearMonth(): YearMonth = YearMonth.of(requireNotNull(year), requireNotNull(month).monthValue)
-
-/** This month as the trends have their periods. */
-internal fun YearMonth.period(): TimePeriod = TimePeriod(month = Month.fromMonthValue(monthValue), year = year)

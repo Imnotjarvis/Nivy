@@ -17,6 +17,7 @@ import com.nivy.domain.usecase.simulator.SimulationSummary
 import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.period
 import com.nivy.wallet.domain.pure.simulator.Pressure
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.ui.previewCategory

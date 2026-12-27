@@ -161,7 +161,7 @@ internal fun BoxWithConstraintsScope.UI(
             onEvent(CategoriesScreenEvent.OnReorderModalVisible(false))
         },
         onReordered = {
-            onEvent(CategoriesScreenEvent.OnReorder(it))
+            onEvent(CategoriesScreenEvent.OnReorder(it.numberedByPlace()))
         }
     ) { _, item ->
         Text(

@@ -21,6 +21,7 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.navigation.FigureScreen
 import com.nivy.ui.R
+import com.nivy.wallet.data.model.period
 import com.nivy.wallet.domain.pure.spending.FigureKind
 import com.nivy.wallet.ui.component.AmountLink
 import com.nivy.wallet.ui.component.ChartPanel

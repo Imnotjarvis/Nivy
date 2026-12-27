@@ -50,6 +50,17 @@ class CategoryListTest {
         categories.inOrder(SortOrder.ALPHABETICAL) shouldBe listOf(food, groceries, salary, transport)
     }
 
+    @Test
+    fun `a new order is numbered by place, whichever numbers the categories had`() {
+        // when
+        val reordered = categories.numberedByPlace()
+
+        // then: in the same order, which the default one keeps
+        reordered.map { it.category.id } shouldBe categories.map { it.category.id }
+        reordered.map { it.category.orderNum } shouldBe listOf(0.0, 1.0, 2.0, 3.0)
+        reordered.inOrder(SortOrder.DEFAULT) shouldBe reordered
+    }
+
     private fun data(name: String, order: Int, balance: Double, expenses: Double) = CategoryData(
         category = Category(
             id = CategoryId(UUID.randomUUID()),

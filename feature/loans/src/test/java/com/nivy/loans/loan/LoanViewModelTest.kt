@@ -26,9 +26,9 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.LoanRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.loans.model.CreateLoanData
 import com.nivy.ui.testing.runTest
 import com.nivy.ui.time.impl.DateTimePicker
-import com.nivy.wallet.domain.logic.model.CreateLoanData
 import io.kotest.matchers.shouldBe
 import io.mockk.Called
 import io.mockk.coEvery

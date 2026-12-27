@@ -1,4 +1,4 @@
-package com.nivy.wallet.domain.logic.model
+package com.nivy.loans.model
 
 import com.nivy.data.model.LoanRecord
 

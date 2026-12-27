@@ -261,7 +261,6 @@ class PaymentWatchTest {
 
     private fun tryAgain() = waits.last().second()
 
-    @Suppress("LongParameterList")
     private fun notification(
         app: String = Bank,
         text: String? = "Hai pagato 12,50 € presso CONAD",

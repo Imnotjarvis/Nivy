@@ -1,7 +1,6 @@
 package com.nivy.loans.loan.data
 
 import com.nivy.data.model.Loan
-import com.nivy.wallet.domain.data.Reorderable
 
 /**
  * A loan as the list shows it: its [loanTotalAmount] and the [amountPaid] back of it, in its
@@ -14,12 +13,4 @@ data class DisplayLoan(
     val currencyCode: String,
     val percentPaid: Double = 0.0,
     val paidOff: Boolean = false,
-) : Reorderable {
-    override fun withNewOrderNum(newOrderNum: Double): Reorderable {
-        return this.copy(
-            loan = loan.copy(
-                orderNum = newOrderNum
-            )
-        )
-    }
-}
+)

@@ -2,7 +2,6 @@ package com.nivy.home.customerjourney
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.domain.RootScreen
 import com.nivy.wallet.LocalMainScreenState
-import com.nivy.wallet.rootScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.IconSize
@@ -41,29 +39,25 @@ fun CustomerJourney(
 ) {
     val mainScreenState = LocalMainScreenState.current
     val nav = navigation()
-    // Check is added for Paparazzi Test where context is different
-    if (LocalContext.current is RootScreen) {
-        val rootScreen = rootScreen()
+    // looked up on tap, so the screenshot tests, without the activity, still draw
+    val context = LocalContext.current
 
-        if (customerJourneyCards.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-        }
+    if (customerJourneyCards.isNotEmpty()) {
+        Spacer(Modifier.height(12.dp))
+    }
 
-        for (card in customerJourneyCards) {
-            Spacer(Modifier.height(12.dp))
+    for (card in customerJourneyCards) {
+        Spacer(Modifier.height(12.dp))
 
-            CustomerJourneyCard(
-                modifier = modifier,
-                cardData = card,
-                onDismiss = {
-                    onDismiss(card)
-                }
-            ) {
-                card.onAction(nav, mainScreenState, rootScreen)
+        CustomerJourneyCard(
+            modifier = modifier,
+            cardData = card,
+            onDismiss = {
+                onDismiss(card)
             }
+        ) {
+            card.onAction(nav, mainScreenState, context as RootScreen)
         }
-    } else {
-        Box(modifier)
     }
 }
 

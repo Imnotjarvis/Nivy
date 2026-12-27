@@ -46,13 +46,12 @@ import com.nivy.design.system.motion.openInPlace
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.loans.loandetails.alsoAddText
+import com.nivy.loans.model.CreateLoanData
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.wallet.domain.logic.model.CreateAccountData
-import com.nivy.wallet.domain.logic.model.CreateLoanData
 import com.nivy.wallet.ui.NivyColorPicker
 import com.nivy.wallet.ui.theme.components.AccountsRow
-import com.nivy.wallet.ui.theme.components.DateTimeRow
 import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
 import com.nivy.wallet.ui.theme.components.SectionTitle
 import com.nivy.wallet.ui.theme.components.SegmentedTrack

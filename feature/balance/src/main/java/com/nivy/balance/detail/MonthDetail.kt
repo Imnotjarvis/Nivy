@@ -144,7 +144,7 @@ data class Upcoming(
 data class Pace(
     val current: ImmutableList<Double>,
     val previous: ImmutableList<Double>,
-    val previousMonth: Month?,
+    val previousMonth: Month,
     val comparedTo: LocalDate?,
 )
 

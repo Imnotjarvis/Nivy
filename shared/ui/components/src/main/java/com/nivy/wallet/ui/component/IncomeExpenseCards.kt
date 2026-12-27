@@ -93,7 +93,7 @@ fun IncomeExpensesCards(
         if (showIncome) {
             Tile(
                 glyph = R.drawable.ic_income,
-                label = stringResource(R.string.income_uppercase),
+                label = stringResource(R.string.income),
                 figure = figureAndCode(income.format(currency), currency),
                 figureColor = incomeGreen(tileColor),
                 detail = greyText(countText(incomeCount), grey),
@@ -108,7 +108,7 @@ fun IncomeExpensesCards(
         if (showExpenses) {
             Tile(
                 glyph = R.drawable.ic_expense,
-                label = stringResource(R.string.expenses_uppercase),
+                label = stringResource(R.string.expenses),
                 figure = figureAndCode(expenses.format(currency), currency),
                 // Money out, in the tile's text color.
                 figureColor = readableOn(tileColor),

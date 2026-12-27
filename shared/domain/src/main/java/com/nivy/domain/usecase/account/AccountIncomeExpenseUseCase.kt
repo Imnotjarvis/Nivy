@@ -1,7 +1,6 @@
 package com.nivy.domain.usecase.account
 
 import com.nivy.base.threading.DispatchersProvider
-import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Account
 import com.nivy.data.model.Transaction
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
@@ -14,21 +13,20 @@ import javax.inject.Inject
 
 class AccountIncomeExpenseUseCase @Inject constructor(
     private val accountTransactionsUseCase: AccountTransactionsUseCase,
-    private val timeProvider: TimeProvider,
     private val dispatchers: DispatchersProvider,
 ) {
     /**
-     * What came into and went out of [account] in [range], all time without one, in its own
-     * currency; transfers too when [includeTransfersInCalc].
+     * What came into and went out of [account] in [range], in its own currency; transfers too when
+     * [includeTransfersInCalc].
      */
     suspend fun incomeExpense(
         account: Account,
-        range: ClosedTimeRange? = null,
+        range: ClosedTimeRange,
         includeTransfersInCalc: Boolean = false,
     ): IncomeExpensePair = withContext(dispatchers.io) {
         val transactions = accountTransactionsUseCase.transactions(
             accountId = account.id.value,
-            range = range ?: ClosedTimeRange.allTimeNivy(timeProvider)
+            range = range,
         )
         incomeExpenseOf(account, transactions, includeTransfersInCalc)
     }

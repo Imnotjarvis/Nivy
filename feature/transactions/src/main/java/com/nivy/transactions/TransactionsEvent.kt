@@ -35,6 +35,6 @@ sealed interface TransactionsEvent {
     data class SkipTransactions(val transactions: List<Transaction>) : TransactionsEvent
     data class UpdateAccountDeletionState(val confirmationText: String) : TransactionsEvent
     data class SetSkipAllModalVisible(val visible: Boolean) : TransactionsEvent
-    data class OnDeleteModal1Visible(val delete: Boolean) : TransactionsEvent
+    data class OnDeleteModalVisible(val delete: Boolean) : TransactionsEvent
     data class OnChoosePeriodModalData(val data: ChoosePeriodModalData?) : TransactionsEvent
 }

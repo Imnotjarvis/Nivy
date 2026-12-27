@@ -76,7 +76,7 @@ internal object PageSample {
         overdueExpenses = 0.0,
         enableDeletionButton = true,
         skipAllModalVisible = false,
-        deleteModal1Visible = false,
+        deleteModalVisible = false,
         choosePeriodModal = null,
         showAccountColorsInTransactions = false,
         periodChart = AccountChart,

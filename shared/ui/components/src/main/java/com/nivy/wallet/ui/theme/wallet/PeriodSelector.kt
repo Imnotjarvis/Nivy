@@ -52,8 +52,7 @@ fun PeriodSelector(
     period: TimePeriod,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
-    // Null where there's no other period to choose: the label then isn't a button.
-    onShowChoosePeriodModal: (() -> Unit)?,
+    onShowChoosePeriodModal: () -> Unit,
     // Null while the period is this month, or where it can't change: no × then.
     onThisMonth: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -104,20 +103,19 @@ fun PeriodSelector(
     }
 }
 
-// The period's name, a button where there's another period to choose, and the × back to this month.
+// The period's name, a button that opens the choice of another period, and the × back to this
+// month.
 @Composable
 private fun PeriodLabel(
     period: TimePeriod,
-    onShowChoosePeriodModal: (() -> Unit)?,
+    onShowChoosePeriodModal: () -> Unit,
     onThisMonth: (() -> Unit)?,
 ) {
     Row(
         modifier = Modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clip(PillShape)
-            .thenIf(onShowChoosePeriodModal != null) {
-                clickable { onShowChoosePeriodModal?.invoke() }
-            },
+            .clickable(onClick = onShowChoosePeriodModal),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {

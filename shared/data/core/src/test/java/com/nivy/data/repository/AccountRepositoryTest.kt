@@ -2,7 +2,6 @@ package com.nivy.data.repository
 
 import com.nivy.base.model.AccountType
 import com.nivy.base.TestDispatchersProvider
-import com.nivy.data.DataObserver
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.db.dao.read.AccountDao
 import com.nivy.data.db.dao.write.WriteAccountDao
@@ -28,7 +27,6 @@ import java.util.UUID
 class AccountRepositoryTest {
     val accountDao = mockk<AccountDao>()
     val writeAccountDao = mockk<WriteAccountDao>()
-    val writeEventBus = mockk<DataObserver>(relaxed = true)
 
     private lateinit var repository: AccountRepository
 

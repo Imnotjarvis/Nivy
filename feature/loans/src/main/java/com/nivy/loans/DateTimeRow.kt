@@ -1,4 +1,4 @@
-package com.nivy.wallet.ui.theme.components
+package com.nivy.loans
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,11 +12,12 @@ import androidx.compose.ui.unit.dp
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
+import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import java.time.LocalDateTime
 
 /** A loan's date and its time, a button each; one with no date has "No date" alone, to pick a day. */
 @Composable
-fun DateTimeRow(
+internal fun DateTimeRow(
     dateTime: LocalDateTime?,
     onEditDate: () -> Unit,
     onEditTime: () -> Unit,

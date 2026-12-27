@@ -60,10 +60,10 @@ internal fun BoxWithConstraintsScope.DeleteModals(
 ) {
     val account = state.account
     val overdue = state.overdue
-    var deleteModal3Visible by remember { mutableStateOf(false) }
+    var typeTheNameVisible by remember { mutableStateOf(false) }
 
     DeleteModal(
-        visible = state.deleteModal1Visible,
+        visible = state.deleteModalVisible,
         title = stringResource(R.string.confirm_deletion),
         description = listOf(
             if (account != null) {
@@ -72,13 +72,13 @@ internal fun BoxWithConstraintsScope.DeleteModals(
                 stringResource(R.string.category_confirm_deletion_description)
             }
         ).plus(state.budgetsDeletedToo.map { stringResource(R.string.budget_deleted_too, it) }).joinToString("\n\n"),
-        dismiss = { onEvent(TransactionsEvent.OnDeleteModal1Visible(false)) },
+        dismiss = { onEvent(TransactionsEvent.OnDeleteModalVisible(false)) },
     ) {
-        deleteModal3Visible = true
+        typeTheNameVisible = true
     }
 
     DeleteConfirmationModal(
-        visible = deleteModal3Visible,
+        visible = typeTheNameVisible,
         title = stringResource(id = R.string.confirm_deletion),
         description = if (account != null) {
             stringResource(
@@ -93,13 +93,13 @@ internal fun BoxWithConstraintsScope.DeleteModals(
         enableDeletionButton = state.enableDeletionButton,
         dismiss = {
             onEvent(TransactionsEvent.UpdateAccountDeletionState(""))
-            deleteModal3Visible = false
-            onEvent(TransactionsEvent.OnDeleteModal1Visible(false))
+            typeTheNameVisible = false
+            onEvent(TransactionsEvent.OnDeleteModalVisible(false))
         }
     ) {
         onEvent(TransactionsEvent.Delete(screen))
         onEvent(TransactionsEvent.UpdateAccountDeletionState(""))
-        onEvent(TransactionsEvent.OnDeleteModal1Visible(false))
+        onEvent(TransactionsEvent.OnDeleteModalVisible(false))
     }
 
     DeleteModal(
