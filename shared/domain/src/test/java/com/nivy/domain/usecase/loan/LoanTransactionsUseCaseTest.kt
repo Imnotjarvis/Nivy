@@ -434,6 +434,29 @@ class LoanTransactionsUseCaseTest {
     }
 
     @Test
+    fun `an account's new currency and what its payment counts for then are saved in one database transaction`() =
+        runTest {
+            // given: a payment made from the EUR account, which turns out to be in USD
+            val inDollars = EurAccount.copy(asset = Usd)
+            coEvery { accountRepository.save(inDollars) } answers {
+                writes += inTransaction
+                coEvery { accountRepository.findById(EurAccount.id) } returns inDollars
+            }
+            val repaid = record(type = LoanRecordType.DECREASE, account = EurAccount.id)
+            coEvery { loanRepository.findAll() } returns listOf(BorrowedLoan)
+            coEvery { loanRepository.findRecordsByLoanId(BorrowedLoan.id) } returns listOf(repaid)
+            coEvery { exchangeUseCase.convert(PositiveValue(repaid.amount, Usd), to = Bgn) } returns
+                Some(PositiveValue(PositiveDouble.unsafe(170.0), Bgn))
+
+            // when
+            useCase.saveAccount(inDollars)
+
+            // then: the account, then the payment
+            coVerify { loanRepository.saveRecord(repaid.copy(convertedAmount = PositiveDouble.unsafe(170.0))) }
+            writes shouldBe listOf(true, true)
+        }
+
+    @Test
     fun `an edited loan transaction updates the loan and converts its records in one database transaction`() =
         runTest {
             // given: the loan's income moves to the EUR account

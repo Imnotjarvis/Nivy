@@ -3,6 +3,7 @@ package com.nivy.wallet.domain.logic
 import androidx.compose.ui.graphics.toArgb
 import arrow.core.raise.either
 import com.nivy.base.threading.DispatchersProvider
+import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.CreditCard
@@ -14,6 +15,8 @@ import com.nivy.data.repository.AccountRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase
 import com.nivy.domain.usecase.creditcard.AccountCardsUseCase
+import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
+import com.nivy.domain.usecase.loan.NoLoanExchangeRate
 import com.nivy.ui.R
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import kotlinx.coroutines.withContext
@@ -24,6 +27,8 @@ class AccountCreator @Inject constructor(
     private val adjustAccountBalanceUseCase: AdjustAccountBalanceUseCase,
     private val accountRepository: AccountRepository,
     private val accountCardsUseCase: AccountCardsUseCase,
+    private val loanTransactionsUseCase: LoanTransactionsUseCase,
+    private val databaseTransaction: DatabaseTransaction,
     private val userWrites: UserWrites,
     private val dispatchers: DispatchersProvider,
 ) {
@@ -58,23 +63,33 @@ class AccountCreator @Inject constructor(
         )
     }
 
-    /** Saves the [account], and its [creditCards] and [newBalance] unless they're null. */
+    /**
+     * Saves the [account], with what its loans' payments count for once its currency is another, and its
+     * [creditCards] and [newBalance] unless they're null: all of it or, when one can't be, nothing.
+     */
     suspend fun editAccount(
         account: Account,
         newBalance: Double?,
         creditCards: List<CreditCard>?,
         onRefreshUI: suspend () -> Unit
     ) = saving(onRefreshUI) {
-        accountRepository.save(account)
-        creditCards?.let { accountCardsUseCase.save(account.id, it) }
-        newBalance?.let { adjustAccountBalanceUseCase.adjust(account = account, newBalance = it) }
+        databaseTransaction.run {
+            loanTransactionsUseCase.saveAccount(account)
+            creditCards?.let { accountCardsUseCase.save(account.id, it) }
+            newBalance?.let { adjustAccountBalanceUseCase.adjust(account = account, newBalance = it) }
+        }
     }
 
     /** Runs [save] in the background, then [onRefreshUI]; a failure is shown instead. */
     private suspend fun saving(onRefreshUI: suspend () -> Unit, save: suspend () -> Unit) {
         // The dialog has closed: without the message, the account would seem saved.
-        val saved = userWrites.save(R.string.msg_account_not_saved) {
-            withContext(dispatchers.io) { save() }
+        val saved = try {
+            userWrites.save(R.string.msg_account_not_saved) {
+                withContext(dispatchers.io) { save() }
+            }
+        } catch (ignored: NoLoanExchangeRate) {
+            userWrites.refuse(R.string.msg_no_loan_exchange_rate)
+            false
         }
         if (saved) onRefreshUI()
     }

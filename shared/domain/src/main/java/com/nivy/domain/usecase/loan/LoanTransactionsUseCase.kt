@@ -4,6 +4,7 @@ import com.nivy.base.model.LoanRecordType
 import com.nivy.base.model.LoanType
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.DatabaseTransaction
+import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
@@ -17,6 +18,7 @@ import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
 import com.nivy.data.model.TransactionMetadata
+import com.nivy.data.model.Transfer
 import com.nivy.data.model.getFromAccount
 import com.nivy.data.model.getFromValue
 import com.nivy.data.model.primitive.AssetCode
@@ -41,8 +43,9 @@ import javax.inject.Inject
  * Keeps loans, their records and the transactions that moved their money in step.
  *
  * A loan or record can have one transaction, in the account it names: an income when the money
- * came in (borrowing, or getting a lent amount back) and an expense when it went out. Each change
- * below is one database transaction: cut short, nothing of it stays.
+ * came in (borrowing, or getting a lent amount back) and an expense when it went out. The person can
+ * make a loan's own a transfer: it then stays one, and changes neither the loan's type nor what its
+ * records' are. Each change below is one database transaction: cut short, nothing of it stays.
  */
 class LoanTransactionsUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
@@ -61,7 +64,7 @@ class LoanTransactionsUseCase @Inject constructor(
      * account moved from [oldAccount], its transaction made or removed as [createTransaction]
      * asks, and its records' transactions in line with its type.
      *
-     * @throws NoLoanExchangeRate when a record can't be converted; nothing changes.
+     * @throws NoLoanExchangeRate when an amount can't be converted; nothing changes.
      */
     suspend fun saveLoan(loan: Loan, oldAccount: AccountId?, createTransaction: Boolean) {
         databaseTransaction.run {
@@ -97,6 +100,24 @@ class LoanTransactionsUseCase @Inject constructor(
         databaseTransaction.run {
             loanRepository.deleteRecordById(record)
             deleteLoanRecordTransaction(record)
+        }
+    }
+
+    /**
+     * Saves [account]. Once its currency is another, the records on it, and those of the loans on it,
+     * count at the rate; the loans' amounts keep their number, as the account's transactions do.
+     *
+     * @throws NoLoanExchangeRate when a record can't be converted; nothing changes.
+     */
+    suspend fun saveAccount(account: Account) {
+        databaseTransaction.run {
+            val oldCurrency = accountRepository.findById(account.id)?.asset
+            accountRepository.save(account)
+            if (oldCurrency != account.asset) {
+                loanRepository.findAll().forEach { loan ->
+                    recalculateRecords(loan) { loan.account == account.id || it.account == account.id }
+                }
+            }
         }
     }
 
@@ -207,7 +228,12 @@ class LoanTransactionsUseCase @Inject constructor(
     internal suspend fun recalculateRecords(loan: Loan, oldAccount: AccountId?) {
         if (oldAccount == loan.account || currencyOf(oldAccount) == currencyOf(loan.account)) return
 
+        recalculateRecords(loan) { true }
+    }
+
+    private suspend fun recalculateRecords(loan: Loan, changed: (LoanRecord) -> Boolean) {
         loanRepository.findRecordsByLoanId(loan.id)
+            .filter(changed)
             .map { record ->
                 record.copy(
                     convertedAmount = convertedAmount(
@@ -242,7 +268,11 @@ class LoanTransactionsUseCase @Inject constructor(
         val updated = loan.copy(
             amount = transaction.getFromValue().amount,
             name = transaction.title ?: loan.name,
-            type = if (transaction is Income) LoanType.BORROW else LoanType.LEND,
+            type = when (transaction) {
+                is Income -> LoanType.BORROW
+                is Expense -> LoanType.LEND
+                is Transfer -> loan.type
+            },
             account = transaction.getFromAccount(),
             // The transaction's date is the loan's date: a later loan edit must not undo it.
             dateTime = transaction.time.atZone(timeProvider.getZoneId()).toLocalDateTime(),
@@ -287,34 +317,46 @@ class LoanTransactionsUseCase @Inject constructor(
     ) {
         val asset = accountRepository.findById(account)?.asset ?: return
         val id = existing?.id ?: TransactionId(UUID.randomUUID())
-        val category = existing?.category ?: loanCategory()
         val value = PositiveValue(amount = amount, asset = asset)
-        // An expense paid with a card stays so, charged on the card's day: [time] is its purchase. One
-        // left out of the statistics stays so too.
-        val card = existing?.metadata?.takeIf { !income && it.creditCard != null }
+        // A transfer stays one, unless it would go to the account it leaves.
+        val transfer = (existing as? Transfer)?.takeIf { it.toAccount != account }
+        val comesIn = income && transfer == null
+        // What's paid with a card stays so while it's on the card's account, charged on the card's day:
+        // [time] is its purchase. One left out of the statistics stays so too.
+        val card = existing?.metadata
+            ?.takeIf { !comesIn && it.creditCard != null && existing.getFromAccount() == account }
         val withCard = metadata.copy(
             creditCard = card?.creditCard,
             chargeShift = card?.chargeShift ?: 0,
             leftOut = existing?.metadata?.leftOut == true,
         )
-        val transaction = if (income) {
-            Income(
+        val transaction = when {
+            transfer != null -> transfer.copy(
+                title = title,
+                time = time,
+                metadata = withCard,
+                fromAccount = account,
+                fromValue = value,
+                toValue = transfer.bringing(value),
+            )
+
+            comesIn -> Income(
                 id = id,
                 title = title,
                 description = existing?.description,
-                category = category,
+                category = existing?.category ?: loanCategory(),
                 time = time,
                 settled = true,
                 metadata = withCard,
                 value = value,
                 account = account,
             )
-        } else {
-            Expense(
+
+            else -> Expense(
                 id = id,
                 title = title,
                 description = existing?.description,
-                category = category,
+                category = existing?.category ?: loanCategory(),
                 time = time,
                 settled = true,
                 metadata = withCard,
@@ -323,6 +365,18 @@ class LoanTransactionsUseCase @Inject constructor(
             )
         }
         transactionRepository.save(creditCardChargeUseCase.dated(transaction))
+    }
+
+    /** What the transfer brings once it sends [sent]: at its own rate, or today's from another currency. */
+    private suspend fun Transfer.bringing(sent: PositiveValue): PositiveValue = when {
+        sent == fromValue -> toValue
+        sent.asset == toValue.asset -> sent
+        sent.asset == fromValue.asset -> toValue.copy(
+            amount = PositiveDouble.from(sent.amount.value * toValue.amount.value / fromValue.amount.value)
+                .getOrNull() ?: toValue.amount,
+        )
+
+        else -> toValue.copy(amount = convert(sent.amount, from = sent.asset, to = toValue.asset))
     }
 
     private fun loanMetadata(loan: LoanId, record: LoanRecordId?) = TransactionMetadata(

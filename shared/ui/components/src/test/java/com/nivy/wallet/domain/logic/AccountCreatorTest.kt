@@ -6,6 +6,7 @@ import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
 import com.nivy.base.model.AccountType
+import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.CreditCard
@@ -16,6 +17,8 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.repository.AccountRepository
 import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase
 import com.nivy.domain.usecase.creditcard.AccountCardsUseCase
+import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
+import com.nivy.domain.usecase.loan.NoLoanExchangeRate
 import com.nivy.domain.UserWrites
 import com.nivy.ui.R
 import com.nivy.wallet.domain.logic.model.CreateAccountData
@@ -39,10 +42,26 @@ class AccountCreatorTest {
     }
     private val adjustBalance = mockk<AdjustAccountBalanceUseCase>(relaxed = true)
     private val accountCards = mockk<AccountCardsUseCase>(relaxUnitFun = true)
+    private val loanTransactions = mockk<LoanTransactionsUseCase>(relaxUnitFun = true)
+
+    // The database transaction's block runs as it is; inTransaction says when.
+    private var inTransaction = false
+    private val databaseTransaction = object : DatabaseTransaction(mockk(), mockk()) {
+        override suspend fun <R> run(block: suspend () -> R): R {
+            inTransaction = true
+            return try {
+                block()
+            } finally {
+                inTransaction = false
+            }
+        }
+    }
     private val creator = AccountCreator(
         adjustAccountBalanceUseCase = adjustBalance,
         accountRepository = accountRepository,
         accountCardsUseCase = accountCards,
+        loanTransactionsUseCase = loanTransactions,
+        databaseTransaction = databaseTransaction,
         userWrites = UserWrites(toaster, saveHaptics),
         dispatchers = TestDispatchersProvider,
     )
@@ -79,6 +98,7 @@ class AccountCreatorTest {
 
     @Test
     fun `an account edit that can't be saved says so, and isn't shown as made`() = runTest {
+        coEvery { loanTransactions.saveAccount(any()) } throws SQLiteException("disk I/O error")
         var shown = false
 
         creator.editAccount(bank, newBalance = 0.0, creditCards = null) { shown = true }
@@ -86,6 +106,42 @@ class AccountCreatorTest {
         coVerify { toaster.show(R.string.msg_account_not_saved) }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
         shown shouldBe false
+    }
+
+    @Test
+    fun `without a rate for a loan's payments, an account keeps its currency and the message says why`() = runTest {
+        // given
+        val dollars = AssetCode.unsafe("USD")
+        coEvery { loanTransactions.saveAccount(any()) } throws NoLoanExchangeRate(from = dollars, to = bank.asset)
+        var shown = false
+
+        // when
+        creator.editAccount(bank.copy(asset = dollars), newBalance = 80.0, creditCards = emptyList()) { shown = true }
+
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate) }
+        verify(exactly = 1) { saveHaptics.ended(saved = false) }
+        coVerify(exactly = 0) {
+            accountCards.save(any(), any())
+            adjustBalance.adjust(any(), any(), any())
+        }
+        shown shouldBe false
+    }
+
+    @Test
+    fun `an account edit is one database transaction, with its loans' payments, its cards and its balance`() = runTest {
+        // given
+        val writes = mutableListOf<Boolean>()
+        coEvery { loanTransactions.saveAccount(any()) } answers { writes += inTransaction }
+        coEvery { accountCards.save(any(), any()) } answers { writes += inTransaction }
+        coEvery { adjustBalance.adjust(any(), any(), any()) } answers { writes += inTransaction }
+
+        // when
+        creator.editAccount(bank, newBalance = 80.0, creditCards = emptyList()) {}
+
+        // then
+        coVerify { loanTransactions.saveAccount(bank) }
+        writes shouldBe listOf(true, true, true)
     }
 
     @Test
@@ -100,8 +156,6 @@ class AccountCreatorTest {
 
     @Test
     fun `an account edit adjusts the balance only to a new one`() = runTest {
-        coEvery { accountRepository.save(any()) } returns Unit
-
         creator.editAccount(bank, newBalance = null, creditCards = null) {}
         creator.editAccount(bank, newBalance = 80.0, creditCards = null) {}
 
@@ -112,7 +166,6 @@ class AccountCreatorTest {
     @Test
     fun `an account edit saves its cards before a new balance, which then holds as typed`() = runTest {
         // given
-        coEvery { accountRepository.save(any()) } returns Unit
         val card = CreditCard(
             id = CreditCardId(UUID.randomUUID()),
             account = bank.id,
