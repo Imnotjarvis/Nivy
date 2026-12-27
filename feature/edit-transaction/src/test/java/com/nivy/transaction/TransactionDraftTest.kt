@@ -103,7 +103,10 @@ class TransactionDraftTest {
             toValue = PositiveValue(PositiveDouble.unsafe(110.0), Usd),
         )
         val expense = expense(bank, 30.0, time = Instant.parse("2026-11-15T12:00:00Z"))
-        val cardExpense = expense.copy(metadata = Metadata.copy(creditCard = CreditCardId(UUID.randomUUID())))
+        val cardExpense = expense.copy(
+            time = Instant.parse("2026-12-05T12:00:00Z"),
+            metadata = Metadata.copy(purchaseDateTime = expense.time, creditCard = CreditCardId(UUID.randomUUID())),
+        )
         // Its card was removed: it still arrives when it was made, and leaves on the day it's charged.
         val onRemovedCard = transfer.copy(
             time = Instant.parse("2026-12-05T12:00:00Z"),

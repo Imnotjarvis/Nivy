@@ -39,6 +39,7 @@ import com.nivy.wallet.domain.logic.CategoryCreator
 import com.nivy.wallet.domain.logic.SmartTitleSuggestionsLogic
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateCategoryData
+import com.nivy.wallet.ui.edit.core.CardCharge
 import com.nivy.wallet.ui.edit.core.EditorReading
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
@@ -51,6 +52,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 import javax.inject.Inject
@@ -204,7 +206,7 @@ class EditTransactionViewModel @Inject constructor(
             account = accounts.account,
             toAccount = accounts.toAccount,
             creditCard = accounts.creditCard,
-            charge = cardCharge(transactionType, dueDate, accounts.creditCard, accounts.chargeShift, ::purchase),
+            charge = charge(),
             categories = categories,
             mostUsedCategories = mostUsedCategories,
             category = category,
@@ -226,6 +228,11 @@ class EditTransactionViewModel @Inject constructor(
     private fun purchase(): LocalDateTime = with(timeConverter) {
         (dateTime ?: timeProvider.utcNow()).toLocalDateTime()
     }
+
+    private fun chargedOn(): LocalDate? = with(timeConverter) { accounts.chargedAt?.toLocalDate() }
+
+    private fun charge(): CardCharge? =
+        cardCharge(transactionType, dueDate, accounts.creditCard, accounts.chargeShift, chargedOn(), ::purchase)
 
     override fun onEvent(event: EditTransactionViewEvent) = reading.whenRead { handle(event) }
 
@@ -393,17 +400,17 @@ class EditTransactionViewModel @Inject constructor(
 
     private fun updateDateTime(newDateTime: LocalDateTime) {
         val newDateTimeUtc = with(timeConverter) { newDateTime.toUTC() }
-        loadedTransaction = loadedTransaction().copy(
-            dateTime = newDateTimeUtc,
-            chargedAt = null,
-        )
+        // At another time of the same day, it's still charged on the day it was.
+        val charged = chargedOn()?.takeIf { newDateTime.toLocalDate() == purchase().toLocalDate() }
+        accounts.changeDate(with(timeConverter) { charged?.atTime(newDateTime.toLocalTime())?.toUTC() })
+        loadedTransaction = accounts.payFor(loadedTransaction()).copy(dateTime = newDateTimeUtc)
         dateTime = newDateTimeUtc
 
         saveIfEditMode()
     }
 
     private fun onMoveCharge(months: Int) {
-        if (!accounts.moveCharge(months, purchase())) return
+        accounts.moveCharge(months, from = charge()?.day ?: return, purchase = purchase())
         loadedTransaction = accounts.payFor(loadedTransaction())
 
         saveIfEditMode()

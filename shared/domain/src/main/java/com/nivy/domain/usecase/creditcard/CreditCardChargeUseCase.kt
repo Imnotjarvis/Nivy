@@ -70,9 +70,12 @@ fun CreditCard.chargeDateTime(purchase: LocalDateTime, shift: Int = 0): LocalDat
 /** How far [chargeDateTime] can move the charge of [purchase] earlier: 0 or fewer months. */
 fun CreditCard.minChargeShift(purchase: LocalDateTime): Int {
     val date = purchase.toLocalDate()
-    val earliest = YearMonth.from(date.next(chargeDay, orSameDay = false))
-    return -earliest.until(usualChargeMonth(date), ChronoUnit.MONTHS).toInt()
+    return chargeShiftTo(date.next(chargeDay, orSameDay = false), purchase)
 }
+
+/** The shift with which [chargeDateTime] has the charge of [purchase] in the month of [day]. */
+fun CreditCard.chargeShiftTo(day: LocalDate, purchase: LocalDateTime): Int =
+    usualChargeMonth(purchase.toLocalDate()).until(YearMonth.from(day), ChronoUnit.MONTHS).toInt()
 
 // The month the card charges a purchase made on [date], unless the user moved it.
 private fun CreditCard.usualChargeMonth(date: LocalDate): YearMonth {

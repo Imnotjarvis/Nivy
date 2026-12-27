@@ -152,6 +152,10 @@ One that looks smaller than those around it gives way to another drawing, as
   (`HK$500.00`, `$20.00 CAD`): only a `$` alone can be the account's.
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.
+- **A loan's account given another currency:** what its payments count for is worked out again at the
+  rate, in the account's own database transaction (`LoanTransactionsUseCase.saveAccount`); with none
+  to be had the account stays as it was, and a message says why. A loan's own transaction can be made
+  a transfer: it then stays one, and the loan stays borrowed or lent.
 - **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many
   times, as Balance's month and Trends draw, `AccountBalanceUseCase.balances` adds up what moved
   them, read once (`TransactionDao.balanceChanges`): both queries count by the same SQL, and their
@@ -167,10 +171,13 @@ One that looks smaller than those around it gives way to another drawing, as
   account's.
 - **What a card has charged:** a card's new charge or closing day leaves it on its day, and dates
   again only what the card is still to charge, as those days have it, a day gone by too, in the
-  card's own database transaction (`AccountCardsUseCase`). A purchase edited after that is dated by
-  the card's days as they are then. A card removed leaves what it paid on the day it's charged, and
-  a transfer keeps when it was made too, from when the account it went to has the money
-  (`WriteCreditCardDao`), until the person changes its date.
+  card's own database transaction (`AccountCardsUseCase`). A purchase edited after that keeps its
+  day too, which its page shows, until the person changes the day it was made, its card, its type or
+  the month it's charged in: it's then dated by the card's days as they are, and so is a copy of it.
+  One saved again with its loan keeps it too (`LoanTransactionsUseCase`).
+  A card removed leaves what it paid on the day it's charged, and a transfer keeps when it was made
+  too, from when the account it went to has the money (`WriteCreditCardDao`), until the person
+  changes its day, its card or its type.
 - **A category's page opened from a total:** it counts the accounts that total counts, in the
   month before and in what's due too: from Expenses those in the balance, from a budget the
   budget's own, however few of them paid. The page that opens it hands them over
