@@ -34,7 +34,6 @@ data class TrendsDetail(
     // The range the trends were computed for.
     val range: TrendsRange,
     val months: ImmutableList<MonthTrend>,
-    // The net worth for the next months, at the range's pace.
     // What each account held at each month's end, the largest first, then the others together.
     val accounts: ImmutableList<AccountSeries>,
     // What each account owed at each month's end, as amounts, the largest debt first, then the
@@ -50,7 +49,7 @@ data class TrendsDetail(
     val punchCard: ImmutableList<ImmutableList<Double>>?,
     val calendar: SpendingCalendar?,
     val records: Records,
-    // The net worth ahead, simulated from the range's months.
+    // The net worth ahead, simulated from the last 12 complete months.
     val outlook: NetWorthOutlook? = null,
     // How categories' spending shifted over the range's full months, the biggest shifts first.
     val shifts: ImmutableList<HabitShift> = kotlinx.collections.immutable.persistentListOf(),

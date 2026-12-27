@@ -232,7 +232,7 @@ private fun BucketTiles(tiles: TileFigures, split: MonthSplit, carry: CarryLines
     val carried = carry?.let { carriedADay(split, it) }
     val leftADay = when {
         carried != null -> carriedADayStat(carried, currency)
-        tiles.ongoing -> Stat(
+        tiles.perDay != null -> Stat(
             label = stringResource(R.string.buckets_left_a_day),
             value = amountAndCode(tiles.perDay, currency),
             note = pluralStringResource(R.plurals.buckets_for_days, tiles.perDayDays, tiles.perDayDays),

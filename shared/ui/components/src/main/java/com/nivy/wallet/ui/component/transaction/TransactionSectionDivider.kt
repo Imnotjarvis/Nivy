@@ -39,13 +39,7 @@ fun SectionDivider(
     expanded: Boolean,
     title: String,
     titleColor: Color,
-    baseCurrency: String,
-    income: Double,
-    expenses: Double,
     modifier: Modifier = Modifier,
-
-    showIncomeExpenseRow: Boolean = true,
-
     setExpanded: (Boolean) -> Unit
 ) {
     Spacer(Modifier.height(24.dp))
@@ -75,18 +69,7 @@ fun SectionDivider(
                 )
             )
 
-            if (showIncomeExpenseRow) {
-                Spacer(Modifier.height(4.dp))
-
-                SectionDividerIncomeExpenseRow(
-                    income = income,
-                    expenses = expenses,
-                    baseCurrency = baseCurrency,
-                    background = MaterialTheme.colorScheme.background
-                )
-            } else {
-                Spacer(Modifier.height(8.dp))
-            }
+            Spacer(Modifier.height(8.dp))
         }
 
         Spacer(Modifier.weight(1f))

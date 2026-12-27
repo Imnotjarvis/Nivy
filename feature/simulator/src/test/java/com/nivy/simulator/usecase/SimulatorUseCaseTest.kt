@@ -477,7 +477,6 @@ class SimulatorUseCaseTest {
 
         // then: November's pay has come and its rent is paid; 400 more of everyday spending likely goes, what
         // past months still spent after the 15th, more than the 250 the usual month has left
-        ahead.now shouldBe 5_000.0
         ahead.start shouldBe 4_600.0
     }
 

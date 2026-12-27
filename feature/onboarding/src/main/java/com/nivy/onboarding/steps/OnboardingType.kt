@@ -85,7 +85,6 @@ internal fun OnboardingType(
         OnboardingProgressSlider(
             modifier = Modifier.align(Alignment.CenterHorizontally),
             selectedStep = 0,
-            stepsCount = 4,
             selectedColor = Orange
         )
 

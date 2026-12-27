@@ -2,7 +2,6 @@ package com.nivy.insights.answer
 
 import com.nivy.data.insights.SavedBudget
 import com.nivy.data.insights.SavedItem
-import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedPanel
 import com.nivy.data.insights.SavedSeries
 import com.nivy.data.insights.SavedSplit
@@ -252,7 +251,6 @@ class SampleAnswersTest {
                 series = listOf(
                     SavedSeries(
                         "savedShare",
-                        SavedMeasure.Share,
                         listOf(517.68 / 2_400, 997.43 / 2_650, 670.44 / 2_400, 357.34 / 2_400),
                     ),
                 ),

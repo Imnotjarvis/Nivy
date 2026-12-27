@@ -4,7 +4,6 @@ import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedSeries
 import com.nivy.data.insights.SavedValue
 import com.nivy.domain.usecase.insights.InsightsPayload
-import com.nivy.domain.usecase.insights.SeriesKind
 import com.nivy.wallet.domain.pure.data.monthOf
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -90,13 +89,10 @@ internal class PanelSlots(
         ?.takeIf { values -> values.size >= MinTrend && values.none { it == null } }
 
     /**
-     * The series [id] names, as the payload has it: its values, what they measure, and its name, a
-     * category's or a budget's, or its own id for the others ("spending"). Null when the payload has
-     * no such series.
+     * The series [id] names, as the payload has it: its values, and its name, a category's or a
+     * budget's, or its own id for the others ("spending"). Null when the payload has no such series.
      */
-    fun series(id: String): SavedSeries? = payload.series[id]?.let { series ->
-        SavedSeries(name = nameOf(id), measure = series.kind.measure, values = series.values)
-    }
+    fun series(id: String): SavedSeries? = payload.series[id]?.let { SavedSeries(nameOf(id), it.values) }
 
     /** The index of the bucket [key] is the key of; null when the payload has no such bucket. */
     fun bucket(key: String): Int? = payload.buckets.indexOfFirst { it.key == key }.takeIf { it >= 0 }
@@ -119,13 +115,6 @@ internal class PanelSlots(
         ?: payload.budgets?.items?.firstOrNull { it.id == id }?.name
         ?: id
 }
-
-private val SeriesKind.measure: SavedMeasure
-    get() = when (this) {
-        SeriesKind.Amount -> SavedMeasure.Amount
-        SeriesKind.Share -> SavedMeasure.Share
-        SeriesKind.Count -> SavedMeasure.Count
-    }
 
 private fun JsonObject.text(name: String): String = get(name)?.text().orEmpty()
 

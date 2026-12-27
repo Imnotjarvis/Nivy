@@ -7,8 +7,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -24,15 +22,11 @@ fun LocalDateTime.format(
     )
 }
 
-fun LocalDate.formatLocal(
-    pattern: String = "dd MMM yyyy",
-    zone: ZoneId = ZoneOffset.systemDefault()
-): String {
+fun LocalDate.formatLocal(pattern: String): String {
     return this.format(
         DateTimeFormatter
             .ofPattern(pattern)
             .withLocale(Locale.ENGLISH) // the app is in English, month and day names included
-            .withZone(zone) // this is if you want to display the Zone in the pattern
     )
 }
 

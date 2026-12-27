@@ -54,20 +54,19 @@ import javax.inject.Inject
 /**
  * What a simulation is laid on, in the base currency, of the accounts in the balance: the
  * [months] ahead from the [first] one, with the planned payments of each and the [past]
- * months' median spending, five years of them; the savings [now], and the [start] they set off
- * from at the current month's end, with what the rest of the month likely brings. What's paid but
- * dated after now, as a card's purchases are until it charges them, counts once, in the month it's
- * dated in; [datedAhead] when there's any the months count. With an income repeating among the
- * planned payments, [incomeRepeats], the money in is only what's planned or paid already once it comes
- * close to the usual pay, the past's median month's, which counts too until then ([usualMonths]).
- * [months] is null with fewer than three months of the past, the month's rest then left out.
+ * months' median spending, five years of them; and what the savings [start] from at the current
+ * month's end, with what the rest of the month likely brings. What's paid but dated after now, as a
+ * card's purchases are until it charges them, counts once, in the month it's dated in; [datedAhead]
+ * when there's any the months count. With an income repeating among the planned payments,
+ * [incomeRepeats], the money in is only what's planned or paid already once it comes close to the
+ * usual pay, the past's median month's, which counts too until then ([usualMonths]). [months] is
+ * null with fewer than three months of the past, the month's rest then left out.
  */
 @Immutable
 data class MonthsAhead(
     val first: YearMonth,
     val months: List<UsualMonth>?,
     val past: List<PastMonth>,
-    val now: Double,
     val start: Double,
     val incomeRepeats: Boolean,
     val datedAhead: Boolean = false,
@@ -141,7 +140,6 @@ class SimulatorUseCase @Inject constructor(
                 first = ahead.first().first,
                 months = usualMonths(past, ahead.map { it.first }, planned.months, incomes, known),
                 past = past,
-                now = savings,
                 // What's paid but dated later this month isn't in the balance yet.
                 start = savings + (known[thisMonth]?.cash ?: 0.0) + (rest ?: 0.0),
                 incomeRepeats = incomes.isNotEmpty(),

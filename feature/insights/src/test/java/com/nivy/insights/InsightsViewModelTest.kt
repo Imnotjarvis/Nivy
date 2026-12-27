@@ -35,7 +35,6 @@ class InsightsViewModelTest : InsightsPageTest() {
         before.shouldBeEmpty()
         shows shouldBe InsightsShows.NothingAsked
         cost shouldBe null
-        model shouldBe Model
         coVerify { payloadUseCase.period(from = now.minus(Duration.ofDays(365)), to = now) }
         coVerify { payloadUseCase.payload(InsightsSample.Period, InsightsGrouping.Month, 1, "EUR") }
     }

@@ -96,7 +96,6 @@ internal object SimulatorSample {
             first = First,
             months = usualMonths(Past, months, planned, listOf(RepeatingIncome(First, 1_980.0)), known),
             past = Past,
-            now = 8_109.55,
             start = 8_109.55,
             incomeRepeats = true,
             datedAhead = known.isNotEmpty(),

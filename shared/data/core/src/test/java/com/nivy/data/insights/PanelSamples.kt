@@ -22,7 +22,7 @@ internal val PanelsOfEachShape = listOf(
         finding = "Shopping was highest in November, at 425.00\u00A0EUR",
         notes = listOf("270.44\u00A0EUR a month on average"),
         buckets = listOf(SavedBucket("2026-10", "October"), SavedBucket("2026-11", "November")),
-        series = listOf(SavedSeries("Shopping", SavedMeasure.Amount, listOf(281.0, 425.0))),
+        series = listOf(SavedSeries("Shopping", listOf(281.0, 425.0))),
         highlight = 1,
     ),
     SavedPanel(
@@ -89,8 +89,8 @@ internal val PanelsOfEachShape = listOf(
         notes = emptyList(),
         buckets = listOf(SavedBucket("2026-10", "October"), SavedBucket("2026-11", "November")),
         series = listOf(
-            SavedSeries("Shopping", SavedMeasure.Amount, listOf(281.0, 425.0), color = -9_868_084),
-            SavedSeries("Groceries", SavedMeasure.Amount, listOf(402.1, 377.8), color = -13_594_260),
+            SavedSeries("Shopping", listOf(281.0, 425.0), color = -9_868_084),
+            SavedSeries("Groceries", listOf(402.1, 377.8), color = -13_594_260),
         ),
     ),
     SavedPanel(

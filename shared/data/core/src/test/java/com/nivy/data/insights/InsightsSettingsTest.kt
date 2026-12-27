@@ -155,9 +155,9 @@ class InsightsSettingsTest {
     }
 
     @Test
-    fun `a chat kept by a later version reads with what this version knows of it`() = runTest {
-        // given: a kind of panel, and fields of the chat, of a turn, of a scene and of a panel this version
-        // doesn't know
+    fun `a chat kept by another version reads with what this version knows of it`() = runTest {
+        // given: a kind of panel, and fields of the chat, of a turn, of a scene, of a panel and of a series
+        // this version doesn't know
         keep(
             DatastoreKeys.InsightsChat,
             """
@@ -165,7 +165,9 @@ class InsightsSettingsTest {
             "askedAt": 1797433500000, "model": "acme/fast-model", "pinned": true,
             "scenes": [{"answers": 1797433500000, "parts": [{"id": "root", "component": "Answer"}], "shown": 2,
             "panels": {"n1": {"kind": "heatmap", "title": "Spending by day", "finding": "Most on Saturdays",
-            "notes": [], "shading": "days"}}}]}]}
+            "notes": [], "buckets": [{"key": "2026-11", "name": "November"}],
+            "series": [{"name": "Shopping", "measure": "Amount", "values": [425.0], "color": -9868084}],
+            "shading": "days"}}}]}]}
             """,
         )
 
@@ -187,6 +189,8 @@ class InsightsSettingsTest {
                                     title = "Spending by day",
                                     finding = "Most on Saturdays",
                                     notes = emptyList(),
+                                    buckets = listOf(SavedBucket("2026-11", "November")),
+                                    series = listOf(SavedSeries("Shopping", listOf(425.0), color = -9_868_084)),
                                 ),
                             ),
                         ),

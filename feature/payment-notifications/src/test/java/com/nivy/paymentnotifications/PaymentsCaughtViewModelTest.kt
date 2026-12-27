@@ -256,7 +256,7 @@ class PaymentsCaughtViewModelTest {
             // then
             notAdded.map { it.id } shouldBe listOf(repeat.id)
         }
-        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved, any()) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved) }
         verify(exactly = 1) { haptics.ended(saved = false) }
         undoOffers.current.value.shouldBeNull()
     }

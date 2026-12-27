@@ -129,7 +129,6 @@ class LoansHiddenAmountsTest : HiddenAmountsTest() {
             loan = loan,
             baseCurrency = "EUR",
             selectedAccount = LoanSamples.Bank,
-            autoFocusKeyboard = false,
         ),
         dateTime = LoanSamples.FixedTime.utcNow(),
         onSetDate = {},

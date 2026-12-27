@@ -17,7 +17,6 @@ import androidx.compose.material3.MaterialTheme
 @Composable
 fun OnboardingProgressSlider(
     selectedStep: Int,
-    stepsCount: Int,
     selectedColor: Color,
     modifier: Modifier = Modifier
 ) {
@@ -25,14 +24,14 @@ fun OnboardingProgressSlider(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        for (i in 0 until stepsCount) {
+        for (i in 0 until StepsCount) {
             val selected = selectedStep == i
             Line(
                 width = if (selected) 48.dp else 24.dp,
                 color = if (selected) selectedColor else MaterialTheme.colorScheme.surfaceVariant
             )
 
-            if (i < stepsCount - 1) {
+            if (i < StepsCount - 1) {
                 Spacer(Modifier.width(24.dp))
             }
         }
@@ -50,3 +49,5 @@ private fun Line(
             .background(color, PillShape)
     )
 }
+
+private const val StepsCount = 4

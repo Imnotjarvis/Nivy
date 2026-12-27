@@ -31,7 +31,7 @@ class UserWritesTest {
         // then
         result shouldBe true
         written shouldBe true
-        coVerify(exactly = 0) { toaster.show(any<Int>(), any()) }
+        coVerify(exactly = 0) { toaster.show(any<Int>()) }
         verify { saveHaptics wasNot Called }
     }
 
@@ -42,7 +42,7 @@ class UserWritesTest {
 
         // then
         result shouldBe false
-        coVerify { toaster.show(Failed, any()) }
+        coVerify { toaster.show(Failed) }
         verify { saveHaptics wasNot Called }
     }
 
@@ -53,7 +53,7 @@ class UserWritesTest {
 
         // then
         result shouldBe false
-        coVerify { toaster.show(Failed, any()) }
+        coVerify { toaster.show(Failed) }
     }
 
     @Test
@@ -75,7 +75,7 @@ class UserWritesTest {
 
         // then
         result shouldBe false
-        coVerify { toaster.show(Failed, any()) }
+        coVerify { toaster.show(Failed) }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
     }
 
@@ -88,7 +88,7 @@ class UserWritesTest {
         // then
         saved shouldBe true
         refused shouldBe false
-        coVerify(exactly = 1) { toaster.show(Failed, any()) }
+        coVerify(exactly = 1) { toaster.show(Failed) }
         verify { saveHaptics wasNot Called }
     }
 
@@ -98,7 +98,7 @@ class UserWritesTest {
         userWrites.refuse(Failed)
 
         // then
-        coVerify(exactly = 1) { toaster.show(Failed, any()) }
+        coVerify(exactly = 1) { toaster.show(Failed) }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
     }
 
@@ -110,7 +110,7 @@ class UserWritesTest {
         }
 
         // then
-        coVerify(exactly = 0) { toaster.show(any<Int>(), any()) }
+        coVerify(exactly = 0) { toaster.show(any<Int>()) }
         verify { saveHaptics wasNot Called }
     }
 

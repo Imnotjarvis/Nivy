@@ -308,7 +308,7 @@ class ReportViewModelTest {
 
         report(ReportScreenEvent.OnFilter(filter()), ReportScreenEvent.OnExport(screen)) {}
 
-        coVerify { toaster.show(R.string.msg_export_failed, any()) }
+        coVerify { toaster.show(R.string.msg_export_failed) }
         verify(exactly = 0) { screen.shareFile(any(), any()) }
     }
 

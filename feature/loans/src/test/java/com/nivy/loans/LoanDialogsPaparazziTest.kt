@@ -46,7 +46,7 @@ class LoanDialogsPaparazziTest(
     @Test
     fun `snapshot the new loan dialog`() = shot {
         LoanModal(
-            modal = LoanModalData(loan = null, baseCurrency = "EUR", selectedAccount = bank, autoFocusKeyboard = false),
+            modal = LoanModalData(loan = null, baseCurrency = "EUR", selectedAccount = bank),
             dateTime = FixedTime.utcNow(),
             onSetDate = {},
             onSetTime = {},
@@ -86,7 +86,6 @@ class LoanDialogsPaparazziTest(
                 loan = LoanSamples.Car.copy(account = bank.id),
                 baseCurrency = "EUR",
                 selectedAccount = bank,
-                autoFocusKeyboard = false,
             ),
             dateTime = FixedTime.utcNow(),
             onSetDate = {},

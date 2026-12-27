@@ -100,14 +100,13 @@ class AmountPrivacyTest {
     fun `a shortened amount doesn't tell its thousands or millions`() {
         val amounts = listOf(123_456.0, -123_456.0, 1_250_000.0, -1_250_000.0)
         amounts.map(::shortenAmount) shouldBe listOf("123.46k", "-123.46k", "1.25m", "-1.25m")
-        amounts.map { amountAndCode(it, "EUR", shorten = true) } shouldBe
-            listOf("123.46k EUR", "-123.46k EUR", "1.25m EUR", "-1.25m EUR")
+        amounts.map { formatAmount(it, "EUR", shorten = true) } shouldBe
+            listOf("123.46k", "-123.46k", "1.25m", "-1.25m")
 
         AmountPrivacy.hidden = true
 
         amounts.map(::shortenAmount) shouldBe listOf("****", "-****", "****", "-****")
-        amounts.map { amountAndCode(it, "EUR", shorten = true) } shouldBe
-            listOf("**** EUR", "-**** EUR", "**** EUR", "-**** EUR")
+        amounts.map { formatAmount(it, "EUR", shorten = true) } shouldBe listOf("****", "-****", "****", "-****")
     }
 
     @Test
@@ -151,7 +150,7 @@ class AmountPrivacyTest {
         val snapshot = Snapshot.takeSnapshot(readObserver = read::add)
 
         // when
-        snapshot.enter { amountAndCode(1_234.5, "EUR", shorten = true) }
+        snapshot.enter { amountAndCode(1_234.5, "EUR") }
         snapshot.dispose()
 
         // then: whether amounts are hidden, and the number format

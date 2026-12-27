@@ -2,7 +2,6 @@ package com.nivy.insights.answer
 
 import com.nivy.data.insights.PanelKind
 import com.nivy.data.insights.SavedBucket
-import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedPanel
 import com.nivy.data.insights.SavedSeries
 import com.nivy.domain.usecase.insights.InsightsPayload
@@ -81,7 +80,7 @@ internal class BucketPanelReader(private val payload: InsightsPayload, private v
             if (ids.size !in MinParts..MaxParts || ids.distinct().size != ids.size) leftOut()
             ids.map { id ->
                 val category = payload.categories.firstOrNull { it.id == id } ?: leftOut()
-                SavedSeries(category.name, SavedMeasure.Amount, category.values, color = category.color?.value)
+                SavedSeries(category.name, category.values, color = category.color?.value)
             }
         }
         if (parts.none { part -> part.values.any { it != null && it > 0 } }) leftOut()
@@ -102,7 +101,7 @@ internal class BucketPanelReader(private val payload: InsightsPayload, private v
         }
         return panel.copy(
             buckets = buckets(),
-            series = listOf(budget.byBucket, allowed).map { SavedSeries(budget.name, SavedMeasure.Amount, it) },
+            series = listOf(budget.byBucket, allowed).map { SavedSeries(budget.name, it) },
         )
     }
 
@@ -114,7 +113,7 @@ internal class BucketPanelReader(private val payload: InsightsPayload, private v
             buckets = buckets() + toCome.map { SavedBucket(it, name = "", finished = false) },
             series = listOf(IncomeSeries to payload.income, SpendingSeries to payload.spending).map { (id, values) ->
                 val addedUp = values.runningReduce { sum, value -> cents(sum + value) }
-                SavedSeries(id, SavedMeasure.Amount, addedUp + toCome.map { null })
+                SavedSeries(id, addedUp + toCome.map { null })
             },
         )
     }

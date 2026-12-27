@@ -275,7 +275,6 @@ class InsightsPayloadUseCaseTest : InsightsPayloadFixture() {
             val changes = payload.changes!!
             changes.from.key shouldBe "2026-09"
             changes.to.key shouldBe "2026-10"
-            changes.spending shouldBe 200.0
             changes.items.map { it.name to it.share } shouldBe listOf(
                 "Travel" to 1.5,
                 "Shopping" to -0.75,
@@ -320,7 +319,6 @@ class InsightsPayloadUseCaseTest : InsightsPayloadFixture() {
         val payload = payload(from = at("2026-08-01"), to = at("2026-11-30"))
 
         // then
-        payload.changes?.spending shouldBe 0.0
         payload.changes?.items?.map { Triple(it.name, it.now, it.share) } shouldBe listOf(
             Triple("Groceries", 150.0, null),
             Triple("Shopping", 170.0, null),

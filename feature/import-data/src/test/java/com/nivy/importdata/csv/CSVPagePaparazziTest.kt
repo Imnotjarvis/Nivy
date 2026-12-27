@@ -33,7 +33,7 @@ class CSVPagePaparazziTest : PaparazziScreenshotTest() {
 
     @Test
     fun `snapshot the page before there's a file`(@TestParameter theme: PaparazziTheme) = page(theme) {
-        Page(CSVState(UIState.Idle, null, null, null, null, null, continueEnabled = false))
+        Page(CSVState(UIState.Idle, null, null, null, null, continueEnabled = false))
     }
 
     @Test

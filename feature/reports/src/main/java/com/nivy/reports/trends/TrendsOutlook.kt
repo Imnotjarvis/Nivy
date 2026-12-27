@@ -29,9 +29,9 @@ import kotlin.math.pow
 import kotlin.random.Random
 
 /**
- * The net worth ahead, simulated from how it moved in the range's months: each month's band, when
- * the next round amount is likely reached, and how the runs spread each month. The [spread] is empty
- * when the runs all end alike.
+ * The net worth ahead, simulated from how it moved in the last 12 complete months: each month's
+ * band, when the next round amount is likely reached, and how the runs spread each month. The
+ * [spread] is empty when the runs all end alike.
  */
 @Immutable
 data class NetWorthOutlook(

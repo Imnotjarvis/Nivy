@@ -27,7 +27,7 @@ import java.time.LocalDateTime
 class LoanDialogsTapTest : PageTapTest() {
     private var time by mutableStateOf(October1)
     private var loan by mutableStateOf<LoanModalData?>(
-        LoanModalData(loan = null, baseCurrency = "EUR", selectedAccount = LoanSamples.Bank, autoFocusKeyboard = false)
+        LoanModalData(loan = null, baseCurrency = "EUR", selectedAccount = LoanSamples.Bank)
     )
     private var payment by mutableStateOf<LoanRecordModalData?>(
         LoanRecordModalData(
@@ -115,7 +115,6 @@ class LoanDialogsTapTest : PageTapTest() {
         loan = loan,
         baseCurrency = "EUR",
         selectedAccount = LoanSamples.Bank,
-        autoFocusKeyboard = false,
     )
 
     @Composable
