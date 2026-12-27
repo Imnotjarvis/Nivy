@@ -171,7 +171,7 @@ fun ModalTitle(
     )
 }
 
-/** The grey line under a sheet's title. */
+/** A grey line in a sheet: under its title, a group's or a field, or over the groups it leads. */
 @Composable
 fun SheetLine(text: String, modifier: Modifier = Modifier) {
     Text(

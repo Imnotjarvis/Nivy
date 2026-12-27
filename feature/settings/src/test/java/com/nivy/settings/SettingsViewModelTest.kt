@@ -19,7 +19,6 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.backup.BackupDataUseCase
 import com.nivy.data.backup.BackupSettings
 import com.nivy.data.backup.WeeklyBackup
-import com.nivy.data.file.FileSystem
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
@@ -479,7 +478,7 @@ class SettingsViewModelTest {
     fun `a CSV export that can't write its file says so, and shares nothing`() {
         val file = mockk<Uri>()
         val rootScreen = pickingFile(file)
-        coEvery { exportCsvUseCase.exportToFile(file, any()) } returns FileSystem.Failure.IO(IOException()).left()
+        coEvery { exportCsvUseCase.exportToFile(file, any()) } returns IOException().left()
 
         viewModel.onEvent(SettingsEvent.ExportToCsv(rootScreen))
 

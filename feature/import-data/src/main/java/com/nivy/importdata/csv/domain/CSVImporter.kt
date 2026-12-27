@@ -10,8 +10,8 @@ import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.TimeConverter
-import com.nivy.data.backup.CSVRow
 import com.nivy.data.backup.ImportResult
+import com.nivy.data.backup.RowNotImported
 import com.nivy.data.backup.RowProblem
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.entity.TransactionEntity
@@ -28,25 +28,24 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.mapper.TransactionMapper
-import com.nivy.design.system.colors.NIVY_COLOR_PICKER_HUES
 import com.nivy.domain.usecase.csv.NivyCsvRow
+import com.nivy.importdata.cashew.pickerColor
+import com.nivy.importdata.csv.CSVRow
 import com.nivy.importdata.csv.ColumnMapping
 import com.nivy.importdata.csv.ImportantFields
 import com.nivy.importdata.csv.OptionalFields
 import com.nivy.importdata.csv.TransferFields
 import com.nivy.wallet.domain.data.NivyCurrency
-import com.nivy.wallet.domain.pure.util.nextOrderNum
 import com.nivy.design.system.colors.Palette
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import java.util.UUID
 import javax.inject.Inject
-import com.nivy.importdata.csv.CSVRow as CSVRowNew
 
 // Reading the rows takes the first half of the import's progress, saving them the rest.
 private const val SavingStartsAt = 0.5
 
-class CSVImporterV2 @Inject constructor(
+class CSVImporter @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val transactionMapper: TransactionMapper,
     private val categoryRepository: CategoryRepository,
@@ -71,7 +70,7 @@ class CSVImporterV2 @Inject constructor(
      * import cut short leaves the wallet as it was.
      */
     suspend fun import(
-        csv: List<CSVRowNew>,
+        csv: List<CSVRow>,
         importantFields: ImportantFields,
         transferFields: TransferFields,
         optionalFields: OptionalFields,
@@ -92,7 +91,7 @@ class CSVImporterV2 @Inject constructor(
 
         val baseCurrency = currencyRepository.getBaseCurrency().code
 
-        val failedRows = mutableListOf<CSVRow>()
+        val failedRows = mutableListOf<RowNotImported>()
 
         // Each amount column's decimal separator, from its amounts that can only be decimal.
         val decimals = AmountDecimals(
@@ -101,12 +100,7 @@ class CSVImporterV2 @Inject constructor(
         )
 
         val transactions = rows.mapIndexedNotNull { index, row ->
-            val progressPercent = if (rowsCount > 0) {
-                index / rowsCount.toDouble()
-            } else {
-                0.0
-            }
-            onProgress(progressPercent / 2)
+            onProgress(index / rowsCount.toDouble() / 2)
 
             mapToTransaction(
                 baseCurrency = baseCurrency,
@@ -120,7 +114,7 @@ class CSVImporterV2 @Inject constructor(
                 with(transactionMapper) { entity.toDomain() }.mapLeft { RowProblem.NotAdded }
             }.onLeft { problem ->
                 failedRows.add(
-                    CSVRow(
+                    RowNotImported(
                         index = index + 2, // + 1 because we skip Header and +1 because they don't start from zero
                         content = row.values,
                         problem = problem,
@@ -130,12 +124,7 @@ class CSVImporterV2 @Inject constructor(
         }
 
         for ((index, transaction) in transactions.withIndex()) {
-            val progressPercent = if (rowsCount > 0) {
-                index / transactions.size.toDouble()
-            } else {
-                0.0
-            }
-            onProgress(SavingStartsAt + progressPercent * (1 - SavingStartsAt))
+            onProgress(SavingStartsAt + index / transactions.size.toDouble() * (1 - SavingStartsAt))
             transactionRepository.save(transaction)
         }
 
@@ -153,7 +142,7 @@ class CSVImporterV2 @Inject constructor(
      * In a file of Nivy's own, a transfer has 0.00 under its [amount] and what left the account in
      * [NivyCsvRow.TransferAmount]: here it's under its amount, as in other files.
      */
-    private fun List<CSVRowNew>.withTransferAmounts(amount: ColumnMapping<Int>): List<CSVRowNew> {
+    private fun List<CSVRow>.withTransferAmounts(amount: ColumnMapping<Int>): List<CSVRow> {
         val transferAmount = firstOrNull()?.values.orEmpty().indexOf(NivyCsvRow.TransferAmount)
         if (transferAmount == -1) return this
         return map { row ->
@@ -171,7 +160,7 @@ class CSVImporterV2 @Inject constructor(
     private suspend fun mapToTransaction(
         baseCurrency: String,
         decimals: AmountDecimals,
-        row: CSVRowNew,
+        row: CSVRow,
         importantFields: ImportantFields,
         transferFields: TransferFields,
         optionalFields: OptionalFields,
@@ -271,7 +260,7 @@ class CSVImporterV2 @Inject constructor(
         accountCurrency: String?,
         baseCurrency: String,
         decimals: AmountDecimals,
-        row: CSVRowNew,
+        row: CSVRow,
         transferFields: TransferFields,
     ): Arrival {
         val toAccountName = ensureNotNull(
@@ -324,11 +313,9 @@ class CSVImporterV2 @Inject constructor(
     @Suppress("ReturnCount")
     private suspend fun mapAccount(
         baseCurrency: String,
-        accountNameString: String?,
+        accountNameString: String,
         currencyRawString: String?,
     ): Account? {
-        if (accountNameString == null || accountNameString.isBlank()) return null
-
         val existingAccount = accounts.firstOrNull { nameKey(accountNameString) == nameKey(it.name.value) }
         val stated = currencyRawString?.let(NivyCurrency::fromCode)?.code
         if (existingAccount != null) {
@@ -337,20 +324,11 @@ class CSVImporterV2 @Inject constructor(
         }
 
         // create new account
-        val colorArgb = when {
-            accountNameString.lowercase().contains("cash") -> {
-                Palette.Green
-            }
-
-            accountNameString.lowercase().contains("revolut") -> {
-                Palette.NivyDark
-            }
-
-            else -> NIVY_COLOR_PICKER_HUES.getOrElse(newAccountColorIndex++) {
-                newAccountColorIndex = 0
-                NIVY_COLOR_PICKER_HUES.first()
-            }
-        }.toArgb()
+        val color = when {
+            accountNameString.lowercase().contains("cash") -> ColorInt(Palette.Green.toArgb())
+            accountNameString.lowercase().contains("revolut") -> ColorInt(Palette.NivyDark.toArgb())
+            else -> pickerColor(newAccountColorIndex++)
+        }
 
         val newAccount = either {
             Account(
@@ -359,12 +337,12 @@ class CSVImporterV2 @Inject constructor(
                 asset = AssetCode.from(
                     mapCurrency(baseCurrency = baseCurrency, currencyCode = currencyRawString)
                 ).bind(),
-                color = ColorInt(colorArgb),
+                color = color,
                 icon = null,
                 includeInBalance = true,
                 type = AccountType.OTHER,
                 archived = false,
-                orderNum = accountRepository.findMaxOrderNum().nextOrderNum(),
+                orderNum = accountRepository.findMaxOrderNum() + 1,
             )
         }.getOrNull() ?: return null
         accountRepository.save(newAccount)
@@ -377,16 +355,10 @@ class CSVImporterV2 @Inject constructor(
     private fun mapCurrency(
         baseCurrency: String,
         currencyCode: String?
-    ): String {
-        return if (currencyCode != null && currencyCode.isNotBlank()) {
-            NivyCurrency.fromCode(currencyCode)?.code ?: baseCurrency
-        } else {
-            baseCurrency
-        }
-    }
+    ): String = currencyCode?.let(NivyCurrency::fromCode)?.code ?: baseCurrency
 
     private suspend fun mapCategory(categoryNameString: String?): Category? {
-        if (categoryNameString == null || categoryNameString.isBlank()) return null
+        if (categoryNameString == null) return null
 
         val existingCategory = categories.firstOrNull {
             categoryNameString.lowercase() == it.name.value.lowercase()
@@ -396,18 +368,13 @@ class CSVImporterV2 @Inject constructor(
         }
 
         // create new category
-        val colorArgb = NIVY_COLOR_PICKER_HUES.getOrElse(newCategoryColorIndex++) {
-            newCategoryColorIndex = 0
-            NIVY_COLOR_PICKER_HUES.first()
-        }.toArgb()
-
         val newCategory: Category? = either {
             Category(
                 id = CategoryId(UUID.randomUUID()),
                 name = NotBlankTrimmedString.from(categoryNameString).bind(),
-                color = ColorInt(colorArgb),
+                color = pickerColor(newCategoryColorIndex++),
                 icon = null,
-                orderNum = categoryRepository.findMaxOrderNum().nextOrderNum(),
+                orderNum = categoryRepository.findMaxOrderNum() + 1,
             )
         }.getOrNull()
 

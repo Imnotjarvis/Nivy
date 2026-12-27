@@ -42,7 +42,7 @@ internal fun SplitSliderPanel(
     split: SavedSplit,
     rate: Double,
     currency: String,
-    splitStop: SplitStop = rememberSplitStop(),
+    splitStop: SplitStop,
 ) {
     val stops = remember(split, rate) { shareStops(asked = rate, today = split.now.todayShare) }
     val asked = remember(stops, rate) { stops.nearest(rate) }

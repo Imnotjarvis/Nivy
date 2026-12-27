@@ -12,7 +12,7 @@ import com.nivy.data.backup.ImportResult
 import com.nivy.data.file.FileSystem
 import com.nivy.data.model.AccountId
 import com.nivy.domain.usecase.csv.ReadCsvUseCase
-import com.nivy.importdata.csv.domain.CSVImporterV2
+import com.nivy.importdata.csv.domain.CSVImporter
 import com.nivy.navigation.Navigation
 import com.nivy.onboarding.viewmodel.OnboardingViewModel
 import com.nivy.ui.R
@@ -51,7 +51,7 @@ class CSVViewModelTest {
     private val fileSystem = mockk<FileSystem> {
         every { read(uri, any()) } answers {
             if (unreadable) {
-                FileSystem.Failure.IO(IOException()).left()
+                IOException().left()
             } else {
                 String(file.toByteArray(writtenIn), charset = secondArg()).right()
             }
@@ -68,7 +68,7 @@ class CSVViewModelTest {
         currencyStated = persistentMapOf(bank to false),
     )
     private val importedFields = slot<ImportantFields>()
-    private val csvImporter = mockk<CSVImporterV2> {
+    private val csvImporter = mockk<CSVImporter> {
         coEvery { import(any(), capture(importedFields), any(), any(), any()) } returns imported
     }
     private val nav = mockk<Navigation>(relaxed = true)

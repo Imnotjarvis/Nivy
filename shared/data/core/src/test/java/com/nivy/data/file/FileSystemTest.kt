@@ -20,7 +20,7 @@ class FileSystemTest {
 
     @Test
     fun `a write the provider gives no file for fails, as not found`() {
-        fileSystem.writeToFile(uri, "data").leftOrNull().shouldBeInstanceOf<FileSystem.Failure.FileNotFound>()
+        fileSystem.writeToFile(uri, "data").leftOrNull().shouldBeInstanceOf<FileNotFoundException>()
     }
 
     @Test
@@ -43,7 +43,7 @@ class FileSystemTest {
 
     @Test
     fun `a read the provider gives no file for fails, as not found`() {
-        fileSystem.read(uri).leftOrNull().shouldBeInstanceOf<FileSystem.Failure.FileNotFound>()
+        fileSystem.read(uri).leftOrNull().shouldBeInstanceOf<FileNotFoundException>()
     }
 
     @Test

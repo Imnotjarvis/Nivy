@@ -21,6 +21,7 @@ class SplitSliderTicksTest : FingerTest() {
                     split = checkNotNull(panel.split),
                     rate = checkNotNull(panel.rate),
                     currency = InsightsSample.Payload.currency,
+                    splitStop = rememberSplitStop(),
                 )
             }
         }) { listOf(part(Slider).at(0.8f), part(Slider).at(0f)) }

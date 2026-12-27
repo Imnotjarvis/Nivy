@@ -18,7 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.nivy.data.insights.SavedLink
-import com.nivy.insights.AnswerPanels
+import com.nivy.insights.AnswerPanel
 import com.nivy.insights.LentPanels
 import com.nivy.insights.SplitStop
 import com.nivy.insights.scene.Scene
@@ -31,7 +31,7 @@ import com.nivy.wallet.ui.component.PanelNote
 
 /**
  * The panels of a [scene], as it's shown ([asShown]), each 16 dp under what's above it: Nivy's own as
- * [AnswerPanels] draws them, those a screen lends by the [lent], and the model's part by part, in the app's own
+ * [AnswerPanel] draws them, those a screen lends by the [lent], and the model's part by part, in the app's own
  * look. What's written here is in the [currency].
  *
  * They hold nothing of the answer: a slider moved to another stop, or another view chosen, hands [onSet] the place
@@ -54,7 +54,7 @@ internal fun ScenePanels(
         key(panel.scene, panel.id) {
             when (panel) {
                 is ScenePanel.Nivys ->
-                    AnswerPanels(listOf(panel.panel), currency, lent, splitStopOf(panel.scene, panel.id), around)
+                    AnswerPanel(panel.panel, currency, lent, splitStopOf(panel.scene, panel.id), around)
                 is ScenePanel.OfParts -> {
                     Spacer(Modifier.height(16.dp))
                     around {

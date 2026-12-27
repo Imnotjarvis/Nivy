@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -22,7 +20,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nivy.data.insights.InsightsSettings
-import com.nivy.design.system.colors.Gray
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyNameTextField
@@ -30,6 +27,7 @@ import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.modal.ModalSave
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import com.nivy.wallet.ui.theme.modal.SheetLine
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.dialogOpening
 
@@ -144,14 +142,4 @@ internal fun BoxScope.InsightsModelModal(
         SheetLine(stringResource(R.string.insights_model_hint))
         Spacer(Modifier.height(24.dp))
     }
-}
-
-// A grey line under a sheet's field, at the page text's edge.
-@Composable
-private fun SheetLine(text: String) {
-    Text(
-        modifier = Modifier.padding(horizontal = 24.dp),
-        text = text,
-        style = MaterialTheme.typography.bodyMedium.copy(color = Gray),
-    )
 }
