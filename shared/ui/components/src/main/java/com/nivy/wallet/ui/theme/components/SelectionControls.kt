@@ -9,15 +9,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.stringResource
@@ -56,8 +58,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
@@ -68,8 +72,11 @@ import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.design.system.shapes.nestedShape
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.ui.R
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlin.math.sign
 
 // The controls that pick one of a few options, in one place so their selected state looks, and
 // reads, the same everywhere.
@@ -80,8 +87,8 @@ import kotlin.math.floor
  * label takes the color that reads on the fill where the fill is, and only there. One picked on the way
  * turns it without a stop. A press on an option shows where its fill would be; all of the option takes
  * the tap. The caller gives the room at its sides with [modifier]. The track is [track]: the panels'
- * color, or on a panel the page's. The options are side by side, or [stacked] one under the other, for
- * where a word of a label would have no room beside the others.
+ * color, or on a panel the page's. The options are side by side, or one under the other where a word of
+ * a label wouldn't fit beside the others with 8 dp on each side of it.
  */
 @Composable
 fun SegmentedTrack(
@@ -89,7 +96,6 @@ fun SegmentedTrack(
     selected: Int,
     modifier: Modifier = Modifier,
     track: Color = MaterialTheme.colorScheme.surfaceVariant,
-    stacked: Boolean = false,
     onSelect: (Int) -> Unit,
 ) {
     // Where each option is in the track, as laid out: the fill goes from one to the other, either
@@ -128,29 +134,50 @@ fun SegmentedTrack(
             drawContent()
             if (gliding) drawFill(onFill, BlendMode.SrcAtop)
         }
-    val option: @Composable (index: Int, modifier: Modifier) -> Unit = { index, room ->
-        SegmentedOption(
-            label = labels[index],
-            selected = index == selected,
-            color = if (index == selected && !gliding) onFill else Gray,
-            shape = shape,
-            modifier = room.onPlaced { options[index] = it.boundsInParent() },
-        ) { onSelect(index) }
-    }
-    if (stacked) {
-        Column(drawn) {
-            labels.indices.forEach { option(it, Modifier.padding(horizontal = 8.dp).fillMaxWidth()) }
+    SegmentedOptions(drawn) {
+        labels.forEachIndexed { index, label ->
+            SegmentedOption(
+                label = label,
+                selected = index == selected,
+                color = if (index == selected && !gliding) onFill else Gray,
+                shape = shape,
+                modifier = Modifier.onPlaced { options[index] = it.boundsInParent() },
+            ) { onSelect(index) }
         }
-    } else {
-        Row(drawn, verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.width(8.dp))
-            labels.indices.forEach { index ->
-                if (index > 0) Spacer(Modifier.width(8.dp))
-                option(index, Modifier.weight(1f))
+    }
+}
+
+// A track's [options], as wide as each other, 8 dp apart and from its ends: side by side, all as tall as the
+// tallest, or one under the other where the widest word of one doesn't fit so.
+@Composable
+private fun SegmentedOptions(modifier: Modifier = Modifier, options: @Composable () -> Unit) {
+    Layout(options, modifier) { measurables, constraints ->
+        val gap = OptionGap.roundToPx()
+        val beside = evenShares(constraints.maxWidth - gap * (measurables.size + 1), measurables.size)
+        val stacked = measurables.zip(beside).any { (option, width) ->
+            option.minIntrinsicWidth(Constraints.Infinity) > width
+        }
+        val placeables = if (stacked) {
+            measurables.map { it.measure(Constraints.fixedWidth(constraints.maxWidth - 2 * gap)) }
+        } else {
+            val height = measurables.zip(beside).maxOf { (option, width) -> option.maxIntrinsicHeight(width) }
+            measurables.zip(beside).map { (option, width) -> option.measure(Constraints.fixed(width, height)) }
+        }
+        val height = if (stacked) placeables.sumOf { it.height } else placeables.maxOf { it.height }
+        layout(constraints.maxWidth, height) {
+            placeables.fold(IntOffset(gap, 0)) { at, option ->
+                option.placeRelative(at)
+                if (stacked) at + IntOffset(0, option.height) else at + IntOffset(option.width + gap, 0)
             }
-            Spacer(Modifier.width(8.dp))
         }
     }
+}
+
+// [room] in as many [shares], the pixels that don't divide on the first ones, as a row's weights have it.
+private fun evenShares(room: Int, shares: Int): List<Int> {
+    val share = (room.toFloat() / shares).roundToInt()
+    val left = room - share * shares
+    return List(shares) { share + if (it < abs(left)) left.sign else 0 }
 }
 
 // One option of SegmentedTrack: its label in [color]. All of it takes a tap, and shows it only where the
@@ -172,11 +199,12 @@ private fun SegmentedOption(
         Box(Modifier.matchParentSize().clip(FillShape(shape)).indication(touches, LocalIndication.current))
         Text(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .selectable(selected, touches, indication = null, role = Role.RadioButton, onClick = onClick)
                 // Outside the fill, and inside it, around the label.
                 .padding(vertical = FillInset)
-                .padding(vertical = 8.dp),
+                .padding(8.dp)
+                .wrapContentHeight(),
             text = label,
             style = MaterialTheme.typography.bodyLarge.copy(
                 color = color,
@@ -186,6 +214,9 @@ private fun SegmentedOption(
         )
     }
 }
+
+// Between a track's options, and between them and its ends.
+private val OptionGap = 8.dp
 
 // How far inside an option's top and bottom its fill is.
 private val FillInset = 8.dp

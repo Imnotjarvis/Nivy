@@ -1,6 +1,5 @@
 package com.nivy.insights.scene.draw
 
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -9,10 +8,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.haptics.stopPassed
 import com.nivy.design.system.motion.SwapInPlace
@@ -75,21 +72,12 @@ private fun endOf(stop: Double): String = if (AmountPrivacy.hidden) "" else whol
  */
 @Composable
 internal fun ViewChoice(choice: ScenePart.Choice, currency: String, onSet: (path: String, value: Double) -> Unit) {
-    val labels = choice.options.map { it.label }
-    val style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.ExtraBold)
-    val measurer = rememberTextMeasurer()
-    val gap = with(LocalDensity.current) { TrackGap.roundToPx() }
     Column {
-        BoxWithConstraints {
-            val option = (constraints.maxWidth - gap * (labels.size + 1)) / labels.size
-            val stacked = remember(labels, option, style) { labels.any { measurer.widestWord(it, style) > option } }
-            SegmentedTrack(
-                labels = labels,
-                selected = choice.shown,
-                track = MaterialTheme.colorScheme.surface,
-                stacked = stacked,
-            ) { view -> onSet(choice.path, view.toDouble()) }
-        }
+        SegmentedTrack(
+            labels = choice.options.map { it.label },
+            selected = choice.shown,
+            track = MaterialTheme.colorScheme.surface,
+        ) { view -> onSet(choice.path, view.toDouble()) }
         Spacer(Modifier.height(16.dp))
         SwapInPlace(
             target = choice.shown to choice.options[choice.shown].part,
@@ -97,6 +85,3 @@ internal fun ViewChoice(choice: ScenePart.Choice, currency: String, onSet: (path
         ) { (_, part) -> Part(part, currency, onSet) }
     }
 }
-
-// What a segmented track keeps free beside each of its options.
-private val TrackGap = 8.dp

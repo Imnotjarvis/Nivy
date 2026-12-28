@@ -519,6 +519,9 @@ One that looks smaller than those around it gives way to another drawing, as
 - **A press on a track:** in a track (`SegmentedTrack`), a press shows where the option's fill would be,
   8 dp inside the track, about as far from its edge as the bar's circle is from the pill's. All of
   the option still takes the tap.
+- **Words in a track:** a word has 8 dp of its fill on each side at least. Where one wouldn't, as
+  "Financing" on a phone 360 dp wide, the options go one under the other; a label of two words can
+  take two lines, and the options beside it are then as tall.
 - **Choices in sight:** in a dialog, chips to choose from wrap onto as many lines as they need
   (`ListItemFlowRow`) rather than scroll, so the chosen ones are always in sight. A list of choices
   is made of `ChoiceRow`s; the account sheet's rows, which hold an icon and a balance too, share
