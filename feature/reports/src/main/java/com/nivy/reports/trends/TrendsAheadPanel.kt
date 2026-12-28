@@ -34,6 +34,7 @@ import com.nivy.wallet.domain.pure.forecast.below
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
+import com.nivy.wallet.ui.component.LabelsWithRoom
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
@@ -219,20 +220,17 @@ internal fun simulationsText(runs: Int): String =
     stringResource(R.string.trends_ahead_runs, formatInt(runs.toLong()))
 
 /**
- * Round amounts under the front one of the ridges of [curves], where they fall along its floor, drawn
- * by [labels]. While amounts are hidden, their room alone.
+ * Round amounts under the front one of the ridges of [curves], where they fall along its floor, as many
+ * as have room. While amounts are hidden, their room alone.
  */
 @Composable
-internal fun RidgesAxis(
-    curves: List<Curve>,
-    labels: @Composable (List<Pair<Float, String>>) -> Unit = { AxisLabels(it) },
-) {
+internal fun RidgesAxis(curves: List<Curve>) {
     val line = curves.first().line
     BoxWithConstraints {
         val width = maxWidth
         val span = (width - NameRoom - RidgeStepX * (curves.size - 1)) / width
         val left = NameRoom / width
-        labels(
+        LabelsWithRoom(
             amountTicks(line, AxisAmounts).map { amount ->
                 val place = left + span * ((amount - line.lo) / (line.hi - line.lo)).toFloat()
                 place to if (AmountPrivacy.hides(AmountKind.Mixed)) "" else approxAmount(amount)

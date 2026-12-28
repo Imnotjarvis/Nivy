@@ -29,7 +29,6 @@ import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.period
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
-import com.nivy.wallet.ui.component.LabelsWithRoom
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.MonthLabels
 import com.nivy.wallet.ui.component.PanelNote
@@ -155,7 +154,7 @@ internal fun LentOutlook(shown: OutlookShown) {
             targetLabel = stringResource(R.string.trends_ahead_amount, approxAmount(shown.target), currency),
         )
         Spacer(Modifier.height(4.dp))
-        RidgesAxis(curves) { LabelsWithRoom(it) }
+        RidgesAxis(curves)
         Spacer(Modifier.height(12.dp))
         PanelNote(
             stringResource(
