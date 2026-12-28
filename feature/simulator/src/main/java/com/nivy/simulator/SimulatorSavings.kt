@@ -30,12 +30,12 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.forecast.Band
-import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.LikelyBandAlpha
+import com.nivy.wallet.ui.component.MonthLabels
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.chartLine
@@ -75,7 +75,7 @@ internal fun SavingsPanel(
             lowest = months.indexOfFirst { it.month == savings.lowest.month }.coerceAtLeast(0),
             guide = guide,
         )
-        AxisLabels(monthAxis(months.map { it.month }))
+        MonthLabels(monthAxis(months.map { it.month }), months.size, selected = null)
         SavingsNotes(
             lowest = lowestText(savings.lowest.likely, savings.lowest.month, currency),
             rows = listOfNotNull(

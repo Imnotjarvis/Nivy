@@ -16,7 +16,6 @@ import com.nivy.simulator.item.MonthModal
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.domain.pure.simulator.SimulatedMonth
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.YearMonth
@@ -137,16 +136,7 @@ class SimulatorPaparazziTest(
 
     @Test
     fun `snapshot two years month by month, months past the cap side by side`() {
-        // A car bought in the first spring, another the spring after: runs of months past the cap.
-        val months = checkNotNull(SimulatorSample.Ahead.months).take(24).mapIndexed { index, month ->
-            val spent = when (index) {
-                0 -> 1_400.0
-                3, 4, 5 -> 3_400.0 + index * 150
-                in 14..17 -> 3_300.0
-                else -> 150.0
-            }
-            SimulatedMonth(month, spent = spent, received = 0.0)
-        }
+        val months = SimulatorSample.PastTheCap
         page(0) { PressurePanel(months, selected = 4, items = emptyList(), currency = "EUR", onSelect = {}) }
     }
 

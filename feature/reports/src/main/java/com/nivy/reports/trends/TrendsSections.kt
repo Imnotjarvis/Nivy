@@ -1,13 +1,12 @@
 package com.nivy.reports.trends
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -234,17 +233,16 @@ private fun KeptWhileChanging(change: ChangingContent<*>) {
 
 // ---- Parts
 
-// Legend dots, a few to a row.
+/** Legend dots, a few to a row: one with no room left, as a long name's, starts another. */
 @Composable
 internal fun LegendRows(items: List<Pair<Color, String>>) {
-    items.chunked(LegendsInRow).forEachIndexed { index, row ->
-        if (index > 0) Spacer(Modifier.height(8.dp))
-        Row(modifier = Modifier.padding(horizontal = 8.dp)) {
-            row.forEachIndexed { column, (color, label) ->
-                if (column > 0) Spacer(Modifier.width(12.dp))
-                LegendDot(color = color, label = label)
-            }
-        }
+    FlowRow(
+        modifier = Modifier.padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        maxItemsInEachRow = LegendsInRow,
+    ) {
+        items.forEach { (color, label) -> LegendDot(color = color, label = label) }
     }
 }
 
@@ -363,8 +361,8 @@ private const val Half = 0.5f
 // The slots a label needs past the first month's before the next one.
 private const val LabelRoom = 6
 
-/** The most legend dots in a row. */
-internal const val LegendsInRow = 3
+// The most legend dots in a row.
+private const val LegendsInRow = 3
 private const val ShadeBase = 0.2f
 private const val ShadeStep = 0.2f
 private const val OthersAlpha = 0.45f

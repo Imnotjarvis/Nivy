@@ -2,6 +2,7 @@ package com.nivy.wallet.ui.component
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -23,6 +25,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -63,7 +66,7 @@ fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier, fillsRows: Boole
                 Row(Modifier.height(IntrinsicSize.Min)) {
                     pair.forEachIndexed { index, stat ->
                         if (index > 0) Spacer(Modifier.width(TileGap))
-                        StatTile(stat, Modifier.weight(1f))
+                        StatTile(stat, Modifier.weight(1f), beside = pair.getOrNull(1 - index))
                     }
                     // An odd last tile keeps its width.
                     if (pair.size == 1) {
@@ -80,7 +83,9 @@ fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier, fillsRows: Boole
 // fits in half the row; otherwise each the whole row, one above the other, as a tile alone is.
 @Composable
 private fun FilledTilesRow(tiles: List<Stat>) {
-    Layout(content = { tiles.forEach { StatTile(it) } }) { measurables, constraints ->
+    Layout(
+        content = { tiles.forEachIndexed { index, stat -> StatTile(stat, beside = tiles.getOrNull(1 - index)) } },
+    ) { measurables, constraints ->
         val gap = TileGap.roundToPx()
         val width = constraints.maxWidth
         val half = (width - gap) / 2
@@ -107,22 +112,23 @@ private fun FilledTilesRow(tiles: List<Stat>) {
 }
 
 // A tile: its label, in regular weight so the value leads, over the value and the note, 4 dp apart,
-// and the trend's line 8 dp under them, at the tile's foot. Nothing is cut silently: the value and
-// the note take up to two lines, the label one, and an ellipsis ends what still doesn't fit.
+// and the trend's line 8 dp under them, at the tile's foot. The label is whole, on as many lines as it
+// needs, and as many as the one [beside] it, so that their values are level. Nothing is cut silently: the
+// value and the note take up to two lines, and an ellipsis ends what still doesn't fit.
 @Composable
-private fun StatTile(stat: Stat, modifier: Modifier = Modifier) {
+private fun StatTile(stat: Stat, modifier: Modifier = Modifier, beside: Stat? = null) {
     Column(
         modifier = modifier
             .fillMaxHeight()
             .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Text(
-            text = stat.label,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Normal),
-        )
+        val label = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Normal)
+        Box {
+            // The label beside it, unseen: only its lines count.
+            if (beside != null) Text(beside.label, Modifier.alpha(0f).clearAndSetSemantics {}, style = label)
+            Text(text = stat.label, style = label)
+        }
         Spacer(Modifier.height(4.dp))
         Text(
             text = stat.value,

@@ -1,21 +1,15 @@
 package com.nivy.reports.insights
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.reports.trends.AccountsArea
-import com.nivy.reports.trends.LabelsWithRoom
-import com.nivy.reports.trends.LegendsInRow
-import com.nivy.reports.trends.MonthLabels
+import com.nivy.reports.trends.LegendRows
 import com.nivy.reports.trends.NetWorthChart
 import com.nivy.reports.trends.NetWorthLegend
 import com.nivy.reports.trends.RidgesAxis
@@ -35,8 +29,8 @@ import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.period
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
-import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendText
+import com.nivy.wallet.ui.component.MonthLabels
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.utils.AmountKind
@@ -68,7 +62,7 @@ internal fun LentNetWorth(shown: NetWorthShown) {
             outlook = shown.ahead,
             adjusted = shown.adjusted,
         )
-        MonthLabels(monthAxis(months, shown.lead), months.size)
+        MonthLabels(monthAxis(months, shown.lead), months.size, selected = null)
         Spacer(Modifier.height(12.dp))
         val end = shown.ahead.lastOrNull()
         if (end == null) {
@@ -133,9 +127,9 @@ internal fun LentAccounts(shown: AccountsShown) {
         legend = { if (sides.owed.isNotEmpty()) LegendText(sidesText(sides, count - 1, shown.currency)) },
     ) {
         AccountsArea(sides, selected = null)
-        MonthLabels(monthAxis(remember(shown) { shown.from.periods(count) }), count)
+        MonthLabels(monthAxis(remember(shown) { shown.from.periods(count) }), count, selected = null)
         Spacer(Modifier.height(12.dp))
-        Keys(accountKeys(sides))
+        LegendRows(accountKeys(sides))
         shown.most?.let { (name, amount) ->
             Spacer(Modifier.height(12.dp))
             PanelNote(stringResource(R.string.insights_holds_the_most, name, keptAmount(amount, shown.currency)))
@@ -160,7 +154,7 @@ internal fun LentOutlook(shown: OutlookShown) {
             targetLabel = stringResource(R.string.trends_ahead_amount, approxAmount(shown.target), currency),
         )
         Spacer(Modifier.height(4.dp))
-        RidgesAxis(curves) { LabelsWithRoom(it) }
+        RidgesAxis(curves)
         Spacer(Modifier.height(12.dp))
         PanelNote(
             stringResource(
@@ -179,19 +173,6 @@ internal fun LentOutlook(shown: OutlookShown) {
                 currency,
             )
         )
-    }
-}
-
-// Legend dots, as many to a row as Trends has: one with no room left, as a long name's, starts another.
-@Composable
-private fun Keys(items: List<Pair<Color, String>>) {
-    FlowRow(
-        modifier = Modifier.padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        maxItemsInEachRow = LegendsInRow,
-    ) {
-        items.forEach { (color, label) -> LegendDot(color = color, label = label) }
     }
 }
 

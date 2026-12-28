@@ -3,8 +3,10 @@ package com.nivy.simulator
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,12 +24,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.SimulationItemKind
 import com.nivy.design.system.colors.Gray
@@ -39,12 +43,11 @@ import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.simulator.Financing
 import com.nivy.wallet.domain.pure.simulator.SimulatedMonth
 import com.nivy.wallet.domain.pure.simulator.UsualMonth
-import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartLabel
 import com.nivy.wallet.ui.component.ChartPanel
-import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
+import com.nivy.wallet.ui.component.MonthLabels
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.dashedLine
 import com.nivy.wallet.ui.component.drawLabel
@@ -79,8 +82,6 @@ internal fun PressurePanel(
         legend = { PressureLegend() },
     ) {
         PressureBars(months, selected, onSelect)
-        val axis = monthAxis(months.map { it.month })
-        AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == months.size })
         Spacer(Modifier.height(20.dp))
         MonthBreakdown(months[selected], items, currency)
     }
@@ -104,8 +105,9 @@ internal fun PressureLegend(less: Boolean = false) {
 /**
  * Each of [months]' spending as a share of its money in, a bar a month: the usual part and, over it, what
  * the simulation adds. Where it takes some off, the usual part is what's still spent, and the part taken
- * off is over it, up to the usual share, outlined as it isn't spent. The [selected] month's slot stands
- * out; with an [onSelect], a tap tells it the month it's on.
+ * off is over it, up to the usual share, outlined as it isn't spent. All of the money in and four fifths
+ * of it are a line each, named at its end, where no bar comes under its name; the months are under their
+ * bars. The [selected] month's slot stands out; with an [onSelect], a tap tells it the month it's on.
  */
 @Composable
 internal fun PressureBars(
@@ -117,61 +119,72 @@ internal fun PressureBars(
     val slotColor = MaterialTheme.colorScheme.surface
     val measurer = rememberTextMeasurer()
     val guideStyle = MaterialTheme.typography.labelSmall.copy(color = Gray)
+    val all = measurer.measure(sharePercent(1.0), guideStyle)
+    val fifth = measurer.measure(sharePercent(LowShare), guideStyle)
     val overStyle = MaterialTheme.typography.labelSmall.copy(
         color = expenseRed(panel),
         fontWeight = FontWeight.ExtraBold,
     )
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(168.dp)
-            .testTag("simulator_pressure_bars")
-            .then(if (onSelect != null) Modifier.selects(months.size, onSelect) else Modifier)
-    ) {
-        val headroom = 18.dp.toPx()
-        val chart = size.height - headroom
-        val slot = size.width / months.size
-        val bar = slot * BarWidth
-        val gap = MeterGap.toPx()
-        fun y(share: Double) = size.height - (share.coerceAtMost(Cap) / Cap).toFloat() * chart
-        if (selected != null) pickedSlot(selected, months.size, slotColor)
-        drawLine(Gray, Offset(0f, y(1.0)), Offset(size.width, y(1.0)), 1.dp.toPx())
-        dashedLine(Gray, Offset(0f, y(LowShare)), Offset(size.width, y(LowShare)))
-        val over = mutableListOf<Pair<Int, TextLayoutResult>>()
-        months.forEachIndexed { index, month ->
-            val left = index * slot + (slot - bar) / 2
-            val moneyIn = month.usual.moneyIn + month.received
-            val usualShare = if (moneyIn > 0) month.usual.spending / moneyIn else Cap
-            val usualTop = y(usualShare)
-            val top = y(month.share)
-            val less = month.spent < 0
-            fillBar(Gray, left, bar, if (less) top else usualTop, size.height)
-            if (month.spent > 0) fillBar(Orange, left, bar, top, usualTop - gap)
-            if (less) outlineBar(Orange, left, bar, usualTop, top - gap)
-            if (month.share > Cap && !hidesHints) {
-                over += index to measurer.measure(sharePercent(month.share), overStyle)
+    // Over the bars, the room of a share past the cap, however large the text; beside them, a guide's name's.
+    val density = LocalDensity.current
+    val headroom = maxOf(OverRoom, with(density) { all.size.height.toDp() })
+    val beside = with(density) { all.size.width.toDp() } + GuideGap
+    Column(Modifier.absolutePadding(right = beside)) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(headroom + BarsHeight)
+                .testTag("simulator_pressure_bars")
+                .then(if (onSelect != null) Modifier.selects(months.size, onSelect) else Modifier)
+        ) {
+            val chart = BarsHeight.toPx()
+            val slot = size.width / months.size
+            val bar = slot * BarWidth
+            val gap = MeterGap.toPx()
+            fun y(share: Double) = size.height - (share.coerceAtMost(Cap) / Cap).toFloat() * chart
+            if (selected != null) pickedSlot(selected, months.size, slotColor)
+            guide(all, y(1.0), beside) { from, to -> drawLine(Gray, from, to, 1.dp.toPx()) }
+            guide(fifth, y(LowShare), beside) { from, to -> dashedLine(Gray, from, to) }
+            val over = mutableListOf<Pair<Int, TextLayoutResult>>()
+            months.forEachIndexed { index, month ->
+                val left = index * slot + (slot - bar) / 2
+                val moneyIn = month.usual.moneyIn + month.received
+                val usualShare = if (moneyIn > 0) month.usual.spending / moneyIn else Cap
+                val usualTop = y(usualShare)
+                val top = y(month.share)
+                val less = month.spent < 0
+                fillBar(Gray, left, bar, if (less) top else usualTop, size.height)
+                if (month.spent > 0) fillBar(Orange, left, bar, top, usualTop - gap)
+                if (less) outlineBar(Orange, left, bar, usualTop, top - gap)
+                if (month.share > Cap && !hidesHints) {
+                    over += index to measurer.measure(sharePercent(month.share), overStyle)
+                }
+            }
+            // Over the bars past the cap, their share, unless it's hidden; where they'd meet, the chosen month's
+            // and the highest.
+            val room = labelRoom(bottom = headroom.toPx())
+            val labels = over.map { (index, text) ->
+                ChartLabel(
+                    Offset(index * slot + (slot - bar) / 2 + bar / 2, text.size.height.toFloat()),
+                    text.size.width.toFloat(),
+                    text.size.height.toFloat(),
+                )
+            }
+            val chosen = over.indexOfFirst { it.first == selected }.takeIf { it >= 0 }
+            val kept = optionalInRuns(labels, over.map { months[it.first].share }, chosen, room)
+            placeLabels(kept, emptyList(), room).forEachIndexed { index, placed ->
+                drawLabel(over[index].second, placed, slotColor)
             }
         }
-        // Over the bars past the cap, their share, unless it's hidden; where they'd meet, the chosen month's
-        // and the highest.
-        val room = labelRoom(bottom = headroom)
-        val labels = over.map { (index, text) ->
-            ChartLabel(
-                Offset(index * slot + (slot - bar) / 2 + bar / 2, text.size.height.toFloat()),
-                text.size.width.toFloat(),
-                text.size.height.toFloat(),
-            )
-        }
-        val chosen = over.indexOfFirst { it.first == selected }.takeIf { it >= 0 }
-        val kept = optionalInRuns(labels, over.map { months[it.first].share }, chosen, room)
-        placeLabels(kept, emptyList(), room).forEachIndexed { index, placed ->
-            drawLabel(over[index].second, placed, slotColor)
-        }
-        val all = measurer.measure("100%", guideStyle)
-        drawText(all, topLeft = Offset(0f, y(1.0) - all.size.height))
-        val fifth = measurer.measure("80%", guideStyle)
-        drawText(fifth, topLeft = Offset(0f, y(LowShare) - fifth.size.height))
+        MonthLabels(monthAxis(months.map { it.month }), months.size, selected)
     }
+}
+
+// A line across the bars at [y], and past them, in the [beside] room they leave, its [name] at its end.
+private fun DrawScope.guide(name: TextLayoutResult, y: Float, beside: Dp, line: (Offset, Offset) -> Unit) {
+    val left = size.width + beside.toPx() - name.size.width
+    line(Offset(0f, y), Offset(left - GuideGap.toPx(), y))
+    drawText(name, topLeft = Offset(left, y - name.size.height / 2f))
 }
 
 // Tells [onSelect] which of the [months] across the chart is tapped.
@@ -231,7 +244,7 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
     Spacer(Modifier.height(16.dp))
     // What's known of the month, entered ahead or charged later, has a row of its own under the usual
     // money in or spending, so that their notes fit their two lines.
-    InfoRow(
+    MonthRow(
         title = stringResource(R.string.simulator_money_in),
         note = moneyInNote(usual, currency),
         value = "+${amountAndCode(usual.usualPlannedIncome + usual.usualIncome, currency)}",
@@ -239,14 +252,14 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
     )
     if (usual.knownMoneyIn > 0) {
         Spacer(Modifier.height(12.dp))
-        InfoRow(
+        MonthRow(
             title = stringResource(R.string.simulator_entered_ahead),
             value = "+${amountAndCode(usual.knownMoneyIn, currency)}",
             valueColor = incomeGreen(panel),
         )
     }
     Spacer(Modifier.height(12.dp))
-    InfoRow(
+    MonthRow(
         title = stringResource(R.string.simulator_usual_spending),
         note = spendingNote(usual, currency),
         // Money out in the text's color, its minus sign kept.
@@ -254,7 +267,7 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
     )
     if (usual.knownSpending > 0) {
         Spacer(Modifier.height(12.dp))
-        InfoRow(
+        MonthRow(
             title = stringResource(R.string.simulator_charged_later),
             note = stringResource(R.string.simulator_already_spent),
             value = "-${amountAndCode(usual.knownSpending, currency)}",
@@ -266,7 +279,7 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
         val received = whatIf.receivedIn(month.month)
         if (spent <= 0 && received <= 0) return@forEach
         Spacer(Modifier.height(12.dp))
-        InfoRow(
+        MonthRow(
             title = plan.item.title.value,
             note = itemMonthNote(plan.item.kind, month.month),
             value = if (received > 0) {
@@ -367,3 +380,8 @@ private fun monthNote(month: SimulatedMonth, currency: String): String {
 // The bars stop at 150%, a month above it labeled with its share.
 private const val Cap = 1.5
 private const val BarWidth = 0.5f
+private val BarsHeight = 150.dp
+
+// The least over the bars, and between a guide and its name.
+private val OverRoom = 18.dp
+private val GuideGap = 4.dp

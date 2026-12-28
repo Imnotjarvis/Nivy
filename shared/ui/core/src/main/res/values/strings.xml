@@ -1189,7 +1189,7 @@
     <string name="simulator_without_it">%1$s without it</string>
     <string name="simulator_saved_without_it">%1$s saved without it</string>
     <string name="simulator_short_without_it">%1$s from your savings without it</string>
-    <string name="simulator_title_amount">%1$s %2$s</string>
+    <string name="simulator_title_amount">%1$s\u00A0%2$s</string>
     <string name="simulator_add">Add to the simulation</string>
     <string name="simulator_no_items">Try a purchase, a repeating cost or a financing on the months ahead</string>
     <string name="simulator_no_rate">No rate from %1$s to %2$s, so they\'re left out</string>

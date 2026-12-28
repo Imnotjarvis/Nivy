@@ -1,4 +1,4 @@
-package com.nivy.reports.trends
+package com.nivy.wallet.ui.component
 
 import io.kotest.matchers.shouldBe
 import org.junit.Test
@@ -43,6 +43,21 @@ class MonthLabelsTest {
         shown(years = 5) shouldBe listOf(1, 3, 5)
         // 20 years, 34 each
         shown(years = 20) shouldBe listOf(2, 8, 14, 20)
+    }
+
+    @Test
+    fun `a month picked keeps its label as others are left out`() {
+        // Two years' initials in large text, 19 each on a slot of 18, March of the first year picked, then January
+        fun shown(picked: Int) = withRoom(
+            places = List(24) { (it + 0.5f) / 24 },
+            widths = List(24) { 19 },
+            width = 432,
+            gap = 5,
+            kept = picked,
+        )
+
+        shown(picked = 3) shouldBe (1..23 step 2).toList()
+        shown(picked = 0) shouldBe (0..22 step 2).toList()
     }
 
     @Test

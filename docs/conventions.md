@@ -812,12 +812,14 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Stat tiles:** the figures a page sums up under a chart are tiles, two a row and as tall as each
   other (`StatTiles`). Budgets' tiles, and Balance's habits, fill their rows (`fillsRows`): an odd
   last tile spans both columns, and two whose words can't all stay whole side by side take a row
-  each, as Bills a month and Budgets kept do on a 360 dp phone. A tile doesn't repeat what a panel
-  says: a month's pace is its panel's finding, so a running month's tiles are Left a day, Spent so
-  far, Spent a day (on average over the days gone) and Put away. Balance's habit tiles are what no
-  panel shows (Saved, Purchases, Typical purchase, Weekends, No-spend days, Top place, Most used
-  account): the average a day is Spent each day's finding, the busiest weekday When you spend's, and
-  the small purchases Purchase sizes'.
+  each, as Bills a month and Budgets kept do on a 360 dp phone. A tile's label is never cut: too
+  long for a line, it goes on onto another, and the tile beside it keeps as many lines for its own,
+  so that their values are level. A tile doesn't repeat what a panel says: a month's pace is its
+  panel's finding, so a running month's tiles are Left a day, Spent so far, Spent a day (on average
+  over the days gone) and Put away. Balance's habit tiles are what no panel shows (Saved, Purchases,
+  Typical purchase, Weekends, No-spend days, Top place, Most used account): the average a day is
+  Spent each day's finding, the busiest weekday When you spend's, and the small purchases Purchase
+  sizes'.
 - **Transaction rows:** one layout wherever transactions are listed (`TransactionCard`): the title,
   two lines at most, with the signed amount at the end, or the chips in the title's place when
   there's none. Where a word of either has no room beside the amount, as in large text, the amount
@@ -1103,9 +1105,14 @@ One that looks smaller than those around it gives way to another drawing, as
   doesn't fit beside it, so nothing moves under the finger.
 - **Dates under a chart:** over more than a year, Trends' charts name each January and the first month
   there is. No two touch (`MonthLabels`): the first month's gives way to a January near it, and where
-  the Januaries themselves have no room, every other one is left out, or more. Where larger text leaves
-  a few months' short names no room, they turn into initials with a month picked, and with none, as in
-  an answer, every other one is left out, or more.
+  the Januaries themselves have no room, every other one is left out, or more. Where a narrow phone
+  or larger text leaves the months' short names no room, in the simulator too, they turn into
+  initials with a month picked, and with none, as in an answer, every other one is left out, or
+  more. Initials with no room are left out the same way, never the picked month's.
+- **Names along a chart:** Pressure's 80% and 100% are named at the end of their lines, in a strip no
+  bar comes into, so that the names read over any bars. The amounts under Three months ahead are left
+  out as the dates are where they have no room beside each other (`LabelsWithRoom`). When you spend's
+  parts of the day, too few to leave one out, are on two lines instead, every other one lower.
 - **Page headers:** every page has the same header (`PageHeader`), so nothing jumps from one to the
   next: its title in 24 sp, centered on a row 48 dp tall, 20 dp below the status bar. A page opened
   from another has the arrow that leaves it at the row's start, where Home has its menu button, and

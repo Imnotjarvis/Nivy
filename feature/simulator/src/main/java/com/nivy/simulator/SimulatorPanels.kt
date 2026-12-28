@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -180,7 +182,7 @@ internal fun UsualMonthPanel(most: SimulatedMonth, items: List<PlanItem>, curren
     ) {
         PressureMeter(usual.spending, most.spent, usual.moneyIn + most.received)
         Spacer(Modifier.height(16.dp))
-        InfoRow(
+        MonthRow(
             title = stringResource(R.string.simulator_usual_spending),
             note = stringResource(
                 R.string.simulator_planned_everyday,
@@ -193,7 +195,7 @@ internal fun UsualMonthPanel(most: SimulatedMonth, items: List<PlanItem>, curren
         val spending = items.inMonth { it.spentIn(most.month) }
         if (spending.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            InfoRow(
+            MonthRow(
                 title = stringResource(R.string.simulator_what_if),
                 note = titledAmounts(spending, currency),
                 value = amountAndCode(most.spent, currency),
@@ -203,7 +205,7 @@ internal fun UsualMonthPanel(most: SimulatedMonth, items: List<PlanItem>, curren
         val received = items.inMonth { it.receivedIn(most.month) }
         if (received.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            InfoRow(
+            MonthRow(
                 title = stringResource(R.string.simulator_more_money_in),
                 note = titledAmounts(received, currency),
                 value = "+${amountAndCode(most.received, currency)}",
@@ -213,13 +215,38 @@ internal fun UsualMonthPanel(most: SimulatedMonth, items: List<PlanItem>, curren
         }
         Spacer(Modifier.height(12.dp))
         val change = most.change
-        InfoRow(
+        MonthRow(
             title = stringResource(if (change >= 0) R.string.simulator_left else R.string.simulator_from_your_savings),
             note = beforeNote(change, most.changeBefore, currency),
             value = amountAndCode(abs(change), currency),
             dot = if (change >= 0) MaterialTheme.colorScheme.surface else expenseRed(panel),
         )
     }
+}
+
+/**
+ * A row of what a month comes to: its [title] over its [note], both whole on as many lines as they need,
+ * and its [value]. Every row lines up at its top, as some of a panel's notes take a second line.
+ */
+@Composable
+@NonRestartableComposable
+internal fun MonthRow(
+    title: String,
+    value: String,
+    note: String? = null,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+    dot: Color? = null,
+) {
+    InfoRow(
+        title = title,
+        value = value,
+        note = note,
+        noteLines = 2,
+        wholeNote = true,
+        dot = dot,
+        valueColor = valueColor,
+        wrapsTitle = true,
+    )
 }
 
 // What the month would save, or take from the savings, without the simulation; null when it's the same.

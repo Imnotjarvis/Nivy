@@ -215,7 +215,8 @@ private fun DrawScope.bubble(texts: List<TextLayoutResult>, x: Float, color: Col
 /**
  * What's spent on average on each weekday (a row each, labeled by [rows]) in each part of the day
  * (a column each, labeled by [columns]): a dot each, larger and darker for more. [strongRow] is
- * the busiest weekday's.
+ * the busiest weekday's. Where two columns' names have no room beside each other, as in larger text,
+ * every other one is a line lower, so that each stays whole.
  */
 @Composable
 internal fun PunchCard(cells: List<List<Double>>, rows: List<String>, columns: List<String>, strongRow: Int) {
@@ -229,31 +230,44 @@ internal fun PunchCard(cells: List<List<Double>>, rows: List<String>, columns: L
     )
     val columnTexts = columns.map { measurer.measure(it, label) }
     val rowTexts = rows.mapIndexed { index, row -> measurer.measure(row, if (index == strongRow) strong else label) }
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(PunchHeight)
-            .testTag("trends_punch_card")
-    ) {
-        val left = (rowTexts.maxOfOrNull { it.size.width } ?: 0) + LabelGap.toPx()
-        val top = (columnTexts.maxOfOrNull { it.size.height } ?: 0) + LabelGap.toPx()
-        val cellWidth = (size.width - left) / columns.size
-        val cellHeight = (size.height - top) / rows.size
-        val max = cells.maxOf { it.max() }.takeIf { it > 0 } ?: 1.0
-        val radius = minOf(cellWidth, cellHeight) / 2 - DotInset.toPx()
-        columnTexts.forEachIndexed { column, text ->
-            drawText(text, topLeft = Offset(left + column * cellWidth + (cellWidth - text.size.width) / 2, 0f))
+    val nameHeight = columnTexts.maxOfOrNull { it.size.height } ?: 0
+    val gap = with(LocalDensity.current) { LabelGap.toPx() }
+    val left = (rowTexts.maxOfOrNull { it.size.width } ?: 0) + gap
+    BoxWithConstraints {
+        val cellWidth = (constraints.maxWidth - left) / columns.size
+        // Each name over the middle of its column, and inside the chart.
+        val starts = columnTexts.mapIndexed { column, text ->
+            (left + column * cellWidth + (cellWidth - text.size.width) / 2)
+                .coerceAtMost((constraints.maxWidth - text.size.width).toFloat())
         }
-        rowTexts.forEachIndexed { row, text ->
-            drawText(text, topLeft = Offset(0f, top + row * cellHeight + (cellHeight - text.size.height) / 2))
-            cells[row].forEachIndexed { column, amount ->
-                if (amount <= 0) return@forEachIndexed
-                val share = (amount / max).toFloat()
-                drawCircle(
-                    color.copy(alpha = MinDotAlpha + (1 - MinDotAlpha) * share),
-                    radius * sqrt(share),
-                    Offset(left + column * cellWidth + cellWidth / 2, top + row * cellHeight + cellHeight / 2),
-                )
+        val beside = (1..columnTexts.lastIndex).all { column ->
+            starts[column - 1] + columnTexts[column - 1].size.width + gap <= starts[column]
+        }
+        val lower = if (beside) 0 else nameHeight
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(PunchHeight + with(LocalDensity.current) { lower.toDp() })
+                .testTag("trends_punch_card")
+        ) {
+            val top = nameHeight + lower + gap
+            val cellHeight = (size.height - top) / rows.size
+            val max = cells.maxOf { it.max() }.takeIf { it > 0 } ?: 1.0
+            val radius = minOf(cellWidth, cellHeight) / 2 - DotInset.toPx()
+            columnTexts.forEachIndexed { column, text ->
+                drawText(text, topLeft = Offset(starts[column], if (column % 2 == 0) 0f else lower.toFloat()))
+            }
+            rowTexts.forEachIndexed { row, text ->
+                drawText(text, topLeft = Offset(0f, top + row * cellHeight + (cellHeight - text.size.height) / 2))
+                cells[row].forEachIndexed { column, amount ->
+                    if (amount <= 0) return@forEachIndexed
+                    val share = (amount / max).toFloat()
+                    drawCircle(
+                        color.copy(alpha = MinDotAlpha + (1 - MinDotAlpha) * share),
+                        radius * sqrt(share),
+                        Offset(left + column * cellWidth + cellWidth / 2, top + row * cellHeight + cellHeight / 2),
+                    )
+                }
             }
         }
     }
