@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -84,7 +83,7 @@ internal fun BoxWithConstraintsScope.RecurringRuleModal(
         mutableStateOf(shown?.initialEndDate)
     }
 
-    val modalScrollState = rememberScrollState()
+    val modalScrollState = remember(shown) { ScrollState(0) }
 
     NivyModal(
         visible = modal != null,
