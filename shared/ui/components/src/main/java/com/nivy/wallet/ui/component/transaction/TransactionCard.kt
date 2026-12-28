@@ -375,6 +375,7 @@ private val PanelEdge = 16.dp
  * them, where a row has no title, is in the middle of their first line.
  */
 @Composable
+@ReadOnlyComposable
 fun chipHeight(): Dp = with(LocalDensity.current) {
     (MaterialTheme.typography.labelMedium.lineHeight.toDp() + 16.dp).coerceAtLeast(32.dp)
 }
