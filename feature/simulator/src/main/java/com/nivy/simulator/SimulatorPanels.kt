@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -228,6 +229,7 @@ internal fun UsualMonthPanel(most: SimulatedMonth, items: List<PlanItem>, curren
  * and its [value]. Every row lines up at its top, as some of a panel's notes take a second line.
  */
 @Composable
+@NonRestartableComposable
 internal fun MonthRow(
     title: String,
     value: String,
