@@ -183,9 +183,10 @@ private fun PeriodName(period: TimePeriod, modifier: Modifier = Modifier) {
     }
 }
 
-// Before the name: the calendar and the gap after it, or the room without one.
+// Before the name: the calendar and the gap after it or, without one, as much as there is before what the
+// calendar draws, so that what's seen stays in the middle.
 private val CalendarRoom = 36.dp
-private val NoCalendarRoom = 12.dp
+private val NoCalendarRoom = 6.dp
 
 /**
  * The [period]'s name on a button that opens the choice of another. Where it's days too long for a line, it

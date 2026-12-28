@@ -135,6 +135,8 @@ class PeriodSelectorTest {
         name.lines shouldBe listOf("Sep\u00A025, 2023\u00A0-", "Oct\u00A024, 2023")
         (name.at.top - label.at.top) / PxPerDp shouldBe 8.0
         (label.at.bottom - name.at.bottom) / PxPerDp shouldBe 8.0
+        // and in its middle: as far from the label's start as what the x draws is from its end
+        if (hasCross) (name.at.left - label.at.left) / PxPerDp shouldBe 18.0
     }
 
     @Test

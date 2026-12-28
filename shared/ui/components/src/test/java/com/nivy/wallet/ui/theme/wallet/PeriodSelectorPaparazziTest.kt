@@ -46,7 +46,7 @@ class PeriodSelectorPaparazziTest : PaparazziScreenshotTest(showSystemUi = false
     // Text this many times its size, and a phone tall enough for the bars with it.
     enum class LargerText(val times: Float, val height: Int) {
         Larger(times = 1.3f, height = 1_300),
-        Largest(times = 2f, height = 2_200),
+        Largest(times = 2f, height = 1_840),
     }
 
     @Test
