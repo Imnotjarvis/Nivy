@@ -3,9 +3,12 @@ package com.nivy.transactions
 import com.nivy.transactions.insights.LentSample.Asked
 import com.nivy.transactions.insights.LentSample.Scheduled
 import com.nivy.transactions.insights.LentSample.ahead
+import com.nivy.transactions.insights.LentSample.dec
+import com.nivy.transactions.insights.LentSample.planned
 import com.nivy.ui.testing.LaidOutTest
 import com.nivy.wallet.NivyPreview
 import io.kotest.assertions.withClue
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import org.junit.Test
 
@@ -29,10 +32,26 @@ class NextDaysLayoutTest : LaidOutTest() {
         }
     }
 
-    private fun panel(width: Int, textSize: Float, nextDays: NextDays, held: Int? = null) =
+    @Test
+    fun `a long name in what's scheduled is whole`() {
+        // given
+        val transfer = planned(dec(12), "Savings for the new house and the garden", -1_250.0)
+            .copy(kind = NextDayKind.Transfer("Savings for the new house and the garden", out = true))
+        val scheduled = listOf(planned(dec(10), "Home and car insurance", -1_080.0), transfer)
+
+        listOf(1f, 1.3f).forEach { textSize ->
+            // when
+            panel(width = 360, textSize, ahead(5_000.0, scheduled), open = true)
+
+            // then
+            cut().shouldBeEmpty()
+        }
+    }
+
+    private fun panel(width: Int, textSize: Float, nextDays: NextDays, held: Int? = null, open: Boolean = false) =
         draw(width, textSize) {
             NivyPreview(timeProvider = Asked) {
-                NextDaysPanel(nextDays = nextDays, held = held, onHold = {}, open = false, onOpenChange = {})
+                NextDaysPanel(nextDays = nextDays, held = held, onHold = {}, open = open, onOpenChange = {})
             }
         }
 }

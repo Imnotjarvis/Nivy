@@ -341,6 +341,7 @@ internal fun ComingUpPanel(detail: MonthDetail, currency: String, lastDay: Local
                 lead = dayLabel(upcoming.day),
                 title = upcoming.title ?: upcoming.category?.name?.value ?: stringResource(upcoming.type.label()),
                 note = upcoming.account?.name?.value,
+                wholeNote = true,
                 value = when (upcoming.type) {
                     TransactionType.INCOME -> "+$amount"
                     TransactionType.EXPENSE -> "-$amount"
@@ -351,6 +352,7 @@ internal fun ComingUpPanel(detail: MonthDetail, currency: String, lastDay: Local
                     TransactionType.INCOME -> incomeGreen(panel)
                     TransactionType.EXPENSE, TransactionType.TRANSFER -> MaterialTheme.colorScheme.onSurface
                 },
+                wrapsTitle = true,
             )
         }
         if (detail.moreComingUp > 0) {

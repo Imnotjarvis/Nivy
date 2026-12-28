@@ -80,7 +80,7 @@ internal fun UnusualPanel(unusual: Unusual, currency: String, links: MonthLinks)
                 InfoRow(
                     dot = categoryColor(purchase.category),
                     title = purchase.title ?: category ?: stringResource(R.string.unspecified),
-                    noteLines = 2,
+                    noteLines = Int.MAX_VALUE,
                     note = "${dayLabel(purchase.day)}, " + when {
                         since == null && category != null ->
                             stringResource(R.string.month_biggest_in, category, purchase.months)
@@ -105,7 +105,7 @@ internal fun UnusualPanel(unusual: Unusual, currency: String, links: MonthLinks)
                 InfoRow(
                     dot = categoryColor(item.category),
                     title = name,
-                    noteLines = 2,
+                    noteLines = Int.MAX_VALUE,
                     note = when {
                         item.beaten == item.months && item.higher ->
                             stringResource(R.string.month_usually_highest, usual, currency, item.months)
@@ -362,6 +362,7 @@ internal fun FixedFlexiblePanel(habits: Habits, currency: String, links: MonthLi
                 dot = fixedColor,
                 title = fixed,
                 note = pluralStringResource(R.plurals.month_planned_payments, habits.fixed.count, habits.fixed.count),
+                wholeNote = true,
                 value = amountAndCode(habits.fixed.amount, currency, AmountKind.Spending),
                 trailing = percentTenths(fixedTenths),
                 wrapsTitle = true,
@@ -376,6 +377,7 @@ internal fun FixedFlexiblePanel(habits: Habits, currency: String, links: MonthLi
                     habits.flexible.count,
                     habits.flexible.count,
                 ),
+                wholeNote = true,
                 value = amountAndCode(habits.flexible.amount, currency, habits.chosenKind),
                 trailing = percentTenths(flexibleTenths),
                 wrapsTitle = true,

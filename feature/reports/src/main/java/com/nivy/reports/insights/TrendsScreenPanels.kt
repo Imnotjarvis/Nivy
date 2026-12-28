@@ -34,7 +34,7 @@ class TrendsScreenPanels @Inject constructor(
     private val netWorth = ScreenPanel(PanelKind.Line, NetWorthShown.serializer()) { LentNetWorth(it) }
     private val accounts = ScreenPanel(PanelKind.StackedArea, AccountsShown.serializer()) { LentAccounts(it) }
     private val shifts = ScreenPanel(PanelKind.Shift, ShiftsShown.serializer()) {
-        ShiftsPanel(it.shifts, it.currency, whole = true)
+        ShiftsPanel(it.shifts, it.currency)
     }
     private val punchCard = ScreenPanel(PanelKind.PunchCard, PunchCardShown.serializer()) {
         WhenPanel(it.cells, it.currency, whole = true)

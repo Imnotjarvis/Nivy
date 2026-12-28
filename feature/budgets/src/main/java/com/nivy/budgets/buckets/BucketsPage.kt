@@ -291,8 +291,10 @@ private fun BillsDuePanel(split: MonthSplit, currency: String) {
                 lead = dayLabel(bill.day),
                 title = bill.title ?: stringResource(R.string.buckets_planned_payment),
                 note = bill.account,
+                wholeNote = true,
                 // Money out, in the text's color, its minus sign kept.
                 value = "-${amountAndCode(bill.amount, currency, AmountKind.Spending)}",
+                wrapsTitle = true,
             )
         }
     }

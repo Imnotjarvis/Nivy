@@ -1187,7 +1187,9 @@ One that looks smaller than those around it gives way to another drawing, as
   far:"). Likelihood as a whole percentage, never 0% or 100% ("under 1%", "over 99%", as
   `likelihood` writes it): "risk" for something bad ("13% risk of dipping below it by then"),
   "likely" for a range ("80% likely between …"); simulations named only where their count shows.
-- **Names whole:** a label never cuts a name to make room for a suffix; the suffix moves or wraps.
+- **Names whole:** a label never cuts a name to make room for a suffix; the suffix moves or wraps. A
+  row's name, and what's said under it, go on onto more lines beside its amount (`InfoRow` with
+  `wrapsTitle` and `wholeNote`).
 - **Kept together:** a count and what it counts ("3 of 5 months", "5 finished months"), and an
   amount and its code, are joined by no-break spaces, so a note breaks between facts, never in one:
   `keptAmount` writes an amount so, and `unbroken` and `amountsUnbroken` join words already written.

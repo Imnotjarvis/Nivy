@@ -146,6 +146,7 @@ internal fun ChangesPanel(
                     } else {
                         stringResource(R.string.trends_a_month_plain)
                     },
+                    wholeNote = true,
                     value = amountAndCode(shift.average, currency, shift.kind),
                     trailing = when {
                         change == null -> stringResource(R.string.month_new)
@@ -168,7 +169,6 @@ internal fun ChangesPanel(
 /**
  * The categories whose spending shifted over the range's full months: to a new level from a
  * month on, or steadily, each over its months, the level it moved from and the one it's at.
- * [whole], as an answer's panel is, it never cuts a name or a note, nor parts an amount and its code.
  * The amounts hide by their [kind]: an answer's are of every one, as it hides them all once any is, and how
  * much each category moved by with them.
  */
@@ -176,7 +176,6 @@ internal fun ChangesPanel(
 internal fun ShiftsPanel(
     shifts: List<ShiftRow>,
     currency: String,
-    whole: Boolean = false,
     kind: AmountKind = AmountKind.Mixed,
 ) {
     ChartPanel(
@@ -207,9 +206,9 @@ internal fun ShiftsPanel(
                 InfoRow(
                     dot = color,
                     title = item.category?.name ?: stringResource(R.string.unspecified),
-                    wrapsTitle = whole,
-                    noteLines = if (whole) Int.MAX_VALUE else 2,
-                    note = if (whole) note.amountsUnbroken(currency) else note,
+                    wrapsTitle = true,
+                    noteLines = Int.MAX_VALUE,
+                    note = note.amountsUnbroken(currency),
                     value = "${approxAmount(shift.after, kind)} $currency",
                     trailing = signedPercent((shift.after - shift.before) / shift.before)
                         .takeUnless { AmountPrivacy.hidesSign(kind) },

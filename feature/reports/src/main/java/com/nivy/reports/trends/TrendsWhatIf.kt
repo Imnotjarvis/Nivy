@@ -63,6 +63,7 @@ internal fun WhatIfPanel(simulations: List<SimulationSummary>, currency: String,
                     change != null && change < 0 -> expenseRed(panel)
                     else -> incomeGreen(panel)
                 },
+                wrapsTitle = true,
             )
         }
         Spacer(Modifier.height(16.dp))
