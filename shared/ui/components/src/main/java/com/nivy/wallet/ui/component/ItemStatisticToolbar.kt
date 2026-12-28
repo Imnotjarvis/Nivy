@@ -70,7 +70,7 @@ fun ItemStatisticToolbar(
             }
         }
 
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(8.dp))
 
         if (showDeleteButton) {
             DeleteButton {
