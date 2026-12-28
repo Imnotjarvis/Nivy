@@ -1,10 +1,13 @@
 package com.nivy.wallet.ui.component.transaction
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -16,11 +19,13 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Category
@@ -104,7 +109,12 @@ fun TransactionCard(
                 bottom = if (piece.last) PanelEdge else FullRowEdge
             )
     ) {
-        Row(verticalAlignment = Alignment.Top) {
+        // Where a word at the start has no room beside the amount, the amount goes under, still at the end.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             if (title == null && hasChips) {
                 chips(Modifier.weight(1f))
             } else {
@@ -122,11 +132,9 @@ fun TransactionCard(
                 )
             }
 
-            Spacer(Modifier.width(12.dp))
-
             // Beside chips, in the middle of their first line; beside a title, on its first line.
             Box(
-                modifier = Modifier.heightIn(min = if (title == null && hasChips) ChipHeight else 0.dp),
+                modifier = Modifier.heightIn(min = if (title == null && hasChips) chipHeight() else 0.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
                 RowAmount(transaction)
@@ -362,6 +370,11 @@ fun amountPrefix(type: TransactionType): String = when (type) {
 private val FullRowEdge = 12.dp
 private val PanelEdge = 16.dp
 
-// The chips' height: an amount beside them, where a row has no title, is in the middle of their
-// first line.
-private val ChipHeight = 32.dp
+/**
+ * A row's chips' height with one line of text, which they grow with once it's larger: an amount beside
+ * them, where a row has no title, is in the middle of their first line.
+ */
+@Composable
+fun chipHeight(): Dp = with(LocalDensity.current) {
+    (MaterialTheme.typography.labelMedium.lineHeight.toDp() + 16.dp).coerceAtLeast(32.dp)
+}

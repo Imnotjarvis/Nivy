@@ -5,12 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +48,7 @@ import com.nivy.wallet.ui.component.EndsLine
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.SignedAmount
 import com.nivy.wallet.ui.component.transaction.TransferAccounts
+import com.nivy.wallet.ui.component.transaction.chipHeight
 import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.getCustomIconIdS
@@ -102,7 +102,12 @@ internal fun PlannedPaymentRow(
                 bottom = if (piece.last) PanelEdge else RowEdge
             )
     ) {
-        Row(verticalAlignment = Alignment.Top) {
+        // Where a word at the start has no room beside the amount, the amount goes under, still at the end.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             if (title == null) {
                 chips(Modifier.weight(1f))
             } else {
@@ -118,11 +123,9 @@ internal fun PlannedPaymentRow(
                 )
             }
 
-            Spacer(Modifier.width(12.dp))
-
             // Beside chips, in the middle of their first line; beside a title, on its first line.
             Box(
-                modifier = Modifier.heightIn(min = if (title == null) ChipHeight else 0.dp),
+                modifier = Modifier.heightIn(min = if (title == null) chipHeight() else 0.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
                 SignedAmount(
@@ -287,7 +290,8 @@ private fun PlannedPaymentChips(
                 padding = 8.dp,
                 iconEdgePadding = 8.dp,
                 // As much room after the text as before the icon's drawing.
-                textEdgePadding = 14.dp
+                textEdgePadding = 14.dp,
+                shape = MaterialTheme.shapes.large
             ) {
                 nav.navigateTo(
                     TransactionsScreen(
@@ -320,7 +324,8 @@ private fun PlannedPaymentChips(
                 padding = 8.dp,
                 iconEdgePadding = 8.dp,
                 // As much room after the text as before the icon's drawing.
-                textEdgePadding = 14.dp
+                textEdgePadding = 14.dp,
+                shape = MaterialTheme.shapes.large
             ) {
                 account?.let {
                     nav.navigateTo(
@@ -336,12 +341,10 @@ private fun PlannedPaymentChips(
 }
 
 // As a transaction's row: its content 16 dp in from the panel's sides, 12 dp from the next row's
-// and 16 dp from the panel's own ends; an amount beside chips is in the middle of their first
-// line, 32 dp tall.
+// and 16 dp from the panel's own ends.
 private val RowSide = 16.dp
 private val RowEdge = 12.dp
 private val PanelEdge = 16.dp
-private val ChipHeight = 32.dp
 
 // Between the lines under a title.
 private val NotesApart = 4.dp

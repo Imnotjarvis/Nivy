@@ -818,11 +818,12 @@ One that looks smaller than those around it gives way to another drawing, as
   the small purchases Purchase sizes'.
 - **Transaction rows:** one layout wherever transactions are listed (`TransactionCard`): the title,
   two lines at most, with the signed amount at the end, or the chips in the title's place when
-  there's none. Then a grey line each for the due date, orange while it's ahead, the purchase date
-  and the description, two lines at most; the chips, 8 dp apart on as many lines as they take; the
-  tags ("#Holiday #Family"); and, while it's due, Skip and Pay or Get. No glyph for the type: the
-  sign and the color say it. A transfer into another currency has what it arrives as in grey
-  under its amount.
+  there's none. Where a word of either has no room beside the amount, as in large text, the amount
+  goes under, still at the end. Then a grey line each for the due date, orange while it's ahead, the
+  purchase date and the description, two lines at most; the chips, 8 dp apart on as many lines as
+  they take; the tags ("#Holiday #Family"); and, while it's due, Skip and Pay or Get. No glyph for
+  the type: the sign and the color say it. A transfer into another currency has what it arrives as
+  in grey under its amount.
 - **Day panels:** a day's rows are pieces of one panel (`PanelPiece`), 16 dp from the screen's sides
   and rounded only at its ends, with neither a gap nor a line between rows. Upcoming and Overdue are
   a panel each, their header, which folds them, the first piece and Overdue's Skip all the next.
