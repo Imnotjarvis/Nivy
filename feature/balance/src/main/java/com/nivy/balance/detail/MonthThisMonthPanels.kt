@@ -1,5 +1,6 @@
 package com.nivy.balance.detail
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -257,9 +258,18 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String, held: Int? = n
         ),
         legend = {
             if (shown != null) {
-                HeldReading(detail.reading(shown), detail.step, spansYears, currency, detail.balanceKind(shown))
+                HeldReading(heldReading(detail, shown, spansYears, currency))
             } else {
                 BalanceLegend(planned = planned, forecast = detail.outlook != null)
+            }
+        },
+        // Laid out for the legend and the longest of the readings, so that a finger along the chart never moves it.
+        widestLegend = {
+            Box {
+                Row { BalanceLegend(planned = planned, forecast = detail.outlook != null) }
+                HeldReading(
+                    detail.points.indices.map { heldReading(detail, it, spansYears, currency) }.maxBy { it.length }
+                )
             }
         },
     ) {
@@ -292,23 +302,23 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String, held: Int? = n
     }
 }
 
-// A held point's date and balance, hidden by its [kind], in the legend's place: the legend's type in the
-// text's color.
+// What's read of the point held, at [index]: its date and its balance, hidden by its kind.
 @Composable
-private fun HeldReading(
-    reading: DayReading,
-    step: ChartStep,
-    spansYears: Boolean,
-    currency: String,
-    kind: AmountKind,
-) {
+@ReadOnlyComposable
+private fun heldReading(detail: MonthDetail, index: Int, spansYears: Boolean, currency: String): String {
+    val reading = detail.reading(index)
+    return stringResource(
+        if (reading.planned) R.string.chart_reading_planned else R.string.chart_reading,
+        pointLabel(reading.point, detail.step, spansYears),
+        amountAndCode(reading.balance, currency, detail.balanceKind(index)),
+    )
+}
+
+// A held point's [reading], in the legend's place: the legend's type in the text's color.
+@Composable
+private fun HeldReading(reading: String) {
     Text(
-        text = stringResource(
-            if (reading.planned) R.string.chart_reading_planned else R.string.chart_reading,
-            pointLabel(reading.point, step, spansYears),
-            amountAndCode(reading.balance, currency, kind),
-        ),
-        maxLines = 1,
+        text = reading,
         style = MaterialTheme.typography.labelMedium.copy(
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.ExtraBold,

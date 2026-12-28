@@ -1098,6 +1098,9 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Legends:** a panel's legend is at the end of its title's row or, where the two would meet, under
   the title, its keys side by side. Where the title changes with the range, as over Trends' net
   worth, it's under the title over all of them (`legendUnder`), so the chart stays where it is.
+  Where a day held is read in the legend's place, as Day by day's and Next 30 days' are, there's
+  room from the start for the longest it can read (`widestLegend`), under the title where that
+  doesn't fit beside it, so nothing moves under the finger.
 - **Dates under a chart:** over more than a year, Trends' charts name each January and the first month
   there is. No two touch (`MonthLabels`): the first month's gives way to a January near it, and where
   the Januaries themselves have no room, every other one is left out, or more. Where larger text leaves
