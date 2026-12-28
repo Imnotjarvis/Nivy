@@ -1,10 +1,12 @@
 package com.nivy.wallet.ui.theme.modal
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -146,26 +148,25 @@ private fun IconsRow(
     onIconSelected: (String) -> Unit
 ) {
     Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Spacer(Modifier.width(24.dp))
-
-        for ((index, icon) in icons.withIndex()) {
+        for (icon in icons) {
             Icon(
                 icon = icon,
                 selected = selectedIcon == icon
             ) {
                 onIconSelected(icon)
             }
-
-            if (index < icons.lastIndex && icons.size >= 5) {
-                Spacer(Modifier.weight(1f))
-            } else {
-                Spacer(Modifier.width(20.dp))
-            }
         }
 
-        Spacer(Modifier.width(24.dp))
+        // A section's last row is in the columns of those above it: an icon's room for each it lacks.
+        repeat(ICON_PICKER_ICONS_PER_ROW - icons.size) {
+            Spacer(Modifier.width(48.dp))
+        }
     }
 }
 
