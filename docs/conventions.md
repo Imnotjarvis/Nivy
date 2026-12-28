@@ -464,9 +464,11 @@ One that looks smaller than those around it gives way to another drawing, as
 
 - **Edges:** blocks (cards, list rows, bars, the number keys) keep 16 dp from the screen's sides.
   Page text and the round buttons at a header's ends keep 24 dp, and so does everything else in a
-  dialog: its title, labels, fields and controls. The pill bar is the exception: centered and 282 dp
-  wide, so it's narrower than the panels around it, and its add menu ends where it does. A window
-  too narrow for that leaves it 8 dp from each side, its tabs sharing what's left.
+  dialog: its title, labels, fields and controls, and what's chosen from in it, with the search bar
+  over that; only currencies, as in Add rate, and the search over them keep a panel's 16. The pill
+  bar is the exception: centered and 282 dp wide, so it's narrower than the panels around it, and
+  its add menu ends where it does. A window too narrow for that leaves it 8 dp from each side, its
+  tabs sharing what's left.
 - **Spacing:** on the 4 dp grid, except a value that centers or aligns something exactly, and the
   pill bar's own sizes. A button has 18 dp before its icon, 10 to its words and 24 after them, or, with
   a × at its end, 18 after that; in one wider, as one across a page, they're in its middle. Under its
@@ -519,14 +521,17 @@ One that looks smaller than those around it gives way to another drawing, as
 - **A press on a track:** in a track (`SegmentedTrack`), a press shows where the option's fill would be,
   8 dp inside the track, about as far from its edge as the bar's circle is from the pill's. All of
   the option still takes the tap.
+- **Words in a track:** a word has 8 dp of its fill on each side at least. Where one wouldn't, as
+  "Financing" on a phone 360 dp wide, the options go one under the other; a label of two words can
+  take two lines, and the options beside it are then as tall.
 - **Choices in sight:** in a dialog, chips to choose from wrap onto as many lines as they need
   (`ListItemFlowRow`) rather than scroll, so the chosen ones are always in sight. A list of choices
-  is made of `ChoiceRow`s; the account sheet's rows, which hold an icon and a balance too, share
-  their frame (`ChoiceFrame`). A few short ones, like the days, weeks, months and years a payment
-  repeats after, are a grid (`ChoiceGrid`), as many a line as fit whole and fill every line, never
-  one at a time behind arrows. Where every one can be chosen at once, as the report filter's
-  accounts, an outlined "Select all" sits at the end of the list's title, and becomes "Clear all"
-  once every one is chosen.
+  is made of `ChoiceRow`s, on a page as wide as its panels; the account sheet's rows, which hold
+  an icon and a balance too, share their frame (`ChoiceFrame`). A few short ones, like the days,
+  weeks, months and years a payment repeats after, are a grid (`ChoiceGrid`), as many a line as
+  fit whole and fill every line, never one at a time behind arrows. Where every one can be chosen
+  at once, as the report filter's accounts, an outlined "Select all" sits at the end of the list's
+  title, and becomes "Clear all" once every one is chosen.
 - **Months to pick:** a month is picked one way everywhere, with `MonthPicker`: the year, between
   the arrows that change it, over its twelve months, three a line, the one picked filled. They go by
   their whole names or, where one doesn't fit, all by their short ones ("Sep"), TalkBack still
@@ -620,7 +625,9 @@ One that looks smaller than those around it gives way to another drawing, as
   the dimmed page and sinks as it closes, and a swipe down or Back closes it. As it sinks, it takes
   no touches, as a menu that's closing doesn't (`MenuPanel`), and stays as it was left: it keeps its
   data, which its page has cleared or changed by then (`dialogData`), and what's typed or chosen in
-  it, which starts anew each time it opens (`dialogOpening`). Its × and its main action sit at its
+  it, which starts anew each time it opens (`dialogOpening`). A sheet that can outgrow the screen
+  scrolls, all of it over the keyboard too, and a field at its end, as a loan's note, is brought
+  over the keyboard once that's open (`ScrollToEndAsTyped`). Its × and its main action sit at its
   foot, clear of the navigation bar, on the sheet's color, and × leaves things as they were. A choice
   a sheet's row opens, as the buckets' Carry over month, unfolds in place under the row, the sheet
   scrolling to show it, never as a second sheet over it. What a choice in it swaps for something
@@ -641,10 +648,11 @@ One that looks smaller than those around it gives way to another drawing, as
   something to close or go back to (`BackHandler(enabled = …)`): with nothing that takes it, Android
   shows its own way out of the app.
 - **Add new:** a list that can grow offers a new item once, after its last one, as an outlined chip
-  with a + (in dialogs `EditorChip`), never in a bar or before the list. What was added, like a
-  filter's words and tags, is a filled chip with a × of its own, 48 dp wide, in the text's color; a
-  bound that was set ("At least 50.00 EUR") is a chip of two parts, a tap that changes it and the ×
-  that takes it away.
+  with a + (in dialogs `EditorChip`), never in a bar or before the list. After chips that wrap, it's
+  the last of them, centered beside the others on its line. What was added, like a filter's words
+  and tags, is a filled chip with a × of its own, 48 dp wide, in the text's color; a bound that was
+  set ("At least 50.00 EUR") is a chip of two parts, a tap that changes it and the × that takes it
+  away.
 - **Amounts:** the currency code after the number, everywhere: `amountAndCode` writes both, and
   `formatAmount` the number alone. In a page's figure and a totals tile's, the number is bold and
   the code in regular weight, a space between them (`figureAndCode`), so the number leads; in a row
@@ -1016,9 +1024,10 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Dates to pick:** in a dialog, a date is on one line, in `titleLarge` and regular weight, its
   weekday short ("Tue, Nov 30, 2027"); today, tomorrow and yesterday are named, with the date in
   grey under the name. At the row's end, the neutral round button (`CircleButton`, 48 dp) with the
-  calendar opens the picker, as a tap on the date does. The picker is one panel, in the panels'
-  grey, as the one for a time is, its Select 24 dp from the edge. Its own date, at its top, is 24
-  sp, so that its year fits at any text size.
+  calendar opens the picker, as a tap on the date does (`DateRow`). A time to pick, as a loan's,
+  is a row of its own under the date's, made the same way, with a clock (`PickRow`). The picker is
+  one panel, in the panels' grey, as the one for a time is, its Select 24 dp from the edge. Its own
+  date, at its top, is 24 sp, so that its year fits at any text size.
 - **The accent:** the one color of the app's own that the Colors setting changes, from Nivy's to one
   of a few others, or the wallpaper's, offered only where Android gives it. Each choice shows the
   one color it gives, two a row, the tick in its place once chosen. Minimal is one of the choices,

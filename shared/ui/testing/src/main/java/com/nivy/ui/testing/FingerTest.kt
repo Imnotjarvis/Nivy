@@ -31,6 +31,9 @@ abstract class FingerTest {
     /** What the phone played, in turn. */
     protected val felt = mutableListOf<HapticFeedbackType>()
 
+    /** The phone the page is drawn on. */
+    protected open val phone = phoneAt2x()
+
     @get:Rule
     val paparazzi = measuringPaparazzi {}
 
@@ -40,7 +43,7 @@ abstract class FingerTest {
     /** Draws [page] and, once it's at rest, does what [finger] says, which can touch it more than once. */
     protected fun touches(page: @Composable () -> Unit, finger: suspend Finger.() -> Unit) {
         var done = false
-        paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x())
+        paparazzi.unsafeUpdateConfig(deviceConfig = phone)
         paparazzi.gif(start = 0, end = TouchMillis, fps = Fps) {
             val view = LocalView.current
             root = view as RootForTest

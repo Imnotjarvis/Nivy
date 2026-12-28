@@ -22,9 +22,8 @@ import org.junit.runner.RunWith
 import java.util.UUID
 
 /**
- * The accounts row with the first account picked, then one already in full view, which stays where
- * it is, then the last, out of view until the row scrolls: it comes to rest 24 dp in, where the
- * first one starts, the one before it peeking out.
+ * The accounts to pick one from, with the first one picked, then the last, whose name takes two
+ * lines: all of them in sight, whichever is picked, with Add account after them.
  */
 @RunWith(TestParameterInjector::class)
 class AccountsRowPaparazziTest(
@@ -42,7 +41,7 @@ class AccountsRowPaparazziTest(
                         .padding(vertical = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(24.dp),
                 ) {
-                    listOf(Bank, Revolut, Shared).forEach { picked ->
+                    listOf(Bank, Joint).forEach { picked ->
                         AccountsRow(
                             accounts = Accounts,
                             selectedAccount = picked,
@@ -57,16 +56,15 @@ class AccountsRowPaparazziTest(
 
     private companion object {
         val Bank = account("Bank", Palette.Blue, "bank", 1)
-        val Revolut = account("Revolut", Palette.Nivy, "revolut", 2)
-        val Shared = account("Shared", Palette.Orange, "house", 6)
+        val Joint = account("Joint account for the house in Lisbon", Palette.Orange, "house", 6)
 
         val Accounts = listOf(
             Bank,
-            Revolut,
+            account("Revolut", Palette.Nivy, "revolut", 2),
             account("Cash", Palette.Green, "cash", 3),
             account("Savings", Palette.Purple1, "safe", 4),
             account("Holiday fund", Palette.Yellow, "travel", 5),
-            Shared,
+            Joint,
         )
 
         fun account(name: String, color: Color, icon: String, id: Long) =

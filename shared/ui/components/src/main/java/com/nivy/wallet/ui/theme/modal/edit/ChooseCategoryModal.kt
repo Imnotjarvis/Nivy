@@ -128,6 +128,7 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
         SearchInput(
             searchQueryTextFieldValue = search,
             hint = stringResource(R.string.search_categories),
+            sides = 24.dp,
             focus = false,
             onSubmit = { found.takeIf { typed.isNotEmpty() }?.firstOrNull()?.let(::onSelected) },
             onSetSearchQueryTextField = { search = it },
@@ -162,7 +163,7 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
         // A new category, offered after the list as the tag dialog does.
         Spacer(Modifier.height(8.dp))
         EditorChip(
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(horizontal = 24.dp),
             text = stringResource(R.string.add_new),
             icon = R.drawable.ic_plus,
             onClick = { showCategoryModal(null) },
@@ -226,7 +227,7 @@ private fun CategoryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(horizontal = 24.dp, vertical = 4.dp)
             .clip(PillShape)
             .then(frame)
             .combinedClickable(

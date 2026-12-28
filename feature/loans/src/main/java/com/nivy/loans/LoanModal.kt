@@ -1,6 +1,7 @@
 package com.nivy.loans
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
@@ -62,6 +64,7 @@ import com.nivy.wallet.ui.theme.modal.ModalAmountSection
 import com.nivy.wallet.ui.theme.modal.ModalNameInput
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import com.nivy.wallet.ui.theme.modal.ScrollToEndAsTyped
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
@@ -138,6 +141,11 @@ fun BoxWithConstraintsScope.LoanModal(
     // The color picker opens under the color's row; closed at first.
     var colorOpen by remember(shown?.id) { mutableStateOf(false) }
 
+    // The note, or the color's code, is what's typed in: both are at the dialog's end.
+    var noteFocused by remember { mutableStateOf(false) }
+    var codeFocused by remember { mutableStateOf(false) }
+    val scrollState = remember(shown?.id) { ScrollState(0) }
+
     var accountChangeModal by remember { mutableStateOf(false) }
     var amountModalVisible by remember { mutableStateOf(false) }
     var chooseIconModalVisible by remember(shown?.id) {
@@ -150,7 +158,7 @@ fun BoxWithConstraintsScope.LoanModal(
         modifier = modifier,
         visible = modal != null,
         dismiss = dismiss,
-        shiftIfKeyboardShown = false,
+        scrollState = scrollState,
         primaryAction = {
             ModalAddSave(
                 item = shown?.loan,
@@ -261,9 +269,7 @@ fun BoxWithConstraintsScope.LoanModal(
         Spacer(Modifier.height(16.dp))
 
         NivyCheckboxWithText(
-            modifier = Modifier
-                .padding(start = 16.dp)
-                .align(Alignment.Start),
+            modifier = Modifier.align(Alignment.Start),
             text = alsoAddText(selectedAcc),
             checked = createLoanTrans
         ) {
@@ -272,7 +278,7 @@ fun BoxWithConstraintsScope.LoanModal(
 
         Spacer(Modifier.height(24.dp))
 
-        DateTimeRow(
+        DateTimeRows(
             dateTime = if (loan != null) loan.dateTime else dateTime,
             onEditDate = onSetDate,
             onEditTime = onSetTime
@@ -285,6 +291,7 @@ fun BoxWithConstraintsScope.LoanModal(
             icon = icon,
             open = colorOpen,
             onOpen = { colorOpen = it },
+            onCodeFocused = { codeFocused = it },
             onColorSelected = { color = it }
         )
 
@@ -297,7 +304,14 @@ fun BoxWithConstraintsScope.LoanModal(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        ScrollToEndAsTyped(
+            scrollState = scrollState,
+            typing = noteFocused || colorOpen && codeFocused,
+            typed = noteTextFieldValue.text,
+        )
+
         ModalNameInput(
+            modifier = Modifier.onFocusChanged { noteFocused = it.hasFocus },
             hint = stringResource(R.string.description_text_field_hint),
             autoFocusKeyboard = false,
             textFieldValue = noteTextFieldValue,
@@ -405,6 +419,7 @@ private fun ColumnScope.ColorRow(
     icon: String?,
     open: Boolean,
     onOpen: (Boolean) -> Unit,
+    onCodeFocused: (Boolean) -> Unit,
     onColorSelected: (Color) -> Unit
 ) {
     Row(
@@ -433,7 +448,7 @@ private fun ColumnScope.ColorRow(
     }
 
     AnimatedVisibility(visible = open, enter = openInPlace(), exit = closeInPlace()) {
-        Column {
+        Column(Modifier.onFocusChanged { onCodeFocused(it.hasFocus) }) {
             Spacer(Modifier.height(16.dp))
 
             NivyColorPicker(

@@ -1,6 +1,7 @@
 package com.nivy.loans.loandetails
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -28,7 +30,7 @@ import com.nivy.data.model.LoanRecord
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.design.utils.selectEndTextFieldValue
-import com.nivy.loans.DateTimeRow
+import com.nivy.loans.DateTimeRows
 import com.nivy.loans.model.CreateLoanRecordData
 import com.nivy.loans.model.EditLoanRecordData
 import com.nivy.ui.R
@@ -45,6 +47,7 @@ import com.nivy.wallet.ui.theme.modal.ModalDelete
 import com.nivy.wallet.ui.theme.modal.ModalNameInput
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import com.nivy.wallet.ui.theme.modal.ScrollToEndAsTyped
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
@@ -120,12 +123,14 @@ fun BoxWithConstraintsScope.LoanRecordModal(
     var amountModalVisible by remember { mutableStateOf(false) }
     var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
     var accountChangeConformationModal by remember { mutableStateOf(false) }
+    var noteFocused by remember { mutableStateOf(false) }
+    val scrollState = remember(shown?.id) { ScrollState(0) }
 
     NivyModal(
         modifier = modifier,
         visible = modal != null,
         dismiss = dismiss,
-        shiftIfKeyboardShown = true,
+        scrollState = scrollState,
         primaryAction = {
             ModalAddSave(
                 item = initialRecord,
@@ -218,7 +223,6 @@ fun BoxWithConstraintsScope.LoanRecordModal(
                 Spacer(Modifier.height(8.dp))
 
                 NivyCheckboxWithText(
-                    modifier = Modifier.padding(start = 16.dp),
                     text = stringResource(R.string.loan_this_is_interest),
                     checked = loanInterest
                 ) {
@@ -264,9 +268,7 @@ fun BoxWithConstraintsScope.LoanRecordModal(
         Spacer(Modifier.height(16.dp))
 
         NivyCheckboxWithText(
-            modifier = Modifier
-                .padding(start = 16.dp)
-                .align(Alignment.Start),
+            modifier = Modifier.align(Alignment.Start),
             text = alsoAddText(selectedAcc),
             checked = createLoanRecordTrans
         ) {
@@ -275,9 +277,7 @@ fun BoxWithConstraintsScope.LoanRecordModal(
 
         if (reCalculateVisible) {
             NivyCheckboxWithText(
-                modifier = Modifier
-                    .padding(start = 16.dp, end = 8.dp)
-                    .align(Alignment.Start),
+                modifier = Modifier.align(Alignment.Start),
                 text = stringResource(R.string.recalculate_amount_with_today_exchange_rates),
                 checked = reCalculate
             ) {
@@ -288,7 +288,7 @@ fun BoxWithConstraintsScope.LoanRecordModal(
         Spacer(Modifier.height(24.dp))
 
         val timeConverter = LocalTimeConverter.current
-        DateTimeRow(
+        DateTimeRows(
             dateTime = with(timeConverter) { dateTime.toLocalDateTime() },
             onEditDate = onSetDate,
             onEditTime = onSetTime,
@@ -296,7 +296,10 @@ fun BoxWithConstraintsScope.LoanRecordModal(
 
         Spacer(Modifier.height(24.dp))
 
+        ScrollToEndAsTyped(scrollState, typing = noteFocused, typed = noteTextFieldValue.text)
+
         ModalNameInput(
+            modifier = Modifier.onFocusChanged { noteFocused = it.hasFocus },
             hint = stringResource(R.string.note),
             autoFocusKeyboard = false,
             textFieldValue = noteTextFieldValue,

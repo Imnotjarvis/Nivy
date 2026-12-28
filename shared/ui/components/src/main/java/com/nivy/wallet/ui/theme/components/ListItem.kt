@@ -86,21 +86,21 @@ private fun ListItemChip(
         Spacer(Modifier.width(4.dp))
 
         Text(
-            modifier = Modifier.padding(vertical = 12.dp),
+            // A name on two lines keeps its room at the chip's end.
+            modifier = Modifier.padding(top = 12.dp, end = 24.dp, bottom = 12.dp),
             text = text,
             style = MaterialTheme.typography.bodyLarge.copy(
                 color = textColor,
                 fontWeight = FontWeight.ExtraBold
             )
         )
-
-        Spacer(Modifier.width(24.dp))
     }
 }
 
 /**
  * [ListItem]s to choose from in a dialog, across it, 24 dp from its sides: they wrap onto as many
- * lines as they need, 12 dp apart, rather than scroll, so the chosen ones are always in sight.
+ * lines as they need, 12 dp apart, rather than scroll, so the chosen ones are always in sight. One
+ * less tall, as the offer to add another, is centered beside the others of its line.
  */
 @Composable
 fun ListItemFlowRow(modifier: Modifier = Modifier, content: @Composable FlowRowScope.() -> Unit) {
@@ -110,6 +110,7 @@ fun ListItemFlowRow(modifier: Modifier = Modifier, content: @Composable FlowRowS
             .fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
         content = content,
     )
 }

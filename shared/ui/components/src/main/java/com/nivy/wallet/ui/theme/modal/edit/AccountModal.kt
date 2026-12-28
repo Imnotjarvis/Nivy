@@ -123,7 +123,6 @@ fun BoxWithConstraintsScope.AccountModal(
         modifier = modifier,
         visible = modal != null,
         dismiss = dismiss,
-        shiftIfKeyboardShown = false,
         primaryAction = {
             ModalAddSave(
                 item = shown?.account,
@@ -226,9 +225,7 @@ fun BoxWithConstraintsScope.AccountModal(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 NivyCheckboxWithText(
-                    modifier = Modifier
-                        .padding(start = 16.dp)
-                        .align(Alignment.Start),
+                    modifier = Modifier.align(Alignment.Start),
                     text = stringResource(R.string.include_account),
                     checked = includeInBalance
                 ) {
@@ -237,9 +234,7 @@ fun BoxWithConstraintsScope.AccountModal(
 
                 if (account != null) {
                     NivyCheckboxWithText(
-                        modifier = Modifier
-                            .padding(start = 16.dp)
-                            .align(Alignment.Start),
+                        modifier = Modifier.align(Alignment.Start),
                         text = stringResource(R.string.archive_account),
                         checked = typeSettings.archived
                     ) {

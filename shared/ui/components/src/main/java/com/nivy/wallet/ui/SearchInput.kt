@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.shapes.outline
 import com.nivy.wallet.ui.theme.components.NivyIcon
@@ -41,6 +42,8 @@ fun SearchInput(
     searchQueryTextFieldValue: TextFieldValue,
     hint: String,
     modifier: Modifier = Modifier,
+    // The room at its sides: a page's, or 24 dp in a dialog whose choices have as much.
+    sides: Dp = 16.dp,
     focus: Boolean = true,
     showClearIcon: Boolean = true,
     // What the keyboard's Done does once it closes the keyboard.
@@ -53,7 +56,7 @@ fun SearchInput(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = sides)
             .clip(PillShape)
             .background(MaterialTheme.colorScheme.surface)
             .outline(SoftOutline, PillShape),
