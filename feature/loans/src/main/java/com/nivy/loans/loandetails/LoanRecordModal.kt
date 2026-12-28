@@ -218,7 +218,6 @@ fun BoxWithConstraintsScope.LoanRecordModal(
                 Spacer(Modifier.height(8.dp))
 
                 NivyCheckboxWithText(
-                    modifier = Modifier.padding(start = 16.dp),
                     text = stringResource(R.string.loan_this_is_interest),
                     checked = loanInterest
                 ) {
@@ -264,9 +263,7 @@ fun BoxWithConstraintsScope.LoanRecordModal(
         Spacer(Modifier.height(16.dp))
 
         NivyCheckboxWithText(
-            modifier = Modifier
-                .padding(start = 16.dp)
-                .align(Alignment.Start),
+            modifier = Modifier.align(Alignment.Start),
             text = alsoAddText(selectedAcc),
             checked = createLoanRecordTrans
         ) {
@@ -275,9 +272,7 @@ fun BoxWithConstraintsScope.LoanRecordModal(
 
         if (reCalculateVisible) {
             NivyCheckboxWithText(
-                modifier = Modifier
-                    .padding(start = 16.dp, end = 8.dp)
-                    .align(Alignment.Start),
+                modifier = Modifier.align(Alignment.Start),
                 text = stringResource(R.string.recalculate_amount_with_today_exchange_rates),
                 checked = reCalculate
             ) {

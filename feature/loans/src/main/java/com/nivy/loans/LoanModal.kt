@@ -261,9 +261,7 @@ fun BoxWithConstraintsScope.LoanModal(
         Spacer(Modifier.height(16.dp))
 
         NivyCheckboxWithText(
-            modifier = Modifier
-                .padding(start = 16.dp)
-                .align(Alignment.Start),
+            modifier = Modifier.align(Alignment.Start),
             text = alsoAddText(selectedAcc),
             checked = createLoanTrans
         ) {

@@ -2,6 +2,7 @@ package com.nivy.wallet.ui.theme.components
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -39,6 +40,7 @@ private fun NivyCheckbox(
     )
 }
 
+/** A checkbox and what it's for, across a dialog: its box and its [text] keep 24 dp from the sides, as all else. */
 @Composable
 fun NivyCheckboxWithText(
     text: String,
@@ -50,7 +52,9 @@ fun NivyCheckboxWithText(
         modifier = modifier
             .clickableNoIndication(rememberInteractionSource()) {
                 onCheckedChange(!checked)
-            },
+            }
+            // The box has 14 dp of its own around it, for a finger.
+            .padding(start = 10.dp, end = 24.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         NivyCheckbox(
@@ -61,6 +65,8 @@ fun NivyCheckboxWithText(
         Spacer(modifier = Modifier.width(4.dp))
 
         Text(
+            // One on two lines stays apart from the next one's text.
+            modifier = Modifier.padding(vertical = 4.dp),
             text = text,
             style = MaterialTheme.typography.bodyLarge.copy(
                 color = MaterialTheme.colorScheme.onSurface,
