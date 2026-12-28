@@ -32,10 +32,19 @@ import com.nivy.design.system.motion.CoveredDimAlpha
 // theme's, and how far each dialog or menu open over it has dimmed it, from 0 to 1 ([PageDim]).
 internal class PageUnderStatusBar {
     var headerDarkText: Boolean? by mutableStateOf(null)
-    val dims = mutableStateListOf<() -> Float>()
+    val dims = mutableStateListOf<Dim>()
 
     /** How much of the page's light its dims take, from 0 to 1. */
-    fun dim(): Float = 1f - dims.fold(1f) { light, shown -> light * (1f - CoveredDimAlpha * shown()) }
+    fun dim(): Float = taken(dims)
+
+    /** How much of it those under the shade take, which the shade takes too: one drawn over it dims it already. */
+    fun shadeDim(): Float = taken(dims.filterNot { it.overShade })
+
+    private fun taken(dims: List<Dim>): Float =
+        1f - dims.fold(1f) { light, dim -> light * (1f - CoveredDimAlpha * dim.shown()) }
+
+    /** A dim over the page, as far as it's [shown], drawn over the status bar's shade when [overShade]. */
+    class Dim(val shown: () -> Float, val overShade: Boolean)
 }
 
 internal val LocalPageUnderStatusBar = staticCompositionLocalOf<PageUnderStatusBar> { error("No status bar") }
@@ -82,7 +91,7 @@ fun BoxScope.WithStatusBarShade(
     val shade = if (darkIcons == darkText) colors.background else colors.onBackground
     Spacer(
         modifier.matchParentSize().drawWithCache {
-            val color = Color.Black.copy(alpha = page.dim()).compositeOver(shade)
+            val color = Color.Black.copy(alpha = page.shadeDim()).compositeOver(shade)
             pageFade(color, edge = 0f, end = bars.getTop(this) * FadePerBar)
         }
     )

@@ -35,6 +35,7 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.getFromAccount
 import com.nivy.design.system.colors.tagBlue
+import com.nivy.design.system.glass.glass
 import com.nivy.wallet.utils.capitalizeLocal
 import com.nivy.wallet.utils.unbroken
 import com.nivy.navigation.Navigation
@@ -189,7 +190,7 @@ private fun TransactionBadge(
         modifier = Modifier
             // Not a pill's: as tall as wide, with a long name in large text, it would be a circle.
             .clip(MaterialTheme.shapes.large)
-            .background(fill, MaterialTheme.shapes.large)
+            .glass(fill, MaterialTheme.shapes.large)
             .clickable {
                 onClick()
             },

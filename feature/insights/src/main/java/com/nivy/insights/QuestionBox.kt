@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.shapes.nestedShape
 import com.nivy.design.system.shapes.outline
@@ -253,7 +254,7 @@ private fun PeriodChip(periodWords: String, onChoose: () -> Unit, onThisMonth: (
     Row(
         modifier = Modifier
             .clip(nestedShape(Inset))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .glass(MaterialTheme.colorScheme.surfaceVariant, rim = nestedShape(Inset))
             .clickable(role = Role.Button, onClick = onChoose)
             .heightIn(min = 48.dp)
             .padding(start = 12.dp),

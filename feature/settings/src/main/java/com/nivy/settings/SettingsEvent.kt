@@ -39,6 +39,9 @@ sealed interface SettingsEvent {
     data class SetColorStrength(val strength: ColorStrength) : SettingsEvent
     data class SetBottomBarStyle(val style: BottomBarStyle) : SettingsEvent
 
+    /** How clear the glass look is, in percent: 0 is off. */
+    data class SetGlass(val percent: Int) : SettingsEvent
+
     /** Turns [feature] on or off. */
     data class SetFeature(val feature: SettingFeature, val on: Boolean) : SettingsEvent
 

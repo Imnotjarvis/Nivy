@@ -30,6 +30,11 @@ import com.nivy.design.system.colors.TrueBlack
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.wallpaperColors
+import com.nivy.design.system.glass.AppGlass
+import com.nivy.design.system.glass.GlassTheme
+import com.nivy.design.system.glass.glassBlock
+import com.nivy.design.system.glass.glassInset
+import com.nivy.design.system.glass.glassPage
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.shapes.nivyShapes
 import com.nivy.design.system.typography.NivyTypography
@@ -50,15 +55,19 @@ fun NivyMaterial3Theme(
     dark: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    // Before anything below draws: minimal colors draw with the theme's text color.
+    // Before anything below draws: minimal colors draw with the theme's text color, and glass in the
+    // theme's tones.
     ColorMode.dark = dark
+    val glassTheme = if (dark) GlassTheme.DARK else GlassTheme.LIGHT
+    AppGlass.theme = glassTheme
     // The wallpaper's accent, for its palette and its choice in the Colors dialog, where Android has
     // it. A new wallpaper restarts the activity, and with it this.
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val context = LocalContext.current
         ColorMode.wallpaper = remember(context) { wallpaperColors(context) }
     }
-    val colorScheme = if (dark) nivyDarkColorScheme() else nivyLightColorScheme()
+    val colorScheme = (if (dark) nivyDarkColorScheme() else nivyLightColorScheme())
+        .underGlass(glassTheme, AppGlass.level)
     MaterialTheme(
         colorScheme = if (ColorMode.minimal) colorScheme.monochrome() else colorScheme,
         typography = NivyTypography,
@@ -161,6 +170,28 @@ private fun nivyDarkColorScheme(): ColorScheme = darkColorScheme(
     surfaceContainerLow = TrueBlack,
     surfaceContainerLowest = TrueBlack,
 )
+
+// With glass on, the three neutral roles are glass's tones, as they show: what's drawn in them
+// without being glass (a line, a track, an outline) matches the glass beside it, and the colors
+// worked out from them are worked out from what's on screen.
+private fun ColorScheme.underGlass(theme: GlassTheme, level: Float): ColorScheme {
+    if (level <= 0f) return this
+    val block = glassBlock(theme, level)
+    val inset = glassInset(theme, level)
+    return copy(
+        background = glassPage(theme),
+        surface = inset,
+        surfaceVariant = block,
+        outlineVariant = block,
+        surfaceBright = inset,
+        surfaceDim = inset,
+        surfaceContainer = inset,
+        surfaceContainerHigh = inset,
+        surfaceContainerHighest = inset,
+        surfaceContainerLow = inset,
+        surfaceContainerLowest = inset,
+    )
+}
 
 // Minimal colors, as Material's monochrome scheme: the primary roles are the text color (the hues
 // turn into it), with the background's color on them; the containers are the cards' grey, with

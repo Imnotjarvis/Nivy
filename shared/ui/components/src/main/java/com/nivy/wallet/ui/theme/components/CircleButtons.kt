@@ -1,9 +1,11 @@
 package com.nivy.wallet.ui.theme.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
+import com.nivy.design.system.glass.glass
+import com.nivy.design.system.glass.glassShown
+import com.nivy.design.system.glass.glassTint
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -44,7 +46,7 @@ fun CircleButton(
     NivyIcon(
         modifier = modifier
             .clip(PillShape)
-            .background(backgroundColor, PillShape)
+            .glass(backgroundColor, PillShape)
             .outline(2.dp, borderColor, PillShape)
             .clickable(onClick = onClick) // enlarge click area
             .padding(clickAreaPadding),
@@ -66,12 +68,12 @@ fun CircleButtonFilled(
     NivyIcon(
         modifier = modifier
             .clip(PillShape)
-            .background(backgroundColor, PillShape)
+            .glassTint(backgroundColor, PillShape)
             .clickable(onClick = onClick) // enlarge click area
             .padding(8.dp),
         icon = icon,
         size = IconSize.Large,
         contentDescription = contentDescription,
-        tint = readableTint(backgroundColor, MaterialTheme.colorScheme.onSurface),
+        tint = readableTint(glassShown(backgroundColor), MaterialTheme.colorScheme.onSurface),
     )
 }

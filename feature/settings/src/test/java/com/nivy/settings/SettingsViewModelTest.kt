@@ -490,6 +490,13 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `setting the glass saves its percent`() {
+        viewModel.onEvent(SettingsEvent.SetGlass(60))
+
+        coVerify { appPreferences.setGlass(60) }
+    }
+
+    @Test
     fun `rates that can't be downloaded for the new currency are reported`() {
         coEvery { syncExchangeRates.sync(Usd) } returns "No connection".left()
 

@@ -2,7 +2,6 @@ package com.nivy.wallet.ui.theme.modal
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.layout.Box
@@ -37,6 +36,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.nivy.design.system.glass.AppGlass
+import com.nivy.design.system.glass.GlassOverlaid
+import com.nivy.design.system.glass.glassOverlay
+import com.nivy.design.system.glass.glassPane
 import com.nivy.design.utils.LocalScreenSize
 import com.nivy.design.utils.PageDim
 import com.nivy.design.utils.blockTouches
@@ -110,10 +113,18 @@ fun BoxScope.NivyModal(
     // In dark, the sheet and the page it covers are the same black: a line parts them.
     val edge = colors.surfaceVariant.takeUnless { colors.isLight() }
     var sheetHeight by remember { mutableIntStateOf(0) }
+    // Under glass, the dialog is an overlay of the screen's: its sheet blurs the screen under it, and
+    // is drawn again as the dialog rises or is swiped down.
+    val moving = {
+        progress.value
+        swipe.offsetPx
+        Unit
+    }
     Box(
         modifier
             .fillMaxSize()
-            .zIndex(1000f)
+            .zIndex(ModalZIndex)
+            .glassOverlay(ModalZIndex)
             // Swiped down from anywhere on the screen, it's the dialog that comes down, not its page.
             .draggable(swipe.draggable, Orientation.Vertical, onDragStopped = { swipe.release() })
     ) {
@@ -121,6 +132,7 @@ fun BoxScope.NivyModal(
             shown = { progress.value },
             open = visible,
             modifier = Modifier.testTag("modal_outside_blur"),
+            overStatusBar = GlassOverlaid,
         ) {
             hideKeyboard(rootView)
             dismiss()
@@ -148,12 +160,12 @@ fun BoxScope.NivyModal(
                     .padding(top = 24.dp)
                     .onSizeChanged { sheetHeight = it.height }
                     .thenIf(edge != null) { clip(ShapeTop).topOutline(edge!!) }
-                    .background(colors.surface, ShapeTop)
+                    .glassPane(colors.surface, ShapeTop, rim = edge == null, moving = moving)
                     .consumeClicks(rememberInteractionSource())
                     .thenIf(scrollState != null) {
                         verticalScroll(scrollState!!)
                     }
-                    .zIndex(1000f)
+                    .zIndex(ModalZIndex)
             ) {
                 content()
 
@@ -176,6 +188,7 @@ fun BoxScope.NivyModal(
                     dismiss()
                 }.takeIf { closable },
                 secondaryActions = secondaryActions,
+                moving = moving,
                 primaryAction = primaryAction
             )
         }
@@ -237,10 +250,20 @@ private fun ModalActionsRow(
 
     // Null for a dialog that can't be closed: no close button then.
     onClose: (() -> Unit)?,
+    // Read while drawing: what moves the sheet, so that its glass is drawn again (glassPane).
+    moving: () -> Unit,
     secondaryActions: (@Composable () -> Unit)? = null,
     primaryAction: @Composable () -> Unit
 ) {
     val screenSize = LocalScreenSize.current
+    // What scrolls under the row fades into the sheet over the row's first 16 dp: the sheet's color,
+    // or under glass a pane of the same glass.
+    val surface = MaterialTheme.colorScheme.surface
+    val cover = if (AppGlass.on) {
+        Modifier.padding(top = ActionsFade).glassPane(surface, fadeAbove = ActionsFade, rim = false, moving = moving)
+    } else {
+        Modifier.gradientCutBackgroundTop(pure = surface, density = LocalDensity.current, endY = ActionsFade)
+    }
     // The × and the main action on the sheet's color, with no line drawn through them.
     Row(
         modifier = Modifier
@@ -260,11 +283,7 @@ private fun ModalActionsRow(
                     )
                 }
             }
-            .gradientCutBackgroundTop(
-                pure = MaterialTheme.colorScheme.surface,
-                density = LocalDensity.current,
-                endY = 16.dp
-            )
+            .then(cover)
             .padding(top = 8.dp, bottom = 12.dp)
             .padding(bottom = navBarPadding)
             .zIndex(1100f)
@@ -289,3 +308,8 @@ private fun ModalActionsRow(
         Spacer(Modifier.width(24.dp))
     }
 }
+
+private val ActionsFade = 16.dp
+
+// Over everything else its screen holds.
+private const val ModalZIndex = 1000f

@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.haptics.stopPassed
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.shapes.smoothCorners
@@ -129,7 +130,7 @@ private fun RadiusPreview(radius: Dp) {
             .padding(horizontal = 24.dp)
             .fillMaxWidth()
             .height(112.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant, smoothCorners(radius)),
+            .glass(MaterialTheme.colorScheme.surfaceVariant, smoothCorners(radius)),
         contentAlignment = Alignment.Center,
     ) {
         Box(

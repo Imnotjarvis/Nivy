@@ -2,7 +2,6 @@ package com.nivy.wallet.ui.edit.core
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -51,6 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nivy.design.system.glass.glassPage
+import com.nivy.design.system.glass.glassPane
 import com.nivy.design.system.motion.AppearRiseFraction
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.ShapeTop
@@ -109,6 +110,8 @@ fun BoxWithConstraintsScope.EditorPage(
     Column(
         modifier = modifier
             .fillMaxSize()
+            // What scrolls here is what the number keys' sheet shows through its glass.
+            .glassPage()
             .verticalScroll(scrollState)
             .statusBarsPadding()
     ) {
@@ -137,6 +140,9 @@ private class DockedKeysPlace(private val progress: State<Float>) {
 
     /** How much of the page's foot they cover, in pixels: more as they come up, less as they go. */
     val covered: Int get() = (progress.value * height).roundToInt()
+
+    /** Read as the keys' glass is drawn, which is drawn again as they come and go. */
+    val moving: () -> Unit = { progress.value }
 
     /** As the sheets come and go: rising a little as they fade in, sinking as they fade out. */
     val motion = Modifier.graphicsLayer {
@@ -243,7 +249,7 @@ private fun BoxScope.DockedKeys(typing: AmountTyping, keys: DockedKeysPlace, onE
                 .thenIf(!typing.isOpen) { blockTouches() }
                 .clip(ShapeTop)
                 .topOutline(colors.surfaceVariant)
-                .background(colors.surface, ShapeTop)
+                .glassPane(colors.surface, ShapeTop, rim = false, moving = keys.moving)
                 .consumeClicks(rememberInteractionSource())
                 .navigationBarsPadding()
         ) {

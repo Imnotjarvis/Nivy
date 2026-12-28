@@ -2,7 +2,6 @@ package com.nivy.wallet.ui.theme.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -20,6 +19,7 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.contrastOf
 import com.nivy.design.system.colors.readableTint
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.outline
 import com.nivy.ui.R
@@ -53,7 +53,7 @@ fun choiceColor(
 
 /** A choice's frame: the accent by [share], and [outline], if one that isn't chosen has it, by what's left. */
 fun Modifier.choiceFrame(share: Float, outline: BorderStroke?, shape: Shape): Modifier {
-    val filled = if (share > 0f) background(Nivy.copy(alpha = Nivy.alpha * share), shape) else this
+    val filled = if (share > 0f) glass(Nivy.copy(alpha = Nivy.alpha * share), shape) else this
     if (share == 1f || outline == null) return filled
     return filled.outline(BorderStroke(outline.width, outline.brush.by(1f - share)), shape)
 }

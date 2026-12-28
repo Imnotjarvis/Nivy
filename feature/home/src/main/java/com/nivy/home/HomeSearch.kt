@@ -1,7 +1,6 @@
 package com.nivy.home
 
 import androidx.compose.animation.core.animate
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -31,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
@@ -156,7 +156,7 @@ private fun SearchButton(
             .fillMaxWidth()
             .height(SearchBarHeight)
             .clip(PillShape)
-            .background(MaterialTheme.colorScheme.surface)
+            .glass(MaterialTheme.colorScheme.surface, rim = PillShape)
             .outline(SoftOutline, PillShape)
             .clickable {
                 onClick()

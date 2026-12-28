@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.utils.keyboardHeight
 import com.nivy.design.utils.uncoveredNavigationBar
@@ -178,7 +179,7 @@ private fun ClearButton(onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(PillShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .glass(MaterialTheme.colorScheme.surfaceVariant, rim = PillShape)
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),

@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.theme.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.IntervalType
 import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.outline
 import com.nivy.design.system.typography.numberBodyLarge
@@ -66,7 +66,7 @@ fun IntervalPicker(
             NivyTextField(
                 modifier = Modifier
                     .onFocusChanged { typing = it.hasFocus }
-                    .background(MaterialTheme.colorScheme.surfaceVariant, PillShape)
+                    .glass(MaterialTheme.colorScheme.surfaceVariant, PillShape)
                     .then(if (typing) Modifier.outline(2.dp, Nivy, PillShape) else Modifier)
                     .padding(vertical = 12.dp),
                 value = interNTextFieldValue,

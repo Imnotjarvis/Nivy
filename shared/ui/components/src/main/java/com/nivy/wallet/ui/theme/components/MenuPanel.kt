@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui.theme.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -33,6 +32,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.nivy.design.system.glass.glassOverlay
+import com.nivy.design.system.glass.glassPane
 import com.nivy.design.system.motion.PanelSolidAt
 import com.nivy.design.system.shapes.outline
 import com.nivy.design.utils.blockTouches
@@ -64,6 +65,7 @@ fun BoxScope.MenuPanel(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // Under glass it blurs the screen under it, which draws it over everything else (glassOverlay).
     val drawn by remember(shown) { derivedStateOf { shown() > 0f } }
     if (!drawn) return
     val shape = MaterialTheme.shapes.medium
@@ -74,6 +76,7 @@ fun BoxScope.MenuPanel(
             .align(corner)
             .then(modifier)
             .width(IntrinsicSize.Max)
+            .glassOverlay(MenuZIndex)
             .graphicsLayer {
                 val fraction = shown()
                 val solid = (fraction / PanelSolidAt).coerceIn(0f, 1f)
@@ -86,7 +89,7 @@ fun BoxScope.MenuPanel(
                 this.shape = shape
                 clip = true
             }
-            .background(MaterialTheme.colorScheme.surface)
+            .glassPane(MaterialTheme.colorScheme.surface, shape, moving = { shown() })
             .outline(FloatingBlockEdge, MaterialTheme.colorScheme.surfaceVariant, shape)
             .thenIf(!open) { blockTouches() }
             .consumeClicks(rememberInteractionSource())

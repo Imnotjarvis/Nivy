@@ -113,6 +113,10 @@ class AppPreferences @Inject constructor(
     }.distinctUntilChanged()
     suspend fun setBottomBarStyle(style: BottomBarStyle) = set(BottomBarStyleName, style.name)
 
+    /** How clear the glass look is, in percent, as it changes: 0 is off, which it is until it's set. */
+    val glass: Flow<Int> = dataStore.data.map { it[GlassPercent] ?: 0 }.distinctUntilChanged()
+    suspend fun setGlass(percent: Int) = set(GlassPercent, percent.coerceIn(0, MaxGlassPercent))
+
     suspend fun showNotifications(): Boolean = get(ShowNotifications, true)
     suspend fun setShowNotifications(show: Boolean) = set(ShowNotifications, show)
 
@@ -333,6 +337,8 @@ class AppPreferences @Inject constructor(
         private val ColorPaletteName = stringPreferencesKey("color_palette")
         private val ColorStrengthName = stringPreferencesKey("color_strength")
         private val BottomBarStyleName = stringPreferencesKey("bottom_bar_style")
+        private val GlassPercent = intPreferencesKey("glass")
+        private const val MaxGlassPercent = 100
         private val ShowNotifications = booleanPreferencesKey("show_notifications")
         private val HideAmounts = booleanPreferencesKey("hide_amounts")
         private val AmountsToHide = stringSetPreferencesKey("amounts_to_hide")

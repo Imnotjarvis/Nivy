@@ -846,6 +846,11 @@
     <string name="color_strength_medium">Medium</string>
     <string name="color_strength_strong">Strong</string>
     <string name="color_strength_full">Full</string>
+    <string name="glass">Glass</string>
+    <string name="glass_description">Panels turn to frosted glass, and the page shows through the bottom bar, menus and dialogs. The higher, the clearer.</string>
+    <string name="glass_off">Off</string>
+    <string name="glass_clear">Clear</string>
+    <string name="glass_value">%1$d%%</string>
     <string name="bottom_bar">Bottom bar</string>
     <string name="bottom_bar_pill">Pill</string>
     <string name="bottom_bar_classic">Classic</string>

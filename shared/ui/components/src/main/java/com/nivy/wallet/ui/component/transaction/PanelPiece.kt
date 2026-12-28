@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.component.transaction
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Immutable
@@ -10,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import com.nivy.design.system.glass.glassPiece
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.shapes.ShapeBottom
 import com.nivy.design.system.shapes.ShapeTop
@@ -61,7 +61,7 @@ fun Modifier.panelPiece(piece: PanelPiece, color: Color): Modifier = this
     .fillMaxWidth()
     .padding(horizontal = 16.dp)
     .clip(piece.shape)
-    .background(color)
+    .glassPiece(color, piece.shape, opens = piece.first, closes = piece.last)
 
 /** How far a row's content is from its panel's sides. */
 internal val RowSide = 16.dp

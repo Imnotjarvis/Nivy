@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui.component
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +40,7 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.readableOn
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.design.system.shapes.nestedShape
 import com.nivy.design.system.shapes.outline
@@ -400,7 +400,7 @@ private fun Tile(
     Column(
         modifier = Modifier
             .clip(MaterialTheme.shapes.extraLarge)
-            .background(tileColor)
+            .glass(tileColor, rim = MaterialTheme.shapes.extraLarge)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(top = 16.dp, bottom = if (addButtonText != null) 8.dp else 16.dp),
     ) {

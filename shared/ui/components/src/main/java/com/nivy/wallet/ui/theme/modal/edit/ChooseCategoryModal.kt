@@ -38,6 +38,7 @@ import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.categoryColor
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.readableTint
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.design.system.shapes.outline
@@ -219,8 +220,8 @@ private fun CategoryRow(
     val tinted = categoryColor(category.color.value).tinted(MaterialTheme.colorScheme.surface)
     val content = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
     val frame = when {
-        selected -> Modifier.background(Nivy, PillShape)
-        takenByEnter -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant, PillShape)
+        selected -> Modifier.glass(Nivy, PillShape)
+        takenByEnter -> Modifier.glass(MaterialTheme.colorScheme.surfaceVariant, PillShape)
         else -> Modifier.outline(SoftOutline, PillShape)
     }
 

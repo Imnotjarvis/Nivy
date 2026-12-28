@@ -7,11 +7,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.Theme
+import com.nivy.design.system.glass.AppGlass
 import com.nivy.design.utils.StatusBarDarkText
 import com.nivy.ui.testing.PxPerDp
 import com.nivy.ui.testing.WithNavigationBar
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -45,7 +47,20 @@ class StatusBarShadeTest {
     }
 
     @Test
-    fun `under a dialog the page dims to its top, without a lighter band there`() {
+    fun `under a dialog the page dims to its top, without a lighter band there`() = dimsToItsTop()
+
+    @Test
+    fun `under a glass dialog the page dims to its top, without a darker band there`() {
+        AppGlass.level = 1f
+        dimsToItsTop()
+    }
+
+    @After
+    fun glassOff() {
+        AppGlass.level = 0f
+    }
+
+    private fun dimsToItsTop() {
         listOf(Theme.LIGHT, Theme.DARK).forEach { theme ->
             // given an empty page, then a dialog over it, then another over that
             for (dialogs in 1..2) {

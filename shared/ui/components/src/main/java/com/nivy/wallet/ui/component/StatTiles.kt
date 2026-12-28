@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui.component
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -32,6 +31,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.glass.glass
 
 // The figures a page sums up in tiles, two a row, under a chart: as Budgets, the Balance page's
 // month, Trends and the simulator have them.
@@ -120,7 +120,7 @@ private fun StatTile(stat: Stat, modifier: Modifier = Modifier, beside: Stat? = 
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         val label = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Normal)

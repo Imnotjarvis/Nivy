@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui.theme.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -28,6 +27,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.shapes.outline
 import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
@@ -61,7 +61,7 @@ fun NivyOutlinedButton(
             .defaultMinSize(minWidth, minHeight)
             .outline(2.dp, borderColor, shape)
             .thenIf(solidBackground) {
-                background(pure, shape)
+                glass(pure, shape)
             }
             .clickable(
                 onClick = onClick,

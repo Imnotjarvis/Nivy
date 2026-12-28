@@ -62,6 +62,7 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
     var chooseColorsVisible by remember { mutableStateOf(false) }
     var chooseColorStrengthVisible by remember { mutableStateOf(false) }
     var chooseBottomBarStyleVisible by remember { mutableStateOf(false) }
+    var chooseGlassVisible by remember { mutableStateOf(false) }
     var insightsKeyVisible by remember { mutableStateOf(false) }
     var insightsModelVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalVisible by remember { mutableStateOf(false) }
@@ -113,6 +114,7 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
                 onChooseColorStrength = { chooseColorStrengthVisible = true },
                 onChooseCornerRadius = { chooseCornerRadiusVisible = true },
                 onChooseBottomBar = { chooseBottomBarStyleVisible = true },
+                onChooseGlass = { chooseGlassVisible = true },
             )
         }
 
@@ -222,6 +224,12 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
         visible = chooseBottomBarStyleVisible,
         dismiss = { chooseBottomBarStyleVisible = false },
         onChoose = { onEvent(SettingsEvent.SetBottomBarStyle(it)) },
+    )
+
+    ChooseGlassModal(
+        visible = chooseGlassVisible,
+        dismiss = { chooseGlassVisible = false },
+        onSet = { onEvent(SettingsEvent.SetGlass(it)) },
     )
 
     InsightsKeyModal(

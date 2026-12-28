@@ -53,6 +53,9 @@ import androidx.compose.ui.zIndex
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
+import com.nivy.design.system.glass.glassPane
+import com.nivy.design.system.glass.glassShown
+import com.nivy.design.system.glass.glassTint
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.nestedShape
@@ -137,7 +140,7 @@ fun BoxWithConstraintsScope.TabsBottomBar(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
-            .thenIf(style == BottomBarStyle.CLASSIC) { background(background).then(taps) }
+            .thenIf(style == BottomBarStyle.CLASSIC) { glassPane(background, rim = false).then(taps) }
             .thenIf(style == BottomBarStyle.PILL) { bottomFade(background, fade) }
             .navigationBarsPadding(),
         style = style,
@@ -167,7 +170,7 @@ internal fun TabsBottomBarLayout(
             Modifier
                 .padding(horizontal = pillMargin)
                 .padding(top = PillBarHeight - PillHeight - PillBottom, bottom = PillBottom)
-                .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)
+                .glassPane(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium, rim = false)
                 .outline(FloatingBlockEdge, edge, MaterialTheme.shapes.medium)
                 .then(pillModifier)
                 .padding(end = PillFabSlot)
@@ -323,7 +326,7 @@ fun BoxWithConstraintsScope.BottomBarFab(
     backgroundColor: Color,
     contentDescription: String,
     modifier: Modifier = Modifier,
-    contentColor: Color = readableTint(backgroundColor, White),
+    contentColor: Color = readableTint(glassShown(backgroundColor), White),
     iconRotation: () -> Float = { 0f },
     onClick: () -> Unit,
 ) {
@@ -364,7 +367,7 @@ private fun AddButton(
     style: BottomBarStyle,
     backgroundColor: Color,
     modifier: Modifier = Modifier,
-    contentColor: Color = readableTint(backgroundColor, White),
+    contentColor: Color = readableTint(glassShown(backgroundColor), White),
     iconRotation: () -> Float = { 0f },
     interactions: InteractionSource? = null,
 ) {
@@ -380,7 +383,7 @@ private fun AddButton(
                 .padding(end = if (pill) PillFabInset else 0.dp)
                 .size(if (pill) PillFabSize else FabSize)
                 .clip(shape)
-                .background(backgroundColor)
+                .glassTint(backgroundColor, rim = shape)
                 .then(interactions?.let { Modifier.indication(it, indication) } ?: Modifier),
             contentAlignment = Alignment.Center,
         ) {

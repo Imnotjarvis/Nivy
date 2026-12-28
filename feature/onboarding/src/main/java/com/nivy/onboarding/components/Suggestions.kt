@@ -1,6 +1,5 @@
 package com.nivy.onboarding.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +21,7 @@ import com.nivy.wallet.ui.theme.components.WrapContentRow
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
 import androidx.compose.material3.MaterialTheme
+import com.nivy.design.system.glass.glass
 
 /** The [suggestions] left, by name, each with what a tap on it does, and Add new after them. */
 @Composable
@@ -55,7 +55,7 @@ private fun Suggestion(
     Row(
         modifier = Modifier
             .clip(PillShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant, PillShape)
+            .glass(MaterialTheme.colorScheme.surfaceVariant, PillShape)
             .clickable {
                 onClick()
             },

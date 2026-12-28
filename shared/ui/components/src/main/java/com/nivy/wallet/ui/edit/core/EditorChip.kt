@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.design.system.shapes.outline
@@ -51,8 +52,8 @@ fun ChipFrame(
         .clip(PillShape)
     Row(
         modifier = when {
-            filled -> pill.background(fill, PillShape)
-            onPanel -> pill.background(MaterialTheme.colorScheme.surface, PillShape)
+            filled -> pill.glass(fill, PillShape)
+            onPanel -> pill.glass(MaterialTheme.colorScheme.surface, PillShape)
             else -> pill.outline(SoftOutline, PillShape)
         },
         verticalAlignment = Alignment.CenterVertically,

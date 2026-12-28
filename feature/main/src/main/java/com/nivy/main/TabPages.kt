@@ -3,6 +3,7 @@ package com.nivy.main
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.nivy.design.system.glass.glassPage
 import com.nivy.design.system.motion.FadeThrough
 import com.nivy.wallet.data.model.MainTab
 
@@ -14,12 +15,12 @@ import com.nivy.wallet.data.model.MainTab
  *
  * A page draws straight into the screen's box, not into one of its own: its dialogs and menus
  * stack with the screen's bottom bar, over it. What fades and grows is the page's content, which
- * takes the modifier [page] is given.
+ * takes the modifier [page] is given: that content is also what the bar's glass blurs.
  */
 @Composable
 internal fun BoxWithConstraintsScope.TabPages(
     tab: MainTab,
     page: @Composable BoxWithConstraintsScope.(MainTab, Modifier) -> Unit,
 ) {
-    FadeThrough(target = tab) { shown, content -> page(shown, content) }
+    FadeThrough(target = tab) { shown, content -> page(shown, Modifier.glassPage().then(content)) }
 }

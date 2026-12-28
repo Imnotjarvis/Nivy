@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.component.amount
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.typography.numberHeadlineMedium
 import com.nivy.domain.di.FeaturesEntryPoint
 import com.nivy.ui.R
@@ -72,7 +72,7 @@ fun NumberKeys(
             Modifier
                 .weight(1f)
                 .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .glass(MaterialTheme.colorScheme.surfaceVariant, rim = MaterialTheme.shapes.medium)
         ) {
             AmountKey.Sign.entries.forEach { sign ->
                 TextKey(sign.symbol, onClick = { onKey(sign) }, Modifier.fillMaxWidth(), FontWeight.Normal)

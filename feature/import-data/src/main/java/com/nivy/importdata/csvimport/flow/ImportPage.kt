@@ -1,6 +1,5 @@
 package com.nivy.importdata.csvimport.flow
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
@@ -14,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.navigation.Screen
@@ -88,7 +88,7 @@ internal fun StepNumber(number: Int, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(28.dp)
-            .background(MaterialTheme.colorScheme.surface, PillShape),
+            .glass(MaterialTheme.colorScheme.surface, PillShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(

@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.layout.Box
@@ -68,6 +67,7 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.design.system.shapes.nestedShape
 import com.nivy.design.utils.rememberInteractionSource
@@ -122,7 +122,7 @@ fun SegmentedTrack(
     }
     val drawn = modifier
         .fillMaxWidth()
-        .background(track, MaterialTheme.shapes.extraLarge)
+        .glass(track, MaterialTheme.shapes.extraLarge)
         .selectableGroup()
         // Read as it's drawn: the glide doesn't recompose the track.
         .drawBehind { drawFill(Nivy) }
@@ -256,7 +256,7 @@ fun SelectableOptionRow(
             .padding(horizontal = 24.dp)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .background(
+            .glass(
                 color = lerp(MaterialTheme.colorScheme.surfaceVariant, selectedFill, share),
                 shape = MaterialTheme.shapes.medium
             )

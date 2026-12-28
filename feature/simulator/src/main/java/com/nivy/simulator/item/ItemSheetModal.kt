@@ -1,7 +1,6 @@
 package com.nivy.simulator.item
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -34,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.motion.SwapInPlace
 import com.nivy.design.system.motion.closeInPlace
 import com.nivy.design.system.motion.openInPlace
@@ -504,7 +504,7 @@ private fun Fields(content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier
             .padding(horizontal = 24.dp)
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.large)
+            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.large)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         content = content,
     )

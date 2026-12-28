@@ -247,6 +247,8 @@ class SettingsViewModel @Inject constructor(
             // Saved; the root view model updates how much of their color items show.
             is SettingsEvent.SetColorStrength -> save { appPreferences.setColorStrength(event.strength) }
             is SettingsEvent.SetBottomBarStyle -> save { appPreferences.setBottomBarStyle(event.style) }
+            // Saved; the root view model updates the glass the app is drawn in.
+            is SettingsEvent.SetGlass -> save { appPreferences.setGlass(event.percent) }
 
             // Saved; the screens that read the flag follow it.
             is SettingsEvent.SetFeature -> save {

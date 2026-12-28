@@ -17,6 +17,7 @@ import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.design.system.colors.ColorMode
+import com.nivy.design.system.glass.AppGlass
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.domain.features.Features
 import com.nivy.domain.notification.KeptNotifications
@@ -73,6 +74,7 @@ class RootViewModelTest {
     private val minimalSetting = MutableStateFlow(false)
     private val strengthSetting = MutableStateFlow(ColorStrength.SOFT)
     private val barStyleSetting = MutableStateFlow(BottomBarStyle.PILL)
+    private val glassSetting = MutableStateFlow(0)
     private val hideAmountsSetting = MutableStateFlow(false)
     private val amountsToHideSetting = MutableStateFlow(AmountGroup.All)
     private val numberFormatSetting = MutableStateFlow(NumberDisplayFormat.PHONE)
@@ -86,6 +88,7 @@ class RootViewModelTest {
         every { colorPalette } returns paletteSetting
         every { colorStrength } returns strengthSetting
         every { bottomBarStyle } returns barStyleSetting
+        every { glass } returns glassSetting
         every { hideAmounts } returns hideAmountsSetting
         every { amountsToHide } returns amountsToHideSetting
         every { numberFormat } returns numberFormatSetting
@@ -124,6 +127,7 @@ class RootViewModelTest {
         ColorMode.minimal = false
         ColorMode.strength = ColorStrength.SOFT
         AppBottomBar.style = BottomBarStyle.PILL
+        AppGlass.level = 0f
         AmountPrivacy.hidden = false
         AmountPrivacy.groups = AmountGroup.All
         AppNumberFormat.chosen = NumberDisplayFormat.Default
@@ -432,6 +436,24 @@ class RootViewModelTest {
 
         // then
         coVerify { toaster.show(R.string.msg_weekly_backup_not_saved) }
+    }
+
+    @Test
+    fun `the glass is as clear as chosen in the settings, and off at 0`() = runTest(dispatcher) {
+        // given
+        startedViewModel()
+
+        // when
+        glassSetting.value = 60
+
+        // then
+        AppGlass.level shouldBe 0.6f
+
+        // when
+        glassSetting.value = 0
+
+        // then
+        AppGlass.level shouldBe 0f
     }
 
     @Test

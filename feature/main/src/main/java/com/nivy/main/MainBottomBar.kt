@@ -35,6 +35,7 @@ import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.colors.shown
+import com.nivy.design.system.glass.glassShown
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.motion.leaveTween
 import com.nivy.design.system.shapes.PillShape
@@ -132,7 +133,7 @@ internal fun BoxWithConstraintsScope.BottomBar(
     val fabColor = if (expanded) MaterialTheme.colorScheme.onSurfaceVariant else Nivy
     val fade = if (expanded) appearTween<Color>() else leaveTween()
     val fabFill by animateColorAsState(fabColor, fade, label = "add_fill")
-    val fabSign by animateColorAsState(readableTint(fabColor, White), fade, label = "add_sign")
+    val fabSign by animateColorAsState(readableTint(glassShown(fabColor), White), fade, label = "add_sign")
     BottomBarFab(
         iconRotation = { 45f * appeared.value },
         modifier = Modifier.testTag("fab_add"),

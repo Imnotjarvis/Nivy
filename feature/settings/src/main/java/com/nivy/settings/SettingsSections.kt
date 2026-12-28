@@ -17,6 +17,7 @@ import com.nivy.data.insights.InsightsSettings
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.motion.closeInPlace
 import com.nivy.design.system.motion.openInPlace
+import com.nivy.design.system.glass.AppGlass
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.navigation.ExchangeRatesScreen
@@ -108,6 +109,7 @@ internal fun AppearanceSection(
     onChooseColorStrength: () -> Unit,
     onChooseCornerRadius: () -> Unit,
     onChooseBottomBar: () -> Unit,
+    onChooseGlass: () -> Unit,
 ) {
     Column {
         PanelSectionTitle(stringResource(R.string.appearance))
@@ -146,6 +148,13 @@ internal fun AppearanceSection(
             value = AppBottomBar.style.label(),
             piece = PanelPiece.Middle,
             onClick = onChooseBottomBar,
+        )
+        SettingRow(
+            icon = R.drawable.ic_layers,
+            name = stringResource(R.string.glass),
+            value = glassValue(glassPercent(AppGlass.level)),
+            piece = PanelPiece.Middle,
+            onClick = onChooseGlass,
         )
         for (feature in AppearanceFeatures) {
             val piece = if (feature == AppearanceFeatures.last()) Last else PanelPiece.Middle
