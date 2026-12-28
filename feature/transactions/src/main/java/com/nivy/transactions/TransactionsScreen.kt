@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -35,7 +37,6 @@ import com.nivy.design.system.motion.InPlace
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.design.system.motion.rememberLastWhole
-import com.nivy.design.utils.LocalScreenSize
 import com.nivy.design.utils.roundedTop
 import com.nivy.design.utils.thenIf
 import com.nivy.wallet.LocalPeriodState
@@ -103,7 +104,6 @@ internal fun BoxWithConstraintsScope.UI(
     val currency = shown.currency
     val balance = shown.balance
     val investment = shown.investment
-    val screenSize = LocalScreenSize.current
     val pickedColor = account?.let { accountColor(it.color.value) }
         ?: category?.let { categoryColor(it.color.value) } ?: Gray
     // The top in a tint of the account's or category's color, stronger on dark themes.
@@ -154,7 +154,6 @@ internal fun BoxWithConstraintsScope.UI(
     ) {
         val valuesShown = investment?.values?.isNotEmpty() == true
         val surface = MaterialTheme.colorScheme.surface
-        val density = LocalDensity.current
 
         val emptyStateTitle = stringResource(R.string.no_transactions)
         val emptyStateText = emptyText(screen, shown.period)
@@ -166,6 +165,7 @@ internal fun BoxWithConstraintsScope.UI(
                 .surfaceBelowHeader(listState, MaterialTheme.colorScheme.surface)
                 .testTag("item_stats_lazy_column"),
             state = listState,
+            contentPadding = WindowInsets.navigationBars.asPaddingValues(),
         ) {
             item {
                 Spacer(Modifier.statusBarsPadding())
@@ -290,9 +290,6 @@ internal fun BoxWithConstraintsScope.UI(
                 setOverdueExpanded = setOverdueExpanded,
 
                 history = shown.history,
-                lastItemSpacer = with(density) {
-                    (screenSize.height * 0.7f).toDp()
-                },
 
                 onPayOrGet = onPayOrGet,
                 onSkipTransaction = onSkip,
