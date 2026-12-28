@@ -38,6 +38,7 @@ import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.component.AmountLink
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
+import com.nivy.wallet.ui.component.EndsLine
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LegendDot
@@ -111,33 +112,7 @@ internal fun FreeToSpendPanel(
             ProgressBar(1.0, expenseRed(panel))
         }
         Spacer(Modifier.height(8.dp))
-        Row(modifier = Modifier.padding(horizontal = 8.dp)) {
-            Text(
-                text = stringResource(
-                    R.string.month_spent_amount,
-                    free.spent.format(currency, AmountKind.Spending),
-                    currency,
-                ),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold,
-                ),
-            )
-            Spacer(Modifier.weight(1f))
-            if (free.left >= 0 && !hidesHint) {
-                Text(
-                    text = stringResource(
-                        R.string.month_left_amount,
-                        free.left.format(currency, AmountKind.Flow),
-                        currency,
-                    ),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.ExtraBold,
-                    ),
-                )
-            }
-        }
+        SpentAndLeft(free, currency, showsLeft = free.left >= 0 && !hidesHint)
         val left = outlook?.left
         if (outlook != null && hidesHint) {
             // Not what's likely left: once the money is over there's none, and its absence would say so.
@@ -146,6 +121,24 @@ internal fun FreeToSpendPanel(
         } else if (left != null && lastDay != null) {
             LikelyLeft(left, usual = outlook.perDay, lastDay, currency)
         }
+    }
+}
+
+// Under the bar, what was spent and, if it [showsLeft], what's left: one under the other where larger text
+// leaves them no room side by side.
+@Composable
+private fun SpentAndLeft(free: FreeToSpend, currency: String, showsLeft: Boolean) {
+    val style = MaterialTheme.typography.labelMedium.copy(
+        color = MaterialTheme.colorScheme.onSurface,
+        fontWeight = FontWeight.ExtraBold,
+    )
+    val sides = Modifier.padding(horizontal = 8.dp)
+    val spent = stringResource(R.string.month_spent_amount, free.spent.format(currency, AmountKind.Spending), currency)
+    if (showsLeft) {
+        val left = stringResource(R.string.month_left_amount, free.left.format(currency, AmountKind.Flow), currency)
+        EndsLine(modifier = sides, start = { Text(spent, style = style) }, end = { Text(left, style = style) })
+    } else {
+        Text(modifier = sides, text = spent, style = style)
     }
 }
 
