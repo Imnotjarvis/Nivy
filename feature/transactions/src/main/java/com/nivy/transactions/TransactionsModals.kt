@@ -106,6 +106,8 @@ internal fun BoxWithConstraintsScope.DeleteModals(
         visible = state.skipAllModalVisible,
         title = stringResource(R.string.confirm_skip_all),
         description = stringResource(R.string.confirm_skip_all_description),
+        buttonText = stringResource(R.string.skip_all),
+        iconStart = R.drawable.ic_agreed,
         dismiss = { onEvent(TransactionsEvent.SetSkipAllModalVisible(false)) },
     ) {
         onEvent(TransactionsEvent.SkipTransactions(overdue))

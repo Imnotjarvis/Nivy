@@ -607,11 +607,11 @@ One that looks smaller than those around it gives way to another drawing, as
   otherwise be lost. One given its transactions as it opens reads them again (`asTheyAreNow`). A
   second tap, before the page shows the first one's change, does nothing: what the use case takes
   away is read again first. An editor that saves as it changes deletes once its saves are done, and
-  saves nothing after. What takes away much at once asks first (`DeleteModal`): Skip all, which can
-  be undone too, and an account, a category, a loan with its payments, a tag, or all the data, which
-  can't. Clear alone doesn't: a chat is no record of money, and it's all back with Undo. An account,
-  a category or a loan deleted ends the Undo there was (`UndoOffers.withdraw`): what it would bring
-  back may have nothing left to go into.
+  saves nothing after. What takes away much at once asks first (`DeleteModal`), and its button says
+  which it does: Skip all, which can be undone too, or Delete, for an account, a category, a loan
+  with its payments, a tag, or all the data, which can't. Clear alone doesn't: a chat is no record of
+  money, and it's all back with Undo. An account, a category or a loan deleted ends the Undo there
+  was (`UndoOffers.withdraw`): what it would bring back may have nothing left to go into.
 - **Dark:** there's one dark theme, on true black (`TrueBlack`): the pages, and the sheets and menus
   over them, are off on an OLED screen, and the panels a step lighter (`CardDark`). Black doesn't
   show where it starts over black, so what opens over a page has an edge in the panels' grey: a
