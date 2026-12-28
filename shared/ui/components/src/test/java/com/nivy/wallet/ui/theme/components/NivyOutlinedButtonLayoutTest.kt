@@ -23,7 +23,10 @@ import io.kotest.matchers.shouldBe
 import org.junit.Rule
 import org.junit.Test
 
-/** An outlined button across a page, as a simulation's name has it, with a text of any length. In dp. */
+/**
+ * An outlined button with an icon: as wide as its words, as an editor's type is, and across a page, as a
+ * simulation's name has it, with a text of any length. In dp.
+ */
 class NivyOutlinedButtonLayoutTest {
     private lateinit var root: RootForTest
     private lateinit var button: Rect
@@ -40,7 +43,27 @@ class NivyOutlinedButtonLayoutTest {
     }
 
     @Test
-    fun `a text on two lines keeps the room at the button's end`() {
+    fun `an icon and its words sit in a button as they do in a filled one`() {
+        // when
+        draw("Expense", Modifier)
+
+        // then
+        text.left - button.left shouldBe (IconStart + Icon + IconToText plusOrMinus Pixel)
+        button.right - text.right shouldBe (24f plusOrMinus Pixel)
+    }
+
+    @Test
+    fun `in a button across a page, the icon and the words are in the middle`() {
+        // when
+        draw("First car")
+
+        // then
+        val icon = text.left - IconToText - Icon
+        icon - button.left shouldBe (button.right - text.right plusOrMinus Pixel)
+    }
+
+    @Test
+    fun `a text on two lines keeps the room at the button's end, as much as before the icon`() {
         // given
         draw("First car")
         val line = text.height
@@ -50,10 +73,12 @@ class NivyOutlinedButtonLayoutTest {
 
         // then
         text.height shouldBeGreaterThan 1.5f * line
-        button.right - text.right shouldBe (28f plusOrMinus Pixel)
+        val atEnd = button.right - text.right
+        atEnd shouldBeGreaterThan IconStart - Pixel
+        atEnd shouldBe (text.left - IconToText - Icon - button.left plusOrMinus Pixel)
     }
 
-    private fun draw(name: String) {
+    private fun draw(name: String, width: Modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         paparazzi.snapshot {
             root = LocalView.current as RootForTest
             NivyPreview {
@@ -61,7 +86,7 @@ class NivyOutlinedButtonLayoutTest {
                     NivyOutlinedButton(
                         text = name,
                         iconStart = R.drawable.ic_vue_edu_calculator,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("button"),
+                        modifier = width.testTag("button"),
                         onClick = {},
                     )
                 }
@@ -70,6 +95,11 @@ class NivyOutlinedButtonLayoutTest {
     }
 
     private companion object {
+        // The room before the icon, as drawn, its size, and the gap to the words.
+        const val IconStart = 18f
+        const val Icon = 20f
+        const val IconToText = 10f
+
         // Rounded to a whole pixel here and there.
         const val Pixel = 0.3f
     }
