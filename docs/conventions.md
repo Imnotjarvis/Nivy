@@ -812,12 +812,14 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Stat tiles:** the figures a page sums up under a chart are tiles, two a row and as tall as each
   other (`StatTiles`). Budgets' tiles, and Balance's habits, fill their rows (`fillsRows`): an odd
   last tile spans both columns, and two whose words can't all stay whole side by side take a row
-  each, as Bills a month and Budgets kept do on a 360 dp phone. A tile doesn't repeat what a panel
-  says: a month's pace is its panel's finding, so a running month's tiles are Left a day, Spent so
-  far, Spent a day (on average over the days gone) and Put away. Balance's habit tiles are what no
-  panel shows (Saved, Purchases, Typical purchase, Weekends, No-spend days, Top place, Most used
-  account): the average a day is Spent each day's finding, the busiest weekday When you spend's, and
-  the small purchases Purchase sizes'.
+  each, as Bills a month and Budgets kept do on a 360 dp phone. A tile's label is never cut: too
+  long for a line, it goes on onto another, and the tile beside it keeps as many lines for its own,
+  so that their values are level. A tile doesn't repeat what a panel says: a month's pace is its
+  panel's finding, so a running month's tiles are Left a day, Spent so far, Spent a day (on average
+  over the days gone) and Put away. Balance's habit tiles are what no panel shows (Saved, Purchases,
+  Typical purchase, Weekends, No-spend days, Top place, Most used account): the average a day is
+  Spent each day's finding, the busiest weekday When you spend's, and the small purchases Purchase
+  sizes'.
 - **Transaction rows:** one layout wherever transactions are listed (`TransactionCard`): the title,
   two lines at most, with the signed amount at the end, or the chips in the title's place when
   there's none. Where a word of either has no room beside the amount, as in large text, the amount
