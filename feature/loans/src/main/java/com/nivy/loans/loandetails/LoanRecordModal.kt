@@ -30,7 +30,7 @@ import com.nivy.data.model.LoanRecord
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.design.utils.selectEndTextFieldValue
-import com.nivy.loans.DateTimeRow
+import com.nivy.loans.DateTimeRows
 import com.nivy.loans.model.CreateLoanRecordData
 import com.nivy.loans.model.EditLoanRecordData
 import com.nivy.ui.R
@@ -288,7 +288,7 @@ fun BoxWithConstraintsScope.LoanRecordModal(
         Spacer(Modifier.height(24.dp))
 
         val timeConverter = LocalTimeConverter.current
-        DateTimeRow(
+        DateTimeRows(
             dateTime = with(timeConverter) { dateTime.toLocalDateTime() },
             onEditDate = onSetDate,
             onEditTime = onSetTime,

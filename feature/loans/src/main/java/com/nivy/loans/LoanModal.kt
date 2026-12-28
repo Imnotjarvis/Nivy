@@ -278,7 +278,7 @@ fun BoxWithConstraintsScope.LoanModal(
 
         Spacer(Modifier.height(24.dp))
 
-        DateTimeRow(
+        DateTimeRows(
             dateTime = if (loan != null) loan.dateTime else dateTime,
             onEditDate = onSetDate,
             onEditTime = onSetTime

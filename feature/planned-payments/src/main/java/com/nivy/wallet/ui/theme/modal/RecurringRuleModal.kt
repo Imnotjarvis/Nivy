@@ -4,55 +4,37 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.IntervalType
 import com.nivy.design.system.motion.SwapInPlace
 import com.nivy.design.system.motion.closeInPlace
 import com.nivy.design.system.motion.openInPlace
 import com.nivy.domain.RootScreen
-import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.TimeFormatter
-import com.nivy.design.utils.isKeyboardVisible
-import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.hideKeyboard
-import com.nivy.design.utils.rememberInteractionSource
-import com.nivy.wallet.utils.formatLocal
-import com.nivy.wallet.utils.unbroken
 import com.nivy.ui.R
-import com.nivy.design.system.colors.Gray
 import com.nivy.ui.time.LocalTimeProvider
-import com.nivy.wallet.ui.component.nearDayName
-import com.nivy.wallet.ui.theme.components.CircleButton
+import com.nivy.wallet.ui.theme.components.DateRow
 import com.nivy.wallet.ui.theme.components.IntervalPicker
 import com.nivy.wallet.ui.theme.components.SectionTitle
-import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.UUID
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import com.nivy.wallet.ui.theme.components.SegmentedTrack
 
@@ -230,7 +212,7 @@ private fun OneTime(
 
     SectionLabel(text = stringResource(R.string.planned_for))
 
-    DateRow(dateTime = date) {
+    PlanDate(dateTime = date) {
         onDatePicked(it)
     }
 
@@ -255,20 +237,13 @@ private fun MultipleTimes(
 
     SectionLabel(text = stringResource(R.string.starts_on))
 
-    DateRow(dateTime = startDate) {
+    PlanDate(dateTime = startDate) {
         onSetStartDate(it)
     }
 
     Spacer(Modifier.height(SectionsApart))
 
-    // Scroll the input into view once the keyboard has opened.
-    val keyboardShown = isKeyboardVisible()
-    LaunchedEffect(keyboardShown) {
-        if (keyboardShown) {
-            delay(200)
-            modalScrollState.animateScrollTo(modalScrollState.maxValue)
-        }
-    }
+    ScrollToEndAsTyped(modalScrollState)
 
     IntervalPicker(
         intervalN = intervalN,
@@ -298,7 +273,7 @@ private fun MultipleTimes(
             Column {
                 Spacer(Modifier.height(24.dp))
 
-                DateRow(dateTime = end) {
+                PlanDate(dateTime = end) {
                     onSetEndDate(it)
                 }
             }
@@ -319,79 +294,18 @@ private fun SectionLabel(text: String) {
     Spacer(Modifier.height(12.dp))
 }
 
-/**
- * A date to pick: the weekday short, then the date in the user's format, "Tue, Dec 1"; today,
- * tomorrow or yesterday as that word, with the date under it in grey. At the row's end, the button
- * that opens the date picker, as a tap on the date does.
- */
+// One of the plan's dates, which starts at noon once picked.
 @Composable
 @Suppress("ParameterNaming")
-private fun DateRow(
+private fun PlanDate(
     dateTime: LocalDateTime,
     onDatePicked: (LocalDateTime) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(Modifier.width(24.dp))
+    // looked up on tap, so the screenshot tests, without the activity, still draw
+    val context = LocalContext.current
 
-        // looked up on tap, so the screenshot tests, without the activity, still draw
-
-        val context = LocalContext.current
-
-        // The date takes the room the button leaves: on a phone too narrow for one line, it wraps
-        // after the weekday, never cut.
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .clickableNoIndication(rememberInteractionSource()) {
-                    (context as RootScreen).pickDateAtNoon(dateTime.toLocalDate(), onDatePicked)
-                }
-        ) {
-            val date = dateTime.toLocalDate()
-            val nearDay = nearDayName(date)
-            // The short weekday name, then the date in the format the user chose, which stays on
-            // one line when the two don't fit on one.
-            val weekdayAndDate = date.formatLocal("EEE") + ", " + with(LocalTimeFormatter.current) {
-                dateTime.format(TimeFormatter.Style.DateOnly(includeWeekDay = false)).unbroken()
-            }
-
-            Text(
-                text = nearDay ?: weekdayAndDate,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Normal
-                )
-            )
-
-            if (nearDay != null) {
-                Spacer(Modifier.height(4.dp))
-
-                Text(
-                    text = weekdayAndDate,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        color = Gray,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                )
-            }
-        }
-
-        Spacer(Modifier.width(24.dp))
-
-        // The neutral round button, as the editor's close button is.
-        CircleButton(
-            modifier = Modifier
-                .size(48.dp)
-                .testTag("recurring_modal_pick_date"),
-            icon = R.drawable.ic_calendar,
-        ) {
-            (context as RootScreen).pickDateAtNoon(dateTime.toLocalDate(), onDatePicked)
-        }
-
-        Spacer(Modifier.width(24.dp))
+    DateRow(dateTime = dateTime) {
+        (context as RootScreen).pickDateAtNoon(dateTime.toLocalDate(), onDatePicked)
     }
 }
 

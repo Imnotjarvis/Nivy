@@ -103,7 +103,7 @@ class LoanDialogsTapTest : PageTapTest() {
         on({ LoanDialog() }, { loan = loan?.copy(loan = dated) }, look, tap("Save"))
 
         // then
-        dateRow() shouldBe listOf("Fri, Nov 20", "12:00 PM")
+        dateRow() shouldBe listOf("Fri, Nov\u00A020", "12:00 PM")
         edited shouldBe listOf(dated)
     }
 
