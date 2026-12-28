@@ -9,6 +9,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
@@ -91,6 +92,22 @@ class AndroidDateTimePicker @Inject constructor(
             initialSelectedDateMillis = initialDate.toUtcMillis(),
             selectableDates = selectableDates,
         )
+        // The dialog's too, so that the calendar and the button under it are one panel. What would be lost
+        // on its grey: the line under the date is in the page's color, and the current year and the name
+        // over the date being typed aren't in the accent.
+        val colors = DatePickerDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            titleContentColor = MaterialTheme.colorScheme.onBackground,
+            currentYearContentColor = MaterialTheme.colorScheme.onBackground,
+            selectedDayContainerColor = MaterialTheme.colorScheme.primary,
+            todayContentColor = MaterialTheme.colorScheme.onBackground,
+            todayDateBorderColor = MaterialTheme.colorScheme.onBackground,
+            dayContentColor = MaterialTheme.colorScheme.onBackground,
+            dividerColor = MaterialTheme.colorScheme.surface,
+            dateTextFieldColors = OutlinedTextFieldDefaults.colors(
+                focusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+        )
         DatePickerDialog(
             modifier = modifier,
             onDismissRequest = { datePickerViewState = null },
@@ -100,23 +117,12 @@ class AndroidDateTimePicker @Inject constructor(
                     pickerState.selectedDateMillis?.toUtcDate()?.let(viewState.onDatePicked)
                 })
             },
-            colors = DatePickerDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            )
+            colors = colors,
         ) {
             // The date at the top is in headlineLarge: in the app's font, 40 sp cuts its year off.
             val typography = MaterialTheme.typography
             MaterialTheme(typography = typography.copy(headlineLarge = typography.headlineSmall)) {
-                DatePicker(
-                    state = pickerState,
-                    colors = DatePickerDefaults.colors(
-                        titleContentColor = MaterialTheme.colorScheme.onBackground,
-                        selectedDayContainerColor = MaterialTheme.colorScheme.primary,
-                        todayContentColor = MaterialTheme.colorScheme.onBackground,
-                        todayDateBorderColor = MaterialTheme.colorScheme.onBackground,
-                        dayContentColor = MaterialTheme.colorScheme.onBackground
-                    )
-                )
+                DatePicker(state = pickerState, colors = colors)
             }
         }
     }
@@ -176,7 +182,9 @@ class AndroidDateTimePicker @Inject constructor(
         onClick: () -> Unit,
     ) {
         Button(
-            modifier = modifier,
+            // Material leaves a dialog's buttons 6 dp from its end, as for words without a fill: 24 dp
+            // here, as far in as the title and the dates.
+            modifier = modifier.padding(end = 18.dp),
             shape = PillShape,
             onClick = onClick
         ) {

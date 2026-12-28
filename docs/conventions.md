@@ -1011,8 +1011,9 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Dates to pick:** in a dialog, a date is on one line, in `titleLarge` and regular weight, its
   weekday short ("Tue, Nov 30, 2027"); today, tomorrow and yesterday are named, with the date in
   grey under the name. At the row's end, the neutral round button (`CircleButton`, 48 dp) with the
-  calendar opens the picker, as a tap on the date does. The picker's own date, at its top, is 24 sp,
-  so that its year fits at any text size.
+  calendar opens the picker, as a tap on the date does. The picker is one panel, in the panels'
+  grey, as the one for a time is, its Select 24 dp from the edge. Its own date, at its top, is 24
+  sp, so that its year fits at any text size.
 - **The accent:** the one color of the app's own that the Colors setting changes, from Nivy's to one
   of a few others, or the wallpaper's, offered only where Android gives it. Each choice shows the
   one color it gives, two a row, the tick in its place once chosen. Minimal is one of the choices,
