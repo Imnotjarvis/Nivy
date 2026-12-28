@@ -27,10 +27,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -352,7 +352,8 @@ private fun BoxWithConstraintsScope.DraftPad(
 }
 
 // A line of the sheet: a bucket's color and name over what it counts, and its amount over its share,
-// or the share a set aside is typed as. With [onClick] one of them is a field to tap and change: the
+// or the share a set aside is typed as: the name level with the amount, and what it counts with the
+// share, whichever has a field around it. With [onClick] one of them is a field to tap and change: the
 // amount, or the share under it, [fieldUnder]; without, both are worked out.
 @Composable
 private fun EditRow(
@@ -364,29 +365,39 @@ private fun EditRow(
     fieldUnder: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
-    Row(modifier = Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (dot != null) {
-            Box(
-                Modifier
-                    .size(12.dp)
-                    .background(dot, CircleShape)
-            )
+    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+        Row {
+            if (dot != null) {
+                Box(
+                    Modifier
+                        // Standing on the name's first line, it's halfway up its letters.
+                        .alignBy { it.measuredHeight }
+                        .size(DotSize)
+                        .background(dot, CircleShape)
+                )
+                Spacer(Modifier.width(DotGap))
+            }
+            val words = Modifier.weight(1f).alignByBaseline()
+            if (under == null) NameOverNote(name, counts, words) else Text(name, words, style = nameStyle())
             Spacer(Modifier.width(12.dp))
+            Field(value, Modifier.alignByBaseline(), onClick = onClick.takeUnless { fieldUnder })
         }
-        NameOverNote(name = name, note = counts, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            Field(value, onClick = onClick.takeUnless { fieldUnder })
-            if (under != null) {
-                Spacer(Modifier.height(4.dp))
+        if (under != null) {
+            Spacer(Modifier.height(4.dp))
+            // Under the name, past the dot.
+            Row(modifier = Modifier.padding(start = if (dot != null) DotSize + DotGap else 0.dp)) {
+                Text(modifier = Modifier.weight(1f).alignByBaseline(), text = counts, style = noteStyle())
+                Spacer(Modifier.width(12.dp))
                 if (fieldUnder && onClick != null) {
-                    ShareField(under, onClick = onClick)
+                    ShareField(under, Modifier.alignByBaseline(), onClick)
                 } else {
                     Text(
-                        modifier = Modifier.padding(end = FieldPadding),
+                        modifier = Modifier
+                            .alignByBaseline()
+                            .padding(end = FieldPadding),
                         text = under,
                         maxLines = 1,
-                        style = MaterialTheme.typography.labelMedium.copy(color = Gray),
+                        style = noteStyle(),
                     )
                 }
             }
@@ -397,9 +408,15 @@ private fun EditRow(
 // An amount at a line's end. With [onClick], a field: a pill to tap, outlined softly, or in the
 // accent while what it opens is [open], found by [tag]; without, the same amount, worked out, ending
 // where a field's does, and with no pill to leave room for at its start, so the name beside it has
-// that room.
+// that room, nor over and under it.
 @Composable
-private fun Field(value: String, tag: String? = null, open: Boolean = false, onClick: (() -> Unit)? = null) {
+private fun Field(
+    value: String,
+    modifier: Modifier = Modifier,
+    tag: String? = null,
+    open: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
     val field = if (onClick != null) {
         Modifier
             .thenIf(tag != null) { testTag(tag.orEmpty()) }
@@ -410,8 +427,10 @@ private fun Field(value: String, tag: String? = null, open: Boolean = false, onC
         Modifier
     }
     Text(
-        modifier = field.padding(start = if (onClick != null) FieldPadding else 0.dp, end = FieldPadding)
-            .padding(vertical = 8.dp),
+        modifier = modifier
+            .then(field)
+            .padding(start = if (onClick != null) FieldPadding else 0.dp, end = FieldPadding)
+            .padding(vertical = if (onClick != null) 8.dp else 0.dp),
         text = value,
         maxLines = 1,
         style = MaterialTheme.typography.numberBodyLarge.copy(
@@ -424,9 +443,9 @@ private fun Field(value: String, tag: String? = null, open: Boolean = false, onC
 // The share what's set aside is typed as, under its amount: a small field, outlined as the others
 // are, in the size of the shares under the other lines' amounts.
 @Composable
-private fun ShareField(share: String, onClick: () -> Unit) {
+private fun ShareField(share: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Text(
-        modifier = Modifier
+        modifier = modifier
             .clip(PillShape)
             .outline(SoftOutline, PillShape)
             .clickable(role = Role.Button, onClick = onClick)
@@ -437,11 +456,10 @@ private fun ShareField(share: String, onClick: () -> Unit) {
     )
 }
 
-// The Carry over line: its name over its note, and the month carried over from, or Off, in a field
-// that opens the picker under the line and closes it again. Where the name, on one line, and the
-// note, on two at most, as the other lines' notes, don't fit beside the field, as on a narrow phone
-// with a month of another year, the field goes under the note, at the line's start: the note is
-// never cut.
+// The Carry over line: its name over its note, and the month carried over from, or Off, level with the
+// name, in a field that opens the picker under the line and closes it again. Where the name, on one
+// line, and the note, on two at most, don't fit beside the field, as on a narrow phone with a month of
+// another year, the field goes under the note, at the line's start: the note is never cut.
 @Composable
 private fun CarryOverRow(value: String, open: Boolean, onClick: () -> Unit) {
     val name = stringResource(R.string.buckets_carry_over)
@@ -452,7 +470,7 @@ private fun CarryOverRow(value: String, open: Boolean, onClick: () -> Unit) {
     Layout(
         modifier = Modifier.padding(horizontal = 24.dp),
         content = {
-            NameOverNote(name = name, note = note, noteLines = Int.MAX_VALUE)
+            NameOverNote(name = name, note = note)
             Field(value, tag = "buckets_carry_over", open = open, onClick = onClick)
         },
     ) { measurables, constraints ->
@@ -464,10 +482,10 @@ private fun CarryOverRow(value: String, open: Boolean, onClick: () -> Unit) {
             measurer.measure(note, noteStyle, constraints = Constraints(maxWidth = room)).lineCount <= NoteLines
         if (beside) {
             val text = measurables[0].measure(Constraints(maxWidth = room))
-            val height = maxOf(text.height, field.height)
-            layout(width, height) {
-                text.placeRelative(0, (height - text.height) / 2)
-                field.placeRelative(width - field.width, (height - field.height) / 2)
+            val textTop = field[FirstBaseline] - text[FirstBaseline]
+            layout(width, maxOf(textTop + text.height, field.height)) {
+                text.placeRelative(0, textTop)
+                field.placeRelative(width - field.width, 0)
             }
         } else {
             val text = measurables[0].measure(Constraints(maxWidth = width))
@@ -481,14 +499,13 @@ private fun CarryOverRow(value: String, open: Boolean, onClick: () -> Unit) {
 }
 
 // A line's name over what it says of it, in the sheet's words: on a narrow phone the name and the
-// note take more lines rather than losing their ends, the note two at most beside a field, and as many
-// as it needs where nothing is beside it.
+// note take more lines rather than losing their ends.
 @Composable
-private fun NameOverNote(name: String, note: String, modifier: Modifier = Modifier, noteLines: Int = NoteLines) {
+private fun NameOverNote(name: String, note: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         Text(text = name, style = nameStyle())
         Spacer(Modifier.height(4.dp))
-        Text(text = note, maxLines = noteLines, style = noteStyle())
+        Text(text = note, style = noteStyle())
     }
 }
 
@@ -505,12 +522,15 @@ private fun noteStyle(): TextStyle = MaterialTheme.typography.labelMedium.copy(c
 
 private const val Percent = "%"
 
+private val DotSize = 12.dp
+private val DotGap = 12.dp
+
 // A field's room around its amount, and the room between a line's words and its field, beside or under them.
 private val FieldPadding = 14.dp
 private val FieldGap = 12.dp
 private val FieldUnder = 8.dp
 
-// The lines a note under a line's name takes at most beside a field.
+// The lines Carry over's note takes at most beside its field.
 private const val NoteLines = 2
 
 // How long the sheet follows the picker down as it opens: the opening, and a frame or two after.
