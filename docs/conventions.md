@@ -546,8 +546,10 @@ One that looks smaller than those around it gives way to another drawing, as
   say what happens to the money. A list of settings applies a tap and closes; a slider or a wheel
   applies with Done, and × leaves the setting as it was. A page's sits alone at its foot, at the
   end, floating over the page (`MainActionBar`); only Insights' is in its question's box, an arrow
-  up, as in any chat, which TalkBack reads as "Get insights", or Try again. Where it sits at the
-  foot with a sheet's ×, the two stand apart, with no line drawn through them.
+  up, as in any chat, which TalkBack reads as "Get insights", or Try again. At the end, it's 24 dp
+  from the screen's edge on a page and on a sheet alike, Enter under the number keys too; only a
+  page of panels' is as wide as they are (`PanelPage`). Where it sits at the foot with a sheet's ×,
+  the two stand apart, with no line drawn through them.
 - **Opening in one piece:** a page that reads what it shows draws nothing, or only its title, until all
   of it is read, then all of it at once. Read and drawn a part at a time, what comes late pushes down
   what's already there. Its view model writes it as one value (`PageContent`). One that serves every page
@@ -831,13 +833,13 @@ One that looks smaller than those around it gives way to another drawing, as
   ends has a grey line under it ("Ends Nov 30, 2027"). A plan whose account is gone says "Deleted
   account" on its chip, and its row opens nothing.
 - **Editors' pages:** a transaction's, a planned payment's and a quick add's editor are one page,
-  made of the same parts (`EditorPage`). From its top: the toolbar, its type button under the others
-  where larger text leaves it no room between them; the amount, 40 sp at the page text's edge, and
-  under it what a transfer arrives as in another currency; the title and the description, which a
-  quick add doesn't have, at the same edge; then one flat panel with a row for everything else. The
-  main action is alone at the foot, over the phone's keyboard while the title is typed, and the last
-  row scrolls clear of it. The page can be tapped from its first frame: what's tapped before its
-  item is read waits for it (`EditorReading`).
+  made of the same parts (`EditorPage`). From its top: the toolbar, as far down as a page's header,
+  its type button under the others where larger text leaves it no room between them; the amount, 40
+  sp at the page text's edge, and under it what a transfer arrives as in another currency; the title
+  and the description, which a quick add doesn't have, at the same edge; then one flat panel with a
+  row for everything else. The main action is alone at the foot, over the phone's keyboard while the
+  title is typed, and the last row scrolls clear of it. The page can be tapped from its first frame:
+  what's tapped before its item is read waits for it (`EditorReading`).
 - **An editor drawn anew:** what's being filled in stays while the app is locked, and as Android
   recreates the page for dark mode, another text size or language, or as the phone is turned. The
   item is the one its view model holds for as long as it's the same screen (`EditorReading`), and

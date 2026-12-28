@@ -197,5 +197,5 @@ private fun InPlaceMenu(modifier: Modifier = Modifier, content: @Composable Colu
 }
 
 // Where the menu opens: under the toolbar's menu button, its right edge on the button's.
-private val ToolbarMenuTop = 104.dp
+private val ToolbarMenuTop = 108.dp
 private val ToolbarMenuEnd = 84.dp

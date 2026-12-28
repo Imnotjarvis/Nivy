@@ -31,7 +31,7 @@ fun BoxWithConstraintsScope.MainActionBar(
             .align(Alignment.BottomCenter)
             .bottomFade(MaterialTheme.colorScheme.background, bottomFadeHeight())
             .padding(bottom = bottomInset)
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = 24.dp)
             .padding(bottom = 16.dp)
             .fillMaxWidth(),
         contentAlignment = Alignment.CenterEnd,
