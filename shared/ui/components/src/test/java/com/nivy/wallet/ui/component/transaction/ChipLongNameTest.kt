@@ -39,6 +39,8 @@ class ChipLongNameTest {
     private lateinit var chip: Rect
     private lateinit var name: Rect
     private var amount: Rect? = null
+    private var account: Rect? = null
+    private var leftOut: Rect? = null
 
     @get:Rule
     val paparazzi = measuringPaparazzi {
@@ -48,6 +50,8 @@ class ChipLongNameTest {
         name = text.place()
         chip = checkNotNull(text.parent).place()
         amount = nodes.singleOrNull { it.reads("-1,250.00 EUR") }?.place()
+        account = nodes.singleOrNull { it.reads("Bank") }?.place()
+        leftOut = nodes.singleOrNull { it.reads("Left out") }?.place()
     }
 
     @Test
@@ -62,8 +66,8 @@ class ChipLongNameTest {
 
     @Test
     fun `where a word of it has no room beside the amount, the amount goes under, at the row's end`() {
-        // given: a phone 360 dp wide, its text at 130%
-        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_6_PRO.copy(screenWidth = 1_260, fontScale = 1.3f))
+        // given
+        paparazzi.unsafeUpdateConfig(NarrowInLargeText)
 
         // when
         draw { EatingOut() }
@@ -72,6 +76,18 @@ class ChipLongNameTest {
         keepsItsRoom()
         checkNotNull(amount).top shouldBeGreaterThan chip.bottom
         checkNotNull(amount).right shouldBe (360f - 32f plusOrMinus Pixel)
+    }
+
+    @Test
+    fun `Left out is as tall as the chip beside it, their words on one line, also in large text`() {
+        // given
+        paparazzi.unsafeUpdateConfig(NarrowInLargeText)
+
+        // when
+        draw { EatingOut(leftOut = true) }
+
+        // then
+        checkNotNull(leftOut).center.y shouldBe (checkNotNull(account).center.y plusOrMinus Pixel)
     }
 
     // As a planned payment's chips are.
@@ -90,7 +106,7 @@ class ChipLongNameTest {
 
     // A transaction without a title, its category in the title's place.
     @Composable
-    private fun EatingOut() {
+    private fun EatingOut(leftOut: Boolean = false) {
         val bank = previewAccount("Bank", color = Color.Blue, currency = "EUR")
         val eatingOut = previewCategory(LongName)
         TransactionCard(
@@ -101,6 +117,7 @@ class ChipLongNameTest {
                 amount = 1_250.0,
                 time = Instant.parse("2026-11-20T12:00:00Z"),
                 category = eatingOut.id,
+                leftOut = leftOut,
             ),
             shouldShowAccountSpecificColorInTransactions = false,
             onPayOrGet = {},
@@ -130,6 +147,9 @@ class ChipLongNameTest {
 
     private companion object {
         const val LongName = "Restaurants, bars and takeaways"
+
+        // A phone 360 dp wide, its text at 130%.
+        val NarrowInLargeText = DeviceConfig.PIXEL_6_PRO.copy(screenWidth = 1_260, fontScale = 1.3f)
 
         // Rounded to a whole pixel here and there.
         const val Pixel = 0.6f
