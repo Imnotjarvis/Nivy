@@ -261,9 +261,10 @@ fun TransferAccounts(
     Layout(
         content = {
             TransferHalf(account, tinted) { color ->
-                Spacer(Modifier.width(12.dp))
+                // Plain, in the middle between the name and the next icon's drawing; tinted, inside its own half.
+                Spacer(Modifier.width(if (tinted) 12.dp else 16.dp))
                 NivyIcon(icon = R.drawable.ic_arrow_right, tint = color)
-                Spacer(Modifier.width(4.dp))
+                if (tinted) Spacer(Modifier.width(4.dp))
             }
             // As much room after the text as before the first icon's drawing, as a chip has.
             TransferHalf(toAccount, tinted) { Spacer(Modifier.width(14.dp)) }
