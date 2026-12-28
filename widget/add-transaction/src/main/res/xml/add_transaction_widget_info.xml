@@ -1,7 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From Android 12, placed 4 cells by 1 by default, where its buttons have their words on every
+     phone's grid; from the minimum width alone it would be 3 cells, too narrow for them on some. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:initialLayout="@layout/widget_add_transaction"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:initialLayout="@layout/glance_default_loading_layout"
     android:minWidth="180dp"
     android:minResizeWidth="110dp"
     android:previewImage="@drawable/preview_widget_add_trn"
     android:resizeMode="horizontal|vertical"
-    android:updatePeriodMillis="0" />
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    tools:targetApi="s" />

@@ -141,7 +141,8 @@ class AppPreferences @Inject constructor(
     /**
      * Each change of a setting the balance widget draws with: the theme, the palette, minimal
      * colors, whether amounts are hidden and which, the number format, the lock, and the start day and
-     * date format that name its month. The app redraws the widget on it.
+     * date format that name its month. The app redraws the widget on it, and those that add a
+     * transaction too, as they draw in the same theme and colors.
      */
     val balanceWidgetChanges: Flow<Unit> = dataStore.data
         .map { prefs -> BalanceWidgetSettings.map { prefs[it] } + prefs.hidesAmounts() }
@@ -366,8 +367,9 @@ class AppPreferences @Inject constructor(
         private fun Preferences.hidesAmounts(): Boolean =
             this[HideAmounts] ?: HideAmountsBefore.any { this[it] == true }
 
-        // What the balance widget reads from the settings, besides the hidden amounts, and the base
-        // currency and the corner radius, which it takes as the app is left.
+        // What the balance widget reads from the settings, besides the hidden amounts, and what it takes as
+        // the app is left: the base currency, the corner radius, and what its Left a day comes from, which
+        // is the setting that shows it on Home, the salary, what's set aside, and since when months carry over.
         private val BalanceWidgetSettings = listOf(
             ThemeName,
             ColorPaletteName,

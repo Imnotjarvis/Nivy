@@ -11,7 +11,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.nivy.domain.AppStarter
+import com.nivy.base.time.TimeProvider
 import com.nivy.domain.WidgetCornerRadius
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -27,15 +27,15 @@ class WalletBalanceWidgetWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val numbers: WalletBalanceWidgetNumbers,
-    private val appStarter: AppStarter,
     private val cornerRadius: WidgetCornerRadius,
+    private val timeProvider: TimeProvider,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         // First: what comes in while the numbers are read is drawn next time.
-        val untilNext = numbers.untilNextRedraw()
+        val since = timeProvider.utcNow()
         val shown = numbers.load()
         val radius = cornerRadius.dp()
-        val widget = WalletBalanceWidget(getAppStarter = { appStarter })
+        val widget = WalletBalanceWidget()
         val ids = GlanceAppWidgetManager(applicationContext).getGlanceIds(WalletBalanceWidget::class.java)
         ids.forEach { id ->
             updateAppWidgetState(applicationContext, PreferencesGlanceStateDefinition, id) { prefs ->
@@ -47,7 +47,9 @@ class WalletBalanceWidgetWorker @AssistedInject constructor(
             widget.update(applicationContext, id)
         }
         // While a widget is placed, it's drawn again as what it shows changes by itself.
-        if (ids.isNotEmpty()) enqueueNext(applicationContext, untilNext)
+        if (ids.isNotEmpty()) {
+            enqueueNext(applicationContext, numbers.untilNextRedraw(since, shown.leftADay))
+        }
         return Result.success()
     }
 

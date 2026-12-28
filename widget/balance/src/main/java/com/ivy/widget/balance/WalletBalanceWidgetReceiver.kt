@@ -5,14 +5,10 @@ import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import com.nivy.base.refreshWidget
-import com.nivy.domain.AppStarter
 import com.nivy.widget.balance.WalletBalanceWidget
 import com.nivy.widget.balance.WalletBalanceWidgetWorker
-import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 
 // Stays in com.ivy.widget.balance: launchers store this class name, and a new one would drop the widget on update.
-@AndroidEntryPoint
 class WalletBalanceWidgetReceiver : GlanceAppWidgetReceiver() {
     companion object {
         fun updateBroadcast(context: Context) {
@@ -20,12 +16,7 @@ class WalletBalanceWidgetReceiver : GlanceAppWidgetReceiver() {
         }
     }
 
-    override val glanceAppWidget: GlanceAppWidget = WalletBalanceWidget(
-        getAppStarter = { appStarter }
-    )
-
-    @Inject
-    lateinit var appStarter: AppStarter
+    override val glanceAppWidget: GlanceAppWidget = WalletBalanceWidget()
 
     override fun onUpdate(
         context: Context,

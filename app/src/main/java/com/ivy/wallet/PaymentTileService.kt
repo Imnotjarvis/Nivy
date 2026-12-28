@@ -21,9 +21,8 @@ class PaymentTileService : TileService() {
     lateinit var appStarter: AppStarter
 
     // TileServiceCompat picks the PendingIntent form on Android 14+ and the Intent form before. The
-    // request code is the widgets' expense button's: PendingIntents that differ only in their extras
-    // are one PendingIntent, so with another code, such as the income button's 0, the tile could
-    // open that button's screen.
+    // request code has nothing to tell apart: the only others of this intent are the widgets'
+    // buttons', and Glance gives each of those data of its own.
     override fun onClick() {
         super.onClick()
 

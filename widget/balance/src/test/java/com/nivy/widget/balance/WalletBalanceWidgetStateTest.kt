@@ -8,6 +8,7 @@ import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
+import com.nivy.domain.usecase.split.LeftADay
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import org.junit.Test
@@ -23,7 +24,11 @@ class WalletBalanceWidgetStateTest {
             income = 2_500.0,
             expense = 80.5,
             period = "Nov 15 - Dec 14",
+            inMonth = "since Nov 15",
+            inMonthShort = "since Nov 15",
+            leftADay = LeftADay(amount = -3.5, lastDay = true),
             hidden = setOf(AmountGroup.BALANCES, AmountGroup.INCOME),
+            hidesFlowSign = true,
             numberFormat = NumberDisplayFormat.COMMA,
             theme = Theme.DARK,
             palette = ColorPalette.PINK,
@@ -35,6 +40,42 @@ class WalletBalanceWidgetStateTest {
 
         // then
         kept.shown() shouldBe shown
+    }
+
+    @Test
+    fun `nothing left a day stays from before once the worker reads none, as when the salary is taken away`() {
+        // given
+        val kept = mutablePreferencesOf().apply { store(UsualMonth) }
+        kept.shown().leftADay shouldBe LeftADay(amount = 34.72, lastDay = false)
+
+        // when
+        kept.store(UsualMonth.copy(leftADay = null))
+
+        // then
+        kept.shown().leftADay shouldBe null
+    }
+
+    @Test
+    fun `a widget kept before the cash flow showed hides its sign by the groups it hides`() {
+        val signHides = mapOf(
+            emptySet<AmountGroup>() to false,
+            setOf(AmountGroup.BALANCES) to false,
+            setOf(AmountGroup.INCOME) to true,
+            setOf(AmountGroup.BALANCES, AmountGroup.SPENDING) to true,
+            AmountGroup.All to false,
+        )
+        for ((hidden, hides) in signHides) {
+            withClue("amounts hidden: $hidden") {
+                // given: drawn before the app was updated, and not since
+                val kept = mutablePreferencesOf().apply {
+                    store(UsualMonth.copy(hidden = hidden))
+                    remove(booleanPreferencesKey(PrefsKey.HIDES_FLOW_SIGN))
+                }
+
+                // then
+                kept.shown().hidesFlowSign shouldBe hides
+            }
+        }
     }
 
     @Test
@@ -139,7 +180,11 @@ class WalletBalanceWidgetStateTest {
             income = 0.0,
             expense = 0.0,
             period = "",
+            inMonth = "",
+            inMonthShort = "",
+            leftADay = null,
             hidden = emptySet(),
+            hidesFlowSign = false,
             numberFormat = NumberDisplayFormat.PHONE,
             theme = Theme.AUTO,
             palette = ColorPalette.NIVY,

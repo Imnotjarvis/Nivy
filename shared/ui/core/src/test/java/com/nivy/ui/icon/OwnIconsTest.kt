@@ -62,8 +62,7 @@ private fun everyIcon(check: (File, Document) -> Unit) {
     }
 }
 
-// The icons people pick, the widget's round buttons, which hold an icon each, and Nivy's mark
-// aren't of the set.
+// The icons people pick and Nivy's mark aren't of the set.
 private fun File.isOwnIcon() = OwnPrefixes.any(name::startsWith) && OtherPrefixes.none(name::startsWith)
 
 private fun File.isForEmptyPage() = nameWithoutExtension.endsWith("_l")
@@ -71,4 +70,4 @@ private fun File.isForEmptyPage() = nameWithoutExtension.endsWith("_l")
 private fun Element.android(attribute: String) = getAttribute("android:$attribute")
 
 private val OwnPrefixes = listOf("ic_", "home_more_menu_")
-private val OtherPrefixes = listOf("ic_custom_", "ic_vue_", "ic_widget_", "ic_nivy_mark")
+private val OtherPrefixes = listOf("ic_custom_", "ic_vue_", "ic_nivy_mark")

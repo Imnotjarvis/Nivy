@@ -16,6 +16,11 @@ exceptions:
 The rules are in the root `build.gradle.kts`, checked by `./gradlew :assertModuleGraph`, and
 allow only these two links.
 
+`widget:look` holds what the home screen widgets share: their colors and corners, text in the app's
+font, the buttons that add a transaction, what the settings choose of all that (`WidgetLook`), and
+what a widget needs of the app (`widgetNeeds`). By the same rules a widget depends on no other
+widget module but this one, and this one on none.
+
 What the tests of several modules share is in modules of its own, never among the app's code:
 `shared:base-testing`, `shared:data:model-testing`, `shared:data:core-testing` and
 `shared:ui:testing`. Only tests depend on them, and they on each other, which the same rules check,
@@ -80,7 +85,9 @@ one comes from Lucide too, never from the icons picked for accounts, categories 
 in a round button, a tab, a menu or Settings; 20 dp beside a text, as in a button, a chip or a
 field; 16 dp in a small label; and 48 dp on an empty page, whose drawing (`_l`) has thinner lines.
 One that looks smaller than those around it gives way to another drawing, as
-`SettingsIconsLayoutTest` asks of Settings', instead of being drawn bigger.
+`SettingsIconsLayoutTest` asks of Settings', instead of being drawn bigger. On a home screen widget
+`WidgetGlyph` draws them, at the same sizes, or smaller where the add widget has no room for that
+(Home screen widgets, below).
 
 ## One rule per number
 
@@ -246,16 +253,16 @@ One that looks smaller than those around it gives way to another drawing, as
   says that nothing has come in yet. What it invested and set aside so far is in Buckets so far, and
   what it spent in Where it went.
 - **Left a day:** a month's spending money still left, for each day still to come
-  (`MonthSplit.leftADayWith`), for Budgets' tile, Home's line, Balance's Spending money left and
-  Insights alike. Where Budgets carries earlier months over, what they went over takes from it in
-  full, and what they saved adds nothing: it's a cushion, not more to spend each day. Balance's
-  panel counts what they went over in what's left, its bar and its forecast too, and says so in
-  grey: "Counting 100.00 EUR over in Oct". An answer's salary split does the same, in the same
-  words, at every share its slider stops at; the spending money left that Budgets lends an answer
-  is drawn as its tab draws it. Home's comes from `LeftADayUseCase`: `LeftADayAgreesTest`, in
-  `feature:budgets`, puts the same months through it and Budgets, `MonthDetailCarriedOverTest`, in
-  `feature:balance`, through it and Balance, and `InsightsAndMonthAgreeTest`, in `app`, through
-  Balance and what Insights sends.
+  (`MonthSplit.leftADayWith`), for Budgets' tile, Home's line and the balance widget's, Balance's
+  Spending money left and Insights alike. Where Budgets carries earlier months over, what they went
+  over takes from it in full, and what they saved adds nothing: it's a cushion, not more to spend
+  each day. Balance's panel counts what they went over in what's left, its bar and its forecast too,
+  and says so in grey: "Counting 100.00 EUR over in Oct". An answer's salary split does the same, in
+  the same words, at every share its slider stops at; the spending money left that Budgets lends an
+  answer is drawn as its tab draws it. Home's and the widget's come from `LeftADayUseCase`:
+  `LeftADayAgreesTest`, in `feature:budgets`, puts the same months through it and Budgets,
+  `MonthDetailCarriedOverTest`, in `feature:balance`, through it and Balance, and
+  `InsightsAndMonthAgreeTest`, in `app`, through Balance and what Insights sends.
 - **What Insights sends:** `InsightsPayloadUseCase` (`shared:domain`) counts with the screens'
   shared code, never its own: the stats screens' paid transactions (`paidBetween`), amounts through
   `BaseCurrencyRates`, habits by `Spending.kt`, over the period and a bucket at a time as Trends
@@ -494,7 +501,7 @@ One that looks smaller than those around it gives way to another drawing, as
   gap, its corners would come out nearly square. Where the corners are too round for its arrow to
   follow, 48 dp across, the last row of Insights' box is further in: as far from their curve as from
   the sides. The home screen widgets take the radius too, from Android 12 (`WidgetCornerRadius`), on
-  quarter circles, all Android draws there; before, their backgrounds keep 16 dp.
+  quarter circles, all Android draws there (Home screen widgets, below).
 - **Outlines:** one, `SoftOutline`, 2 dp in the panels' color, around whatever can be tapped and
   isn't filled: a button, a chip, a choice that isn't chosen, a search bar, the month bar. It's
   faint on purpose: the words or the icon in it say what it is, and only what's chosen stands out.
@@ -759,8 +766,8 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Another day:** the app can stay open for days. Back on screen on another day than its pages
   loaded on, they load again (`UndoViewModel.onAppShown`), as after Undo: "Today", what's due and
   this month are the new day's, and a period picked, a search or what's typed stays. The balance
-  widget draws itself again as the next month starts, and as a transaction paid ahead of its date
-  comes into the balance.
+  widget draws itself again as the next month starts, as a transaction paid ahead of its date comes
+  into the balance, and, while Home says what's left a day, as each day starts.
 - **Opened from outside:** Nivy's icon and its notifications open it where it was left
   (`AppStarter.openIntent`); its widgets, shortcuts and tile open it anew, on their page. An editor
   opened so has no page under it: its × and its Save lead to the main page (`backOrMain`), and a
@@ -778,7 +785,8 @@ One that looks smaller than those around it gives way to another drawing, as
   width; with neither, there are no tiles. An investment's tiles have no glyph, and their second
   figure says what it is in grey ("+11.7% return"). Where the totals count transfers, as Reports'
   can, so do the counts: one into the report's accounts is income, one out of them an expense.
-  Home's tiles have no count, and shorten a total from 100k on (`IncomeExpensesTotals`).
+  Home's tiles have no count, and shorten a total from 100k on (`IncomeExpensesTotals`); nor have
+  the balance widget's, whose totals alone can get smaller (Home screen widgets, below).
   A category's tiles and an investment's open nothing, so only their buttons take a tap.
 - **Figures that add up:** where a page's net counts what its tiles leave out, as Reports' cash
   flow counts the transfers its totals may not, a grey line under the net says what that was
@@ -1044,8 +1052,8 @@ One that looks smaller than those around it gives way to another drawing, as
   what's upcoming, a tag's blue (`MeaningColors.kt`). Nivy's own accents don't look like any of them,
   so a payment to come never looks like an action; the wallpaper's is the phone's, and can. What
   outlives its drawing keeps where a color comes from, not the color, as the accent can change while
-  the app is open: the balance widget names the wallpaper's, so the launcher draws a new one without
-  the app.
+  the app is open: the home screen widgets name the wallpaper's, so the launcher draws a new one
+  without the app.
 - **Money's colors:** one meaning a color. An amount is in the text's color, with its minus sign
   when it's money out; green is only for money in, orange only for what's upcoming, red only for
   what's over a limit or below zero, short or overdue; green and red stay so in minimal colors. An
@@ -1154,7 +1162,7 @@ One that looks smaller than those around it gives way to another drawing, as
   in the month running today and with a salary to split, what's left a day, in the text's color:
   "Left a day: 34.72 EUR", "Left today: 84.60 EUR" on the month's last day, and "nothing", in red,
   once it's below zero. While amounts are hidden both lines stay, without their amounts, and
-  Settings' "Left a day on Home" takes the second one away.
+  Settings' "Left a day on Home" takes the second one away, on the balance widget too.
 - **Copy:** sentence case, no emoji or exclamation marks, and no final period on a label, a
   caption or a one-sentence hint. Time is "finished" ("the 5 finished months", "Not finished yet"),
   never "over", which is only for spending past what it had ("90.00 EUR over", "Over in Jul and
@@ -1204,6 +1212,88 @@ One that looks smaller than those around it gives way to another drawing, as
   A count too long for one line in large text breaks once, at its "of" ("4 of" / "the last 5
   months"), so that no word is cut.
 - **Definitions and footnotes:** one a line, three lines at most.
+
+### Home screen widgets
+
+- **Two widgets:** the balance widget (`widget:balance`) is Home in small. The add widget
+  (`widget:add-transaction`) is three buttons that add a transaction. The launcher offers it at two
+  sizes, and how large it's made says what it shows, not which of the two it is. Both are in the
+  app's theme, accent, minimal colors and corner radius, read from what's stored, as they're drawn
+  without the app too.
+- **The app's font:** a launcher can't load it, so a widget's text is drawn as pictures of it,
+  white, which the launcher tints (`WidgetText`), in the app's text sizes with their lines
+  (`WidgetTextSize`), never in Glance's own `Text`. TalkBack reads a text once, whole, however many
+  lines or colors it's in, and the balance with its label, before the month's name beside the label.
+- **By its room:** a widget is drawn for the very size it has (`SizeMode.Exact`), never by how many
+  cells that is, as a cell is wider on one phone than on another. One function works out all that's
+  drawn before any of it is, by a ruler for the text (`WidgetRuler`): `layOut` for the balance
+  widget, `addThirds` for the other. So nothing is cut, at any font size: `WidgetLayoutTest` and
+  `AddThirdsTest` hold it from the smallest widget to one across a tablet. A new look or a new line
+  goes there, not into the composable, which only draws what it's told.
+- **From right to left:** on a phone set to Arabic, say, the launcher lays a widget out from the
+  right, its words still English. Padding that differs between start and end goes through
+  `paddingBySide`, never through Glance's own or `absolutePadding`, and `WidgetText` keeps the parts
+  of a line from left to right.
+- **What the balance widget shows:** "Active balance" over the balance, always. A low one has, from
+  240 dp wide, what was spent under it, and Expense and Income beside it; a narrower one has the
+  balance alone. A tall one has the month's income and expenses in tiles, over Add expense: under
+  240 dp wide in one tile, or only what was spent; from there on in a tile each, with the month's
+  name at the end of the label's line, or over the tiles where it's too long, and the other two's
+  buttons beside Add expense. It's tall from 186 dp where the tiles fit. Where they don't, it has
+  its buttons at the foot from 198 dp, or from 140 under 240 dp wide: the balance is then in the
+  middle of the room over them, with what was spent under it if that fits. From 298 dp tall, what
+  the month comes to is under the two tiles, by the rules of Home's month. While the app is locked
+  it says only that, with no buttons.
+- **What gives way:** as the room gets less, the other buttons get narrower, then Add expense loses
+  a word, then what's under the balance goes, then the buttons after the first. Beside the balance a
+  button is there only while the balance fits next to it on one line, at 24 sp with two of them and
+  at 20 with one. What the month comes to never makes the balance smaller, and neither the tiles nor
+  the buttons under it make it smaller than 16 sp: they go instead, the tiles first. The balance and
+  its label stay, whole.
+- **An amount on a widget** is never cut, nor its number broken: its code goes onto the next line,
+  and only where that has no room either is it a size smaller, 12 sp at the least. Only beside a
+  button, and in the one tile of a narrow widget, which have no line to spare, does it get smaller
+  first. The two totals are always alike, in size and in lines. Where even 12 sp has no room, as in
+  the smallest widget at the phone's largest font size, the balance and its label, or the words that
+  the app is locked, are drawn smaller, by as little as it takes. From 100k on an amount is short,
+  the balance too, which Home has in full, but not what the month comes to.
+- **The month in a sentence:** "Spent 1,187.65 EUR in Dec", or "in December" on a line of its own,
+  or, in the one tile and where that's too wide, "Spent in Dec" over the amount; "since Nov 25"
+  where months start on another day than the 1st. Elsewhere the widget names it as Home's month chip
+  does. A date is never broken: days on two lines are broken between the two.
+- **Its corners:** the widget's own are the app's radius, half circles at the most. Its tiles and
+  buttons are 8 dp in from its edges, or, in corners too round for a button 48 dp tall to follow,
+  further in, as far from the curve as from the sides; their radius is the widget's less that, 4 dp
+  at the least (`WidgetCorners`). Buttons beside the balance are in the middle of the height, and 12
+  dp from the end where the text leaves room. Text on the page lines up with the text in the tiles,
+  12 dp further in than they are, or 8 in a widget under 240 dp wide, where a balance alone, with
+  nothing to line up with, starts 12 dp in. No text is under a curve, the widget's or a tile's.
+  Before Android 12 a widget can't round anything from code: it has its drawables' corners, 16 dp,
+  and 8 for its tiles and buttons.
+- **Its buttons:** expense, income, transfer, in that order everywhere. Expense is the main one, in
+  the accent. On the balance widget the others have the outline, as filled they'd look like the
+  tiles; on the add widget, which is all buttons, they're filled with the panels' grey. Income's
+  glyph is green, or in the text's color in minimal colors. TalkBack reads what a button adds, "Add
+  expense", whatever is drawn on it. Anywhere else on the balance widget a tap opens Home.
+- **Whole thirds tapped:** the add widget is three equal thirds with nothing between them, and a tap
+  anywhere in one adds what it names, on the gaps and the edges too: two cells wide, a block can be
+  narrower than a finger needs, while a third is 48 dp from 144 dp wide on. A press shows on the
+  block alone, as in a track. The three show the same, the first that fits all of them: the glyph
+  over the word, beside it, or alone, and smaller, not cut, where a block has no room for it, as one
+  cell wide.
+- **Drawn again:** as the app is left, and at once as a setting changes that both draw with, or that
+  hides amounts, locks the app, writes numbers or names the month (`balanceWidgetChanges`). The
+  corner radius, the base currency and what's left a day wait until the app is left. What changes on
+  the phone shows once the widget is next drawn: its font size, and before Android 12 its light or
+  dark, which the launcher follows by itself from there on. The balance widget is drawn again
+  without the app too, as a payment from a notification is added or undone, and as its figures
+  change by themselves (Another day, above). It draws what its worker last read, which Glance keeps,
+  through an update of the app too: a value new to it needs something to go by while it's missing
+  (`shown`), and one that's gone is taken out (`store`).
+- **The picker's pictures** (`preview_widget_*`, in `shared:ui:core`) are the widgets as they're
+  drawn, in light and Nivy's accent, with corners of 16 dp and nothing outside them: four cells by
+  two for the balance widget, four by one and two by one for the others. A change to how a widget
+  looks changes its picture too.
 
 ## Files
 
@@ -1261,8 +1351,9 @@ another file of the split uses becomes `internal`.
   `PageTapTest` taps a page and its sheets by what they read, `HiddenAmountsTest` finds the amounts
   still read on a page and its sheets while the app hides them, `LaidOutTest` finds what's level
   with what and what's cut, at any width and text size, `onWallpaper` gives the phone a picture for
-  wallpaper, and `FingerTest` moves a finger over a page, for what the page does and what the phone
-  clicks or ticks meanwhile.
+  wallpaper, `FingerTest` moves a finger over a page, for what the page does and what the phone
+  clicks or ticks meanwhile, and `HomeScreenWidget.kt` inflates a widget, lays it out and reads it
+  as a launcher does, on a phone set to Arabic too (`inArabic`).
 - Screenshot tests (Paparazzi) cover light, dark and minimal colors. After a UI change, record
   their reference images on CI (Actions > Build > Run workflow > `record-screenshots`, on your
   branch). The run's `screenshots` artifact holds the changes as a patch: apply it at the

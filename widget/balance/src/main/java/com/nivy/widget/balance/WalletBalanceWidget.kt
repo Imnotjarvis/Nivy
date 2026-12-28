@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.glance.GlanceId
+import androidx.glance.LocalContext
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
@@ -21,14 +22,10 @@ import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
-import com.nivy.base.model.TransactionType
-import com.nivy.design.system.colors.colors
 import com.nivy.domain.AppStarter
-import com.nivy.wallet.domain.data.NivyCurrency
-import com.nivy.wallet.utils.formatAlways
-import com.nivy.wallet.utils.masked
-import com.nivy.wallet.utils.shortenAlways
-import com.nivy.wallet.utils.shouldShortAmount
+import com.nivy.domain.usecase.split.LeftADay
+import com.nivy.widget.look.WidgetLook
+import com.nivy.widget.look.widgetNeeds
 
 object PrefsKey {
     const val APP_LOCKED = "appLocked"
@@ -38,7 +35,12 @@ object PrefsKey {
     const val EXPENSE = "expense_v2"
     const val CORNER_RADIUS = "cornerRadius"
     const val PERIOD = "period"
+    const val IN_MONTH = "inMonth"
+    const val IN_MONTH_SHORT = "inMonthShort"
+    const val LEFT_A_DAY = "leftADay"
+    const val LEFT_ON_LAST_DAY = "leftOnLastDay"
     const val HIDDEN_AMOUNTS = "hiddenAmounts"
+    const val HIDES_FLOW_SIGN = "hidesFlowSign"
     const val NUMBER_FORMAT = "numberFormat"
     const val THEME = "theme"
     const val PALETTE = "palette"
@@ -50,33 +52,6 @@ object PrefsKey {
     const val HIDE_INCOME = "hideIncome"
 }
 
-/**
- * How the widget writes its three figures, the balance, the income and the expenses: as Home
- * writes them, in [currency]'s format and in full, shortened from 100k on (123.46k), or masked
- * while the settings hide its group of amounts. It goes by [hidden] and [format], which the worker
- * read from the settings, not by what the app's screens go by (AmountPrivacy,
- * AppNumberFormat.chosen): those aren't set in a process started for the widget alone. The balance's
- * code is drawn beside its number, hidden or not.
- */
-internal fun widgetAmount(
-    amount: Double,
-    currency: String,
-    hidden: Boolean,
-    format: NumberDisplayFormat,
-): String = when {
-    hidden -> amount.masked(NivyCurrency.fromCode(currency))
-    shouldShortAmount(amount) -> shortenAlways(amount, format)
-    else -> amount.formatAlways(currency, format)
-}
-
-/** Income or expenses as [widgetAmount] writes them, with their code, hidden or not, as on Home's tiles. */
-internal fun widgetFigure(
-    amount: Double,
-    currency: String,
-    hidden: Boolean,
-    format: NumberDisplayFormat,
-): String = "${widgetAmount(amount, currency, hidden, format)} $currency"
-
 /** Keeps what the worker read for the widget to draw. */
 internal fun MutablePreferences.store(shown: WalletBalanceWidgetNumbers.Shown) {
     this[booleanPreferencesKey(PrefsKey.APP_LOCKED)] = shown.appLocked
@@ -85,16 +60,31 @@ internal fun MutablePreferences.store(shown: WalletBalanceWidgetNumbers.Shown) {
     this[doublePreferencesKey(PrefsKey.INCOME)] = shown.income
     this[doublePreferencesKey(PrefsKey.EXPENSE)] = shown.expense
     this[stringPreferencesKey(PrefsKey.PERIOD)] = shown.period
+    this[stringPreferencesKey(PrefsKey.IN_MONTH)] = shown.inMonth
+    this[stringPreferencesKey(PrefsKey.IN_MONTH_SHORT)] = shown.inMonthShort
+    store(shown.leftADay)
     this[stringSetPreferencesKey(PrefsKey.HIDDEN_AMOUNTS)] = shown.hidden.map { it.name }.toSet()
+    this[booleanPreferencesKey(PrefsKey.HIDES_FLOW_SIGN)] = shown.hidesFlowSign
     this[stringPreferencesKey(PrefsKey.NUMBER_FORMAT)] = shown.numberFormat.name
     this[stringPreferencesKey(PrefsKey.THEME)] = shown.theme.name
     this[stringPreferencesKey(PrefsKey.PALETTE)] = shown.palette.name
     this[booleanPreferencesKey(PrefsKey.MINIMAL_COLORS)] = shown.minimalColors
 }
 
+// With none, as once the salary is taken away, none stays from before.
+private fun MutablePreferences.store(leftADay: LeftADay?) {
+    if (leftADay == null) {
+        remove(doublePreferencesKey(PrefsKey.LEFT_A_DAY))
+        remove(booleanPreferencesKey(PrefsKey.LEFT_ON_LAST_DAY))
+    } else {
+        this[doublePreferencesKey(PrefsKey.LEFT_A_DAY)] = leftADay.amount
+        this[booleanPreferencesKey(PrefsKey.LEFT_ON_LAST_DAY)] = leftADay.lastDay
+    }
+}
+
 /**
- * What the worker last kept. Until it has read anything: nothing hidden, no month's name, and the
- * app's own defaults, its theme and its number format following the phone.
+ * What the worker last kept. Until it has read anything: nothing hidden, no month's name, nothing left a
+ * day, and the app's own defaults, its theme and its number format following the phone.
  */
 internal fun Preferences.shown() = WalletBalanceWidgetNumbers.Shown(
     appLocked = this[booleanPreferencesKey(PrefsKey.APP_LOCKED)] ?: false,
@@ -103,7 +93,13 @@ internal fun Preferences.shown() = WalletBalanceWidgetNumbers.Shown(
     income = this[doublePreferencesKey(PrefsKey.INCOME)] ?: 0.00,
     expense = this[doublePreferencesKey(PrefsKey.EXPENSE)] ?: 0.00,
     period = this[stringPreferencesKey(PrefsKey.PERIOD)].orEmpty(),
+    inMonth = this[stringPreferencesKey(PrefsKey.IN_MONTH)].orEmpty(),
+    inMonthShort = this[stringPreferencesKey(PrefsKey.IN_MONTH_SHORT)].orEmpty(),
+    leftADay = this[doublePreferencesKey(PrefsKey.LEFT_A_DAY)]?.let { amount ->
+        LeftADay(amount, lastDay = this[booleanPreferencesKey(PrefsKey.LEFT_ON_LAST_DAY)] ?: false)
+    },
     hidden = hiddenAmounts(),
+    hidesFlowSign = hidesFlowSign(),
     numberFormat = writesNumbersIn(),
     theme = Theme.stored(this[stringPreferencesKey(PrefsKey.THEME)]) ?: Theme.AUTO,
     palette = ColorPalette.stored(this[stringPreferencesKey(PrefsKey.PALETTE)]) ?: ColorPalette.NIVY,
@@ -121,6 +117,10 @@ private fun Preferences.hiddenAmounts(): Set<AmountGroup> {
     return if (hidesAll) AmountGroup.All else emptySet()
 }
 
+// Kept before the cash flow showed, a widget goes by the groups it hides.
+private fun Preferences.hidesFlowSign(): Boolean = this[booleanPreferencesKey(PrefsKey.HIDES_FLOW_SIGN)]
+    ?: hiddenAmounts().let { it != AmountGroup.All && (AmountGroup.INCOME in it || AmountGroup.SPENDING in it) }
+
 // Like the phone, as before there was a choice, for a widget kept before the app was updated.
 private fun Preferences.writesNumbersIn(): NumberDisplayFormat {
     val kept = this[stringPreferencesKey(PrefsKey.NUMBER_FORMAT)]
@@ -128,10 +128,10 @@ private fun Preferences.writesNumbersIn(): NumberDisplayFormat {
 }
 
 class WalletBalanceWidget(
-    private val getAppStarter: () -> AppStarter,
+    private val getAppStarter: (Context) -> AppStarter = { it.widgetNeeds().appStarter() },
 ) : GlanceAppWidget() {
-    // One look for each of these sizes; the launcher shows the one that fits as the widget is resized.
-    override val sizeMode = SizeMode.Responsive(WidgetFit.sizes)
+    // Drawn for the very size it has, and again as that changes: how large its text is comes from its room.
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent { Kept() }
@@ -140,35 +140,21 @@ class WalletBalanceWidget(
     /** The widget as the worker last kept it. */
     @Composable
     internal fun Kept() {
+        val context = LocalContext.current
+        val appStarter = getAppStarter(context)
         val prefs = currentState<Preferences>()
         val shown = prefs.shown()
-        val hidden = shown.hidden
         // The app's corner radius, from Android 12; until the worker has read it, its default.
         val cornerRadius = prefs[floatPreferencesKey(PrefsKey.CORNER_RADIUS)] ?: DefaultCornerRadiusDp
 
         WalletBalanceWidgetContent(
-            appLocked = shown.appLocked,
-            balance = widgetAmount(shown.balance, shown.currency, AmountGroup.BALANCES in hidden, shown.numberFormat),
-            currency = shown.currency,
-            period = shown.period,
-            income = widgetFigure(shown.income, shown.currency, AmountGroup.INCOME in hidden, shown.numberFormat),
-            expense = widgetFigure(shown.expense, shown.currency, AmountGroup.SPENDING in hidden, shown.numberFormat),
-            colors = widgetColors(shown.theme, shown.palette.colors(), shown.minimalColors)
-                .copy(wallpaper = shown.palette.wallpaperAccent(shown.theme, shown.minimalColors)),
-            cornerRadius = cornerRadius.dp,
+            words = shown.words(context.resources),
+            look = WidgetLook(shown.theme, shown.palette, shown.minimalColors, cornerRadius.dp),
             // Activity actions, so a tap opens the app directly instead of going through a
             // broadcast receiver.
             actions = WidgetActions(
-                onIncomeClick = actionStartActivity(
-                    getAppStarter().addTransactionIntent(TransactionType.INCOME)
-                ),
-                onExpenseClick = actionStartActivity(
-                    getAppStarter().addTransactionIntent(TransactionType.EXPENSE)
-                ),
-                onTransferClick = actionStartActivity(
-                    getAppStarter().addTransactionIntent(TransactionType.TRANSFER)
-                ),
-                onWidgetClick = actionStartActivity(getAppStarter().homeIntent()),
+                onAdd = { add -> actionStartActivity(appStarter.addTransactionIntent(add.type)) },
+                onWidgetClick = actionStartActivity(appStarter.homeIntent()),
             ),
         )
     }

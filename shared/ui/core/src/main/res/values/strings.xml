@@ -126,6 +126,11 @@
     <string name="home_left_a_day_nothing">Left a day: nothing</string>
     <string name="home_left_today">Left today: %1$s</string>
     <string name="home_left_today_nothing">Left today: nothing</string>
+    <!-- What was spent this month, in the balance widget: "Spent 1,187.65 EUR in Dec", on two lines with the
+         month's whole name, or "Spent in December" over the amount; "since Nov 25" where months start then -->
+    <string name="widget_spent">Spent %1$s</string>
+    <string name="widget_in_month">in %1$s</string>
+    <string name="widget_since_day">since %1$s</string>
     <string name="search">Search</string>
     <string name="search_transactions">Search transactions</string>
     <!-- The Budget tab's buckets: how each month's salary splits, bills first, the rest to spend -->
