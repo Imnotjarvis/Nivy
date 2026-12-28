@@ -763,7 +763,8 @@ One that looks smaller than those around it gives way to another drawing, as
   comes into the balance.
 - **Opened from outside:** Nivy's icon and its notifications open it where it was left
   (`AppStarter.openIntent`); its widgets, shortcuts and tile open it anew, on their page. An editor
-  opened so has no page under it: its × and its Save lead to the main page (`backOrMain`).
+  opened so has no page under it: its × and its Save lead to the main page (`backOrMain`), and a
+  swipe down only closes what the page itself has open, such as the number keys.
 - **A shared period:** where a list's figures are all of one period, as the account and category
   cards' this month, the period is said once, in a small grey label over the list at the page
   text's edge, not on each row. A figure then has a glyph for what it is, as Home's income and

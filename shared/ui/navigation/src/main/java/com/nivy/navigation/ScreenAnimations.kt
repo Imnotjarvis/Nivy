@@ -168,7 +168,8 @@ private fun AnimatedVisibilityScope.AnimatedPage(
 private fun rememberScreenSwipeBack(navigation: Navigation): SwipeBack {
     val onBack = rememberOnBack()
     return rememberSwipeBack(
-        canGoBack = { !navigation.backStackEmpty() },
+        // A page opened from outside has none to go back to, but its own steps, an editor's number keys say.
+        canGoBack = { !navigation.backStackEmpty() || navigation.pageSteps > 0 },
         goBack = {
             val shown = navigation.currentScreen
             onBack()

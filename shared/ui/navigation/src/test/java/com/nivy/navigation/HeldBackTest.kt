@@ -14,6 +14,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -316,6 +319,39 @@ class HeldBackTest {
     }
 
     @Test
+    fun `swiped down on a page opened from outside, its own step goes back, and then nothing moves`() {
+        // given: an editor a widget opened, its number keys up
+        navigation.resetBackStack()
+        navigation.navigateTo(Account)
+        accountStepsBack = true
+        play {
+            finger(MotionEvent.ACTION_DOWN, y = 200)
+            (210..400 step 10).forEach { y -> finger(MotionEvent.ACTION_MOVE, y) }
+            rest()
+            at(x = 200, y = 76) shouldNotLookLike AccountColor
+            at(x = 200, y = 84) shouldLookLike AccountColor
+
+            finger(MotionEvent.ACTION_UP, y = 400)
+            rest()
+            taken shouldContainExactly listOf(Account)
+            at(x = 200, y = 1) shouldLookLike AccountColor
+
+            // when: the keys are down, and there's no page to go back to
+            accountStepsBack = false
+            rest()
+            finger(MotionEvent.ACTION_DOWN, y = 200)
+            (210..400 step 10).forEach { y -> finger(MotionEvent.ACTION_MOVE, y) }
+            rest()
+
+            // then
+            at(x = 200, y = 1) shouldLookLike AccountColor
+            finger(MotionEvent.ACTION_UP, y = 400)
+            navigation.currentScreen shouldBe Account
+            back.left shouldBe 0
+        }
+    }
+
+    @Test
     fun `a page that takes another's place comes over it, which stays still under it`() {
         navigation.navigateTo(Transaction)
         play {
@@ -347,7 +383,7 @@ class HeldBackTest {
 
     private var mainTakesBack = true
     private var accountTakesBack = false
-    private var accountStepsBack = false
+    private var accountStepsBack by mutableStateOf(false)
     private var dark = false
     private lateinit var view: View
 
