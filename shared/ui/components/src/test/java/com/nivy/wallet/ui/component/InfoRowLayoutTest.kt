@@ -180,6 +180,21 @@ class InfoRowLayoutTest {
     }
 
     @Test
+    fun `a date stands by the first line of a name on two as it does by a name on one`() {
+        listOf(1f, 1.3f).forEach { textSize ->
+            // when
+            val (one, two) = listOf("Rent" to 1, "Home and car insurance" to 2).map { (name, on) ->
+                draw(textSize) { InfoRow(title = name, value = "5 EUR", lead = "Nov 14", wrapsTitle = true) }
+                lines(name) shouldBe on
+                baseline(name) - baseline("Nov 14")
+            }
+
+            // then
+            two shouldBe (one plusOrMinus Pixel)
+        }
+    }
+
+    @Test
     fun `among rows that open, one with nothing to open is as tall, its text in the same place`() {
         val (opens, still) = listOf<(() -> Unit)?>({}, null).map { onOpen ->
             draw(textSize = 1f) { Category("Subscriptions and memberships", "0.00 EUR", onOpen) }
@@ -273,6 +288,9 @@ class InfoRowLayoutTest {
     }
 
     private fun lines(words: String) = texts.getValue(node(words).id).lineCount
+
+    private fun baseline(words: String) =
+        text(words).top + texts.getValue(node(words).id).firstBaseline / PxPerDp.toFloat()
 
     // Where the last letter of each line of a text ends.
     private fun endsOfLines(words: String): List<Float> = texts.getValue(node(words).id).let { laid ->

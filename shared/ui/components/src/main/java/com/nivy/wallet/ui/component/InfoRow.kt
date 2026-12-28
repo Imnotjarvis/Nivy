@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nivy.design.system.colors.Gray
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.IconSize
@@ -110,8 +111,8 @@ fun InfoRow(
                 dot = dot,
                 ticked = ticked,
                 tick = titleColor,
-                // Beside the title's line, when the row lines up at its top.
-                modifier = Modifier.offset { IntOffset(0, if (fromTop()) 6.dp.roundToPx() else 0) },
+                // Beside the title's line, at any text size, when the row lines up at its top.
+                modifier = Modifier.offset { IntOffset(0, if (fromTop()) 6.sp.roundToPx() else 0) },
             )
             Spacer(Modifier.width(8.dp))
         }
@@ -123,7 +124,11 @@ fun InfoRow(
                     .padding(end = 8.dp),
                 text = lead,
                 maxLines = 1,
-                style = MaterialTheme.typography.labelMedium.copy(color = Gray),
+                // In a line as tall as the title's, so level with it when the row lines up at its top.
+                style = MaterialTheme.typography.labelMedium.copy(
+                    color = Gray,
+                    lineHeight = MaterialTheme.typography.bodyMedium.lineHeight,
+                ),
             )
         }
         TitleAndValue(
