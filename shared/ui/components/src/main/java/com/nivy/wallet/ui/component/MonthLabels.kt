@@ -33,35 +33,32 @@ private fun NamesOrInitials(names: List<Pair<Float, String>>, selected: Int, mod
     val widest = names.maxOf { (_, name) -> measurer.measure(name, style).size.width }
     val gap = with(LocalDensity.current) { NamesGap.roundToPx() }
     BoxWithConstraints(modifier) {
-        val fit = (widest + gap) * names.size <= constraints.maxWidth
-        LabelsWithRoom(
-            labels = if (fit) names else names.map { (at, name) -> at to name.take(1) },
-            gap = NamesGap,
-            selected = selected,
-        )
+        if ((widest + gap) * names.size <= constraints.maxWidth) {
+            AxisLabels(names, selectedIndex = selected)
+        } else {
+            LabelsWithin(constraints.maxWidth, names.map { (at, name) -> at to name.take(1) }, NamesGap, selected)
+        }
     }
 }
 
 /**
  * The [labels] under a chart, each at its place across it: every one or, where they don't all have room,
- * a [gap] between them, as in large text or over many years, every other one, or fewer ([withRoom]). The
- * [selected] one, if any, is marked, and stays.
+ * a [gap] between them, as in large text or over many years, every other one, or fewer ([withRoom]).
  */
 @Composable
-fun LabelsWithRoom(
-    labels: List<Pair<Float, String>>,
-    modifier: Modifier = Modifier,
-    gap: TextUnit = LabelsGap,
-    selected: Int? = null,
-) {
+fun LabelsWithRoom(labels: List<Pair<Float, String>>, modifier: Modifier = Modifier, gap: TextUnit = LabelsGap) {
+    BoxWithConstraints(modifier) { LabelsWithin(constraints.maxWidth, labels, gap) }
+}
+
+// Those of [labels] with room in a chart [width] wide, the [selected] one, if any, marked, and never left out.
+@Composable
+private fun LabelsWithin(width: Int, labels: List<Pair<Float, String>>, gap: TextUnit, selected: Int? = null) {
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal)
     val widths = labels.map { (_, text) -> measurer.measure(text, style).size.width }
     val room = with(LocalDensity.current) { gap.roundToPx() }
-    BoxWithConstraints(modifier) {
-        val shown = withRoom(labels.map { it.first }, widths, constraints.maxWidth, room, selected ?: labels.lastIndex)
-        AxisLabels(labels.slice(shown), selectedIndex = shown.indexOf(selected).takeIf { it >= 0 })
-    }
+    val shown = withRoom(labels.map { it.first }, widths, width, room, kept = selected ?: labels.lastIndex)
+    AxisLabels(labels.slice(shown), selectedIndex = shown.indexOf(selected).takeIf { it >= 0 })
 }
 
 /**
