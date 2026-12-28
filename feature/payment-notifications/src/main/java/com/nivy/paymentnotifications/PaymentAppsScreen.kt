@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
@@ -89,18 +90,24 @@ private fun LazyListScope.banks(page: AppsPage, onEvent: (PaymentAppsEvent) -> U
     item(key = "banks") { PanelSectionTitle(stringResource(R.string.payments_banks)) }
     // Each row is apart from the next, but comes and goes as a panel's does.
     panel(page.listed, key = { it.packageName }) { app, _ ->
-        AppRow(app, chosen = app.packageName in page.chosen, onChoose = onEvent)
+        AppRow(app, chosen = app.packageName in page.chosen, sides = 16.dp, onChoose = onEvent)
     }
     item(key = "gap") { Spacer(Modifier.height(20.dp)) }
 }
 
-/** An app to tick, or to untick. */
+/** An app to tick, or to untick, its [sides] a dialog's, or on the page its panels'. */
 @Composable
-internal fun AppRow(app: PhoneApp, chosen: Boolean, onChoose: (PaymentAppsEvent.Choose) -> Unit) {
+internal fun AppRow(
+    app: PhoneApp,
+    chosen: Boolean,
+    sides: Dp = 24.dp,
+    onChoose: (PaymentAppsEvent.Choose) -> Unit,
+) {
     ChoiceRow(
         text = app.name,
         chosen = chosen,
         role = Role.Checkbox,
+        sides = sides,
         onClick = { onChoose(PaymentAppsEvent.Choose(app.packageName, chosen = !chosen)) },
     )
 }

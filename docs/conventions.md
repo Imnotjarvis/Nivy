@@ -525,12 +525,12 @@ One that looks smaller than those around it gives way to another drawing, as
   take two lines, and the options beside it are then as tall.
 - **Choices in sight:** in a dialog, chips to choose from wrap onto as many lines as they need
   (`ListItemFlowRow`) rather than scroll, so the chosen ones are always in sight. A list of choices
-  is made of `ChoiceRow`s; the account sheet's rows, which hold an icon and a balance too, share
-  their frame (`ChoiceFrame`). A few short ones, like the days, weeks, months and years a payment
-  repeats after, are a grid (`ChoiceGrid`), as many a line as fit whole and fill every line, never
-  one at a time behind arrows. Where every one can be chosen at once, as the report filter's
-  accounts, an outlined "Select all" sits at the end of the list's title, and becomes "Clear all"
-  once every one is chosen.
+  is made of `ChoiceRow`s, on a page as wide as its panels; the account sheet's rows, which hold
+  an icon and a balance too, share their frame (`ChoiceFrame`). A few short ones, like the days,
+  weeks, months and years a payment repeats after, are a grid (`ChoiceGrid`), as many a line as
+  fit whole and fill every line, never one at a time behind arrows. Where every one can be chosen
+  at once, as the report filter's accounts, an outlined "Select all" sits at the end of the list's
+  title, and becomes "Clear all" once every one is chosen.
 - **Months to pick:** a month is picked one way everywhere, with `MonthPicker`: the year, between
   the arrows that change it, over its twelve months, three a line, the one picked filled. They go by
   their whole names or, where one doesn't fit, all by their short ones ("Sep"), TalkBack still

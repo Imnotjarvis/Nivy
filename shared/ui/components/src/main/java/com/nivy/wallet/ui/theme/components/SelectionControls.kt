@@ -311,7 +311,7 @@ fun SelectableOptionRow(
  * with the accent and has a tick before its [text], in [style]; the others are outlined. What tells
  * it apart besides its name, as a file's column has its first value, is its [sample], in grey at the
  * row's end: on one line, cut before the name would be. Where several can be chosen, its [role] is a
- * checkbox.
+ * checkbox. On a page, its [sides] are the page's rows'.
  */
 @Composable
 fun ChoiceRow(
@@ -321,9 +321,10 @@ fun ChoiceRow(
     style: TextStyle = MaterialTheme.typography.bodyLarge,
     sample: String? = null,
     role: Role = Role.RadioButton,
+    sides: Dp = 24.dp,
     onClick: () -> Unit,
 ) {
-    ChoiceFrame(chosen = chosen, onClick = onClick, modifier = modifier, role = role) { share, content ->
+    ChoiceFrame(chosen, onClick, modifier, start = sides, end = sides, role = role) { share, content ->
         Spacer(Modifier.width(4.dp))
         // Every row keeps the tick's room, the menus' 32 dp, so the texts line up; the rows stay as
         // tall.
@@ -365,6 +366,7 @@ internal fun ChoiceFrame(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     start: Dp = 24.dp,
+    end: Dp = 24.dp,
     role: Role = Role.RadioButton,
     content: @Composable RowScope.(share: Float, color: Color) -> Unit,
 ) {
@@ -372,7 +374,7 @@ internal fun ChoiceFrame(
     val share = chosenShare(chosen)
     Row(
         modifier = modifier
-            .padding(start = start, end = 24.dp, top = 4.dp, bottom = 4.dp)
+            .padding(start = start, end = end, top = 4.dp, bottom = 4.dp)
             .fillMaxWidth()
             .clip(shape)
             .choiceFrame(share, SoftOutline, shape)
