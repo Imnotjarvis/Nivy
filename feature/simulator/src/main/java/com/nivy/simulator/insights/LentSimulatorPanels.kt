@@ -32,10 +32,10 @@ import com.nivy.simulator.savingsSummary
 import com.nivy.simulator.upToText
 import com.nivy.simulator.withoutRow
 import com.nivy.ui.R
-import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendText
+import com.nivy.wallet.ui.component.MonthLabels
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.utils.amountsUnbroken
@@ -57,7 +57,7 @@ internal fun LentWhatIfSavings(shown: WhatIfSavingsShown) {
         legend = { Tried(shown.change, currency) { SavingsLegend(without = true) } },
     ) {
         SavingsChart(shown.with, shown.without, lowest)
-        AxisLabels(monthAxis(months))
+        MonthLabels(monthAxis(months), months.size, selected = null)
         val without = withoutRow(shown.without.last(), shown.change * months.size, months.last(), currency)
         SavingsNotes(
             lowest = lowestText(shown.with[lowest].likely, shown.lowestIn, currency).amountsUnbroken(currency),
@@ -81,7 +81,6 @@ internal fun LentPressure(shown: PressureShown) {
         legend = { Tried(shown.change, shown.currency) { PressureLegend(less = shown.change < 0) } },
     ) {
         PressureBars(remember(shown) { shown.simulated })
-        AxisLabels(monthAxis(shown.months.map { it.month }))
         Spacer(Modifier.height(12.dp))
         PanelNote(mostMonthsText(shown.share, shown.shareBefore))
         val summary = savingsSummary(shown.saved, shown.runsOut, shown.currency)

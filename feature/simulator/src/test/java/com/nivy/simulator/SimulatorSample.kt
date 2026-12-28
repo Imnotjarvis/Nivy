@@ -26,6 +26,7 @@ import com.nivy.wallet.domain.pure.simulator.KnownMonth
 import com.nivy.wallet.domain.pure.simulator.PastMonth
 import com.nivy.wallet.domain.pure.simulator.PlannedMonth
 import com.nivy.wallet.domain.pure.simulator.RepeatingIncome
+import com.nivy.wallet.domain.pure.simulator.SimulatedMonth
 import com.nivy.wallet.domain.pure.simulator.usualMonths
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -84,6 +85,20 @@ internal object SimulatorSample {
             incomeRepeats = false,
             datedAhead = true,
         )
+    }
+
+    /**
+     * Two years of [Ahead] with a car bought in the first spring and another the spring after: runs of months
+     * past the pressure chart's cap.
+     */
+    val PastTheCap = checkNotNull(Ahead.months).take(24).mapIndexed { index, month ->
+        val spent = when (index) {
+            0 -> 1_400.0
+            3, 4, 5 -> 3_400.0 + index * 150
+            in 14..17 -> 3_300.0
+            else -> 150.0
+        }
+        SimulatedMonth(month, spent = spent, received = 0.0)
     }
 
     /** The months ahead as [Ahead] has them, with what's [known] of each: paid, but dated in it. */
