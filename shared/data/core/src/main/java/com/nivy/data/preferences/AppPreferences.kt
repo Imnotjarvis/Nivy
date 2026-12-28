@@ -338,7 +338,7 @@ class AppPreferences @Inject constructor(
         private val ColorStrengthName = stringPreferencesKey("color_strength")
         private val BottomBarStyleName = stringPreferencesKey("bottom_bar_style")
         private val GlassPercent = intPreferencesKey("glass")
-        private const val MaxGlassPercent = 100
+        internal const val MaxGlassPercent = 100
         private val ShowNotifications = booleanPreferencesKey("show_notifications")
         private val HideAmounts = booleanPreferencesKey("hide_amounts")
         private val AmountsToHide = stringSetPreferencesKey("amounts_to_hide")

@@ -79,6 +79,7 @@ class SettingsInBackupTest {
         restored.colorPalette.first() shouldBe ColorPalette.OCEAN
         restored.colorStrength.first() shouldBe ColorStrength.STRONG
         restored.bottomBarStyle.first() shouldBe BottomBarStyle.CLASSIC
+        restored.glass.first() shouldBe 60
         restored.startDayOfMonth() shouldBe 27
         restored.categorySortOrder(default = 0) shouldBe 2
         restored.cornerRadius.first() shouldBe 8
@@ -110,11 +111,13 @@ class SettingsInBackupTest {
         // when: a file made by hand, or by a version with more choices
         listOf("", "yes", "MAGENTA", "-1", "32", "1.5").forEach { value ->
             SettingsInBackup(here).restore(
-                before.keys.minus(listOf("declined_automatic_payments", "categorySortOrder", "corner_radius"))
+                before.keys
+                    .minus(listOf("declined_automatic_payments", "categorySortOrder", "corner_radius", "glass"))
                     .associateWith { value }
             )
         }
         listOf("", "round", "-1").forEach { SettingsInBackup(here).restore(mapOf("corner_radius" to it)) }
+        listOf("", "clear", "-1", "101", "1.5").forEach { SettingsInBackup(here).restore(mapOf("glass" to it)) }
 
         // then
         SettingsInBackup(here).current() shouldBe before
@@ -270,6 +273,7 @@ class SettingsInBackupTest {
         setColorPalette(ColorPalette.OCEAN)
         setColorStrength(ColorStrength.STRONG)
         setBottomBarStyle(BottomBarStyle.CLASSIC)
+        setGlass(60)
         setStartDayOfMonth(27)
         setCategorySortOrder(2)
         setCornerRadius(8)

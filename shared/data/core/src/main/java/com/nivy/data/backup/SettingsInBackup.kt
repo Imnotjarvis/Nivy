@@ -33,6 +33,7 @@ internal class SettingsInBackup(private val preferences: AppPreferences) {
             choice("color_palette", colorPalette, ColorPalette::stored, ::setColorPalette),
             choice("color_strength", colorStrength, set = ::setColorStrength),
             choice("bottom_bar_style", bottomBarStyle, set = ::setBottomBarStyle),
+            number("glass", 0..AppPreferences.MaxGlassPercent, { glass.first() }, ::setGlass),
             number("start_date_of_month", 1..LastStartDay, ::startDayOfMonth, ::setStartDayOfMonth),
             number("categorySortOrder", 0..Int.MAX_VALUE, { categorySortOrder(default = 0) }, ::setCategorySortOrder),
             Setting("corner_radius", { cornerRadius.first()?.toString() ?: LikeThePhone }) { text ->
