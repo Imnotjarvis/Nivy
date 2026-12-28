@@ -957,17 +957,18 @@ One that looks smaller than those around it gives way to another drawing, as
   transactions, Privacy, Insights, Notifications and Your data. A section's title is over its panel
   as a day's date is over its rows, and the rows are pieces of the panel. A row has its icon in the
   text's color, its name, a grey line under it where the name alone doesn't say what changes, and at
-  its end the value set, in the text's color, or a switch that the whole row turns. A row that only
-  says something, as what Insights' key was charged this month, takes no tap. A setting with a few
-  values opens a sheet of `ChoiceRow`s that applies a tap and closes; one where several hold at
-  once, as "What it hides", a sheet of switches that stays and saves each as it's turned, the last
-  one on taking no tap where one has to be. Values are said in words, never units ("Round", not "16
-  dp"), and "Like my phone" where Nivy follows the phone's setting. A switch is named for what it
-  shows or turns on ("Total above accounts"), except where hiding is the point, as Privacy's "Hide
-  amounts". When what a switch turns on has failed, its grey line says so instead, and what to do,
-  in the text's color, as the weekly backup's does when it can't get to its folder. Deleting
-  everything is a panel of its own under Your data's, away from what's tapped more often, in the
-  text's color, behind two confirmations: no red, and no Danger zone.
+  its end the value set, in the text's color, or a switch that the whole row turns. A value too wide
+  to sit beside its name, as a model's can be, goes under it, never cut. A row that only says
+  something, as what Insights' key was charged this month, takes no tap. A setting with a few values
+  opens a sheet of `ChoiceRow`s that applies a tap and closes; one where several hold at once, as
+  "What it hides", a sheet of switches that stays and saves each as it's turned, the last one on
+  taking no tap where one has to be. Values are said in words, never units ("Round", not "16 dp"),
+  and "Like my phone" where Nivy follows the phone's setting. A switch is named for what it shows or
+  turns on ("Total above accounts"), except where hiding is the point, as Privacy's "Hide amounts".
+  When what a switch turns on has failed, its grey line says so instead, and what to do, in the
+  text's color, as the weekly backup's does when it can't get to its folder. Deleting everything is
+  a panel of its own under Your data's, away from what's tapped more often, in the text's color,
+  behind two confirmations: no red, and no Danger zone.
 - **Payments from notifications:** before any app is chosen, the page says what Nivy reads and what
   leaves the phone, and leads to the apps. After that its first panel says how it's going: while it
   can't listen, the switch's line says why in the text's color, and the row under it does something

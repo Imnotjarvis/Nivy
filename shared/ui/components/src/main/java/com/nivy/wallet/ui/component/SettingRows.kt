@@ -22,7 +22,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.theme.components.IconSize
@@ -33,9 +32,10 @@ import com.nivy.wallet.ui.theme.components.NivySwitch
 
 /**
  * A setting that opens something: a dialog to choose it, or a page. Its [value], if it shows one,
- * at the end in the text's color, whole: a name too long for the rest of the row wraps. When what it
- * does has [failed], its [description] says so, in the text's color. Without an [onClick] it's only
- * something to know: a tap does nothing, and TalkBack reads it as one text.
+ * at the end in the text's color, whole: a name too long for the rest of the row wraps, and where one
+ * of its words has no room beside the value, the value goes under it. When what it does has [failed],
+ * its [description] says so, in the text's color. Without an [onClick] it's only something to know: a
+ * tap does nothing, and TalkBack reads it as one text.
  */
 @Composable
 fun SettingRow(
@@ -62,18 +62,8 @@ fun SettingRow(
                     Modifier.semantics(mergeDescendants = true) {}
                 }
             ),
-    ) {
-        if (value != null) {
-            Spacer(Modifier.width(16.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.numberBodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold,
-                ),
-            )
-        }
-    }
+        value = value,
+    )
 }
 
 /**
@@ -110,7 +100,7 @@ fun SettingSwitchRow(
 
 /**
  * A row of a settings panel, a piece of it ([PanelPiece]): its icon, in the text's color, then its
- * name and, 4 dp under it, what it does, in grey unless it has [failed], then [end].
+ * name and, 4 dp under it, what it does, in grey unless it has [failed], then its [value], or its [end].
  * 56 dp tall at least; with more lines, as tall as they need.
  */
 @Composable
@@ -120,7 +110,8 @@ private fun SettingRowLayout(
     description: String?,
     failed: Boolean,
     modifier: Modifier = Modifier,
-    end: @Composable RowScope.() -> Unit,
+    value: String? = null,
+    end: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
         modifier = modifier
@@ -131,29 +122,28 @@ private fun SettingRowLayout(
         // In a slot as wide in every row, so their text lines up.
         NivyIcon(icon = icon, modifier = Modifier.size(IconSlot), size = IconSize.Large)
         Spacer(Modifier.width(4.dp))
-        Column(
+        NameAndValue(
             modifier = Modifier
                 .weight(1f)
                 .padding(vertical = 16.dp),
-        ) {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold,
-                ),
-            )
-            if (description != null) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = if (failed) MaterialTheme.colorScheme.onSurface else Gray,
-                        fontWeight = FontWeight.Normal,
-                    ),
-                )
-            }
-        }
+            wholeValue = true,
+            name = {
+                Column {
+                    RowName(name)
+                    if (description != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = description,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = if (failed) MaterialTheme.colorScheme.onSurface else Gray,
+                                fontWeight = FontWeight.Normal,
+                            ),
+                        )
+                    }
+                }
+            },
+            value = { if (value != null) RowValue(value, MaterialTheme.colorScheme.onSurface) },
+        )
         end()
     }
 }

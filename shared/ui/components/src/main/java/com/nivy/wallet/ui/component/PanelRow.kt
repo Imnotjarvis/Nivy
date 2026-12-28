@@ -94,21 +94,24 @@ fun PanelRow(
 
 /**
  * A row's [name] at its start, and its [value], if it has one, at the end, beside its middle. A long
- * value, as a column's name can be, wraps at half the row; where a word at the start has no room
- * beside it, as in large text on a narrow phone, it goes under, still at the end. So neither is cut.
+ * value, as a column's name can be, wraps at half the row, unless it's to stay a [wholeValue]; where a
+ * word at the start has no room beside it, as in large text on a narrow phone, it goes under, still at
+ * the end. So neither is cut.
  */
 @Composable
 fun NameAndValue(
     name: @Composable () -> Unit,
     value: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    wholeValue: Boolean = false,
 ) {
     Layout(contents = listOf(name, value), modifier = modifier) { (names, values), constraints ->
         val width = constraints.maxWidth
         val gap = 16.dp.roundToPx()
         val start = names.single()
         val end = values.singleOrNull()
-        val endWidth = end?.let { minOf(it.maxIntrinsicWidth(Constraints.Infinity), (width - gap) / 2) } ?: 0
+        val most = if (wholeValue) width - gap else (width - gap) / 2
+        val endWidth = end?.let { minOf(it.maxIntrinsicWidth(Constraints.Infinity), most) } ?: 0
         val startWidth = if (end == null) width else width - gap - endWidth
         val beside = start.minIntrinsicWidth(Constraints.Infinity) <= startWidth
 
