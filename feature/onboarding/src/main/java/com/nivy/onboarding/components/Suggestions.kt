@@ -76,7 +76,8 @@ private fun Suggestion(
             )
         )
 
-        Spacer(Modifier.width(32.dp))
+        // As much room after the text as before the icon's drawing, which sits a few dp inside its box.
+        Spacer(Modifier.width(22.dp))
     }
 }
 
@@ -112,6 +113,6 @@ private fun AddNewButton(
             )
         )
 
-        Spacer(Modifier.width(32.dp))
+        Spacer(Modifier.width(22.dp))
     }
 }

@@ -61,9 +61,8 @@ internal fun BoxWithConstraintsScope.AddStep(
         stickyHeader {
             OnboardingToolbar(
                 modifier = Modifier.statusBarsPadding(),
-                hasSkip = added.isEmpty(),
-                onBack = { onBack() },
-                onSkip = onSkip
+                onBack = onBack,
+                onSkip = onSkip.takeIf { added.isEmpty() },
             )
         }
 
@@ -72,7 +71,7 @@ internal fun BoxWithConstraintsScope.AddStep(
                 Spacer(Modifier.height(8.dp))
 
                 Text(
-                    modifier = Modifier.padding(horizontal = 32.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp),
                     text = title,
                     style = MaterialTheme.typography.headlineSmall.copy(
                         color = MaterialTheme.colorScheme.onSurface,
@@ -103,7 +102,7 @@ internal fun BoxWithConstraintsScope.AddStep(
                 }
 
                 Text(
-                    modifier = Modifier.padding(horizontal = 32.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp),
                     text = stringResource(R.string.suggestions),
                     style = MaterialTheme.typography.titleLarge.copy(
                         color = MaterialTheme.colorScheme.onSurface,

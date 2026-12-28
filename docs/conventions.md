@@ -1114,8 +1114,10 @@ One that looks smaller than those around it gives way to another drawing, as
   it has scrolled away, the total takes the title's place ("Expenses 1,480.00 EUR",
   `TotalPageHeader`). An account's, a category's or a loan's page has its arrow in the same place,
   on its color, and its name under it, whole: "(excluded)", "Borrowed" or "Lent" goes under a name
-  that leaves it no room. The arrow leaves a page; a × closes what lies over one, an editor or a
-  sheet. The page that only searches has the arrow in its field.
+  that leaves it no room. Each of onboarding's steps has its arrow there too, its title under it, 24
+  dp from the screen's side, and Skip at the row's end where the step can be skipped. The arrow
+  leaves a page; a × closes what lies over one, an editor or a sheet. The page that only searches
+  has the arrow in its field.
 - **Headers:** an account's, a category's or a loan's colored header stands 1.15:1 or more off the
   page, in light, dark and minimal colors (`headerTintOver`): a tint fainter than that takes as
   much more of its color as it needs, and a color itself too near the page goes on toward the

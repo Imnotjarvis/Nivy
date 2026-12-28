@@ -33,6 +33,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import com.nivy.design.utils.LocalScreenSize
 import com.nivy.design.utils.lerp
 import com.nivy.wallet.utils.springBounceSlow
@@ -125,7 +126,7 @@ internal fun BoxWithConstraintsScope.OnboardingSplashWelcome(
                     val placeable = measurable.measure(constraints)
 
                     val xSplash = screenSize.width / 2f - placeable.width / 2
-                    val xWelcome = 24.dp.toPx()
+                    val xWelcome = PageEdge.toPx()
 
                     layout(placeable.width, placeable.height) {
                         placeable.placeRelative(
@@ -179,11 +180,12 @@ private fun Modifier.animateXCenterToLeft(
     percentTransition: Float
 ): Modifier {
     return this.layout { measurable, constraints ->
-        val placeable = measurable.measure(constraints)
+        // Text that needs more than a line ends as far from the screen's edge as it starts.
+        val placeable = measurable.measure(constraints.offset(horizontal = -2 * PageEdge.roundToPx()))
 
         layout(placeable.width, placeable.height) {
             val xSplash = screenWidth / 2f - placeable.width / 2
-            val xWelcome = 32.dp.toPx()
+            val xWelcome = PageEdge.toPx()
 
             placeable.placeRelative(
                 x = lerp(xSplash, xWelcome, percentTransition).roundToInt(),
@@ -228,7 +230,7 @@ private fun WelcomeSection(
 @Composable
 private fun KeptOnThisPhone() {
     Text(
-        modifier = Modifier.padding(start = 32.dp),
+        modifier = Modifier.padding(horizontal = PageEdge),
         text = stringResource(R.string.kept_on_this_phone),
         style = MaterialTheme.typography.labelMedium.copy(
             color = Gray,
@@ -239,7 +241,7 @@ private fun KeptOnThisPhone() {
     Spacer(Modifier.height(4.dp))
 
     Text(
-        modifier = Modifier.padding(start = 32.dp, end = 32.dp),
+        modifier = Modifier.padding(horizontal = PageEdge),
         text = stringResource(R.string.your_data_stays_on_this_device),
         style = MaterialTheme.typography.labelMedium.copy(
             color = Gray,
@@ -258,7 +260,7 @@ private fun StartButton(
 ) {
     Row(
         modifier = Modifier
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .background(backgroundColor, MaterialTheme.shapes.medium)
@@ -288,3 +290,5 @@ private fun StartButton(
         Spacer(Modifier.width(20.dp))
     }
 }
+
+private val PageEdge = 24.dp

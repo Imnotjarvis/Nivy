@@ -1,10 +1,8 @@
 package com.nivy.importdata.csvimport.flow
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
@@ -14,17 +12,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.navigation.Screen
 import com.nivy.navigation.navigation
-import com.nivy.ui.R
 import com.nivy.wallet.ui.component.NameAndValue
 import com.nivy.wallet.ui.component.PanelPage
 import com.nivy.wallet.ui.component.RowName
@@ -32,6 +25,7 @@ import com.nivy.wallet.ui.component.RowValue
 import com.nivy.wallet.ui.component.readAsOne
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.panelPiece
+import com.nivy.wallet.ui.theme.components.SkipButton
 import com.nivy.wallet.utils.formatInt
 
 /**
@@ -56,23 +50,8 @@ internal fun ImportPage(
         hasBack = hasBack,
         footNote = footNote,
         foot = foot,
-        end = { if (hasSkip) Skip(onSkip) },
+        end = { if (hasSkip) SkipButton(onSkip) },
         content = content,
-    )
-}
-
-// In grey at the header's end, its word at the page's edge: the room a tap lights up around it goes
-// past it.
-@Composable
-private fun Skip(onSkip: () -> Unit) {
-    Text(
-        modifier = Modifier
-            .offset(x = 12.dp)
-            .clip(PillShape)
-            .clickable(role = Role.Button, onClick = onSkip)
-            .padding(horizontal = 12.dp, vertical = 14.dp),
-        text = stringResource(R.string.skip),
-        style = MaterialTheme.typography.bodyLarge.copy(color = Gray, fontWeight = FontWeight.Bold),
     )
 }
 

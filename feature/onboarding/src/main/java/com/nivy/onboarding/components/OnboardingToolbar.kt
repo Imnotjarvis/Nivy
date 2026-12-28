@@ -1,65 +1,39 @@
 package com.nivy.onboarding.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nivy.ui.R
-import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.gradientCutBackgroundBottom
-import com.nivy.wallet.ui.theme.components.BackButton
-import com.nivy.design.system.shapes.PillShape
-import androidx.compose.material3.MaterialTheme
+import com.nivy.wallet.ui.theme.components.BackArrow
+import com.nivy.wallet.ui.theme.components.PageHeaderTop
+import com.nivy.wallet.ui.theme.components.SkipButton
 
-/** An onboarding step's bar: back at the start and, where the step can be skipped, Skip at the end. */
+/**
+ * An onboarding step's bar, where every page has its header: back at the start and, where the step can
+ * be skipped, Skip at the end. It's as tall without Skip, so nothing moves from one step to the next.
+ */
 @Composable
 internal fun OnboardingToolbar(
-    hasSkip: Boolean,
-
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onSkip: () -> Unit
+    onSkip: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .gradientCutBackgroundBottom(MaterialTheme.colorScheme.background, paddingBottom = 16.dp)
-            .padding(top = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(start = 24.dp, top = PageHeaderTop, end = 24.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(Modifier.width(24.dp))
+        BackArrow(onBack)
 
-        BackButton(modifier = Modifier.testTag("toolbar_back"), onClick = onBack)
-
-        if (hasSkip) {
-            Spacer(Modifier.weight(1f))
-
-            Text(
-                modifier = Modifier
-                    .clip(PillShape)
-                    .clickable {
-                        onSkip()
-                    }
-                    .padding(all = 16.dp), // enlarge click area
-                text = stringResource(R.string.skip),
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    color = Gray,
-                    fontWeight = FontWeight.Bold
-                )
-            )
-
-            Spacer(Modifier.width(32.dp))
-        }
+        if (onSkip != null) SkipButton(onSkip)
     }
 }

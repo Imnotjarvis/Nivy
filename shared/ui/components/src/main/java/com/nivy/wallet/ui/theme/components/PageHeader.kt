@@ -151,10 +151,11 @@ private class RowSplit(
     private fun most(start: Int) = (width - start).coerceAtLeast(0)
 }
 
+/** The arrow that leaves a page, at the start of its header. */
 @Composable
-private fun BackArrow(onBack: () -> Unit) {
+fun BackArrow(onBack: () -> Unit, modifier: Modifier = Modifier) {
     CircleButtonFilled(
-        modifier = Modifier.testTag("toolbar_back"),
+        modifier = modifier.testTag("toolbar_back"),
         icon = R.drawable.ic_back,
         contentDescription = stringResource(R.string.back),
         onClick = onBack,

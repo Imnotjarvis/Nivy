@@ -22,11 +22,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.utils.StatusBarDarkText
 import com.nivy.design.utils.uncoveredNavigationBar
+import com.nivy.onboarding.components.OnboardingToolbar
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
-import com.nivy.wallet.ui.theme.components.BackButton
 import com.nivy.wallet.ui.theme.components.CurrencyPicker
 import com.nivy.wallet.ui.theme.components.GradientCutBottom
 import androidx.compose.material3.MaterialTheme
@@ -51,33 +51,26 @@ internal fun BoxWithConstraintsScope.OnboardingSetCurrency(
             .fillMaxSize()
             .statusBarsPadding(),
     ) {
-        Spacer(Modifier.height(16.dp))
-
         var keyboardVisible by remember {
             mutableStateOf(false)
         }
 
-        val onBack = rememberOnBack()
-        BackButton(
-            modifier = Modifier.padding(start = 20.dp)
-        ) {
-            onBack()
-        }
+        OnboardingToolbar(onBack = rememberOnBack())
 
         if (!keyboardVisible) {
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(8.dp))
 
             Text(
-                modifier = Modifier.padding(horizontal = 32.dp),
+                modifier = Modifier.padding(horizontal = 24.dp),
                 text = stringResource(R.string.set_currency),
                 style = MaterialTheme.typography.headlineSmall.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.ExtraBold
                 )
             )
-        }
 
-        Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(24.dp))
+        }
 
         CurrencyPicker(
             modifier = Modifier
@@ -99,7 +92,7 @@ internal fun BoxWithConstraintsScope.OnboardingSetCurrency(
     OnboardingButton(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = 16.dp)
             .align(Alignment.BottomCenter)
             .navigationBarsPadding()
             .padding(bottom = 20.dp),
