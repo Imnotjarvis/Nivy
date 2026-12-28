@@ -190,6 +190,28 @@ class InfoRowLayoutTest {
     }
 
     @Test
+    fun `rows that open keep the room any row has over the first text and under the last`() {
+        val rows = listOf("Gas" to null, "Rent" to "Last year")
+        listOf(1f, 1.5f).forEach { textSize ->
+            listOf(rows, rows.reversed()).forEach { shown ->
+                // when
+                draw(textSize) {
+                    TallRows {
+                        shown.forEach { (name, note) ->
+                            InfoRow(title = name, value = "30.30 EUR", note = note, wrapsTitle = true, onOpen = {})
+                        }
+                    }
+                }
+
+                // then
+                val (first, last) = shown.map { (name, note) -> name to (note ?: name) }
+                text(first.first).top shouldBe (row().top plusOrMinus Pixel)
+                text(last.second).bottom shouldBe (row().bottom plusOrMinus Pixel)
+            }
+        }
+    }
+
+    @Test
     fun `a block as tall as its rows leaves no room under them`() {
         listOf("Gas" to 1f, "Eating out with friends" to 1f, "Entertainment" to 1.5f, "Entertainment" to 2f)
             .forEach { (name, textSize) ->

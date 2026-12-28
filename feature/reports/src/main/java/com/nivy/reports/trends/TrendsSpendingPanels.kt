@@ -39,6 +39,7 @@ import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.StackedBars
+import com.nivy.wallet.ui.component.TallRows
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.categoryColor
 import com.nivy.wallet.ui.component.dashedLine
@@ -88,28 +89,30 @@ internal fun CategoriesPanel(
         PanelNote(stringResource(R.string.trends_in_the_month, monthInYear(month)), fontWeight = FontWeight.Normal)
         Spacer(Modifier.height(4.dp))
         PanelNote(stringResource(R.string.amount_spent, amountAndCode(spent, currency, spentKind)))
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
         // Rounded together, so the shares come to 100.0%; a month without spending has none to share.
         val shares = tenthsOfWhole(taken.map { if (spent > 0) it / spent else 0.0 })
         val drawn = categories.filterNot { it.other }.map { it.category?.id }.toSet()
-        categories.forEachIndexed { index, series ->
-            val name = categoryName(series)
-            val figure = monthFigure(
-                kind = FigureKind.Purchases,
-                month = month,
-                title = name,
-                categories = if (series.other) AllBut(drawn) else Only(series.category?.id),
-            )
-            InfoRow(
-                dot = colors[index],
-                title = name,
-                wrapsTitle = true,
-                value = amountAndCode(taken[index], currency, series.kinds[selected]),
-                trailing = percentTenths(shares[index]),
-                onOpen = { onOpen(figure) }.takeIf { taken[index] > 0 },
-                // The same when the category took nothing, so that the rows stay put as months are picked.
-                tall = true,
-            )
+        TallRows {
+            categories.forEachIndexed { index, series ->
+                val name = categoryName(series)
+                val figure = monthFigure(
+                    kind = FigureKind.Purchases,
+                    month = month,
+                    title = name,
+                    categories = if (series.other) AllBut(drawn) else Only(series.category?.id),
+                )
+                InfoRow(
+                    dot = colors[index],
+                    title = name,
+                    wrapsTitle = true,
+                    value = amountAndCode(taken[index], currency, series.kinds[selected]),
+                    trailing = percentTenths(shares[index]),
+                    onOpen = { onOpen(figure) }.takeIf { taken[index] > 0 },
+                    // The same when the category took nothing, so that the rows stay put as months are picked.
+                    tall = true,
+                )
+            }
         }
     }
 }
@@ -129,33 +132,35 @@ internal fun ChangesPanel(
         title = stringResource(R.string.trends_biggest_changes),
         legend = { LegendText(stringResource(R.string.trends_last_three_months)) },
     ) {
-        changes.forEach { shift ->
-            val change = shift.change
-            val name = shift.category?.name?.value ?: stringResource(R.string.unspecified)
-            val figure = shiftFigure(shift, current, title = name)
-            InfoRow(
-                dot = categoryColor(shift.category),
-                title = name,
-                wrapsTitle = true,
-                note = if (shift.before > 0) {
-                    stringResource(R.string.trends_from, shift.before.format(currency, shift.kind), currency)
-                } else {
-                    stringResource(R.string.trends_a_month_plain)
-                },
-                value = amountAndCode(shift.average, currency, shift.kind),
-                trailing = when {
-                    change == null -> stringResource(R.string.month_new)
-                    abs(change) < SameChange -> stringResource(R.string.month_same)
-                    else -> signedPercent(change)
-                },
-                // Spending more or less is a finding, in the text's color: not over anything.
-                trailingColor = when {
-                    change == null || abs(change) < SameChange -> Gray
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
-                onOpen = { onOpen(figure) }.takeIf { shift.average > 0 },
-                tall = true,
-            )
+        TallRows {
+            changes.forEach { shift ->
+                val change = shift.change
+                val name = shift.category?.name?.value ?: stringResource(R.string.unspecified)
+                val figure = shiftFigure(shift, current, title = name)
+                InfoRow(
+                    dot = categoryColor(shift.category),
+                    title = name,
+                    wrapsTitle = true,
+                    note = if (shift.before > 0) {
+                        stringResource(R.string.trends_from, shift.before.format(currency, shift.kind), currency)
+                    } else {
+                        stringResource(R.string.trends_a_month_plain)
+                    },
+                    value = amountAndCode(shift.average, currency, shift.kind),
+                    trailing = when {
+                        change == null -> stringResource(R.string.month_new)
+                        abs(change) < SameChange -> stringResource(R.string.month_same)
+                        else -> signedPercent(change)
+                    },
+                    // Spending more or less is a finding, in the text's color: not over anything.
+                    trailingColor = when {
+                        change == null || abs(change) < SameChange -> Gray
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
+                    onOpen = { onOpen(figure) }.takeIf { shift.average > 0 },
+                    tall = true,
+                )
+            }
         }
     }
 }

@@ -37,6 +37,7 @@ import com.nivy.wallet.domain.pure.spending.FigureKind
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.InfoRow
+import com.nivy.wallet.ui.component.TallRows
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.wallet.ui.theme.components.BalanceRow
@@ -210,15 +211,17 @@ private fun PlannedPanel(planned: List<Flow>, currency: String, onOpen: (Transac
         title = stringResource(R.string.month_planned),
         legend = {},
     ) {
-        planned.forEach { flow ->
-            InfoRow(
-                lead = dayLabel(flow.day),
-                title = flowName(flow),
-                note = flow.account?.name?.value,
-                value = amountAndCode(flow.amount, currency, AmountKind.Spending),
-                wrapsTitle = true,
-                onOpen = flow.id?.let { id -> { onOpen(id) } },
-            )
+        TallRows {
+            planned.forEach { flow ->
+                InfoRow(
+                    lead = dayLabel(flow.day),
+                    title = flowName(flow),
+                    note = flow.account?.name?.value,
+                    value = amountAndCode(flow.amount, currency, AmountKind.Spending),
+                    wrapsTitle = true,
+                    onOpen = flow.id?.let { id -> { onOpen(id) } },
+                )
+            }
         }
     }
 }
