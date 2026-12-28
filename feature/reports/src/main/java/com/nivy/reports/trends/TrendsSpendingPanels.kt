@@ -37,6 +37,7 @@ import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendText
+import com.nivy.wallet.ui.component.MonthLabels
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.StackedBars
 import com.nivy.wallet.ui.component.TallRows

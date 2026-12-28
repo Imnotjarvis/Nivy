@@ -3,6 +3,7 @@ package com.nivy.reports.trends
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.period
+import com.nivy.wallet.ui.component.MonthLabels
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactly
 import org.junit.Test

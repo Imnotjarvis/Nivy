@@ -13,9 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.reports.trends.AccountsArea
-import com.nivy.reports.trends.LabelsWithRoom
 import com.nivy.reports.trends.LegendsInRow
-import com.nivy.reports.trends.MonthLabels
 import com.nivy.reports.trends.NetWorthChart
 import com.nivy.reports.trends.NetWorthLegend
 import com.nivy.reports.trends.RidgesAxis
@@ -35,8 +33,10 @@ import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.period
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
+import com.nivy.wallet.ui.component.LabelsWithRoom
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendText
+import com.nivy.wallet.ui.component.MonthLabels
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.utils.AmountKind
@@ -68,7 +68,7 @@ internal fun LentNetWorth(shown: NetWorthShown) {
             outlook = shown.ahead,
             adjusted = shown.adjusted,
         )
-        MonthLabels(monthAxis(months, shown.lead), months.size)
+        MonthLabels(monthAxis(months, shown.lead), months.size, selected = null)
         Spacer(Modifier.height(12.dp))
         val end = shown.ahead.lastOrNull()
         if (end == null) {
@@ -133,7 +133,7 @@ internal fun LentAccounts(shown: AccountsShown) {
         legend = { if (sides.owed.isNotEmpty()) LegendText(sidesText(sides, count - 1, shown.currency)) },
     ) {
         AccountsArea(sides, selected = null)
-        MonthLabels(monthAxis(remember(shown) { shown.from.periods(count) }), count)
+        MonthLabels(monthAxis(remember(shown) { shown.from.periods(count) }), count, selected = null)
         Spacer(Modifier.height(12.dp))
         Keys(accountKeys(sides))
         shown.most?.let { (name, amount) ->

@@ -29,6 +29,7 @@ import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.LegendText
+import com.nivy.wallet.ui.component.MonthLabels
 import com.nivy.wallet.ui.component.PairedBars
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.RateLine
