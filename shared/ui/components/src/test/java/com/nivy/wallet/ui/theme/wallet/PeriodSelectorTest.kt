@@ -123,6 +123,23 @@ class PeriodSelectorTest {
     }
 
     @Test
+    fun `days too long for a line break between the two dates, 8 dp clear of the bar`(
+        @TestParameter("true", "false") hasCross: Boolean,
+    ) {
+        // when: with the x there's no room for the calendar beside a date, without it there is
+        draw { Bar(September2023, startDay = 25, onThisMonth = {}.takeIf { hasCross }) }
+
+        // then
+        val name = checkNotNull(name)
+        val label = parts.single { it.text != null }
+        name.lines shouldBe listOf("Sep\u00A025, 2023\u00A0-", "Oct\u00A024, 2023")
+        (name.at.top - label.at.top) / PxPerDp shouldBe 8.0
+        (label.at.bottom - name.at.bottom) / PxPerDp shouldBe 8.0
+        // and in its middle: as far from the label's start as what the x draws is from its end
+        if (hasCross) (name.at.left - label.at.left) / PxPerDp shouldBe 18.0
+    }
+
+    @Test
     fun `a month without room for its name beside the x is written short, and read whole`() {
         // when
         draw(textSize = 2f) { Bar(September) }

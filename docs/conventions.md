@@ -468,8 +468,10 @@ One that looks smaller than those around it gives way to another drawing, as
   wide, so it's narrower than the panels around it, and its add menu ends where it does. A window
   too narrow for that leaves it 8 dp from each side, its tabs sharing what's left.
 - **Spacing:** on the 4 dp grid, except a value that centers or aligns something exactly, and the
-  pill bar's own sizes. Under its last row, a page leaves 24 dp above the phone's navigation bar
-  (`PageEnd`), or 96 where the tabs' bar or a main action floats over its foot (`BarRoom`).
+  pill bar's own sizes. A button has 18 dp before its icon, 10 to its words and 24 after them, or, with
+  a × at its end, 18 after that; in one wider, as one across a page, they're in its middle. Under its
+  last row, a page leaves 24 dp above the phone's navigation bar (`PageEnd`), or 96 where the tabs'
+  bar or a main action floats over its foot (`BarRoom`).
 - **Touch:** whatever can be tapped answers across 48 by 48 dp. Compose stretches a smaller
   control's reach to that on its own, as long as nothing else to tap is within it; a control with
   something to tap that close, or in a row that takes taps itself, is made 48 dp itself
@@ -546,8 +548,10 @@ One that looks smaller than those around it gives way to another drawing, as
   say what happens to the money. A list of settings applies a tap and closes; a slider or a wheel
   applies with Done, and × leaves the setting as it was. A page's sits alone at its foot, at the
   end, floating over the page (`MainActionBar`); only Insights' is in its question's box, an arrow
-  up, as in any chat, which TalkBack reads as "Get insights", or Try again. Where it sits at the
-  foot with a sheet's ×, the two stand apart, with no line drawn through them.
+  up, as in any chat, which TalkBack reads as "Get insights", or Try again. At the end, it's 24 dp
+  from the screen's edge on a page and on a sheet alike, Enter under the number keys too; only a
+  page of panels' is as wide as they are (`PanelPage`). Where it sits at the foot with a sheet's ×,
+  the two stand apart, with no line drawn through them.
 - **Opening in one piece:** a page that reads what it shows draws nothing, or only its title, until all
   of it is read, then all of it at once. Read and drawn a part at a time, what comes late pushes down
   what's already there. Its view model writes it as one value (`PageContent`). One that serves every page
@@ -728,8 +732,11 @@ One that looks smaller than those around it gives way to another drawing, as
   Away from this month, a × after the label goes back to it, as on Home's month chip, so nothing
   under the bar moves; TalkBack reads it as "This month". The arrows and the × always keep their
   room: a month whose name doesn't fit beside them, as in larger text on a narrow phone, is written
-  short ("Sep"), and days too long for a line go on onto the next. The bar scrolls with its page.
-  Home uses a month chip instead, which also scrolls with the page, and Insights a chip in its
+  short ("Sep"), and days too long for a line go on onto the next, broken between the two dates
+  (`periodLabel`), with 8 dp over and under them. Where a date only fits a line without the bar's
+  calendar, as another year's do beside the × on a phone 360 dp wide, the calendar gives way. The
+  bar scrolls with its page. Home uses a month chip instead, which also scrolls with the page, and
+  grows with days on two lines, the first level with the menu button; and Insights a chip in its
   question's box, with the same ×, as the period is part of what's asked. The bar alone names the
   period: nothing under the page's title repeats it, and a month that starts on another day than the
   1st is named by its first and last days ("Oct 25 - Nov 24"). A range of days has its year at both
@@ -831,13 +838,13 @@ One that looks smaller than those around it gives way to another drawing, as
   ends has a grey line under it ("Ends Nov 30, 2027"). A plan whose account is gone says "Deleted
   account" on its chip, and its row opens nothing.
 - **Editors' pages:** a transaction's, a planned payment's and a quick add's editor are one page,
-  made of the same parts (`EditorPage`). From its top: the toolbar, its type button under the others
-  where larger text leaves it no room between them; the amount, 40 sp at the page text's edge, and
-  under it what a transfer arrives as in another currency; the title and the description, which a
-  quick add doesn't have, at the same edge; then one flat panel with a row for everything else. The
-  main action is alone at the foot, over the phone's keyboard while the title is typed, and the last
-  row scrolls clear of it. The page can be tapped from its first frame: what's tapped before its
-  item is read waits for it (`EditorReading`).
+  made of the same parts (`EditorPage`). From its top: the toolbar, as far down as a page's header,
+  its type button under the others where larger text leaves it no room between them; the amount, 40
+  sp at the page text's edge, and under it what a transfer arrives as in another currency; the title
+  and the description, which a quick add doesn't have, at the same edge; then one flat panel with a
+  row for everything else. The main action is alone at the foot, over the phone's keyboard while the
+  title is typed, and the last row scrolls clear of it. The page can be tapped from its first frame:
+  what's tapped before its item is read waits for it (`EditorReading`).
 - **An editor drawn anew:** what's being filled in stays while the app is locked, and as Android
   recreates the page for dark mode, another text size or language, or as the phone is turned. The
   item is the one its view model holds for as long as it's the same screen (`EditorReading`), and
@@ -1009,8 +1016,9 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Dates to pick:** in a dialog, a date is on one line, in `titleLarge` and regular weight, its
   weekday short ("Tue, Nov 30, 2027"); today, tomorrow and yesterday are named, with the date in
   grey under the name. At the row's end, the neutral round button (`CircleButton`, 48 dp) with the
-  calendar opens the picker, as a tap on the date does. The picker's own date, at its top, is 24 sp,
-  so that its year fits at any text size.
+  calendar opens the picker, as a tap on the date does. The picker is one panel, in the panels'
+  grey, as the one for a time is, its Select 24 dp from the edge. Its own date, at its top, is 24
+  sp, so that its year fits at any text size.
 - **The accent:** the one color of the app's own that the Colors setting changes, from Nivy's to one
   of a few others, or the wallpaper's, offered only where Android gives it. Each choice shows the
   one color it gives, two a row, the tick in its place once chosen. Minimal is one of the choices,

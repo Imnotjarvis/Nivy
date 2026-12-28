@@ -77,11 +77,11 @@ class ToolbarLayoutTest {
     @Test
     fun `on a narrow phone they stay on one row, each of them whole, sharing the room there is`() {
         // when
-        draw(Narrow, TransactionType.TRANSFER)
+        draw(Narrower, TransactionType.TRANSFER)
 
         // then: as much between each two as at the screen's edge
         buttons.values.forEach { it.center.y shouldBe (button("Close").center.y plusOrMinus Pixel) }
-        val room = 360f - button("Delete").right
+        val room = 352f - button("Delete").right
         room shouldBeGreaterThan 8f
         room shouldBeLessThan 12f
         button(Type).left - button("Close").right shouldBe (room plusOrMinus Pixel * 2)
@@ -161,9 +161,11 @@ class ToolbarLayoutTest {
         const val Type = "Transfer"
         const val Menu = "More options"
 
-        // 420 and 360 dp wide at the Pixel 6 Pro's density, 3.5 pixels a dp.
+        // 420 and 360 dp wide at the Pixel 6 Pro's density, 3.5 pixels a dp, and 352, where the longest type
+        // has less than 12 dp around it.
         val Wide = DeviceConfig.PIXEL_6_PRO.copy(screenWidth = 1_470)
         val Narrow = DeviceConfig.PIXEL_6_PRO.copy(screenWidth = 1_260)
+        val Narrower = DeviceConfig.PIXEL_6_PRO.copy(screenWidth = 1_232)
 
         // Rounded to a whole pixel here and there.
         const val Pixel = 0.6f

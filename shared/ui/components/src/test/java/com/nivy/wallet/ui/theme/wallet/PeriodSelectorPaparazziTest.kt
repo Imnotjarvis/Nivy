@@ -34,8 +34,10 @@ import java.time.LocalDateTime
 /**
  * The bar of the period a page shows, on December 28, 2026, on a phone 360 dp wide, one above the
  * other: this month, the only one without a ×; this year's September, whose name is the longest, and
- * another year's; the last 12 months; June to November; and a September that starts on the 25th. In
- * light and dark, in both color modes, and in larger text. Drawn at twice the size of a dp.
+ * another year's; the last 12 months; June to November; and, with months that start on the 25th, this
+ * year's September, another's, whose days have no room beside the calendar, and this month, which goes on
+ * into another year. In light and dark, in both color modes, and in larger text. Drawn at twice the size
+ * of a dp.
  */
 @RunWith(TestParameterInjector::class)
 class PeriodSelectorPaparazziTest : PaparazziScreenshotTest(showSystemUi = false, useDeviceResolution = true) {
@@ -43,13 +45,13 @@ class PeriodSelectorPaparazziTest : PaparazziScreenshotTest(showSystemUi = false
 
     // Text this many times its size, and a phone tall enough for the bars with it.
     enum class LargerText(val times: Float, val height: Int) {
-        Larger(times = 1.3f, height = 800),
-        Largest(times = 2f, height = 1_240),
+        Larger(times = 1.3f, height = 1_300),
+        Largest(times = 2f, height = 1_840),
     }
 
     @Test
     fun `snapshot the bar's periods`(@TestParameter theme: PaparazziTheme, @TestParameter colors: Colors) {
-        paparazzi.unsafeUpdateConfig(deviceConfig = narrowPhone(height = 760))
+        paparazzi.unsafeUpdateConfig(deviceConfig = narrowPhone(height = 1_100))
         snapshot(theme, minimal = colors == Colors.Minimal) { Bars(theme) }
     }
 
@@ -80,6 +82,8 @@ class PeriodSelectorPaparazziTest : PaparazziScreenshotTest(showSystemUi = false
                 val from25th = remember { PeriodState(December28).apply { setStartDayOfMonth(25) } }
                 CompositionLocalProvider(LocalPeriodState provides from25th) {
                     Bar(TimePeriod(month = Month.fromMonthValue(9), year = 2026))
+                    Bar(TimePeriod(month = Month.fromMonthValue(9), year = 2023))
+                    Bar(TimePeriod(month = Month.fromMonthValue(12), year = 2026))
                 }
             }
         }

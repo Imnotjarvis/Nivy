@@ -71,6 +71,7 @@ import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.components.MainActionBar
 import com.nivy.wallet.ui.theme.components.PageEnd
+import com.nivy.wallet.ui.theme.components.PageHeaderTop
 import com.nivy.wallet.ui.theme.components.topOutline
 import com.nivy.wallet.ui.theme.modal.ModalPositiveButton
 import kotlin.math.roundToInt
@@ -111,7 +112,7 @@ fun BoxWithConstraintsScope.EditorPage(
             .verticalScroll(scrollState)
             .statusBarsPadding()
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(PageHeaderTop))
         toolbar()
         Spacer(Modifier.height(20.dp))
         EditorAmount(typing = typing, keys = keys, scrollState = scrollState, underAmount = underAmount)
@@ -251,7 +252,7 @@ private fun BoxScope.DockedKeys(typing: AmountTyping, keys: DockedKeysPlace, onE
             ModalPositiveButton(
                 modifier = Modifier
                     .align(Alignment.End)
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 24.dp)
                     .padding(top = 12.dp, bottom = 16.dp),
                 text = stringResource(R.string.enter),
                 iconStart = R.drawable.ic_check,

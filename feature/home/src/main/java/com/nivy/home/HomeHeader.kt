@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -36,10 +37,6 @@ import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.LocalTimeProvider
-import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.ui.component.IncomeExpensesTotals
@@ -47,6 +44,7 @@ import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
+import com.nivy.wallet.ui.theme.wallet.periodLabel
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountsUnbroken
@@ -97,8 +95,8 @@ private fun HeaderRow(
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
             // As tall as the menu button, which sits at the same top, as the tabs' headers have
-            // theirs: the month centers on it.
-            .height(PageHeaderHeight),
+            // theirs: the month centers on it, or its first line where days take two.
+            .heightIn(min = PageHeaderHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The button's room and a gap after it: a month too wide for the row gives way before it
@@ -119,12 +117,7 @@ private fun HeaderRow(
                 },
             ),
             iconStart = R.drawable.ic_calendar,
-            text = period.toDisplayShort(
-                startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
-                timeConverter = LocalTimeConverter.current,
-                timeProvider = LocalTimeProvider.current,
-                timeFormatter = LocalTimeFormatter.current,
-            ),
+            text = periodLabel(period),
             minWidth = 130.dp,
             onClear = backToThisMonth(period, onSelectPeriod),
             clearLabel = stringResource(R.string.month_this_month),
