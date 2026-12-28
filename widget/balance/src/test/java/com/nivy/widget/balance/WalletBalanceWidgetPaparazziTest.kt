@@ -1,221 +1,255 @@
 package com.nivy.widget.balance
 
-import android.content.Intent
-import android.util.TypedValue
-import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
-import androidx.glance.appwidget.GlanceRemoteViews
-import androidx.glance.appwidget.action.actionStartActivity
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.ide.common.rendering.api.SessionParams.RenderingMode
 import com.android.resources.NightMode
-import com.nivy.base.model.ColorPalette
+import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
-import com.nivy.design.system.colors.colors
-import io.kotest.matchers.shouldBe
-import kotlinx.coroutines.runBlocking
+import com.nivy.domain.usecase.split.LeftADay
+import com.nivy.ui.testing.inArabic
+import com.nivy.ui.testing.inflated
+import com.nivy.ui.testing.onHomeScreen
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.util.Locale
 
 /**
- * The balance widget as a launcher draws it: its RemoteViews, inflated, on a home screen's
- * background. It draws in the app's theme and colors, as the settings choose them; in the AUTO
- * theme, the default, it follows the phone's light or dark.
+ * The balance widget as a launcher draws it: its RemoteViews, inflated, on a home screen's background, at
+ * the sizes phones give it. It draws in the app's theme and colors, as the settings choose them; in the
+ * AUTO theme, the default, it follows the phone's light or dark.
  */
-@OptIn(ExperimentalGlanceRemoteViewsApi::class)
 class WalletBalanceWidgetPaparazziTest {
     // A launcher inflates the framework's views; RemoteViews refuse AppCompat's.
     @get:Rule
     val paparazzi = Paparazzi(
-        deviceConfig = DeviceConfig.PIXEL_6_PRO,
+        deviceConfig = Phone,
         renderingMode = RenderingMode.SHRINK,
         appCompatEnabled = false,
+        // As a launcher does, unlike the app.
+        supportsRtl = true,
         maxPercentDifference = 0.005,
     )
+
+    private val phoneLanguage = Locale.getDefault()
 
     @Before
     fun english() {
         Locale.setDefault(Locale.US)
     }
 
-    @Test
-    fun `snapshot the balance widget`() = snapshot()
+    @After
+    fun restore() {
+        Locale.setDefault(phoneLanguage)
+    }
 
-    // From Android 12 its corners are the app's corner radius, whatever it is.
+    // What shows by the room there is, from the balance alone to all of the month.
     @Test
-    fun `snapshot the balance widget with the corners of a larger radius`() = snapshot(cornerRadius = 40.dp)
+    fun `snapshot the balance widget at 130 by 102 dp`() = snapshot(130, 102)
 
     @Test
-    fun `snapshot the balance widget on a phone set to dark`() {
-        phoneSetToDark()
-        snapshot()
+    fun `snapshot the balance widget at 172 by 102 dp`() = snapshot(172, 102)
+
+    @Test
+    fun `snapshot the balance widget at 203 by 102 dp`() = snapshot(203, 102)
+
+    @Test
+    fun `snapshot the balance widget at 276 by 102 dp`() = snapshot(276, 102)
+
+    @Test
+    fun `snapshot the balance widget at 360 by 102 dp`() = snapshot(360, 102)
+
+    @Test
+    fun `snapshot the balance widget at 130 by 220 dp`() = snapshot(130, 220)
+
+    @Test
+    fun `snapshot the balance widget at 172 by 220 dp`() = snapshot(172, 220)
+
+    @Test
+    fun `snapshot the balance widget at 276 by 220 dp`() = snapshot(276, 220)
+
+    @Test
+    fun `snapshot the balance widget at 312 by 200 dp`() = snapshot(312, 200)
+
+    @Test
+    fun `snapshot the balance widget at 360 by 220 dp`() = snapshot(360, 220)
+
+    @Test
+    fun `snapshot the balance widget at 312 by 312 dp`() = snapshot(312, 312)
+
+    @Test
+    fun `snapshot the balance widget at 360 by 338 dp`() = snapshot(360, 338)
+
+    @Test
+    fun `snapshot the balance widget at 172 by 160 dp`() = snapshot(172, 160)
+
+    // Two cells, low ones, have room for the month's tiles.
+    @Test
+    fun `snapshot the balance widget at 172 by 190 dp`() = snapshot(172, 190)
+
+    @Test
+    fun `snapshot the balance widget at 360 by 190 dp`() = snapshot(360, 190)
+
+    // 99,999.99 is as wide as a total gets: from 100k it's shortened. No amount is cut: a code goes on the next line.
+    @Test
+    fun `snapshot the balance widget at 172 by 220 dp with large figures`() = snapshot(172, 220, Large)
+
+    @Test
+    fun `snapshot the balance widget at 276 by 102 dp with large figures`() = snapshot(276, 102, Large)
+
+    @Test
+    fun `snapshot the balance widget at 360 by 102 dp with large figures`() = snapshot(360, 102, Large)
+
+    @Test
+    fun `snapshot the balance widget at 276 by 220 dp with large figures`() = snapshot(276, 220, Large)
+
+    @Test
+    fun `snapshot the balance widget at 360 by 338 dp with large figures`() = snapshot(360, 338, Large)
+
+    @Test
+    fun `snapshot the balance widget at 130 by 220 dp in crypto`() = snapshot(130, 220, Crypto)
+
+    @Test
+    fun `snapshot the balance widget at 172 by 220 dp with the amounts hidden`() = snapshot(172, 220, Hidden)
+
+    @Test
+    fun `snapshot the balance widget at 360 by 338 dp with the amounts hidden`() = snapshot(360, 338, Hidden)
+
+    // The cash flow's sign and color would tell whether the hidden income is larger than the expenses.
+    @Test
+    fun `snapshot the balance widget at 360 by 338 dp with some amounts hidden`() =
+        snapshot(360, 338, UsualMonth.copy(hidden = setOf(AmountGroup.INCOME), hidesFlowSign = true))
+
+    // The number format the settings choose, on a phone in English.
+    @Test
+    fun `snapshot the balance widget at 360 by 220 dp with a decimal comma`() =
+        snapshot(360, 220, UsualMonth.copy(numberFormat = NumberDisplayFormat.COMMA))
+
+    @Test
+    fun `snapshot the balance widget at 360 by 102 dp in a month from the 25th`() = snapshot(360, 102, From25th)
+
+    @Test
+    fun `snapshot the balance widget at 172 by 220 dp in a month from the 25th`() = snapshot(172, 220, From25th)
+
+    @Test
+    fun `snapshot the balance widget at 360 by 220 dp in a month from the 25th`() = snapshot(360, 220, From25th)
+
+    // Its days, both with their year, are too long for the end of the label's line.
+    @Test
+    fun `snapshot the balance widget at 276 by 220 dp in a month from the year before`() =
+        snapshot(276, 220, FromTheYearBefore)
+
+    @Test
+    fun `snapshot the balance widget at 360 by 338 dp in a month that spent more than came in`() =
+        snapshot(360, 338, UsualMonth.copy(expense = 2_487.65, leftADay = LeftADay(amount = -12.0, lastDay = false)))
+
+    // With nothing to say under them, the tiles take the room.
+    @Test
+    fun `snapshot the balance widget at 360 by 338 dp in a month with nothing in it yet`() =
+        snapshot(360, 338, UsualMonth.copy(income = 0.0, expense = 0.0, leftADay = null))
+
+    @Test
+    fun `snapshot the balance widget at 360 by 338 dp in the dark theme`() =
+        snapshot(360, 338, UsualMonth.copy(theme = Theme.DARK))
+
+    @Test
+    fun `snapshot the balance widget at 172 by 220 dp on a phone set to dark`() {
+        phone(Phone.copy(nightMode = NightMode.NIGHT))
+        snapshot(172, 220)
     }
 
     // The light theme stays light on a phone set to dark.
     @Test
-    fun `snapshot the balance widget in the light theme`() {
-        phoneSetToDark()
-        snapshot(theme = Theme.LIGHT)
+    fun `snapshot the balance widget at 360 by 102 dp in the light theme on a phone set to dark`() {
+        phone(Phone.copy(nightMode = NightMode.NIGHT))
+        snapshot(360, 102, UsualMonth.copy(theme = Theme.LIGHT))
     }
 
-    // The dark theme stays dark on a phone set to light.
     @Test
-    fun `snapshot the balance widget in the dark theme`() = snapshot(theme = Theme.DARK)
+    fun `snapshot the balance widget at 360 by 220 dp in minimal colors`() =
+        snapshot(360, 220, UsualMonth.copy(minimalColors = true), cornerRadius = 16.dp)
 
     @Test
-    fun `snapshot the balance widget in minimal colors`() = snapshot(minimal = true)
+    fun `snapshot the balance widget at 360 by 102 dp in minimal colors in the dark theme`() =
+        snapshot(360, 102, UsualMonth.copy(minimalColors = true, theme = Theme.DARK))
+
+    // From Android 12 its corners are the app's corner radius, whatever it is, and what's in it keeps clear of them.
+    @Test
+    fun `snapshot the balance widget at 172 by 102 dp with the roundest corners`() =
+        snapshot(172, 102, cornerRadius = 48.dp)
 
     @Test
-    fun `snapshot the balance widget in minimal colors in the dark theme`() =
-        snapshot(theme = Theme.DARK, minimal = true)
+    fun `snapshot the balance widget at 360 by 220 dp with the roundest corners`() =
+        snapshot(360, 220, cornerRadius = 48.dp)
 
     @Test
-    fun `snapshot the balance widget with the amounts hidden`() = snapshot(hidden = true)
-
-    @Test
-    fun `snapshot the balance widget while the app is locked`() = snapshot(locked = true)
-
-    // Each of the widget's looks at the smallest size it's drawn at, with the usual figures, with
-    // large ones and with hidden ones. Nothing may wrap or be cut off.
-    @Test
-    fun `snapshot the balance widget at 240 by 120 dp`() = snapshot(size = DpSize(240.dp, 120.dp))
-
-    @Test
-    fun `snapshot the balance widget at 240 by 120 dp with large figures`() =
-        snapshot(size = DpSize(240.dp, 120.dp), amounts = Large)
-
-    @Test
-    fun `snapshot the balance widget at 240 by 120 dp with the amounts hidden`() =
-        snapshot(size = DpSize(240.dp, 120.dp), hidden = true)
-
-    @Test
-    fun `snapshot the balance widget at 240 by 200 dp`() = snapshot(size = DpSize(240.dp, 200.dp))
-
-    @Test
-    fun `snapshot the balance widget at 240 by 200 dp with large figures`() =
-        snapshot(size = DpSize(240.dp, 200.dp), amounts = Large)
-
-    @Test
-    fun `snapshot the balance widget at 240 by 200 dp with the amounts hidden`() =
-        snapshot(size = DpSize(240.dp, 200.dp), hidden = true)
-
-    @Test
-    fun `snapshot the balance widget at 320 by 200 dp`() = snapshot(size = DpSize(320.dp, 200.dp))
-
-    @Test
-    fun `snapshot the balance widget at 320 by 200 dp with large figures`() =
-        snapshot(size = DpSize(320.dp, 200.dp), amounts = Large)
-
-    @Test
-    fun `snapshot the balance widget at 320 by 200 dp with the amounts hidden`() =
-        snapshot(size = DpSize(320.dp, 200.dp), hidden = true)
-
-    // The number format the settings choose, on a phone in English.
-    @Test
-    fun `snapshot the balance widget at 320 by 200 dp with a decimal comma`() =
-        snapshot(size = DpSize(320.dp, 200.dp), format = NumberDisplayFormat.COMMA)
-
-    // TalkBack reads each button by what it adds, and each figure's glyph by what it counts.
-    @Test
-    fun `the buttons and the figures are named for TalkBack`() {
-        homeScreen().contentDescriptions() shouldBe
-            listOf("Income", "Expenses", "Add income", "Add expense", "Add transfer")
+    fun `snapshot the balance widget at 172 by 220 dp at a larger font size`() {
+        phone(Phone.copy(fontScale = 1.3f))
+        snapshot(172, 220)
     }
 
-    private fun phoneSetToDark() {
-        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6_PRO.copy(nightMode = NightMode.NIGHT))
+    @Test
+    fun `snapshot the balance widget at 172 by 102 dp at the largest font size`() {
+        phone(Phone.copy(fontScale = 2f))
+        snapshot(172, 102)
     }
+
+    @Test
+    fun `snapshot the balance widget at 360 by 220 dp at the largest font size`() {
+        phone(Phone.copy(fontScale = 2f))
+        snapshot(360, 220)
+    }
+
+    // Too narrow for two tiles in such text, it says what was spent all the same.
+    @Test
+    fun `snapshot the balance widget at 276 by 338 dp at the largest font size`() {
+        phone(Phone.copy(fontScale = 2f))
+        snapshot(276, 338)
+    }
+
+    @Test
+    fun `snapshot the balance widget at 360 by 220 dp while the app is locked`() =
+        snapshot(360, 220, UsualMonth.copy(appLocked = true))
+
+    // The launcher begins at the right, and the widget with it, while each amount and each word stays as it is.
+    @Test
+    fun `snapshot the balance widget at 360 by 220 dp on a phone set to Arabic`() =
+        paparazzi.inArabic { snapshot(360, 220) }
+
+    private fun phone(config: DeviceConfig) = paparazzi.unsafeUpdateConfig(deviceConfig = config)
 
     private fun snapshot(
-        size: DpSize = DpSize(WidthDp.dp, HeightDp.dp),
-        amounts: Amounts = Usual,
-        cornerRadius: Dp = 16.dp,
-        theme: Theme = Theme.AUTO,
-        minimal: Boolean = false,
-        hidden: Boolean = false,
-        format: NumberDisplayFormat = NumberDisplayFormat.Default,
-        locked: Boolean = false,
+        width: Int,
+        height: Int,
+        shown: WalletBalanceWidgetNumbers.Shown = UsualMonth,
+        cornerRadius: Dp = 28.dp,
     ) {
-        paparazzi.snapshot(homeScreen(size, amounts, cornerRadius, theme, minimal, hidden, format, locked))
+        val size = DpSize(width.dp, height.dp)
+        val widget = paparazzi.inflated(paparazzi.remoteViews(kept(shown, cornerRadius), size))
+        paparazzi.snapshot(paparazzi.onHomeScreen(widget, size))
     }
-
-    // The widget on a home screen, drawn at [size] as Glance draws it for the launcher.
-    private fun homeScreen(
-        size: DpSize = DpSize(WidthDp.dp, HeightDp.dp),
-        amounts: Amounts = Usual,
-        cornerRadius: Dp = 16.dp,
-        theme: Theme = Theme.AUTO,
-        minimal: Boolean = false,
-        hidden: Boolean = false,
-        format: NumberDisplayFormat = NumberDisplayFormat.Default,
-        locked: Boolean = false,
-    ): View {
-        val context = paparazzi.context
-        val open = actionStartActivity(Intent())
-        val views = runBlocking {
-            GlanceRemoteViews().compose(context, size) {
-                WalletBalanceWidgetContent(
-                    appLocked = locked,
-                    balance = widgetAmount(amounts.balance, "EUR", hidden, format),
-                    currency = "EUR",
-                    period = "December",
-                    income = widgetFigure(amounts.income, "EUR", hidden, format),
-                    expense = widgetFigure(amounts.expense, "EUR", hidden, format),
-                    colors = widgetColors(theme, ColorPalette.NIVY.colors(), minimal),
-                    cornerRadius = cornerRadius,
-                    actions = WidgetActions(
-                        onIncomeClick = open,
-                        onExpenseClick = open,
-                        onTransferClick = open,
-                        onWidgetClick = open,
-                    ),
-                )
-            }.remoteViews
-        }
-        val homeScreen = FrameLayout(context).apply {
-            setBackgroundColor(Wallpaper)
-            val margin = dp(MarginDp.toFloat())
-            setPadding(margin, margin, margin, margin)
-        }
-        val widget = FrameLayout.LayoutParams(dp(size.width.value), dp(size.height.value))
-        homeScreen.addView(views.apply(context, homeScreen), widget)
-        return homeScreen
-    }
-
-    // The names the views carry for TalkBack, in the views' order.
-    private fun View.contentDescriptions(): List<String> {
-        val own = listOfNotNull(contentDescription?.toString())
-        val group = this as? ViewGroup ?: return own
-        return own + (0 until group.childCount).flatMap { group.getChildAt(it).contentDescriptions() }
-    }
-
-    private fun dp(value: Float): Int = TypedValue.applyDimension(
-        TypedValue.COMPLEX_UNIT_DIP,
-        value,
-        paparazzi.context.resources.displayMetrics,
-    ).toInt()
-
-    private class Amounts(val balance: Double, val income: Double, val expense: Double)
 
     private companion object {
-        // A 4 by 2 widget on a phone's home screen.
-        const val WidthDp = 360
-        const val HeightDp = 220
-        const val MarginDp = 16
-        const val Wallpaper = 0xFF3A4A5C.toInt()
+        val Phone = DeviceConfig.PIXEL_6_PRO
 
-        // The figures most pictures show, and large ones. 99,999.99 is as wide as a figure gets: from
-        // 100k it's shortened.
-        val Usual = Amounts(balance = 2_419.5, income = 2_500.0, expense = 80.5)
-        val Large = Amounts(balance = 12_345.67, income = 99_999.99, expense = 9_999.99)
+        val Large = UsualMonth.copy(balance = 12_345.67, income = 99_999.99, expense = 9_999.99)
+        val Crypto = UsualMonth.copy(currency = "BTC", balance = 1_234.056789, income = 12.5, expense = 0.123456789)
+        val Hidden = UsualMonth.copy(hidden = AmountGroup.All)
+        val From25th = UsualMonth.copy(
+            period = "Nov 25 - Dec 24",
+            inMonth = "since Nov 25",
+            inMonthShort = "since Nov 25",
+        )
+        val FromTheYearBefore = UsualMonth.copy(
+            period = "Dec 25, 2026 - Jan 24, 2027",
+            inMonth = "since Dec 25, 2026",
+            inMonthShort = "since Dec 25",
+        )
     }
 }

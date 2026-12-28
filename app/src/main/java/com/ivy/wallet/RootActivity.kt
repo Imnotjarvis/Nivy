@@ -251,16 +251,18 @@ class RootActivity : ComponentActivity(), RootScreen {
 
     private fun setupApp() {
         matchScreenCorners()
-        AddTransactionWidget.updateBroadcast(this)
-        AddTransactionWidgetCompact.updateBroadcast(this)
-        // The balance widget draws in the theme, colors, hidden amounts and month the settings
-        // choose: a change of one redraws it at once, not only once the app is left.
+        // The widgets draw in the theme and colors the settings choose, and the balance widget with their
+        // hidden amounts and month: a change of one redraws them at once, not only once the app is left.
         lifecycleScope.launch {
-            appPreferences.balanceWidgetChanges.collect {
-                WalletBalanceWidgetReceiver.updateBroadcast(this@RootActivity)
-            }
+            appPreferences.balanceWidgetChanges.collect { redrawWidgets() }
         }
         lifecycleScope.launch { paymentAddedNotification.takeAwayOnceHidden() }
+    }
+
+    private fun redrawWidgets() {
+        WalletBalanceWidgetReceiver.updateBroadcast(this)
+        AddTransactionWidget.updateBroadcast(this)
+        AddTransactionWidgetCompact.updateBroadcast(this)
     }
 
     // By default blocks are as round as the screen's corners. Android reports their radius from
@@ -402,9 +404,7 @@ class RootActivity : ComponentActivity(), RootScreen {
             viewModel.onAppHidden()
             // Whatever was written meanwhile, the balance widget shows it once the app is left, and
             // every widget takes the corner radius picked meanwhile.
-            WalletBalanceWidgetReceiver.updateBroadcast(this)
-            AddTransactionWidget.updateBroadcast(this)
-            AddTransactionWidgetCompact.updateBroadcast(this)
+            redrawWidgets()
             // Nor do the phone's notifications go on telling of a payment that was undone meanwhile.
             paymentAddedNotification.takeAwayUndone()
         }

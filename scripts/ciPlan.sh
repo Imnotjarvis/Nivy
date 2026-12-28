@@ -9,7 +9,7 @@
 # A push that only changes docs runs nothing. Branch pushes skip the device work when they only
 # change code or resources of features the smoke test doesn't open (everything but onboarding,
 # the main screen with Home, and the transaction editor), or unit tests. Widgets always count:
-# the app redraws them every time it starts.
+# the app redraws them every time it's left.
 # Pushes to claude/experimental-* branches (long refactors that push often) run only checks and
 # the build, which then also compiles the unit tests; a manual run on the branch runs everything.
 # Nightly and manual runs run everything, and so do pushes to the default branch that change more

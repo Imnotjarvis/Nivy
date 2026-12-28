@@ -29,10 +29,7 @@ class NivyAppStarter @Inject constructor(
 
     override fun addTransactionIntent(type: TransactionType): Intent {
         return rootIntent().apply {
-            // The action tells PendingIntents apart: two PendingIntents are the same when their
-            // intents match by component, action, data and categories, and extras don't count.
-            // Without it, a widget's button and another start of RootActivity could share one
-            // PendingIntent and cancel or rewrite each other's.
+            // As the manifest's filter and the launcher's shortcuts have it: what to add is in the extra.
             action = RootViewModel.ACTION_ADD_TRANSACTION
             putExtra(RootViewModel.EXTRA_ADD_TRANSACTION_TYPE, type)
             applyFreshTaskFlags()

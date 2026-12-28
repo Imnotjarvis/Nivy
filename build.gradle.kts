@@ -43,6 +43,8 @@ moduleGraphAssert {
         ":shared:.* -X> :(app|feature|widget):.*",
         ":shared:(?!ui:(?:components|testing) )[a-z:-]+ -X> :shared:ui:components",
         ":widget:.* -X> :(app|feature):.*",
+        // Widgets don't depend on each other: what they share is in look, which depends on none.
+        ":widget:.* -X> :widget:(?!look$).*",
         ".* -X> :app",
         // What tests share stays out of the app: only a testing module builds on another.
         ".*(?<!testing) -X> :shared:.*testing",

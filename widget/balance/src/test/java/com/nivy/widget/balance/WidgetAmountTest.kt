@@ -40,31 +40,30 @@ class WidgetAmountTest {
 
     @Test
     fun `the income and expenses are written in full with their code, as the balance is`() {
-        widgetFigure(80.5, "EUR", hidden = false, format = PHONE) shouldBe "80.50 EUR"
-        widgetFigure(0.0, "EUR", hidden = false, format = PHONE) shouldBe "0.00 EUR"
-        widgetFigure(2_500.0, "EUR", hidden = false, format = PHONE) shouldBe "2,500.00 EUR"
-        widgetFigure(12_345.67, "EUR", hidden = false, format = PHONE) shouldBe "12,345.67 EUR"
+        withCode(80.5, "EUR", hidden = false, format = PHONE) shouldBe "80.50 EUR"
+        withCode(0.0, "EUR", hidden = false, format = PHONE) shouldBe "0.00 EUR"
+        withCode(2_500.0, "EUR", hidden = false, format = PHONE) shouldBe "2,500.00 EUR"
+        withCode(12_345.67, "EUR", hidden = false, format = PHONE) shouldBe "12,345.67 EUR"
     }
 
     @Test
     fun `the balance, the income and the expenses keep one rule, in full under 100k and shortened from 100k on`() {
         widgetAmount(99_999.99, "EUR", hidden = false, format = PHONE) shouldBe "99,999.99"
-        widgetFigure(99_999.99, "EUR", hidden = false, format = PHONE) shouldBe "99,999.99 EUR"
+        withCode(99_999.99, "EUR", hidden = false, format = PHONE) shouldBe "99,999.99 EUR"
         widgetAmount(100_000.0, "EUR", hidden = false, format = PHONE) shouldBe "100k"
-        widgetFigure(100_000.0, "EUR", hidden = false, format = PHONE) shouldBe "100k EUR"
-        widgetFigure(123_456.0, "EUR", hidden = false, format = PHONE) shouldBe "123.46k EUR"
+        withCode(100_000.0, "EUR", hidden = false, format = PHONE) shouldBe "100k EUR"
+        withCode(123_456.0, "EUR", hidden = false, format = PHONE) shouldBe "123.46k EUR"
     }
 
     @Test
     fun `a hidden amount shows Home's mask, whatever it is, and keeps its minus and its code`() {
-        // The balance's code is drawn apart from its number, so it's not in the text.
         widgetAmount(2_419.5, "EUR", hidden = true, format = PHONE) shouldBe "****"
         widgetAmount(-2_419.5, "EUR", hidden = true, format = PHONE) shouldBe "-****"
         widgetAmount(-123_456.0, "EUR", hidden = true, format = PHONE) shouldBe "-****"
         widgetAmount(-0.004, "EUR", hidden = true, format = PHONE) shouldBe "****"
-        widgetFigure(2_500.0, "EUR", hidden = true, format = PHONE) shouldBe "**** EUR"
-        widgetFigure(123_456.0, "EUR", hidden = true, format = PHONE) shouldBe "**** EUR"
-        widgetFigure(0.0, "EUR", hidden = true, format = PHONE) shouldBe "**** EUR"
+        withCode(2_500.0, "EUR", hidden = true, format = PHONE) shouldBe "**** EUR"
+        withCode(123_456.0, "EUR", hidden = true, format = PHONE) shouldBe "**** EUR"
+        withCode(0.0, "EUR", hidden = true, format = PHONE) shouldBe "**** EUR"
     }
 
     @Test
@@ -75,9 +74,9 @@ class WidgetAmountTest {
 
             // then
             widgetAmount(2_419.5, "EUR", hidden = true, format = PHONE) shouldBe "****"
-            widgetFigure(80.5, "EUR", hidden = true, format = PHONE) shouldBe "**** EUR"
+            withCode(80.5, "EUR", hidden = true, format = PHONE) shouldBe "**** EUR"
             widgetAmount(2_419.5, "EUR", hidden = false, format = PHONE) shouldBe "2,419.50"
-            widgetFigure(123_456.0, "EUR", hidden = false, format = PHONE) shouldBe "123.46k EUR"
+            withCode(123_456.0, "EUR", hidden = false, format = PHONE) shouldBe "123.46k EUR"
         }
     }
 
@@ -89,8 +88,8 @@ class WidgetAmountTest {
         widgetAmount(100_000.0, "EUR", hidden = false, format = COMMA) shouldBe "100k"
         widgetAmount(-123_456.0, "EUR", hidden = false, format = COMMA) shouldBe "-123,46k"
         widgetAmount(1_250_000.0, "EUR", hidden = false, format = COMMA) shouldBe "1,25m"
-        widgetFigure(80.5, "EUR", hidden = false, format = COMMA) shouldBe "80,50 EUR"
-        widgetFigure(123_456.0, "EUR", hidden = false, format = COMMA) shouldBe "123,46k EUR"
+        withCode(80.5, "EUR", hidden = false, format = COMMA) shouldBe "80,50 EUR"
+        withCode(123_456.0, "EUR", hidden = false, format = COMMA) shouldBe "123,46k EUR"
     }
 
     @Test
@@ -101,7 +100,7 @@ class WidgetAmountTest {
         // then
         widgetAmount(2_419.5, "EUR", hidden = false, format = POINT) shouldBe "2,419.50"
         widgetAmount(-123_456.0, "EUR", hidden = false, format = POINT) shouldBe "-123.46k"
-        widgetFigure(80.5, "EUR", hidden = false, format = POINT) shouldBe "80.50 EUR"
+        withCode(80.5, "EUR", hidden = false, format = POINT) shouldBe "80.50 EUR"
     }
 
     @Test
@@ -111,15 +110,15 @@ class WidgetAmountTest {
 
         // then
         widgetAmount(2_419.5, "EUR", hidden = false, format = PHONE) shouldBe "2.419,50"
-        widgetFigure(123_456.0, "EUR", hidden = false, format = PHONE) shouldBe "123,46k EUR"
+        withCode(123_456.0, "EUR", hidden = false, format = PHONE) shouldBe "123,46k EUR"
     }
 
     @Test
     fun `crypto keeps its decimals in each format`() {
         widgetAmount(1_234.056789, "BTC", hidden = false, format = PHONE) shouldBe "1,234.056789"
         widgetAmount(1_234.056789, "BTC", hidden = false, format = COMMA) shouldBe "1.234,056789"
-        widgetFigure(0.000000001, "BTC", hidden = false, format = COMMA) shouldBe "0,000000001 BTC"
-        widgetFigure(0.000000001, "BTC", hidden = false, format = POINT) shouldBe "0.000000001 BTC"
+        withCode(0.000000001, "BTC", hidden = false, format = COMMA) shouldBe "0,000000001 BTC"
+        withCode(0.000000001, "BTC", hidden = false, format = POINT) shouldBe "0.000000001 BTC"
     }
 
     @Test
@@ -127,7 +126,7 @@ class WidgetAmountTest {
         NumberDisplayFormat.entries.forEach { format ->
             withClue(format) {
                 widgetAmount(-2_419.5, "EUR", hidden = true, format = format) shouldBe "-****"
-                widgetFigure(123_456.0, "EUR", hidden = true, format = format) shouldBe "**** EUR"
+                withCode(123_456.0, "EUR", hidden = true, format = format) shouldBe "**** EUR"
             }
         }
     }
@@ -141,11 +140,15 @@ class WidgetAmountTest {
 
                 // then
                 widgetAmount(2_419.5, "EUR", hidden = false, format = COMMA) shouldBe "2.419,50"
-                widgetFigure(123_456.0, "EUR", hidden = false, format = COMMA) shouldBe "123,46k EUR"
+                withCode(123_456.0, "EUR", hidden = false, format = COMMA) shouldBe "123,46k EUR"
                 widgetAmount(2_419.5, "EUR", hidden = false, format = POINT) shouldBe "2,419.50"
-                widgetFigure(123_456.0, "EUR", hidden = false, format = POINT) shouldBe "123.46k EUR"
+                withCode(123_456.0, "EUR", hidden = false, format = POINT) shouldBe "123.46k EUR"
                 widgetAmount(2_419.5, "EUR", hidden = false, format = PHONE) shouldBe "2,419.50"
             }
         }
     }
+
+    // As the widget writes one with its code, on a line.
+    private fun withCode(amount: Double, currency: String, hidden: Boolean, format: NumberDisplayFormat): String =
+        WidgetMoney(widgetAmount(amount, currency, hidden, format), currency).whole
 }

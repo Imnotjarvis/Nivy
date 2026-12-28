@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- From Android 12, placed 4 cells by 2 by default. On a 4-column grid that's the whole width,
-     where the figures fit side by side; from the minimum width alone it would be 3 cells. -->
+     where the two totals have the most room; from the minimum width alone it would be 3 cells. It can
+     be made as small as 2 cells by 1 on any phone's grid, where it's the balance alone. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:initialLayout="@layout/glance_default_loading_layout"
     android:minWidth="240dp"
     android:minHeight="120dp"
-    android:minResizeWidth="240dp"
-    android:minResizeHeight="120dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
     android:previewImage="@drawable/preview_widget_wallet_balance"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
