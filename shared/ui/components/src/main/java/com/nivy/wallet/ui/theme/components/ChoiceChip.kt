@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
@@ -21,7 +20,7 @@ import com.nivy.design.system.shapes.SoftOutline
 /**
  * A chip of words alone to choose, where a [ListItem] has an icon too: filled with the accent, a
  * tick before its [text], once it's [chosen], outlined until then, and going from one to the other in 200
- * ms. It's one of several to choose
+ * ms. A name too long for a line goes on onto the next. It's one of several to choose
  * from, or, with [role] a checkbox, one that can be chosen beside others. [onLongClick] is what
  * holding it does, if anything, as holding a tag edits it.
  */
@@ -52,8 +51,6 @@ fun ChoiceChip(
                 .weight(1f, fill = false),
             text = text,
             style = MaterialTheme.typography.bodyLarge.copy(color = content, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

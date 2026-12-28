@@ -464,9 +464,10 @@ One that looks smaller than those around it gives way to another drawing, as
 
 - **Edges:** blocks (cards, list rows, bars, the number keys) keep 16 dp from the screen's sides.
   Page text and the round buttons at a header's ends keep 24 dp, and so does everything else in a
-  dialog: its title, labels, fields and controls. The pill bar is the exception: centered and 282 dp
-  wide, so it's narrower than the panels around it, and its add menu ends where it does. A window
-  too narrow for that leaves it 8 dp from each side, its tabs sharing what's left.
+  dialog: its title, labels, fields and controls, and what's chosen from in it, with the search bar
+  over that; only Add rate's, over panels, keeps their 16. The pill bar is the exception: centered
+  and 282 dp wide, so it's narrower than the panels around it, and its add menu ends where it
+  does. A window too narrow for that leaves it 8 dp from each side, its tabs sharing what's left.
 - **Spacing:** on the 4 dp grid, except a value that centers or aligns something exactly, and the
   pill bar's own sizes. A button has 18 dp before its icon, 10 to its words and 24 after them, or, with
   a × at its end, 18 after that; in one wider, as one across a page, they're in its middle. Under its
@@ -647,10 +648,11 @@ One that looks smaller than those around it gives way to another drawing, as
   something to close or go back to (`BackHandler(enabled = …)`): with nothing that takes it, Android
   shows its own way out of the app.
 - **Add new:** a list that can grow offers a new item once, after its last one, as an outlined chip
-  with a + (in dialogs `EditorChip`), never in a bar or before the list. What was added, like a
-  filter's words and tags, is a filled chip with a × of its own, 48 dp wide, in the text's color; a
-  bound that was set ("At least 50.00 EUR") is a chip of two parts, a tap that changes it and the ×
-  that takes it away.
+  with a + (in dialogs `EditorChip`), never in a bar or before the list. After chips that wrap, it's
+  the last of them, centered beside the others on its line. What was added, like a filter's words
+  and tags, is a filled chip with a × of its own, 48 dp wide, in the text's color; a bound that was
+  set ("At least 50.00 EUR") is a chip of two parts, a tap that changes it and the × that takes it
+  away.
 - **Amounts:** the currency code after the number, everywhere: `amountAndCode` writes both, and
   `formatAmount` the number alone. In a page's figure and a totals tile's, the number is bold and
   the code in regular weight, a space between them (`figureAndCode`), so the number leads; in a row

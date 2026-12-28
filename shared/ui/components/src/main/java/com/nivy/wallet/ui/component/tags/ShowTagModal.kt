@@ -1,10 +1,8 @@
 package com.nivy.wallet.ui.component.tags
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -32,7 +30,7 @@ import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.dialogOpening
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.ChoiceChip
-import com.nivy.wallet.ui.theme.components.WrapContentRow
+import com.nivy.wallet.ui.theme.components.ListItemFlowRow
 import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.LaunchedEffect
 
@@ -90,7 +88,6 @@ fun BoxWithConstraintsScope.ShowTagModal(
         primaryAction = {
             ModalDone(onClick = onDismiss)
         },
-        scrollState = null
     ) {
         HideKeyboard()
 
@@ -103,6 +100,7 @@ fun BoxWithConstraintsScope.ShowTagModal(
         SearchInput(
             searchQueryTextFieldValue = searchQueryTextFieldValue,
             hint = stringResource(id = R.string.search_tags),
+            sides = 24.dp,
             focus = focusSearch,
             onSetSearchQueryTextField = {
                 searchQueryTextFieldValue = it
@@ -173,7 +171,7 @@ fun BoxWithConstraintsScope.ShowTagModal(
 
 @Suppress("ParameterNaming")
 @Composable
-private fun ColumnScope.TagList(
+private fun TagList(
     transactionTags: ImmutableList<Tag>,
     onAddNewTag: () -> Unit,
     selectedTagList: ImmutableList<TagId>,
@@ -182,34 +180,20 @@ private fun ColumnScope.TagList(
     onTagDeSelected: (Tag) -> Unit = {},
     onTagLongClick: (Tag) -> Unit = {}
 ) {
-    val tagListWithAddNewTag: List<Any> = remember(transactionTags, selectOnlyMode) {
-        if (selectOnlyMode) transactionTags else transactionTags + listOf(AddNewTag())
-    }
-
-    WrapContentRow(
-        modifier = Modifier
-            .padding(horizontal = 16.dp),
-        horizontalMarginBetweenItems = 12.dp,
-        verticalMarginBetweenRows = 12.dp,
-        items = tagListWithAddNewTag
-    ) {
-        when (it) {
-            is Tag -> {
-                ExistingTag(
-                    tag = it,
-                    selected = selectedTagList.contains(it.id),
-                    onClick = { onTagSelected(it) },
-                    onLongClick = { onTagLongClick(it) },
-                    onDeselect = {
-                        onTagDeSelected(it)
-                    }
-                )
-            }
-
-            is AddNewTag -> {
-                AddNewTagButton(onClick = onAddNewTag)
-            }
+    ListItemFlowRow {
+        transactionTags.forEach {
+            ExistingTag(
+                tag = it,
+                selected = selectedTagList.contains(it.id),
+                onClick = { onTagSelected(it) },
+                onLongClick = { onTagLongClick(it) },
+                onDeselect = {
+                    onTagDeSelected(it)
+                }
+            )
         }
+
+        if (!selectOnlyMode) AddNewTagButton(onClick = onAddNewTag)
     }
 }
 
@@ -250,5 +234,3 @@ private fun AddNewTagButton(
         onClick = onClick,
     )
 }
-
-private class AddNewTag

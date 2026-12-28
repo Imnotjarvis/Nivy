@@ -63,6 +63,7 @@ internal fun BoxWithConstraintsScope.PhoneAppsSheet(
         SearchInput(
             searchQueryTextFieldValue = search,
             hint = stringResource(R.string.payments_search_apps),
+            sides = 24.dp,
             focus = false,
             showClearIcon = search.text.isNotEmpty(),
             onSetSearchQueryTextField = { search = it },
