@@ -1109,10 +1109,10 @@ One that looks smaller than those around it gives way to another drawing, as
   or larger text leaves the months' short names no room, in the simulator too, they turn into
   initials with a month picked, and with none, as in an answer, every other one is left out, or
   more. Initials with no room are left out the same way, never the picked month's.
-- **Names along a chart:** a line across the bars, as Pressure's 80% and 100%, is named at its end,
-  in a strip no bar comes into, so that its name reads over any bars. Amounts with no room beside
-  each other are left out as the dates are (`LabelsWithRoom`). When you spend's parts of the day, too
-  few to leave one out, are on two lines instead, every other one lower.
+- **Names along a chart:** Pressure's 80% and 100% are named at the end of their lines, in a strip no
+  bar comes into, so that the names read over any bars. The amounts under Three months ahead are left
+  out as the dates are where they have no room beside each other (`LabelsWithRoom`). When you spend's
+  parts of the day, too few to leave one out, are on two lines instead, every other one lower.
 - **Page headers:** every page has the same header (`PageHeader`), so nothing jumps from one to the
   next: its title in 24 sp, centered on a row 48 dp tall, 20 dp below the status bar. A page opened
   from another has the arrow that leaves it at the row's start, where Home has its menu button, and
