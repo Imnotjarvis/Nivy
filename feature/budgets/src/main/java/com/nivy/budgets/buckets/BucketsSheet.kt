@@ -407,8 +407,8 @@ private fun EditRow(
 
 // An amount at a line's end. With [onClick], a field: a pill to tap, outlined softly, or in the
 // accent while what it opens is [open], found by [tag]; without, the same amount, worked out, ending
-// where a field's does, and with no pill to leave room for at its start, so the name beside it has
-// that room, nor over and under it.
+// where a field's does. It has no pill to leave room for: the name beside it has the room at its start,
+// and there's none over and under it.
 @Composable
 private fun Field(
     value: String,
@@ -449,7 +449,7 @@ private fun ShareField(share: String, modifier: Modifier = Modifier, onClick: ()
             .clip(PillShape)
             .outline(SoftOutline, PillShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = FieldPadding, vertical = 6.dp),
         text = share,
         maxLines = 1,
         style = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurface),
