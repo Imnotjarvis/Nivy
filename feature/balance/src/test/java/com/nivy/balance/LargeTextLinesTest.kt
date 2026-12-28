@@ -1,30 +1,34 @@
 package com.nivy.balance
 
+import com.nivy.balance.detail.FreeToSpendPanel
 import com.nivy.ui.testing.LaidOutTest
 import com.nivy.wallet.NivyPreview
 import io.kotest.matchers.floats.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 
-/** Two figures on one line of the Balance page: side by side, or one under the other, never run together. */
+/** Two figures on one line of a panel: side by side, or one under the other, never run together. */
 class LargeTextLinesTest : LaidOutTest() {
     @Test
     fun `what's left goes under what's spent where larger text leaves them no room`() {
         // when
-        page(textSize = 1f)
+        panel(textSize = 1f)
 
         // then
         level(Left) shouldBe level(Spent)
 
         // when
-        page(textSize = 1.3f)
+        panel(textSize = 1.3f)
 
         // then
         level(Left) shouldBeGreaterThan level(Spent) + ALine
     }
 
-    private fun page(textSize: Float) = draw(width = 360, textSize) {
-        NivyPreview(timeProvider = BalanceSample.November9) { UI(state = BalanceSample.State) }
+    // The panel of the spending money left, on its own: the page says what's spent under its budgets too.
+    private fun panel(textSize: Float) = draw(width = 360, textSize) {
+        NivyPreview(timeProvider = BalanceSample.November9) {
+            FreeToSpendPanel(checkNotNull(BalanceSample.State.detail?.freeToSpend), currency = "EUR")
+        }
     }
 
     private companion object {
