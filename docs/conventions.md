@@ -465,9 +465,10 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Edges:** blocks (cards, list rows, bars, the number keys) keep 16 dp from the screen's sides.
   Page text and the round buttons at a header's ends keep 24 dp, and so does everything else in a
   dialog: its title, labels, fields and controls, and what's chosen from in it, with the search bar
-  over that; only Add rate's, over panels, keeps their 16. The pill bar is the exception: centered
-  and 282 dp wide, so it's narrower than the panels around it, and its add menu ends where it
-  does. A window too narrow for that leaves it 8 dp from each side, its tabs sharing what's left.
+  over that; only currencies, as in Add rate, and the search over them keep a panel's 16. The pill
+  bar is the exception: centered and 282 dp wide, so it's narrower than the panels around it, and
+  its add menu ends where it does. A window too narrow for that leaves it 8 dp from each side, its
+  tabs sharing what's left.
 - **Spacing:** on the 4 dp grid, except a value that centers or aligns something exactly, and the
   pill bar's own sizes. A button has 18 dp before its icon, 10 to its words and 24 after them, or, with
   a × at its end, 18 after that; in one wider, as one across a page, they're in its middle. Under its
@@ -624,15 +625,14 @@ One that looks smaller than those around it gives way to another drawing, as
   the dimmed page and sinks as it closes, and a swipe down or Back closes it. As it sinks, it takes
   no touches, as a menu that's closing doesn't (`MenuPanel`), and stays as it was left: it keeps its
   data, which its page has cleared or changed by then (`dialogData`), and what's typed or chosen in
-  it, which starts anew each time it opens, at the sheet's top (`dialogOpening`). A sheet that can
-  outgrow the screen scrolls, all of it over the keyboard too, and a field at its end, as a loan's
-  note, is brought over the keyboard once that's open (`ScrollToEndAsTyped`). Its × and its main
-  action sit at its foot, clear of the navigation bar, on the sheet's color, and × leaves things
-  as they were. A choice a sheet's row opens, as the buckets' Carry over month, unfolds in place
-  under the row, the sheet scrolling to show it, never as a second sheet over it. What a choice in
-  it swaps for something taller or shorter, as a planned payment's One time for Multiple times,
-  fades from one to the other as the sheet goes to its new height (`SwapInPlace`), rather than
-  jump there.
+  it, which starts anew each time it opens (`dialogOpening`). A sheet that can outgrow the screen
+  scrolls, all of it over the keyboard too, and a field at its end, as a loan's note, is brought
+  over the keyboard once that's open (`ScrollToEndAsTyped`). Its × and its main action sit at its
+  foot, clear of the navigation bar, on the sheet's color, and × leaves things as they were. A choice
+  a sheet's row opens, as the buckets' Carry over month, unfolds in place under the row, the sheet
+  scrolling to show it, never as a second sheet over it. What a choice in it swaps for something
+  taller or shorter, as a planned payment's One time for Multiple times, fades from one to the other
+  as the sheet goes to its new height (`SwapInPlace`), rather than jump there.
 - **Coming, going and Back:** a page, a sheet or a `MenuPanel` menu comes in 200 ms and goes in 150
   (`appearTween`, `leaveTween`). While Back is held, a page or a sheet draws back with the finger
   (`BackPreview`) and shows what's behind it, dimmed: a page shrinks to 90% over the one it was opened
