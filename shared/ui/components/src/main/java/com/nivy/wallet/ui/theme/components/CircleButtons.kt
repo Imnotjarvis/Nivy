@@ -75,16 +75,3 @@ fun CircleButtonFilled(
         tint = readableTint(backgroundColor, MaterialTheme.colorScheme.onSurface),
     )
 }
-
-@Composable
-fun BackButton(
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    CircleButton(
-        modifier = modifier,
-        icon = R.drawable.ic_back,
-        contentDescription = stringResource(R.string.back),
-        onClick = onClick,
-    )
-}

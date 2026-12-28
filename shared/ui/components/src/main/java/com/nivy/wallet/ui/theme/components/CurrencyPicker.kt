@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.shapes.outline
@@ -181,7 +182,7 @@ private fun SelectedCurrencyCard(
     ) {
         Spacer(Modifier.width(24.dp))
 
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(
                 text = currency.name,
                 style = MaterialTheme.typography.bodyLarge.copy(
@@ -201,7 +202,7 @@ private fun SelectedCurrencyCard(
             )
         }
 
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.width(16.dp))
 
         NivyIcon(
             icon = R.drawable.ic_check,
@@ -216,7 +217,7 @@ private fun SelectedCurrencyCard(
             )
         )
 
-        Spacer(Modifier.width(32.dp))
+        Spacer(Modifier.width(24.dp))
     }
 }
 
@@ -332,17 +333,19 @@ private fun CurrencyItemCard(
             )
         )
 
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.width(16.dp))
 
         Text(
-            text = currency.name.take(20),
+            modifier = Modifier.weight(1f),
+            text = currency.name,
+            textAlign = TextAlign.End,
             style = MaterialTheme.typography.bodyLarge.copy(
                 color = if (selected) selectedContent else MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.SemiBold
             )
         )
 
-        Spacer(Modifier.width(32.dp))
+        Spacer(Modifier.width(24.dp))
     }
 }
 
@@ -356,7 +359,7 @@ private fun LetterDividerItem(
     }
 
     Text(
-        modifier = Modifier.padding(start = 32.dp),
+        modifier = Modifier.padding(start = 24.dp),
         text = letterDivider.letter,
         style = MaterialTheme.typography.labelMedium.copy(
             color = MaterialTheme.colorScheme.onSurface,

@@ -2,7 +2,9 @@ package com.nivy.loans.loandetails
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -98,7 +100,8 @@ internal fun Header(
         // What's left, as on the list; the amount itself is changed in Edit.
         FigureAndWord(
             modifier = Modifier
-                .padding(start = 32.dp)
+                // 16 dp at the end, not 24: with them, a figure in the millions just fits a phone 360 dp wide.
+                .padding(start = 32.dp, end = 16.dp)
                 .testTag("loan_amount"),
             currency = baseCurrency,
             figure = progress.left,
@@ -123,7 +126,7 @@ internal fun Header(
 
 /**
  * What's left of the loan, a page's [figure], with the [word] that says what it is after it, on its
- * baseline, in [wordColor]: "1,100.00 EUR left".
+ * baseline, in [wordColor]: "1,100.00 EUR left". The word goes under a figure that leaves it no room.
  */
 @Composable
 private fun FigureAndWord(
@@ -134,7 +137,7 @@ private fun FigureAndWord(
     wordColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier = modifier) {
+    FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BalanceRow(
             modifier = Modifier.alignByBaseline(),
             textColor = figureColor,
@@ -142,8 +145,6 @@ private fun FigureAndWord(
             balance = figure,
             kind = AmountKind.Balance,
         )
-
-        Spacer(Modifier.width(8.dp))
 
         Text(
             modifier = Modifier.alignByBaseline(),
@@ -165,7 +166,7 @@ private fun LoanItem(
 ) {
     Row(
         modifier = Modifier
-            .padding(start = 22.dp)
+            .padding(start = 22.dp, end = 24.dp)
             .clickableNoIndication(rememberInteractionSource()) {
                 onClick()
             },
@@ -180,8 +181,10 @@ private fun LoanItem(
         Spacer(Modifier.width(8.dp))
 
         Column {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
+            // The type goes under a name that leaves it no room.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     modifier = Modifier.testTag("loan_name"),
@@ -191,8 +194,6 @@ private fun LoanItem(
                         fontWeight = FontWeight.ExtraBold
                     )
                 )
-
-                Spacer(Modifier.width(8.dp))
 
                 Text(
                     text = loan.humanReadableType(),

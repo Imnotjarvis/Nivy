@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -18,7 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
@@ -182,8 +187,9 @@ private fun TransactionBadge(
     val fill = color?.tintOver(MaterialTheme.colorScheme.surfaceVariant) ?: MaterialTheme.colorScheme.surface
     Row(
         modifier = Modifier
-            .clip(PillShape)
-            .background(fill, PillShape)
+            // Not a pill's: as tall as wide, with a long name in large text, it would be a circle.
+            .clip(MaterialTheme.shapes.large)
+            .background(fill, MaterialTheme.shapes.large)
             .clickable {
                 onClick()
             },
@@ -202,6 +208,10 @@ private fun TransactionBadge(
         Spacer(Modifier.width(4.dp))
 
         Text(
+            // What's at the end keeps its room where the name goes on onto a second line.
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .padding(vertical = 8.dp),
             text = text,
             style = MaterialTheme.typography.labelMedium.copy(
                 color = contrastColor,
@@ -251,22 +261,29 @@ fun TransferAccounts(
     Layout(
         content = {
             TransferHalf(account, tinted) { color ->
-                Spacer(Modifier.width(12.dp))
+                // Plain, in the middle between the name and the next icon's drawing; tinted, inside its own half.
+                Spacer(Modifier.width(if (tinted) 12.dp else 16.dp))
                 NivyIcon(icon = R.drawable.ic_arrow_right, tint = color)
-                Spacer(Modifier.width(4.dp))
+                if (tinted) Spacer(Modifier.width(4.dp))
             }
             // As much room after the text as before the first icon's drawing, as a chip has.
             TransferHalf(toAccount, tinted) { Spacer(Modifier.width(14.dp)) }
         },
-        modifier = modifier.clip(PillShape),
-    ) { halves, constraints ->
-        val widths = halves.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        modifier = modifier.clip(MaterialTheme.shapes.large),
+        measurePolicy = BesideOrUnder,
+    )
+}
+
+// The two halves side by side, or one over the other where that's too wide.
+private object BesideOrUnder : MeasurePolicy {
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val widths = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
         val sideBySide = widths.sum() <= constraints.maxWidth
         val widest = widths.max().coerceAtMost(constraints.maxWidth)
-        val (from, to) = halves.zip(widths) { half, width ->
+        val (from, to) = measurables.zip(widths) { half, width ->
             half.measure(Constraints.fixedWidth(if (sideBySide) width else widest))
         }
-        if (sideBySide) {
+        return if (sideBySide) {
             layout(from.width + to.width, maxOf(from.height, to.height)) {
                 from.placeRelative(0, 0)
                 to.placeRelative(from.width, 0)
@@ -278,6 +295,10 @@ fun TransferAccounts(
             }
         }
     }
+
+    // One over the other is as narrow as it gets: a row asks how much room its words need.
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
+        measurables.maxOf { it.minIntrinsicWidth(height) }
 }
 
 // One of a transfer's accounts, its icon and its name, on its own color when it's [tinted], then its

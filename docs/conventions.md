@@ -818,11 +818,12 @@ One that looks smaller than those around it gives way to another drawing, as
   the small purchases Purchase sizes'.
 - **Transaction rows:** one layout wherever transactions are listed (`TransactionCard`): the title,
   two lines at most, with the signed amount at the end, or the chips in the title's place when
-  there's none. Then a grey line each for the due date, orange while it's ahead, the purchase date
-  and the description, two lines at most; the chips, 8 dp apart on as many lines as they take; the
-  tags ("#Holiday #Family"); and, while it's due, Skip and Pay or Get. No glyph for the type: the
-  sign and the color say it. A transfer into another currency has what it arrives as in grey
-  under its amount.
+  there's none. Where a word of either has no room beside the amount, as in large text, the amount
+  goes under, still at the end. Then a grey line each for the due date, orange while it's ahead, the
+  purchase date and the description, two lines at most; the chips, 8 dp apart on as many lines as
+  they take; the tags ("#Holiday #Family"); and, while it's due, Skip and Pay or Get. No glyph for
+  the type: the sign and the color say it. A transfer into another currency has what it arrives as
+  in grey under its amount.
 - **Day panels:** a day's rows are pieces of one panel (`PanelPiece`), 16 dp from the screen's sides
   and rounded only at its ends, with neither a gap nor a line between rows. Upcoming and Overdue are
   a panel each, their header, which folds them, the first piece and Overdue's Skip all the next.
@@ -956,17 +957,18 @@ One that looks smaller than those around it gives way to another drawing, as
   transactions, Privacy, Insights, Notifications and Your data. A section's title is over its panel
   as a day's date is over its rows, and the rows are pieces of the panel. A row has its icon in the
   text's color, its name, a grey line under it where the name alone doesn't say what changes, and at
-  its end the value set, in the text's color, or a switch that the whole row turns. A row that only
-  says something, as what Insights' key was charged this month, takes no tap. A setting with a few
-  values opens a sheet of `ChoiceRow`s that applies a tap and closes; one where several hold at
-  once, as "What it hides", a sheet of switches that stays and saves each as it's turned, the last
-  one on taking no tap where one has to be. Values are said in words, never units ("Round", not "16
-  dp"), and "Like my phone" where Nivy follows the phone's setting. A switch is named for what it
-  shows or turns on ("Total above accounts"), except where hiding is the point, as Privacy's "Hide
-  amounts". When what a switch turns on has failed, its grey line says so instead, and what to do,
-  in the text's color, as the weekly backup's does when it can't get to its folder. Deleting
-  everything is a panel of its own under Your data's, away from what's tapped more often, in the
-  text's color, behind two confirmations: no red, and no Danger zone.
+  its end the value set, in the text's color, or a switch that the whole row turns. A value too wide
+  to sit beside its name, as a model's can be, goes under it, never cut. A row that only says
+  something, as what Insights' key was charged this month, takes no tap. A setting with a few values
+  opens a sheet of `ChoiceRow`s that applies a tap and closes; one where several hold at once, as
+  "What it hides", a sheet of switches that stays and saves each as it's turned, the last one on
+  taking no tap where one has to be. Values are said in words, never units ("Round", not "16 dp"),
+  and "Like my phone" where Nivy follows the phone's setting. A switch is named for what it shows or
+  turns on ("Total above accounts"), except where hiding is the point, as Privacy's "Hide amounts".
+  When what a switch turns on has failed, its grey line says so instead, and what to do, in the
+  text's color, as the weekly backup's does when it can't get to its folder. Deleting everything is
+  a panel of its own under Your data's, away from what's tapped more often, in the text's color,
+  behind two confirmations: no red, and no Danger zone.
 - **Payments from notifications:** before any app is chosen, the page says what Nivy reads and what
   leaves the phone, and leads to the apps. After that its first panel says how it's going: while it
   can't listen, the switch's line says why in the text's color, and the row under it does something
@@ -1111,8 +1113,11 @@ One that looks smaller than those around it gives way to another drawing, as
   and a budget's page, it's solid, and on Expenses, Income and a budget's page, once the total under
   it has scrolled away, the total takes the title's place ("Expenses 1,480.00 EUR",
   `TotalPageHeader`). An account's, a category's or a loan's page has its arrow in the same place,
-  on its color, and its name under it. The arrow leaves a page; a × closes what lies over one, an
-  editor or a sheet. The page that only searches has the arrow in its field.
+  on its color, and its name under it, whole: "(excluded)", "Borrowed" or "Lent" goes under a name
+  that leaves it no room. Each of onboarding's steps has its arrow there too, its title under it, 24
+  dp from the screen's side, and Skip at the row's end where the step can be skipped. The arrow
+  leaves a page; a × closes what lies over one, an editor or a sheet. The page that only searches
+  has the arrow in its field.
 - **Headers:** an account's, a category's or a loan's colored header stands 1.15:1 or more off the
   page, in light, dark and minimal colors (`headerTintOver`): a tint fainter than that takes as
   much more of its color as it needs, and a color itself too near the page goes on toward the

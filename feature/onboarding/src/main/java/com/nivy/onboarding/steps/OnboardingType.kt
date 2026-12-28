@@ -20,12 +20,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.onboarding.components.OnboardingProgressSlider
+import com.nivy.onboarding.components.OnboardingToolbar
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.White
-import com.nivy.wallet.ui.theme.components.CloseButton
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButtonFillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import com.nivy.navigation.rememberOnBack
@@ -42,19 +42,12 @@ internal fun OnboardingType(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        Spacer(Modifier.height(16.dp))
+        OnboardingToolbar(onBack = rememberOnBack())
 
-        val onBack = rememberOnBack()
-        CloseButton(
-            modifier = Modifier.padding(start = 20.dp)
-        ) {
-            onBack()
-        }
-
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(8.dp))
 
         Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
+            modifier = Modifier.padding(horizontal = 24.dp),
             text = stringResource(R.string.import_data),
             style = MaterialTheme.typography.headlineSmall.copy(
                 color = MaterialTheme.colorScheme.onSurface,
@@ -65,7 +58,7 @@ internal fun OnboardingType(
         Spacer(Modifier.height(8.dp))
 
         Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
+            modifier = Modifier.padding(horizontal = 24.dp),
             text = stringResource(R.string.from_nivy_backup_or_csv),
             style = MaterialTheme.typography.bodyLarge.copy(
                 color = Gray,
@@ -90,7 +83,7 @@ internal fun OnboardingType(
         Spacer(Modifier.weight(1f))
 
         Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
+            modifier = Modifier.padding(horizontal = 24.dp),
             text = stringResource(R.string.importing_may_take_a_while),
             style = MaterialTheme.typography.bodyLarge.copy(
                 color = MaterialTheme.colorScheme.onSurface,
@@ -123,6 +116,6 @@ internal fun OnboardingType(
             onStartFresh()
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
     }
 }

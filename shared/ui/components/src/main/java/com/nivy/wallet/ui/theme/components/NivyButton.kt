@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.shapes.PillShape
+import com.nivy.design.utils.thenIf
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.readableTint
 
@@ -76,9 +77,10 @@ fun NivyButton(
         }
 
         Text(
-            modifier = Modifier.padding(
-                vertical = padding,
-            ),
+            modifier = Modifier
+                // The end keeps its room where the text goes on onto a second line.
+                .thenIf(wrapContentMode) { weight(1f, fill = false) }
+                .padding(vertical = padding),
             text = text,
             style = textStyle.copy(color = readableTint(fill, textStyle.color))
         )

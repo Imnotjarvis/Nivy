@@ -1,7 +1,9 @@
 package com.nivy.transactions
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -140,7 +142,7 @@ internal fun Header(
         if (currency != state.baseCurrency && state.balanceBaseCurrency != null) {
             BalanceRow(
                 modifier = Modifier
-                    .padding(start = 32.dp)
+                    .padding(start = 32.dp, end = 24.dp)
                     .clickableNoIndication(rememberInteractionSource()) {
                         onBalanceClick()
                     },
@@ -154,7 +156,7 @@ internal fun Header(
 
         investment?.values?.firstOrNull()?.let { latest ->
             Text(
-                modifier = Modifier.padding(start = 32.dp),
+                modifier = Modifier.padding(start = 32.dp, end = 24.dp),
                 text = stringResource(
                     R.string.last_value_update,
                     with(LocalTimeFormatter.current) {
@@ -257,7 +259,8 @@ private fun PageFigure(
 ) {
     BalanceRow(
         modifier = Modifier
-            .padding(start = 32.dp)
+            // 16 dp at the end, not 24: with them, a figure in the millions just fits a phone 360 dp wide.
+            .padding(start = 32.dp, end = 16.dp)
             .testTag("balance")
             .clickableNoIndication(rememberInteractionSource(), onClick),
         textColor = textColor,
@@ -278,7 +281,7 @@ private fun Item(
 ) {
     Row(
         modifier = Modifier
-            .padding(start = 22.dp)
+            .padding(start = 22.dp, end = 24.dp)
             .clickableNoIndication(rememberInteractionSource(), onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -292,24 +295,28 @@ private fun Item(
 
                 Spacer(Modifier.width(8.dp))
 
-                Text(
-                    text = account.name.value,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        color = contrastColor,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                )
-
-                if (!account.includeInBalance) {
-                    Spacer(Modifier.width(8.dp))
-
+                // "(excluded)" goes under a name that leaves it no room.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = stringResource(R.string.excluded),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            color = secondaryColor,
-                            fontWeight = FontWeight.Bold
+                        text = account.name.value,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            color = contrastColor,
+                            fontWeight = FontWeight.ExtraBold
                         )
                     )
+
+                    if (!account.includeInBalance) {
+                        Text(
+                            text = stringResource(R.string.excluded),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                color = secondaryColor,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
                 }
             }
 
