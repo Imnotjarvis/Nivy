@@ -189,7 +189,7 @@ private fun TransactionBadge(
         modifier = Modifier
             // Not a pill's: as tall as wide, with a long name in large text, it would be a circle.
             .clip(MaterialTheme.shapes.large)
-            .background(fill)
+            .background(fill, MaterialTheme.shapes.large)
             .clickable {
                 onClick()
             },
