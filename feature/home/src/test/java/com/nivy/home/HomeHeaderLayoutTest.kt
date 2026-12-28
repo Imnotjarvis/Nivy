@@ -18,12 +18,15 @@ import com.nivy.ui.testing.PxPerDp
 import com.nivy.ui.testing.assertPageHeader
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.data.model.FromToTimeRange
+import com.nivy.wallet.data.model.TimePeriod
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.awt.image.BufferedImage
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDateTime
 
 /**
@@ -37,6 +40,7 @@ class HomeHeaderLayoutTest {
     private var root: RootForTest? = null
     private var menuTop: Double? = null
     private var month: Bounds? = null
+    private var back: Bounds? = null
     private var balanceName: Bounds? = null
     private var balance: Bounds? = null
     private var eye: Bounds? = null
@@ -46,7 +50,8 @@ class HomeHeaderLayoutTest {
         frame = image
         val nodes = root?.semanticsOwner?.getAllSemanticsNodes(mergingEnabled = true).orEmpty()
         menuTop = nodes.bounds { it.getOrNull(SemanticsProperties.TestTag) == "home_more_menu_button" }?.top
-        month = nodes.bounds { it.reads(Month) }
+        month = nodes.bounds { it.reads(Month) || it.reads(Days) }
+        back = nodes.bounds { "This month" in it.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
         balanceName = nodes.bounds { it.reads("Active balance") }
         balance = nodes.bounds { it.getOrNull(SemanticsProperties.TestTag) == "home_balance" }
         eye = nodes.bounds { "Hide amounts" in it.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
@@ -78,6 +83,21 @@ class HomeHeaderLayoutTest {
         assertEquals("the month's room to the end edge (dp)", PageMargin, screen - chip.right, Tolerance)
         assertEquals("the month's middle, the button's (dp)", ButtonMiddle, (chip.top + chip.bottom) / 2, Tolerance)
         assertTrue("the month, clear of the button: ${chip.left} dp", chip.left >= PageMargin + ButtonSize)
+    }
+
+    @Test
+    fun `days of two years go on onto a second line, and the × that goes back to this month keeps its room`() {
+        // when
+        home(state = ScrollableHome.copy(period = TenYears))
+
+        // then
+        val chip = checkNotNull(month) { "the days" }
+        val back = checkNotNull(back) { "the ×" }
+        assertEquals("the days' height (dp)", TwoLines, chip.bottom - chip.top, Tolerance)
+        assertEquals("the days' top, the button's (dp)", checkNotNull(menuTop), chip.top, Tolerance)
+        assertEquals("the ×'s width (dp)", CrossWidth, back.right - back.left, Tolerance)
+        assertEquals("the ×'s end, the days' (dp)", chip.right, back.right, Tolerance)
+        assertTrue("the days, clear of the button: ${chip.left} dp", chip.left >= PageMargin + ButtonSize)
     }
 
     @Test
@@ -153,11 +173,23 @@ class HomeHeaderLayoutTest {
 private val Today = FixedTimeProvider(LocalDateTime.of(2023, 1, 24, 12, 0))
 private const val Month = "January"
 
+// Ten years, by their days, each kept on a line, the first with the dash.
+private val TenYears = TimePeriod(
+    fromToRange = FromToTimeRange(
+        from = Instant.parse("2017-01-01T00:00:00Z"),
+        to = Instant.parse("2026-12-31T23:59:59Z"),
+    )
+)
+private const val Days = "Jan\u00A01, 2017\u00A0- Dec\u00A031, 2026"
+
 // In dp: the page's room from the screen's sides; the header's top and its button's size, so the
-// middle of its row; the eye's room after the balance; within half a dp, as layout rounds it.
+// middle of its row; the eye's room after the balance; a button on two lines, and the × in one; within
+// half a dp, as layout rounds it.
 private const val PageMargin = 24.0
 private const val HeaderTop = 20.0
 private const val ButtonSize = 48.0
 private const val ButtonMiddle = HeaderTop + ButtonSize / 2
 private const val EyeGap = 12.0
+private const val TwoLines = 72.0
+private const val CrossWidth = 56.0
 private const val Tolerance = 0.5

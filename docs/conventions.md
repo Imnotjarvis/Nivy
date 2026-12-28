@@ -732,8 +732,11 @@ One that looks smaller than those around it gives way to another drawing, as
   Away from this month, a × after the label goes back to it, as on Home's month chip, so nothing
   under the bar moves; TalkBack reads it as "This month". The arrows and the × always keep their
   room: a month whose name doesn't fit beside them, as in larger text on a narrow phone, is written
-  short ("Sep"), and days too long for a line go on onto the next. The bar scrolls with its page.
-  Home uses a month chip instead, which also scrolls with the page, and Insights a chip in its
+  short ("Sep"), and days too long for a line go on onto the next, broken between the two dates
+  (`periodLabel`), with 8 dp over and under them. Where a date only fits a line without the bar's
+  calendar, as another year's do beside the × on a phone 360 dp wide, the calendar gives way. The
+  bar scrolls with its page. Home uses a month chip instead, which also scrolls with the page, and
+  grows with days on two lines, the first level with the menu button; and Insights a chip in its
   question's box, with the same ×, as the period is part of what's asked. The bar alone names the
   period: nothing under the page's title repeats it, and a month that starts on another day than the
   1st is named by its first and last days ("Oct 25 - Nov 24"). A range of days has its year at both
