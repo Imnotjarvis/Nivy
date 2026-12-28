@@ -623,12 +623,15 @@ One that looks smaller than those around it gives way to another drawing, as
   the dimmed page and sinks as it closes, and a swipe down or Back closes it. As it sinks, it takes
   no touches, as a menu that's closing doesn't (`MenuPanel`), and stays as it was left: it keeps its
   data, which its page has cleared or changed by then (`dialogData`), and what's typed or chosen in
-  it, which starts anew each time it opens (`dialogOpening`). Its × and its main action sit at its
-  foot, clear of the navigation bar, on the sheet's color, and × leaves things as they were. A choice
-  a sheet's row opens, as the buckets' Carry over month, unfolds in place under the row, the sheet
-  scrolling to show it, never as a second sheet over it. What a choice in it swaps for something
-  taller or shorter, as a planned payment's One time for Multiple times, fades from one to the other
-  as the sheet goes to its new height (`SwapInPlace`), rather than jump there.
+  it, which starts anew each time it opens, at the sheet's top (`dialogOpening`). A sheet that can
+  outgrow the screen scrolls, all of it over the keyboard too, and a field at its end, as a loan's
+  note, is brought over the keyboard once that's open (`ScrollToEndAsTyped`). Its × and its main
+  action sit at its foot, clear of the navigation bar, on the sheet's color, and × leaves things
+  as they were. A choice a sheet's row opens, as the buckets' Carry over month, unfolds in place
+  under the row, the sheet scrolling to show it, never as a second sheet over it. What a choice in
+  it swaps for something taller or shorter, as a planned payment's One time for Multiple times,
+  fades from one to the other as the sheet goes to its new height (`SwapInPlace`), rather than
+  jump there.
 - **Coming, going and Back:** a page, a sheet or a `MenuPanel` menu comes in 200 ms and goes in 150
   (`appearTween`, `leaveTween`). While Back is held, a page or a sheet draws back with the finger
   (`BackPreview`) and shows what's behind it, dimmed: a page shrinks to 90% over the one it was opened

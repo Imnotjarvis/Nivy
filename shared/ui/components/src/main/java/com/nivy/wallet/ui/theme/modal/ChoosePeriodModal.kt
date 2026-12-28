@@ -34,7 +34,6 @@ import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.LastNTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.period
-import com.nivy.design.utils.isKeyboardVisible
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Gray
 import com.nivy.ui.time.LocalTimeConverter
@@ -43,7 +42,6 @@ import com.nivy.wallet.ui.theme.components.ChoiceChip
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.IntervalPicker
 import com.nivy.wallet.ui.theme.components.MonthPicker
-import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.YearMonth
 import java.util.UUID
@@ -51,7 +49,6 @@ import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.typography.numberBodyLarge
-import androidx.compose.runtime.LaunchedEffect
 
 data class ChoosePeriodModalData(
     val id: UUID = UUID.randomUUID(),
@@ -333,14 +330,7 @@ private fun ColumnScope.LastNPeriod(
 
     onSelected: (LastNTimeRange) -> Unit
 ) {
-    // Scroll the input into view once the keyboard has opened.
-    val keyboardShown = isKeyboardVisible()
-    LaunchedEffect(keyboardShown) {
-        if (keyboardShown) {
-            delay(200)
-            modalScrollState.animateScrollTo(modalScrollState.maxValue)
-        }
-    }
+    ScrollToEndAsTyped(modalScrollState)
 
     IntervalPicker(
         intervalN = lastNTimeRange?.periodN ?: 0,

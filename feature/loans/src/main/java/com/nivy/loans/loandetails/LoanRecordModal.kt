@@ -1,6 +1,7 @@
 package com.nivy.loans.loandetails
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -45,6 +47,7 @@ import com.nivy.wallet.ui.theme.modal.ModalDelete
 import com.nivy.wallet.ui.theme.modal.ModalNameInput
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import com.nivy.wallet.ui.theme.modal.ScrollToEndAsTyped
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
@@ -120,12 +123,14 @@ fun BoxWithConstraintsScope.LoanRecordModal(
     var amountModalVisible by remember { mutableStateOf(false) }
     var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
     var accountChangeConformationModal by remember { mutableStateOf(false) }
+    var noteFocused by remember { mutableStateOf(false) }
+    val scrollState = remember(shown?.id) { ScrollState(0) }
 
     NivyModal(
         modifier = modifier,
         visible = modal != null,
         dismiss = dismiss,
-        shiftIfKeyboardShown = true,
+        scrollState = scrollState,
         primaryAction = {
             ModalAddSave(
                 item = initialRecord,
@@ -291,7 +296,10 @@ fun BoxWithConstraintsScope.LoanRecordModal(
 
         Spacer(Modifier.height(24.dp))
 
+        ScrollToEndAsTyped(scrollState, typing = noteFocused, typed = noteTextFieldValue.text)
+
         ModalNameInput(
+            modifier = Modifier.onFocusChanged { noteFocused = it.hasFocus },
             hint = stringResource(R.string.note),
             autoFocusKeyboard = false,
             textFieldValue = noteTextFieldValue,

@@ -123,7 +123,6 @@ fun BoxWithConstraintsScope.AccountModal(
         modifier = modifier,
         visible = modal != null,
         dismiss = dismiss,
-        shiftIfKeyboardShown = false,
         primaryAction = {
             ModalAddSave(
                 item = shown?.account,

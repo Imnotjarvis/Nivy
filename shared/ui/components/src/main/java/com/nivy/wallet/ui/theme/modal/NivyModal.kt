@@ -17,9 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,6 +45,7 @@ import com.nivy.design.utils.keyboardHeight
 import com.nivy.design.utils.consumeClicks
 import com.nivy.design.utils.densityScope
 import com.nivy.design.utils.hideKeyboard
+import com.nivy.design.utils.isKeyboardVisible
 import com.nivy.design.utils.thenIf
 import com.nivy.design.utils.uncoveredNavigationBar
 import com.nivy.navigation.rememberBackPreview
@@ -58,6 +59,7 @@ import com.nivy.design.system.colors.isLight
 import com.nivy.design.system.motion.AppearRiseFraction
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.motion.leaveTween
+import kotlinx.coroutines.delay
 import java.util.UUID
 import kotlin.math.roundToInt
 import androidx.compose.material3.MaterialTheme
@@ -70,8 +72,8 @@ fun BoxScope.NivyModal(
     primaryAction: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     secondaryActions: (@Composable () -> Unit)? = null,
-    scrollState: ScrollState? = rememberScrollState(),
-    shiftIfKeyboardShown: Boolean = true,
+    // At its top each time it opens.
+    scrollState: ScrollState? = remember(dialogOpening(visible)) { ScrollState(0) },
     includeActionsRowPadding: Boolean = true,
     // A dialog that only waits has nothing to cancel, so it shows no close button.
     closable: Boolean = true,
@@ -160,9 +162,7 @@ fun BoxScope.NivyModal(
                     Spacer(Modifier.height(densityScope { actionsRowHeight.toDp() }))
                 }
 
-                if (shiftIfKeyboardShown) {
-                    Spacer(Modifier.height(keyboardShownInsetDp))
-                }
+                Spacer(Modifier.height(keyboardShownInsetDp))
             }
 
             ModalActionsRow(
@@ -210,6 +210,22 @@ private class Kept<T>(var value: T)
 @Composable
 fun dialogOpening(visible: Boolean, id: UUID? = null): UUID =
     dialogData(remember(visible, id) { UUID.randomUUID() }, visible)
+
+/**
+ * Scrolls a dialog to its end once the keyboard is open, for the field there, which the keyboard would
+ * cover, and again as [typed], what's in it, takes another line. A field higher up is in sight as it is:
+ * while it's the one typed in, [typing] is false.
+ */
+@Composable
+fun ScrollToEndAsTyped(scrollState: ScrollState, typing: Boolean = true, typed: String = "") {
+    val keyboardShown = isKeyboardVisible()
+    LaunchedEffect(keyboardShown, typing, typed) {
+        if (keyboardShown && typing) {
+            delay(200)
+            scrollState.animateScrollTo(scrollState.maxValue)
+        }
+    }
+}
 
 @Suppress("ParameterNaming")
 @Composable
