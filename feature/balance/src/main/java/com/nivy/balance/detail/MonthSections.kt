@@ -1,7 +1,6 @@
 package com.nivy.balance.detail
 
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -33,6 +32,7 @@ import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.spending.Runway
 import com.nivy.wallet.ui.component.ChartPanel
+import com.nivy.wallet.ui.component.EndsLine
 import com.nivy.wallet.ui.component.GroupTitle
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
@@ -207,6 +207,7 @@ private fun OwnAndOwePanel(holdings: Holdings, currency: String) {
                     title = holding.account.name.value,
                     value = amountAndCode(holding.amount, currency, AmountKind.Balance),
                     trailing = percentTenths(tenths[index]).takeIf { showsShares },
+                    wrapsTitle = true,
                 )
             }
         }
@@ -219,16 +220,17 @@ private fun OwnAndOwePanel(holdings: Holdings, currency: String) {
                     title = holding.account.name.value,
                     value = "-${amountAndCode(-holding.amount, currency, AmountKind.Balance)}",
                     valueColor = expenseRed(panel),
+                    wrapsTitle = true,
                 )
             }
         }
         // What's owned less what's owed: the active balance, named as at the top of the screen.
         Spacer(Modifier.height(20.dp))
-        Row(modifier = Modifier.padding(horizontal = 8.dp)) {
-            Text(text = stringResource(R.string.active_balance), style = totalStyle())
-            Spacer(Modifier.weight(1f))
-            Text(text = amountAndCode(holdings.balance, currency, AmountKind.Balance), style = totalStyle())
-        }
+        EndsLine(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            start = { Text(text = stringResource(R.string.active_balance), style = totalStyle()) },
+            end = { Text(text = amountAndCode(holdings.balance, currency, AmountKind.Balance), style = totalStyle()) },
+        )
     }
 }
 

@@ -344,6 +344,7 @@ private fun BudgetsPanel(range: BudgetRange, currency: String, labels: PartLabel
                         R.string.buckets_a_month,
                         keptAmount(figure.budget.amount.value, currency, AmountKind.Spending),
                     ),
+                    wrapsTitle = true,
                 )
                 Spacer(Modifier.height(12.dp))
                 TrackBars(

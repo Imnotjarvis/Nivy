@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -115,7 +116,7 @@ internal fun NextDaysPanel(
         title = stringResource(R.string.account_next_days),
         legend = {
             if (holding != null) {
-                HeldReading(nextDays, holding)
+                HeldReading(heldReading(nextDays, holding))
             } else if (nextDays.closes.any(::showsBelowZero)) {
                 Text(
                     text = stringResource(R.string.account_next_days_below_zero),
@@ -123,6 +124,10 @@ internal fun NextDaysPanel(
                     style = MaterialTheme.typography.labelMedium.copy(color = red, fontWeight = FontWeight.ExtraBold),
                 )
             }
+        },
+        // Laid out for the longest of the readings, so that a finger along the strip never moves it.
+        widestLegend = {
+            HeldReading(nextDays.closes.indices.map { heldReading(nextDays, it) }.maxBy { it.length })
         },
     ) {
         DayStrip(ahead, holding, onHold)
@@ -134,16 +139,20 @@ internal fun NextDaysPanel(
     }
 }
 
-// A held day's date and close, in the legend's place, as the Balance tab reads a held point.
+// What's read of the day [held]: its date and its close.
 @Composable
-private fun HeldReading(nextDays: NextDays, held: Int) {
+@ReadOnlyComposable
+private fun heldReading(nextDays: NextDays, held: Int): String = stringResource(
+    R.string.chart_reading,
+    dayLabel(nextDays.day(held)),
+    amountAndCode(nextDays.closes[held], nextDays.currency),
+)
+
+// A held day's [reading], in the legend's place, as the Balance tab reads a held point.
+@Composable
+private fun HeldReading(reading: String) {
     Text(
-        text = stringResource(
-            R.string.chart_reading,
-            dayLabel(nextDays.day(held)),
-            amountAndCode(nextDays.closes[held], nextDays.currency),
-        ),
-        maxLines = 1,
+        text = reading,
         style = MaterialTheme.typography.labelMedium.copy(
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.ExtraBold,

@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nivy.design.system.colors.BucketShade
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.asMark
@@ -291,8 +292,10 @@ private fun BillsDuePanel(split: MonthSplit, currency: String) {
                 lead = dayLabel(bill.day),
                 title = bill.title ?: stringResource(R.string.buckets_planned_payment),
                 note = bill.account,
+                wholeNote = true,
                 // Money out, in the text's color, its minus sign kept.
                 value = "-${amountAndCode(bill.amount, currency, AmountKind.Spending)}",
+                wrapsTitle = true,
             )
         }
     }
@@ -444,7 +447,7 @@ private fun spendColor(row: SpendRow): Color = row.color?.value?.toComposeColor(
 private const val EdgeRoom = 0.12f
 
 // A step's dot and its distance from the name, as a row's in a panel; and how far down the dot sits
-// once the name wraps, beside its first line, as a panel's row puts it.
+// once the name wraps, beside its first line at any text size, as a panel's row puts it.
 private val StepDot = 10.dp
 private val StepDotGap = 10.dp
-private val WrappedDotTop = 6.dp
+private val WrappedDotTop = 6.sp

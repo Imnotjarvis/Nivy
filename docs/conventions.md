@@ -726,14 +726,16 @@ One that looks smaller than those around it gives way to another drawing, as
   numbers alone are allowed, there's no separator.
 - **Amounts that open:** an amount underlined, as a link is, opens the transactions it counts: on
   its own under a chart (`AmountLink`), or in a row, all of which takes the tap (`InfoRow` with
-  `onOpen`, 48 dp tall at least). On Trends they're the income and the expenses, and the categories
-  of Where it goes and Biggest changes; on Balance, Spent each day, Out of the ordinary, Fixed and
-  flexible, and the categories. One of these with nothing behind it has no line, in a row as tall as
-  the others; nor have tiles, budgets, what's coming up or left out, a share, a forecast, or a total
-  whose rows right under it open its parts. The page that opens (`FigureScreen`) is titled as the
-  row was, its dates in grey under the title; "Spent" or "Received" over what they come to, the
-  biggest of them, how many they are, those still planned, and the rest by day. Back, the page is
-  where it was left, with the month or the day still picked.
+  `onOpen`, 48 dp tall at least). The room such rows have over the first's text and under the
+  last's, only there to be tapped, adds nothing to the panel's own (`TallRows`): 16 dp under the
+  title and 20 at the foot, as in the panels beside it. On Trends they're the income and the
+  expenses, and the categories of Where it goes and Biggest changes; on Balance, Spent each day, Out
+  of the ordinary, Fixed and flexible, and the categories. One of these with nothing behind it has
+  no line, in a row as tall as the others; nor have tiles, budgets, what's coming up or left out, a
+  share, a forecast, or a total whose rows right under it open its parts. The page that opens
+  (`FigureScreen`) is titled as the row was, its dates in grey under the title; "Spent" or
+  "Received" over what they come to, the biggest of them, how many they are, those still planned,
+  and the rest by day. Back, the page is where it was left, with the month or the day still picked.
 - **Periods:** a page whose month can change has one control, the month bar (`PeriodSelector`), 16
   dp from the screen's sides under the page's header: ‹ and › step a month, and the label, the
   month's whole name ("November"; another year's "Jan 2023"), opens the choice of another period.
@@ -1006,8 +1008,9 @@ One that looks smaller than those around it gives way to another drawing, as
   when it's the only one or another took as much. Under it, in grey, Expenses and Income say how a
   month compares with the one before: a finished one with all of it ("86.00 EUR more than in
   October"), the one running with the same days of it ("86.00 EUR more than by Oct 9"). Budgets'
-  Where it went is one bar split into its parts, over a row for each with a dot in its color; in
-  minimal colors each keeps its own grey as a mark (`asMark`).
+  Where it went is one bar split into its parts, round at its two ends alone with 2 dp of the
+  panel's color between two parts, as the Salary split's is (`SplitBar`), over a row for each with a
+  dot in its color; in minimal colors each keeps its own grey as a mark (`asMark`).
 - **Type sizes:** a page's title is 24 sp (`headlineSmall`, ExtraBold), and so is a name typed as a
   title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
   balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is
@@ -1073,12 +1076,13 @@ One that looks smaller than those around it gives way to another drawing, as
   ("Of 740.00 EUR in December"). The Salary split is one stacked bar over a row a bucket, the
   amounts plain, as the title says they split the salary. A share worked out is to a tenth of a
   percent on the tab, the sheet and the range alike ("29.6%"), and a split's come to 100.0%
-  (`tenthsOfWhole`). In the buckets' sheet a row has its amount over its share, and under the bar
-  the spending money is "42.72 EUR a day", or "440.00 EUR left today" on the month's last day, with
-  what it was, while the draft changes it, in grey after a small tick like the bar's mark. Over a
-  range, the finding counts finished months ("in the 5 finished months") and names the ones that
-  went over ("Over in Jul and Sep"); Budgets kept counts times, a budget in a month each
-  ("11 of 15 times", "3 budgets in 5 months").
+  (`tenthsOfWhole`). In the buckets' sheet a row has its amount level with its name and its share
+  with the note under that, a field around either or not, and under the bar the spending money is
+  "42.72 EUR a day", or "440.00 EUR left today" on the month's last day, with what it was, while the
+  draft changes it, in grey after a small tick like the bar's mark. Over a range, the finding counts
+  finished months ("in the 5 finished months") and names the ones that went over ("Over in Jul and
+  Sep"); Budgets kept counts times, a budget in a month each ("11 of 15 times", "3 budgets in 5
+  months").
 - **Marks:** a chart's essential marks (lines, bars, points, limits and their keys) are drawn at
   full strength, 3:1 at least against the panel in light, dark and minimal colors. What isn't final
   shows by its shape, never by fading: a dashed line for what's planned or charged later, a dotted
@@ -1094,6 +1098,9 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Legends:** a panel's legend is at the end of its title's row or, where the two would meet, under
   the title, its keys side by side. Where the title changes with the range, as over Trends' net
   worth, it's under the title over all of them (`legendUnder`), so the chart stays where it is.
+  Where a day held is read in the legend's place, as Day by day's and Next 30 days' are, there's
+  room from the start for the longest it can read (`widestLegend`), under the title where that
+  doesn't fit beside it, so nothing moves under the finger.
 - **Dates under a chart:** over more than a year, Trends' charts name each January and the first month
   there is. No two touch (`MonthLabels`): the first month's gives way to a January near it, and where
   the Januaries themselves have no room, every other one is left out, or more. Where larger text leaves
@@ -1180,7 +1187,9 @@ One that looks smaller than those around it gives way to another drawing, as
   far:"). Likelihood as a whole percentage, never 0% or 100% ("under 1%", "over 99%", as
   `likelihood` writes it): "risk" for something bad ("13% risk of dipping below it by then"),
   "likely" for a range ("80% likely between …"); simulations named only where their count shows.
-- **Names whole:** a label never cuts a name to make room for a suffix; the suffix moves or wraps.
+- **Names whole:** a label never cuts a name to make room for a suffix; the suffix moves or wraps. A
+  row's name, and what's said under it, go on onto more lines beside its amount (`InfoRow` with
+  `wrapsTitle` and `wholeNote`).
 - **Kept together:** a count and what it counts ("3 of 5 months", "5 finished months"), and an
   amount and its code, are joined by no-break spaces, so a note breaks between facts, never in one:
   `keptAmount` writes an amount so, and `unbroken` and `amountsUnbroken` join words already written.
@@ -1242,9 +1251,10 @@ another file of the split uses becomes `internal`.
   day, `phoneAt2x` is the phone for a picture that keeps its pixels, `PhoneWindow` gives a page the
   phone's bars and its keyboard, `PanelsFrame` puts panels in it as an answer has them,
   `PageTapTest` taps a page and its sheets by what they read, `HiddenAmountsTest` finds the amounts
-  still read on a page and its sheets while the app hides them, `onWallpaper` gives the phone a
-  picture for wallpaper, and `FingerTest` moves a finger over a page, for what the page does and
-  what the phone clicks or ticks meanwhile.
+  still read on a page and its sheets while the app hides them, `LaidOutTest` finds what's level
+  with what and what's cut, at any width and text size, `onWallpaper` gives the phone a picture for
+  wallpaper, and `FingerTest` moves a finger over a page, for what the page does and what the phone
+  clicks or ticks meanwhile.
 - Screenshot tests (Paparazzi) cover light, dark and minimal colors. After a UI change, record
   their reference images on CI (Actions > Build > Run workflow > `record-screenshots`, on your
   branch). The run's `screenshots` artifact holds the changes as a patch: apply it at the

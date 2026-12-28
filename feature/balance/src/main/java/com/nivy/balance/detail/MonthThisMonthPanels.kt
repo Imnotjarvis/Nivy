@@ -1,5 +1,6 @@
 package com.nivy.balance.detail
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +38,7 @@ import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.component.AmountLink
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
+import com.nivy.wallet.ui.component.EndsLine
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LegendDot
@@ -110,33 +112,7 @@ internal fun FreeToSpendPanel(
             ProgressBar(1.0, expenseRed(panel))
         }
         Spacer(Modifier.height(8.dp))
-        Row(modifier = Modifier.padding(horizontal = 8.dp)) {
-            Text(
-                text = stringResource(
-                    R.string.month_spent_amount,
-                    free.spent.format(currency, AmountKind.Spending),
-                    currency,
-                ),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold,
-                ),
-            )
-            Spacer(Modifier.weight(1f))
-            if (free.left >= 0 && !hidesHint) {
-                Text(
-                    text = stringResource(
-                        R.string.month_left_amount,
-                        free.left.format(currency, AmountKind.Flow),
-                        currency,
-                    ),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.ExtraBold,
-                    ),
-                )
-            }
-        }
+        SpentAndLeft(free, currency, showsLeft = free.left >= 0 && !hidesHint)
         val left = outlook?.left
         if (outlook != null && hidesHint) {
             // Not what's likely left: once the money is over there's none, and its absence would say so.
@@ -145,6 +121,24 @@ internal fun FreeToSpendPanel(
         } else if (left != null && lastDay != null) {
             LikelyLeft(left, usual = outlook.perDay, lastDay, currency)
         }
+    }
+}
+
+// Under the bar, what was spent and, if it [showsLeft], what's left: one under the other where larger text
+// leaves them no room side by side.
+@Composable
+private fun SpentAndLeft(free: FreeToSpend, currency: String, showsLeft: Boolean) {
+    val style = MaterialTheme.typography.labelMedium.copy(
+        color = MaterialTheme.colorScheme.onSurface,
+        fontWeight = FontWeight.ExtraBold,
+    )
+    val sides = Modifier.padding(horizontal = 8.dp)
+    val spent = stringResource(R.string.month_spent_amount, free.spent.format(currency, AmountKind.Spending), currency)
+    if (showsLeft) {
+        val left = stringResource(R.string.month_left_amount, free.left.format(currency, AmountKind.Flow), currency)
+        EndsLine(modifier = sides, start = { Text(spent, style = style) }, end = { Text(left, style = style) })
+    } else {
+        Text(modifier = sides, text = spent, style = style)
     }
 }
 
@@ -257,9 +251,18 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String, held: Int? = n
         ),
         legend = {
             if (shown != null) {
-                HeldReading(detail.reading(shown), detail.step, spansYears, currency, detail.balanceKind(shown))
+                HeldReading(heldReading(detail, shown, spansYears, currency))
             } else {
                 BalanceLegend(planned = planned, forecast = detail.outlook != null)
+            }
+        },
+        // Laid out for the legend and the longest of the readings, so that a finger along the chart never moves it.
+        widestLegend = {
+            Box {
+                Row { BalanceLegend(planned = planned, forecast = detail.outlook != null) }
+                HeldReading(
+                    detail.points.indices.map { heldReading(detail, it, spansYears, currency) }.maxBy { it.length }
+                )
             }
         },
     ) {
@@ -292,23 +295,23 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String, held: Int? = n
     }
 }
 
-// A held point's date and balance, hidden by its [kind], in the legend's place: the legend's type in the
-// text's color.
+// What's read of the point held, at [index]: its date and its balance, hidden by its kind.
 @Composable
-private fun HeldReading(
-    reading: DayReading,
-    step: ChartStep,
-    spansYears: Boolean,
-    currency: String,
-    kind: AmountKind,
-) {
+@ReadOnlyComposable
+private fun heldReading(detail: MonthDetail, index: Int, spansYears: Boolean, currency: String): String {
+    val reading = detail.reading(index)
+    return stringResource(
+        if (reading.planned) R.string.chart_reading_planned else R.string.chart_reading,
+        pointLabel(reading.point, detail.step, spansYears),
+        amountAndCode(reading.balance, currency, detail.balanceKind(index)),
+    )
+}
+
+// A held point's [reading], in the legend's place: the legend's type in the text's color.
+@Composable
+private fun HeldReading(reading: String) {
     Text(
-        text = stringResource(
-            if (reading.planned) R.string.chart_reading_planned else R.string.chart_reading,
-            pointLabel(reading.point, step, spansYears),
-            amountAndCode(reading.balance, currency, kind),
-        ),
-        maxLines = 1,
+        text = reading,
         style = MaterialTheme.typography.labelMedium.copy(
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.ExtraBold,
@@ -331,6 +334,7 @@ internal fun ComingUpPanel(detail: MonthDetail, currency: String, lastDay: Local
                 lead = dayLabel(upcoming.day),
                 title = upcoming.title ?: upcoming.category?.name?.value ?: stringResource(upcoming.type.label()),
                 note = upcoming.account?.name?.value,
+                wholeNote = true,
                 value = when (upcoming.type) {
                     TransactionType.INCOME -> "+$amount"
                     TransactionType.EXPENSE -> "-$amount"
@@ -341,6 +345,7 @@ internal fun ComingUpPanel(detail: MonthDetail, currency: String, lastDay: Local
                     TransactionType.INCOME -> incomeGreen(panel)
                     TransactionType.EXPENSE, TransactionType.TRANSFER -> MaterialTheme.colorScheme.onSurface
                 },
+                wrapsTitle = true,
             )
         }
         if (detail.moreComingUp > 0) {

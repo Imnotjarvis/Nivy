@@ -1090,7 +1090,7 @@
     <string name="trends_where_it_goes">Where it goes</string>
     <string name="trends_biggest_changes">Biggest changes</string>
     <string name="trends_last_three_months">last 3 months</string>
-    <string name="trends_from">from %1$s %2$s</string>
+    <string name="trends_from">from %1$s\u00A0%2$s</string>
     <!-- Trends' outlook and habit shifts -->
     <string name="trends_likely">Forecast</string>
     <string name="trends_likely_milestone">Reaching %1$s %2$s around %3$s</string>

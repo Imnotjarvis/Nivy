@@ -1,6 +1,5 @@
 package com.nivy.balance.detail
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,6 +34,7 @@ import com.nivy.wallet.ui.component.ShareRows
 import com.nivy.wallet.ui.component.SplitBar
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.StatTiles
+import com.nivy.wallet.ui.component.TallRows
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.categoryColor
 import com.nivy.wallet.ui.component.dayLabel
@@ -73,14 +73,14 @@ internal fun UnusualPanel(unusual: Unusual, currency: String, links: MonthLinks)
         title = stringResource(R.string.month_out_of_the_ordinary),
         legend = {},
     ) {
-        Column {
+        TallRows {
             unusual.purchases.forEach { purchase ->
                 val category = purchase.category?.name?.value
                 val since = purchase.since
                 InfoRow(
                     dot = categoryColor(purchase.category),
                     title = purchase.title ?: category ?: stringResource(R.string.unspecified),
-                    noteLines = 2,
+                    noteLines = Int.MAX_VALUE,
                     note = "${dayLabel(purchase.day)}, " + when {
                         since == null && category != null ->
                             stringResource(R.string.month_biggest_in, category, purchase.months)
@@ -105,7 +105,7 @@ internal fun UnusualPanel(unusual: Unusual, currency: String, links: MonthLinks)
                 InfoRow(
                     dot = categoryColor(item.category),
                     title = name,
-                    noteLines = 2,
+                    noteLines = Int.MAX_VALUE,
                     note = when {
                         item.beaten == item.months && item.higher ->
                             stringResource(R.string.month_usually_highest, usual, currency, item.months)
@@ -354,30 +354,37 @@ internal fun FixedFlexiblePanel(habits: Habits, currency: String, links: MonthLi
         val fixedColor = partColor(0, BucketShade.Bills.tone)
         val flexibleColor = partColor(1, BucketShade.SpendingMoney.tone)
         SplitBar(listOf(habits.fixed.amount to fixedColor, habits.flexible.amount to flexibleColor))
-        // With the row's own 8 dp, 16 dp to its text.
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
         val fixed = stringResource(R.string.month_fixed)
         val flexible = stringResource(R.string.month_flexible)
-        InfoRow(
-            dot = fixedColor,
-            title = fixed,
-            note = pluralStringResource(R.plurals.month_planned_payments, habits.fixed.count, habits.fixed.count),
-            value = amountAndCode(habits.fixed.amount, currency, AmountKind.Spending),
-            trailing = percentTenths(fixedTenths),
-            wrapsTitle = true,
-            onOpen = links.figure(FigureKind.Fixed, fixed).takeIf { habits.fixed.count > 0 },
-            tall = true,
-        )
-        InfoRow(
-            dot = flexibleColor,
-            title = flexible,
-            note = pluralStringResource(R.plurals.month_other_purchases, habits.flexible.count, habits.flexible.count),
-            value = amountAndCode(habits.flexible.amount, currency, habits.chosenKind),
-            trailing = percentTenths(flexibleTenths),
-            wrapsTitle = true,
-            onOpen = links.figure(FigureKind.Chosen, flexible).takeIf { habits.flexible.count > 0 },
-            tall = true,
-        )
+        TallRows {
+            InfoRow(
+                dot = fixedColor,
+                title = fixed,
+                note = pluralStringResource(R.plurals.month_planned_payments, habits.fixed.count, habits.fixed.count),
+                wholeNote = true,
+                value = amountAndCode(habits.fixed.amount, currency, AmountKind.Spending),
+                trailing = percentTenths(fixedTenths),
+                wrapsTitle = true,
+                onOpen = links.figure(FigureKind.Fixed, fixed).takeIf { habits.fixed.count > 0 },
+                tall = true,
+            )
+            InfoRow(
+                dot = flexibleColor,
+                title = flexible,
+                note = pluralStringResource(
+                    R.plurals.month_other_purchases,
+                    habits.flexible.count,
+                    habits.flexible.count,
+                ),
+                wholeNote = true,
+                value = amountAndCode(habits.flexible.amount, currency, habits.chosenKind),
+                trailing = percentTenths(flexibleTenths),
+                wrapsTitle = true,
+                onOpen = links.figure(FigureKind.Chosen, flexible).takeIf { habits.flexible.count > 0 },
+                tall = true,
+            )
+        }
     }
 }
 
@@ -395,27 +402,29 @@ internal fun CategoriesPanel(habits: Habits, currency: String, previous: Pace?, 
             }
         },
     ) {
-        habits.categories.forEach { change ->
-            val name = change.category?.name?.value ?: stringResource(R.string.unspecified)
-            InfoRow(
-                dot = categoryColor(change.category),
-                title = name,
-                value = amountAndCode(change.amount, currency, change.kind),
-                trailing = when {
-                    previous == null -> null
-                    change.change == null -> stringResource(R.string.month_new)
-                    (change.change * 100).roundToInt() == 0 -> stringResource(R.string.month_same)
-                    change.change > 0 -> "+${percent(change.change)}"
-                    else -> "-${percent(-change.change)}"
-                },
-                // Spending more or less is a finding, in the text's color: not over anything.
-                trailingColor = when {
-                    change.change == null || (change.change * 100).roundToInt() == 0 -> Gray
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
-                wrapsTitle = true,
-                onOpen = links.category(FigureKind.Purchases, change.category, name),
-            )
+        TallRows {
+            habits.categories.forEach { change ->
+                val name = change.category?.name?.value ?: stringResource(R.string.unspecified)
+                InfoRow(
+                    dot = categoryColor(change.category),
+                    title = name,
+                    value = amountAndCode(change.amount, currency, change.kind),
+                    trailing = when {
+                        previous == null -> null
+                        change.change == null -> stringResource(R.string.month_new)
+                        (change.change * 100).roundToInt() == 0 -> stringResource(R.string.month_same)
+                        change.change > 0 -> "+${percent(change.change)}"
+                        else -> "-${percent(-change.change)}"
+                    },
+                    // Spending more or less is a finding, in the text's color: not over anything.
+                    trailingColor = when {
+                        change.change == null || (change.change * 100).roundToInt() == 0 -> Gray
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
+                    wrapsTitle = true,
+                    onOpen = links.category(FigureKind.Purchases, change.category, name),
+                )
+            }
         }
     }
 }

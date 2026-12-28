@@ -137,7 +137,9 @@ private fun EntryRow(entry: NextDayEntry, currency: String, note: String) {
         title = paymentTitle(entry.title, entry.type),
         value = if (entry.amount > 0) "+$amount" else amount,
         note = note,
+        wholeNote = true,
         valueColor = if (entry.type == TransactionType.INCOME) green else MaterialTheme.colorScheme.onSurface,
+        wrapsTitle = true,
     )
 }
 

@@ -180,6 +180,21 @@ class InfoRowLayoutTest {
     }
 
     @Test
+    fun `a date stands by the first line of a name on two as it does by a name on one`() {
+        listOf(1f, 1.3f).forEach { textSize ->
+            // when
+            val (one, two) = listOf("Rent" to 1, "Home and car insurance" to 2).map { (name, on) ->
+                draw(textSize) { InfoRow(title = name, value = "5 EUR", lead = "Nov 14", wrapsTitle = true) }
+                lines(name) shouldBe on
+                baseline(name) - baseline("Nov 14")
+            }
+
+            // then
+            two shouldBe (one plusOrMinus Pixel)
+        }
+    }
+
+    @Test
     fun `among rows that open, one with nothing to open is as tall, its text in the same place`() {
         val (opens, still) = listOf<(() -> Unit)?>({}, null).map { onOpen ->
             draw(textSize = 1f) { Category("Subscriptions and memberships", "0.00 EUR", onOpen) }
@@ -187,6 +202,28 @@ class InfoRowLayoutTest {
         }
         still shouldBe opens
         opens.first shouldBeGreaterThan 48f
+    }
+
+    @Test
+    fun `rows that open keep the room any row has over the first text and under the last`() {
+        val rows = listOf("Gas" to null, "Rent" to "Last year")
+        listOf(1f, 1.5f).forEach { textSize ->
+            listOf(rows, rows.reversed()).forEach { shown ->
+                // when
+                draw(textSize) {
+                    TallRows {
+                        shown.forEach { (name, note) ->
+                            InfoRow(title = name, value = "30.30 EUR", note = note, wrapsTitle = true, onOpen = {})
+                        }
+                    }
+                }
+
+                // then
+                val (first, last) = shown.map { (name, note) -> name to (note ?: name) }
+                text(first.first).top shouldBe (row().top plusOrMinus Pixel)
+                text(last.second).bottom shouldBe (row().bottom plusOrMinus Pixel)
+            }
+        }
     }
 
     @Test
@@ -251,6 +288,9 @@ class InfoRowLayoutTest {
     }
 
     private fun lines(words: String) = texts.getValue(node(words).id).lineCount
+
+    private fun baseline(words: String) =
+        text(words).top + texts.getValue(node(words).id).firstBaseline / PxPerDp.toFloat()
 
     // Where the last letter of each line of a text ends.
     private fun endsOfLines(words: String): List<Float> = texts.getValue(node(words).id).let { laid ->

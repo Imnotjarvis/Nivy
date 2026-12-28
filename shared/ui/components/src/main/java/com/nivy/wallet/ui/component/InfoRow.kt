@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.HorizontalAlignmentLine
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
@@ -33,6 +36,7 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.MultiContentMeasurePolicy
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -42,6 +46,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nivy.design.system.colors.Gray
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.IconSize
@@ -56,7 +61,8 @@ import com.nivy.wallet.ui.theme.components.NivyIcon
  * where one of its words has no room beside the value, the value goes under it, on as many lines as
  * it needs. With a note of several lines, or a note or a title that wraps, the row lines up at its
  * top. A row that opens what's behind its amount, [onOpen], has the amount underlined and answers
- * all across it: it's [tall], 48 dp at least, and so is one with nothing to open among those that do.
+ * all across it: it's [tall], 48 dp at least, and so is one with nothing to open among those that do;
+ * they go in [TallRows].
  */
 @Composable
 fun InfoRow(
@@ -105,8 +111,8 @@ fun InfoRow(
                 dot = dot,
                 ticked = ticked,
                 tick = titleColor,
-                // Beside the title's line, when the row lines up at its top.
-                modifier = Modifier.offset { IntOffset(0, if (fromTop()) 6.dp.roundToPx() else 0) },
+                // Beside the title's line, at any text size, when the row lines up at its top.
+                modifier = Modifier.offset { IntOffset(0, if (fromTop()) 6.sp.roundToPx() else 0) },
             )
             Spacer(Modifier.width(8.dp))
         }
@@ -118,7 +124,11 @@ fun InfoRow(
                     .padding(end = 8.dp),
                 text = lead,
                 maxLines = 1,
-                style = MaterialTheme.typography.labelMedium.copy(color = Gray),
+                // In a line as tall as the title's, so level with it when the row lines up at its top.
+                style = MaterialTheme.typography.labelMedium.copy(
+                    color = Gray,
+                    lineHeight = MaterialTheme.typography.bodyMedium.lineHeight,
+                ),
             )
         }
         TitleAndValue(
@@ -325,6 +335,32 @@ private fun Modifier.tallRow(shape: Shape, onOpen: (() -> Unit)?): Modifier = fi
     .heightIn(min = 48.dp)
     .padding(vertical = 8.dp)
     .wrapContentHeight()
+    .layout { measurable, constraints ->
+        val text = measurable.measure(constraints)
+        layout(text.width, text.height, mapOf(TextTop to 0, TextBottom to text.height)) { text.place(0, 0) }
+    }
+
+// Where the text of tall rows starts and ends: the first's top and the last's foot.
+private val TextTop = HorizontalAlignmentLine { one, other -> minOf(one, other) }
+private val TextBottom = HorizontalAlignmentLine { one, other -> maxOf(one, other) }
+
+/**
+ * [rows] that are tall to answer a tap ([InfoRow]'s `tall`), one under the other. What the first keeps
+ * over its text, and the last under its own, still answers a tap there, but adds nothing to the room the
+ * panel leaves over and under them, so it's the same as around any other row.
+ */
+@Composable
+fun TallRows(modifier: Modifier = Modifier, rows: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            val top = placeable[TextTop].takeIf { it != AlignmentLine.Unspecified } ?: 0
+            val bottom = placeable[TextBottom].takeIf { it != AlignmentLine.Unspecified } ?: placeable.height
+            layout(placeable.width, bottom - top) { placeable.place(0, -top) }
+        },
+        content = rows,
+    )
+}
 
 /** [items], each as [row] draws it, one under the other. */
 @Composable
