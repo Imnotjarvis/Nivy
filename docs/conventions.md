@@ -1006,8 +1006,9 @@ One that looks smaller than those around it gives way to another drawing, as
   when it's the only one or another took as much. Under it, in grey, Expenses and Income say how a
   month compares with the one before: a finished one with all of it ("86.00 EUR more than in
   October"), the one running with the same days of it ("86.00 EUR more than by Oct 9"). Budgets'
-  Where it went is one bar split into its parts, over a row for each with a dot in its color; in
-  minimal colors each keeps its own grey as a mark (`asMark`).
+  Where it went is one bar split into its parts, round at its two ends alone with 2 dp of the
+  panel's color between two parts, as the Salary split's is (`SplitBar`), over a row for each with a
+  dot in its color; in minimal colors each keeps its own grey as a mark (`asMark`).
 - **Type sizes:** a page's title is 24 sp (`headlineSmall`, ExtraBold), and so is a name typed as a
   title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
   balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is

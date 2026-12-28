@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,6 +17,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -292,7 +294,7 @@ private fun Modifier.widthUpToHalf(width: Dp): Modifier = layout { measurable, c
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
-/** One bar split into [parts], each its amount's share of the bar, in its color. */
+/** One bar split into [parts], each its amount's share of the bar, in its color: round at its two ends alone. */
 @Composable
 fun SplitBar(parts: List<Pair<Double, Color>>, modifier: Modifier = Modifier) {
     val gap = MaterialTheme.colorScheme.surfaceVariant
@@ -301,20 +303,18 @@ fun SplitBar(parts: List<Pair<Double, Color>>, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
             .height(16.dp)
+            .clip(CircleShape)
     ) {
         val total = parts.sumOf { it.first }.takeIf { it > 0 } ?: return@Canvas
         var left = 0f
         parts.forEach { (amount, color) ->
             val width = (amount / total).toFloat() * size.width
-            drawRoundRect(
-                color,
-                topLeft = Offset(left, 0f),
-                size = Size(width, size.height),
-                cornerRadius = CornerRadius(size.height / 2),
-            )
+            drawRect(color, topLeft = Offset(left, 0f), size = Size(width, size.height))
+            // The panel's color between two parts, so that each reads on its own.
+            if (left > 0f && width > 0f) {
+                drawLine(gap, Offset(left, 0f), Offset(left, size.height), strokeWidth = PartGap.toPx())
+            }
             left += width
-            // The panel's color between parts, so that each reads on its own.
-            drawLine(gap, Offset(left, 0f), Offset(left, size.height), strokeWidth = PartGap.toPx())
         }
     }
 }
@@ -426,4 +426,4 @@ private val PercentGap = 8.dp
 private val BarRadius = 6.dp
 private val BarTopSpace = 10.dp
 private val MinBarHeight = 2.dp
-private val PartGap = 3.dp
+private val PartGap = 2.dp
