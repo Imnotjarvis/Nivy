@@ -122,7 +122,9 @@ private fun Rules(rules: List<PlannedPaymentRule>, currency: String) {
                 note = schedule(rule),
                 // A recurring one's months, from and to, take a second line.
                 noteLines = 2,
+                wholeNote = true,
                 value = amountAndCode(rule.amount.value, currency),
+                wrapsTitle = true,
             )
         }
     }

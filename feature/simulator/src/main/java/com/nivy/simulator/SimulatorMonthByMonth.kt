@@ -45,7 +45,6 @@ import com.nivy.wallet.domain.pure.simulator.SimulatedMonth
 import com.nivy.wallet.domain.pure.simulator.UsualMonth
 import com.nivy.wallet.ui.component.ChartLabel
 import com.nivy.wallet.ui.component.ChartPanel
-import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.MonthLabels
@@ -245,7 +244,7 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
     Spacer(Modifier.height(16.dp))
     // What's known of the month, entered ahead or charged later, has a row of its own under the usual
     // money in or spending, so that their notes fit their two lines.
-    InfoRow(
+    MonthRow(
         title = stringResource(R.string.simulator_money_in),
         note = moneyInNote(usual, currency),
         value = "+${amountAndCode(usual.usualPlannedIncome + usual.usualIncome, currency)}",
@@ -253,14 +252,14 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
     )
     if (usual.knownMoneyIn > 0) {
         Spacer(Modifier.height(12.dp))
-        InfoRow(
+        MonthRow(
             title = stringResource(R.string.simulator_entered_ahead),
             value = "+${amountAndCode(usual.knownMoneyIn, currency)}",
             valueColor = incomeGreen(panel),
         )
     }
     Spacer(Modifier.height(12.dp))
-    InfoRow(
+    MonthRow(
         title = stringResource(R.string.simulator_usual_spending),
         note = spendingNote(usual, currency),
         // Money out in the text's color, its minus sign kept.
@@ -268,7 +267,7 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
     )
     if (usual.knownSpending > 0) {
         Spacer(Modifier.height(12.dp))
-        InfoRow(
+        MonthRow(
             title = stringResource(R.string.simulator_charged_later),
             note = stringResource(R.string.simulator_already_spent),
             value = "-${amountAndCode(usual.knownSpending, currency)}",
@@ -280,7 +279,7 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
         val received = whatIf.receivedIn(month.month)
         if (spent <= 0 && received <= 0) return@forEach
         Spacer(Modifier.height(12.dp))
-        InfoRow(
+        MonthRow(
             title = plan.item.title.value,
             note = itemMonthNote(plan.item.kind, month.month),
             value = if (received > 0) {
