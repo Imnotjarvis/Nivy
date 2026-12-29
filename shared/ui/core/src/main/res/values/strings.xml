@@ -816,6 +816,10 @@
     <string name="lock_delay_five_minutes">5 minutes</string>
     <string name="daily_reminder">Daily reminder</string>
     <string name="daily_reminder_description">At %1$s on days without a transaction</string>
+    <!-- While the phone's settings, or an answer to Android, keep it from showing, in place of
+         daily_reminder_description, over the row that asks or opens the phone's page -->
+    <string name="daily_reminder_blocked">Android blocks Nivy\'s reminder, so it won\'t come</string>
+    <string name="allow_notifications">Allow notifications</string>
     <!-- Also what the eye beside Home's balance reads as while amounts show, and show_amounts while they're hidden -->
     <string name="hide_amounts">Hide amounts</string>
     <string name="hide_amounts_description">Everywhere in the app and in the widget. The eye beside Home\'s balance does the same</string>

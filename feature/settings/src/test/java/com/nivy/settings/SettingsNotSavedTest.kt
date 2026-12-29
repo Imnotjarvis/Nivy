@@ -109,7 +109,7 @@ class SettingsNotSavedTest {
             SettingsEvent.SetTheme(Theme.DARK),
             SettingsEvent.SetLockApp(true),
             SettingsEvent.SetLockDelay(AppLockDelay.FIVE_MINUTES),
-            SettingsEvent.SetShowNotifications(false),
+            SettingsEvent.SetShowNotifications(false, rootScreen = mockk()),
             SettingsEvent.SetHideAmounts(true),
             SettingsEvent.SetAmountsToHide(setOf(AmountGroup.BALANCES)),
             SettingsEvent.SetTransfersAsIncomeExpense(true),

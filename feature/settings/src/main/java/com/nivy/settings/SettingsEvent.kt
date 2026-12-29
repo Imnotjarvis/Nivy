@@ -23,7 +23,12 @@ sealed interface SettingsEvent {
     /** Opens the phone's page to set a screen lock, without which Lock app asks for nothing. */
     data class OpenScreenLock(val rootScreen: RootScreen) : SettingsEvent
     data class SetLockDelay(val delay: AppLockDelay) : SettingsEvent
-    data class SetShowNotifications(val showNotifications: Boolean) : SettingsEvent
+
+    /** Turns the daily reminder on, asking for what Android needs to show it, or off. */
+    data class SetShowNotifications(val showNotifications: Boolean, val rootScreen: RootScreen) : SettingsEvent
+
+    /** Lets the daily reminder show, which Android blocks: it asks, or its page opens. */
+    data class AllowReminder(val rootScreen: RootScreen) : SettingsEvent
     data class SetHideAmounts(val hide: Boolean) : SettingsEvent
 
     /** Which amounts Hide amounts hides: never none. */

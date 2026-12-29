@@ -98,6 +98,7 @@ class SettingsViewModel @Inject constructor(
     private val progressState = mutableStateOf(false)
     private val notificationsAllowed = mutableStateOf(false)
     private val hasScreenLock = mutableStateOf(true)
+    private val showsReminder = mutableStateOf(true)
 
     // What Insights' key was charged this month, as last told, and the asking for it.
     private val insightsSpent = mutableStateOf<InsightsSpent>(InsightsSpent.Asked)
@@ -140,6 +141,7 @@ class SettingsViewModel @Inject constructor(
             lastBackupAt = backupSettings.lastBackupAt.collectAsState(initial = null).value,
             paymentsFromNotifications = paymentsFromNotifications(),
             hasScreenLock = hasScreenLock.value,
+            showsReminder = showsReminder.value,
         )
     }
 
@@ -158,6 +160,7 @@ class SettingsViewModel @Inject constructor(
     fun onShown() {
         notificationsAllowed.value = paymentReader.allowed()
         hasScreenLock.value = phoneSettings.hasScreenLock()
+        showsReminder.value = phoneSettings.showsReminder()
     }
 
     // The flag [this] is kept as.
@@ -224,7 +227,8 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetLockApp -> setLockApp(event.lockApp)
             is SettingsEvent.OpenScreenLock -> phoneSettings.openScreenLock(from = event.rootScreen)
             is SettingsEvent.SetLockDelay -> setLockDelay(event.delay)
-            is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications)
+            is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications, event.rootScreen)
+            is SettingsEvent.AllowReminder -> phoneSettings.allowReminder(from = event.rootScreen)
 
             // Saved; the root view model hides or shows the amounts, and the balance widget is drawn again.
             is SettingsEvent.SetHideAmounts -> save { appPreferences.setHideAmounts(event.hide) }
@@ -428,7 +432,8 @@ class SettingsViewModel @Inject constructor(
         save(readAgain = ::initializeLockApp) { appPreferences.setAppLockDelay(delay) }
     }
 
-    private fun setShowNotifications(notificationsShow: Boolean) {
+    private fun setShowNotifications(notificationsShow: Boolean, rootScreen: RootScreen) {
+        if (notificationsShow && !phoneSettings.showsReminder()) phoneSettings.allowReminder(from = rootScreen)
         showNotifications.value = notificationsShow
         save(readAgain = ::initializeShowNotifications) { appPreferences.setShowNotifications(notificationsShow) }
     }

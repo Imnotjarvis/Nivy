@@ -93,9 +93,10 @@ class SettingsViewModelTest {
         every { allowed() } returns true
     }
 
-    // A phone with a screen lock.
+    // A phone with a screen lock, that shows the daily reminder.
     private val phoneSettings = mockk<PhoneSettings>(relaxUnitFun = true) {
         every { hasScreenLock() } returns true
+        every { showsReminder() } returns true
     }
     private val syncExchangeRates = mockk<SyncExchangeRatesUseCase> {
         coEvery { sync(any()) } returns Unit.right()
@@ -300,6 +301,49 @@ class SettingsViewModelTest {
         // then
         after(set) { hasScreenLock } shouldBe true
         verify(exactly = 1) { phoneSettings.openScreenLock(from = rootScreen) }
+    }
+
+    @Test
+    fun `whether Android shows the daily reminder is read again once Settings is back from its answer`() {
+        // given
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+        every { phoneSettings.showsReminder() } returns false
+
+        // then
+        after { showsReminder } shouldBe false
+
+        // when it's allowed
+        val rootScreen = mockk<RootScreen>()
+        val allow = {
+            viewModel.onEvent(SettingsEvent.AllowReminder(rootScreen))
+            every { phoneSettings.showsReminder() } returns true
+            viewModel.onShown()
+        }
+
+        // then
+        after(allow) { showsReminder } shouldBe true
+        verify(exactly = 1) { phoneSettings.allowReminder(from = rootScreen) }
+    }
+
+    @Test
+    fun `turned on while Android blocks it, the daily reminder asks to be allowed, and only then`() {
+        // given
+        val rootScreen = mockk<RootScreen>()
+
+        // when it's turned on where Android shows it, and off where it's blocked
+        viewModel.onEvent(SettingsEvent.SetShowNotifications(true, rootScreen))
+        every { phoneSettings.showsReminder() } returns false
+        viewModel.onEvent(SettingsEvent.SetShowNotifications(false, rootScreen))
+
+        // then
+        verify(exactly = 0) { phoneSettings.allowReminder(any()) }
+
+        // when
+        viewModel.onEvent(SettingsEvent.SetShowNotifications(true, rootScreen))
+
+        // then
+        verify(exactly = 1) { phoneSettings.allowReminder(from = rootScreen) }
+        coVerify(exactly = 2) { appPreferences.setShowNotifications(true) }
     }
 
     @Test
