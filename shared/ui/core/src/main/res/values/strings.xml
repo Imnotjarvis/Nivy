@@ -1427,6 +1427,10 @@
     <string name="csv_file_not_read">Couldn\'t read the file as CSV</string>
     <string name="msg_rate_not_saved">Couldn\'t save the rate</string>
     <string name="msg_rate_not_removed">Couldn\'t remove the rate</string>
+    <!-- The main currency, "%1$s" until now, is "%2$s", with no rate for what's in it: after an import, only for what
+         was there before, as what came in is in the new one already -->
+    <string name="msg_amounts_not_converted">No rate from %1$s to %2$s, so budgets, salary and loans weren\'t converted</string>
+    <string name="msg_earlier_amounts_not_converted">No rate from %1$s to %2$s, so your earlier amounts weren\'t converted</string>
     <string name="msg_exchange_rates_not_downloaded">Couldn\'t download the exchange rates</string>
     <string name="msg_source_account_destination_account_same_for_transfer">Select a different destination account for the transfer</string>
     <string name="tags">Tags</string>

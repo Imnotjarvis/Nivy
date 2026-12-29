@@ -30,6 +30,7 @@ import com.nivy.data.db.entity.ExchangeRateEntity
 import com.nivy.data.db.entity.LoanEntity
 import com.nivy.data.db.entity.LoanRecordEntity
 import com.nivy.data.file.FileSystem
+import com.nivy.data.model.MissingRate
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
@@ -166,7 +167,7 @@ class RestoredBaseCurrencyTest {
         recordDao.findAll().map { it.amount } shouldBe listOf(200.0)
         preferences.salary() shouldBe 6_000.0
         preferences.settings() shouldBe AppSettings(Theme.LIGHT, baseCurrency = "USD", bufferAmount = 40.0)
-        result.ratesMissing shouldBe false
+        result.missingRate shouldBe null
         downloads shouldBe emptyList()
         baseAsItEnded shouldBe "USD"
     }
@@ -202,7 +203,7 @@ class RestoredBaseCurrencyTest {
         // then
         budgets() shouldBe mapOf("Food" to 1_000.0)
         downloads shouldBe listOf(false)
-        result.ratesMissing shouldBe false
+        result.missingRate shouldBe null
     }
 
     @Test
@@ -219,7 +220,7 @@ class RestoredBaseCurrencyTest {
         budgets() shouldBe mapOf("Food" to 500.0)
         preferences.salary() shouldBe 3_000.0
         preferences.baseCurrency() shouldBe "USD"
-        result.ratesMissing shouldBe true
+        result.missingRate shouldBe MissingRate(from = AssetCode.EUR, to = AssetCode.USD)
     }
 
     @Test
@@ -228,17 +229,17 @@ class RestoredBaseCurrencyTest {
         download = "No connection".left()
 
         // when: into an empty wallet
-        restore(inDollars(budgets = listOf(Trips))).ratesMissing shouldBe false
+        restore(inDollars(budgets = listOf(Trips))).missingRate shouldBe null
 
         // when: into one whose every amount the backup has too, the salary with them
         preferences.saveSettings(AppSettings(Theme.LIGHT, baseCurrency = "EUR", bufferAmount = 0.0))
         preferences.setBuckets(salary = 3_000.0, setAside = 300.0, share = null)
-        restore(inDollars(budgets = listOf(Trips), salary = 5_000.0)).ratesMissing shouldBe false
+        restore(inDollars(budgets = listOf(Trips), salary = 5_000.0)).missingRate shouldBe null
 
         // when: in the wallet's currency, or without one
         budgetDao.save(budget("Food", 500.0))
-        restore(inDollars()).ratesMissing shouldBe false
-        restore(NivyCompleteData()).ratesMissing shouldBe false
+        restore(inDollars()).missingRate shouldBe null
+        restore(NivyCompleteData()).missingRate shouldBe null
 
         // then
         downloads shouldBe emptyList()
@@ -311,7 +312,7 @@ class RestoredBaseCurrencyTest {
         budgets() shouldBe mapOf("Food" to 1_000.0, "Trips" to 40.0)
 
         // when: as the first start's currency page does
-        amounts.changeBaseCurrency(to = AssetCode.EUR) shouldBe true
+        amounts.changeBaseCurrency(to = AssetCode.EUR) shouldBe null
 
         // then
         budgets() shouldBe mapOf("Food" to 500.0, "Trips" to 20.0)

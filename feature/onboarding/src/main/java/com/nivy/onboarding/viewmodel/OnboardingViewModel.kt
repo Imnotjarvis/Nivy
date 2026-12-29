@@ -14,6 +14,7 @@ import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
+import com.nivy.data.model.MissingRate
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
@@ -239,21 +240,21 @@ class OnboardingViewModel @Inject constructor(
         if (currencyChange?.isActive == true && chosen == changingTo) return
         currencyChange?.cancel()
         changingTo = chosen
-        // What a restored wallet holds in its own currency, as its budgets, is converted: whether all of it
-        // was, and null for a change that couldn't be saved.
+        // What a restored wallet holds in its own currency, as its budgets, is converted, or there's no rate
+        // for it.
+        var missingRate: MissingRate? = null
         val change = viewModelScope.async {
-            var converted: Boolean? = null
             save {
-                converted = baseCurrencyAmountsUseCase.changeBaseCurrency(
+                missingRate = baseCurrencyAmountsUseCase.changeBaseCurrency(
                     to = AssetCode.unsafe(chosen.code),
                     following = followingBase,
                 )
             }
-            converted
         }
         currencyChange = change
-        val converted = change.await() ?: return
-        if (!converted) toaster.show(R.string.msg_exchange_rates_not_downloaded)
+        val saved = change.await()
+        if (!saved) return
+        missingRate?.let { toaster.show(R.string.msg_amounts_not_converted, it.from.code, it.to.code) }
         currency = chosen
         if (restoredFromImport) {
             finish()

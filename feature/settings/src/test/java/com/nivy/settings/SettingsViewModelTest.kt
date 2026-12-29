@@ -20,6 +20,7 @@ import com.nivy.data.backup.BackupDataUseCase
 import com.nivy.data.backup.BackupSettings
 import com.nivy.data.backup.WeeklyBackup
 import com.nivy.data.insights.InsightsSettings
+import com.nivy.data.model.MissingRate
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
@@ -67,7 +68,7 @@ import java.time.LocalDateTime
 class SettingsViewModelTest {
 
     private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase> {
-        coEvery { changeBaseCurrency(any()) } returns true
+        coEvery { changeBaseCurrency(any()) } returns null
     }
 
     // Whether amounts are hidden, as the settings keep it.
@@ -499,13 +500,24 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `amounts with no rate to convert them at are reported, though the new currency's rates came`() {
-        coEvery { baseCurrencyAmounts.changeBaseCurrency(Usd) } returns false
+    fun `amounts with no rate to convert them at are reported with both currencies, and nothing else is`() {
+        // given
+        coEvery { baseCurrencyAmounts.changeBaseCurrency(Usd) } returns MissingRate(from = AssetCode.EUR, to = Usd)
 
+        // when
         viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
 
-        coVerify { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_amounts_not_converted, "EUR", "USD") }
         coVerify(exactly = 1) { syncExchangeRates.sync(Usd) }
+
+        // when the new currency's rates can't be downloaded either
+        coEvery { syncExchangeRates.sync(Usd) } returns "No connection".left()
+        viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
+
+        // then
+        coVerify(exactly = 2) { toaster.show(R.string.msg_amounts_not_converted, "EUR", "USD") }
+        coVerify(exactly = 0) { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
     }
 
     @Test

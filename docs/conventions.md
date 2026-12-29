@@ -100,9 +100,10 @@ One that looks smaller than those around it gives way to another drawing, as
   them when that currency changes, in Settings, at the first start or with an import that brings
   another, and a loan's when its account is deleted; a new one goes there. What the import brings is
   in its currency already, and stays as it is. With no rate kept for a change of currency it
-  downloads them first; with none to be had the numbers stay as they are, and a message says so. At
-  the first start another currency chosen meanwhile takes its place: the last one is the wallet's.
-  After an import, Back stops the change there, and asks before it deletes what came in.
+  downloads them first; with none to be had the numbers stay as they are, and a message says so,
+  with the two currencies. At the first start another currency chosen meanwhile takes its place: the
+  last one is the wallet's. After an import, Back stops the change there, and asks before it deletes
+  what came in.
 - **An exchange rate set by hand** stays until a person changes or removes it: a download never
   replaces it (`SyncExchangeRatesUseCase`). When the base currency changes, all of them carry over
   to the new one, worth the same and still set by hand, and leave the old one

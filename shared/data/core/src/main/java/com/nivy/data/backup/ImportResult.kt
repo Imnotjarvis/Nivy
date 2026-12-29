@@ -1,6 +1,7 @@
 package com.nivy.data.backup
 
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.MissingRate
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
@@ -19,10 +20,10 @@ data class ImportResult(
      */
     val currencyStated: ImmutableMap<AccountId, Boolean> = persistentMapOf(),
     /**
-     * Whether the import changed the base currency with no rate to be had for it: the wallet's own amounts in
+     * The rate the import changed the base currency without, with none to be had: the wallet's own amounts in
      * the one before kept their numbers.
      */
-    val ratesMissing: Boolean = false,
+    val missingRate: MissingRate? = null,
 ) {
     /**
      * Whether the import went well: more than half the rows came in. The result page says so, and

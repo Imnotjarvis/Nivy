@@ -11,6 +11,7 @@ import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.fake.FakeExchangeRatesDao
 import com.nivy.data.db.dao.write.WriteExchangeRatesDao
 import com.nivy.data.db.entity.ExchangeRateEntity
+import com.nivy.data.model.MissingRate
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.InMemoryPreferencesDataStore
@@ -90,7 +91,7 @@ class RatesByHandTest {
         byHand(Eur, "GBP" to 0.8, "BGN" to 1.5)
 
         // when: as Settings does
-        amounts.changeBaseCurrency(to = Usd) shouldBe true
+        amounts.changeBaseCurrency(to = Usd) shouldBe null
         syncExchangeRates.sync(Usd)
 
         // then: 1 USD = 0.5 EUR = 0.4 GBP = 0.75 BGN
@@ -145,10 +146,10 @@ class RatesByHandTest {
         byHand(Usd, "GBP" to 0.3)
 
         // when
-        val carried = amounts.changeBaseCurrency(to = Usd)
+        val missingRate = amounts.changeBaseCurrency(to = Usd)
 
         // then
-        carried shouldBe false
+        missingRate shouldBe MissingRate(from = Eur, to = Usd)
         preferences.baseCurrency() shouldBe "USD"
         ratesByHand(Eur) shouldBe mapOf("GBP" to 0.8)
         ratesByHand(Usd) shouldBe mapOf("GBP" to 0.3)
@@ -159,12 +160,12 @@ class RatesByHandTest {
         // given
         download = "No connection".left()
         byHand(Eur, "GBP" to 0.8, "BGN" to 1.5)
-        amounts.changeBaseCurrency(to = Usd) shouldBe false
+        amounts.changeBaseCurrency(to = Usd) shouldBe MissingRate(from = Eur, to = Usd)
         byHand(Usd, "GBP" to 0.3)
         download = ExchangeRatesResponse(mapOf("eur" to 1.0, "usd" to 2.0)).right()
 
         // when
-        amounts.changeBaseCurrency(to = Eur) shouldBe true
+        amounts.changeBaseCurrency(to = Eur) shouldBe null
 
         // then: but for the one set again meanwhile
         ratesByHand(Eur) shouldBe mapOf("GBP" to 0.6, "BGN" to 1.5)
@@ -192,7 +193,7 @@ class RatesByHandTest {
         byHand(Eur, "GBP" to 0.8)
 
         // when
-        amounts.changeBaseCurrency(to = Usd) shouldBe true
+        amounts.changeBaseCurrency(to = Usd) shouldBe null
 
         // then
         ratesByHand(Usd) shouldBe mapOf("GBP" to 0.4)

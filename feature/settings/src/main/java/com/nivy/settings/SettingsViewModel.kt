@@ -21,6 +21,7 @@ import com.nivy.data.backup.BackupDataUseCase
 import com.nivy.data.backup.BackupSettings
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.OpenRouterDataSource
+import com.nivy.data.model.MissingRate
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
@@ -310,13 +311,18 @@ class SettingsViewModel @Inject constructor(
 
         viewModelScope.launch {
             val switched = withContext(dispatchers.io) {
-                var converted = true
+                var missingRate: MissingRate? = null
                 val saved = userWrites.save(R.string.msg_change_not_saved) {
-                    converted = baseCurrencyAmountsUseCase.changeBaseCurrency(to = currency)
+                    missingRate = baseCurrencyAmountsUseCase.changeBaseCurrency(to = currency)
                 }
                 if (saved) {
                     val downloaded = syncExchangeRatesUseCase.sync(currency).isRight()
-                    if (!converted || !downloaded) toaster.show(R.string.msg_exchange_rates_not_downloaded)
+                    val missing = missingRate
+                    if (missing != null) {
+                        toaster.show(R.string.msg_amounts_not_converted, missing.from.code, missing.to.code)
+                    } else if (!downloaded) {
+                        toaster.show(R.string.msg_exchange_rates_not_downloaded)
+                    }
                 }
                 saved
             }

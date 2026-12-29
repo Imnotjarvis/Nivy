@@ -282,7 +282,7 @@ class BackupDataUseCase @Inject constructor(
             .withLegacyCards { json.decodeFromString<LegacyCardAccounts>(text).accounts }
 
         onProgress(ImportProgress.PARSED)
-        val converted = baseCurrency.changeTo(completeData) { rate ->
+        val missingRate = baseCurrency.changeTo(completeData) { rate ->
             insertDataToDb(completeData = completeData, onProgress = onProgress)
             applySettings(completeData, rate)
         }
@@ -294,7 +294,7 @@ class BackupDataUseCase @Inject constructor(
             accountsImported = completeData.accounts.size,
             categoriesImported = completeData.categories.size,
             failedRows = persistentListOf(),
-            ratesMissing = !converted,
+            missingRate = missingRate,
         )
     }
 

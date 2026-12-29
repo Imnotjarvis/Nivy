@@ -53,6 +53,7 @@ import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import io.kotest.matchers.shouldBe
+import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -198,11 +199,11 @@ class OnboardingCurrencyTest {
         preferences.baseCurrency() shouldBe "USD"
         inBaseCurrency() shouldBe listOf(1_000.0, 2_000.0, 6_000.0, 600.0)
         accountDao.findAll().map { it.currency } shouldBe listOf("EUR")
-        coVerify(exactly = 0) { toaster.show(any<Int>()) }
+        coVerify { toaster wasNot Called }
     }
 
     @Test
-    fun `with no rates to be had what a restored wallet holds keeps its numbers, and it's told`() = runTest {
+    fun `with no rates to be had what a restored wallet holds keeps its numbers, and is told of`() = runTest {
         // given
         restoreInEuros()
         download = "No connection".left()
@@ -213,7 +214,7 @@ class OnboardingCurrencyTest {
         // then
         preferences.baseCurrency() shouldBe "USD"
         inBaseCurrency() shouldBe listOf(500.0, 1_000.0, 3_000.0, 300.0)
-        coVerify(exactly = 1) { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_amounts_not_converted, "EUR", "USD") }
         preferences.isOnboardingCompleted() shouldBe true
     }
 
@@ -228,7 +229,7 @@ class OnboardingCurrencyTest {
 
         // then
         inBaseCurrency() shouldBe listOf(500.0, 1_000.0, 3_000.0, 300.0)
-        coVerify(exactly = 0) { toaster.show(any<Int>()) }
+        coVerify { toaster wasNot Called }
     }
 
     @Test
@@ -254,7 +255,7 @@ class OnboardingCurrencyTest {
         preferences.baseCurrency() shouldBe "CHF"
         inBaseCurrency() shouldBe listOf(250.0, 500.0, 1_500.0, 150.0)
         preferences.isOnboardingCompleted() shouldBe true
-        coVerify(exactly = 0) { toaster.show(any<Int>()) }
+        coVerify { toaster wasNot Called }
     }
 
     @Test

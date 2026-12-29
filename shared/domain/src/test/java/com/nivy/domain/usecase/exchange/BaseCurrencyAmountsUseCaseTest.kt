@@ -20,6 +20,7 @@ import com.nivy.data.model.Loan
 import com.nivy.data.model.LoanId
 import com.nivy.data.model.LoanRecord
 import com.nivy.data.model.LoanRecordId
+import com.nivy.data.model.MissingRate
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
@@ -124,10 +125,10 @@ class BaseCurrencyAmountsUseCaseTest {
         budgetRepository.saveMany(listOf(budget("Food", 100.0), budget("Trips", 40.0)))
 
         // when
-        val converted = useCase.changeBaseCurrency(to = Usd)
+        val missingRate = useCase.changeBaseCurrency(to = Usd)
 
         // then
-        converted shouldBe true
+        missingRate shouldBe null
         budgetRepository.findAll().map { it.name.value to it.amount.value } shouldBe
             listOf("Food" to 200.0, "Trips" to 80.0)
         coVerify(exactly = 1) { appPreferences.setBaseCurrency("USD", rate = 2.0) }
@@ -203,10 +204,10 @@ class BaseCurrencyAmountsUseCaseTest {
         loan("Lent", 1_000.0, account = null)
 
         // when
-        val converted = useCase.changeBaseCurrency(to = Bgn)
+        val missingRate = useCase.changeBaseCurrency(to = Bgn)
 
         // then
-        converted shouldBe false
+        missingRate shouldBe MissingRate(from = Eur, to = Bgn)
         budgetRepository.findAll().single().amount.value shouldBe 100.0
         loans() shouldBe mapOf("Lent" to 1_000.0 to emptyList())
         coVerify(exactly = 1) { appPreferences.setBaseCurrency("BGN", rate = 1.0) }
@@ -222,10 +223,10 @@ class BaseCurrencyAmountsUseCaseTest {
         budgetRepository.save(budget("Food", 100.0))
 
         // when
-        val converted = useCase.changeBaseCurrency(to = Bgn)
+        val missingRate = useCase.changeBaseCurrency(to = Bgn)
 
         // then
-        converted shouldBe true
+        missingRate shouldBe null
         budgetRepository.findAll().single().amount.value shouldBe 195.583
         coVerify(exactly = 1) { appPreferences.setBaseCurrency("BGN", rate = 1.95583) }
     }
@@ -237,10 +238,10 @@ class BaseCurrencyAmountsUseCaseTest {
         budgetRepository.save(budget("Food", 100.0))
 
         // when
-        val converted = useCase.changeBaseCurrency(to = Bgn)
+        val missingRate = useCase.changeBaseCurrency(to = Bgn)
 
         // then
-        converted shouldBe false
+        missingRate shouldBe MissingRate(from = Eur, to = Bgn)
         budgetRepository.findAll().single().amount.value shouldBe 100.0
         coVerify(exactly = 1) { appPreferences.setBaseCurrency("BGN", rate = 1.0) }
     }
@@ -266,7 +267,7 @@ class BaseCurrencyAmountsUseCaseTest {
         downloaded.complete(Unit)
 
         // then
-        changes.awaitAll() shouldBe listOf(true, true)
+        changes.awaitAll() shouldBe listOf(null, null)
         base shouldBe Usd
         budgetRepository.findAll().single().amount.value shouldBe 200.0
     }
@@ -296,7 +297,7 @@ class BaseCurrencyAmountsUseCaseTest {
         coEvery { appPreferences.salary() } returns 2_000.0
 
         // then
-        useCase.changeBaseCurrency(to = Bgn) shouldBe false
+        useCase.changeBaseCurrency(to = Bgn) shouldBe MissingRate(from = Eur, to = Bgn)
 
         // given
         coEvery { appPreferences.salary() } returns 0.0
@@ -304,16 +305,16 @@ class BaseCurrencyAmountsUseCaseTest {
             AppSettings(Theme.AUTO, baseCurrency = "EUR", bufferAmount = 300.0)
 
         // then
-        useCase.changeBaseCurrency(to = Bgn) shouldBe false
+        useCase.changeBaseCurrency(to = Bgn) shouldBe MissingRate(from = Eur, to = Bgn)
     }
 
     @Test
     fun `a wallet with nothing in the base currency changes it without a rate`() = runTest {
         // when
-        val converted = useCase.changeBaseCurrency(to = Bgn)
+        val missingRate = useCase.changeBaseCurrency(to = Bgn)
 
         // then
-        converted shouldBe true
+        missingRate shouldBe null
         coVerify(exactly = 0) { syncExchangeRates.syncOrThrow(any()) }
         coVerify(exactly = 1) { appPreferences.setBaseCurrency("BGN", rate = 1.0) }
     }

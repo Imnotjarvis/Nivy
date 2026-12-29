@@ -67,7 +67,7 @@ class OnboardingViewModelTest {
     }
     private val deleteAllData = mockk<DeleteAllDataUseCase>(relaxed = true)
     private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase> {
-        coEvery { changeBaseCurrency(any(), any()) } returns true
+        coEvery { changeBaseCurrency(any(), any()) } returns null
     }
 
     private val toaster = mockk<Toaster>(relaxed = true)
@@ -269,8 +269,11 @@ class OnboardingViewModelTest {
     @Test
     fun `the currency tapped again while its rates download is changed once, and then onboarding ends`() {
         // given
-        val downloaded = CompletableDeferred<Boolean>()
-        coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } coAnswers { downloaded.await() }
+        val downloaded = CompletableDeferred<Unit>()
+        coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } coAnswers {
+            downloaded.await()
+            null
+        }
         viewModel.importFinished(success = true)
 
         // when
@@ -280,7 +283,7 @@ class OnboardingViewModelTest {
         step shouldBe OnboardingState.CURRENCY
 
         // when
-        downloaded.complete(true)
+        downloaded.complete(Unit)
 
         // then
         coVerify(exactly = 1) { baseCurrencyAmounts.changeBaseCurrency(any(), any()) }
@@ -331,7 +334,7 @@ class OnboardingViewModelTest {
         coVerify(exactly = 0) { deleteAllData() }
 
         // when
-        coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } returns true
+        coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } returns null
         viewModel.onEvent(OnboardingEvent.SetBaseCurrency(Usd))
 
         // then
@@ -496,7 +499,7 @@ class OnboardingViewModelTest {
         step shouldBe OnboardingState.CURRENCY
 
         // when
-        coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } returns true
+        coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } returns null
         viewModel.onEvent(OnboardingEvent.SetBaseCurrency(Usd))
 
         // then
