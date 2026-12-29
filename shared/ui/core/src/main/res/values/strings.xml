@@ -107,6 +107,8 @@
     <string name="no_quick_adds_description">Add one for what you enter often\nOne tap in the + menu adds it</string>
     <string name="pay">Pay</string>
     <string name="get">Get</string>
+    <!-- What's asked before a delete, by the name of what goes: "Delete Bank?" -->
+    <string name="delete_question">Delete %1$s?</string>
     <string name="confirm_deletion">Confirm deletion</string>
     <string name="confirm_account_change">Confirm account change</string>
     <string name="confirm_account_change_description">Note: You are attempting to change the account associated with the loan to an account in a different currency.\nAll loan records will be recalculated based on today’s exchange rates.</string>
@@ -425,8 +427,8 @@
     <string name="unspecified">Unspecified</string>
     <string name="account_transfers">Account transfers</string>
     <string name="no_transactions_for_period">None in %1$s\nAdd one with the buttons above</string>
-    <string name="account_confirm_deletion_description">Note: Deleting this account will permanently remove all related transactions.</string>
-    <string name="category_confirm_deletion_description">Note: Deleting this category will remove it permanently.</string>
+    <string name="account_confirm_deletion_description">Its transactions, planned payments, quick adds and credit cards are deleted too. Past transfers with your other accounts stay there, as expenses and income. This can\'t be undone.</string>
+    <string name="category_confirm_deletion_description">Its transactions, planned payments and quick adds stay, without a category. This can\'t be undone.</string>
     <!-- After either of them, for a budget of that account or category alone -->
     <string name="budget_deleted_too">The budget \"%1$s\" counts nothing else, so it\'s deleted too.</string>
     <string name="account_confirm_deletion_type_account_name">Type \"%s\" to delete your account</string>
@@ -456,6 +458,7 @@
     <string name="enter">Enter</string>
     <string name="add_accounts">Add accounts</string>
     <string name="next">Next</string>
+    <string name="continue_label">Continue</string>
     <string name="add_categories">Add categories</string>
     <string name="suggestions">Suggestions</string>
     <string name="your_personal_money_manager">Your personal money manager</string>
@@ -1834,7 +1837,6 @@
     <string name="payments_another_app">Another app</string>
     <string name="payments_another_app_note">From all the apps on your phone</string>
     <string name="payments_no_app">Pick at least one</string>
-    <string name="payments_continue">Continue</string>
     <plurals name="payments_continue_with">
         <item quantity="one">Continue with %1$d app</item>
         <item quantity="other">Continue with %1$d apps</item>

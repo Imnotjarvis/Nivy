@@ -28,11 +28,15 @@ fun BoxWithConstraintsScope.DeleteModal(
     dismiss: () -> Unit,
     modifier: Modifier = Modifier,
     buttonText: String = stringResource(R.string.delete),
-    iconStart: Int = R.drawable.ic_delete,
+    // None where it only leads to a second question.
+    iconStart: Int? = R.drawable.ic_delete,
     onDelete: () -> Unit,
 ) {
-    // Deleting clears what the text names: the dialog keeps its words while it fades out.
+    // Deleting clears what the dialog names: it keeps its words and its button while it fades out.
+    val shownTitle = dialogData(title, visible)
     val shownDescription = dialogData(description, visible)
+    val shownButtonText = dialogData(buttonText, visible)
+    val shownIcon = dialogData(iconStart, visible)
 
     NivyModal(
         modifier = modifier,
@@ -40,8 +44,8 @@ fun BoxWithConstraintsScope.DeleteModal(
         dismiss = dismiss,
         primaryAction = {
             ModalNegativeButton(
-                text = buttonText,
-                iconStart = iconStart
+                text = shownButtonText,
+                iconStart = shownIcon
             ) {
                 onDelete()
             }
@@ -49,7 +53,7 @@ fun BoxWithConstraintsScope.DeleteModal(
     ) {
         Spacer(Modifier.height(32.dp))
 
-        ModalTitle(text = title, color = deleteRed())
+        ModalTitle(text = shownTitle, color = deleteRed())
 
         Spacer(Modifier.height(24.dp))
 

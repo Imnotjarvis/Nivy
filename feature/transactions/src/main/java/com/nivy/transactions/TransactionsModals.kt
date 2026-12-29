@@ -64,7 +64,7 @@ internal fun BoxWithConstraintsScope.DeleteModals(
 
     DeleteModal(
         visible = state.deleteModalVisible,
-        title = stringResource(R.string.confirm_deletion),
+        title = stringResource(R.string.delete_question, (account?.name ?: state.category?.name)?.value.orEmpty()),
         description = listOf(
             if (account != null) {
                 stringResource(R.string.account_confirm_deletion_description)
@@ -72,6 +72,8 @@ internal fun BoxWithConstraintsScope.DeleteModals(
                 stringResource(R.string.category_confirm_deletion_description)
             }
         ).plus(state.budgetsDeletedToo.map { stringResource(R.string.budget_deleted_too, it) }).joinToString("\n\n"),
+        buttonText = stringResource(R.string.continue_label),
+        iconStart = null,
         dismiss = { onEvent(TransactionsEvent.OnDeleteModalVisible(false)) },
     ) {
         typeTheNameVisible = true
