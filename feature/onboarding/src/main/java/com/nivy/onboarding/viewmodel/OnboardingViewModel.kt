@@ -92,8 +92,9 @@ class OnboardingViewModel @Inject constructor(
     private var categorySuggestions by mutableStateOf<ImmutableList<CreateCategoryData>>(persistentListOf())
 
     // The user restored their data with an import, rather than starting fresh: the currency step
-    // then finishes onboarding, and going back from it discards the import.
+    // then finishes onboarding, and going back from it deletes the import, once it's asked ([askingToDelete]).
     private var restoredFromImport = false
+    private var askingToDelete by mutableStateOf(false)
     private var systemDarkMode = false
 
     // The accounts whose currency nobody chose: the starter ones, and those a CSV file gave none. They
@@ -119,6 +120,7 @@ class OnboardingViewModel @Inject constructor(
             accountModalData = accountModalData,
             categories = categories,
             categorySuggestions = categorySuggestions,
+            askingToDelete = askingToDelete,
         )
     }
 
@@ -159,7 +161,9 @@ class OnboardingViewModel @Inject constructor(
             OnboardingState.SPLASH, OnboardingState.WELCOME -> {}
             OnboardingState.CHOOSE_PATH -> _state.value = OnboardingState.WELCOME
             OnboardingState.CURRENCY -> if (restoredFromImport) {
-                discardImport()
+                // Let go on, the change would end onboarding under the question.
+                currencyChange?.cancel()
+                askingToDelete = true
             } else {
                 _state.value = OnboardingState.CHOOSE_PATH
             }
@@ -168,17 +172,19 @@ class OnboardingViewModel @Inject constructor(
         }
     }
 
-    private fun discardImport() {
-        viewModelScope.launch {
-            currencyChange?.cancelAndJoin()
-            if (!save { deleteAllDataUseCase() }) return@launch
-            nav.resetBackStack()
-            nav.navigateTo(OnboardingScreen)
-            restoredFromImport = false
-            followingBase = emptySet()
-            start(systemDarkMode)
-            _state.value = OnboardingState.WELCOME
-        }
+    private suspend fun deleteImport() {
+        // Closed meanwhile, as onboarding ended under it.
+        if (!askingToDelete) return
+        askingToDelete = false
+        // Stopped while it's saved, the change is saved whole first.
+        currencyChange?.cancelAndJoin()
+        if (!save { deleteAllDataUseCase() }) return
+        nav.resetBackStack()
+        nav.navigateTo(OnboardingScreen)
+        restoredFromImport = false
+        followingBase = emptySet()
+        start(systemDarkMode)
+        _state.value = OnboardingState.WELCOME
     }
 
     override fun onEvent(event: OnboardingEvent) {
@@ -191,6 +197,8 @@ class OnboardingViewModel @Inject constructor(
                 is OnboardingEvent.OnAccountModalData -> accountModalData = event.data
                 is OnboardingEvent.CreateAccount -> createAccount(event.data)
                 is OnboardingEvent.EditAccount -> editAccount(event.account, event.newBalance)
+                OnboardingEvent.DeleteImport -> deleteImport()
+                OnboardingEvent.KeepImport -> askingToDelete = false
                 OnboardingEvent.OnAddAccountsDone -> showCategories()
                 OnboardingEvent.OnAddAccountsSkip -> skipAccounts()
                 is OnboardingEvent.CreateCategory -> categoryCreator.createCategory(event.data) { loadCategories() }
@@ -322,6 +330,7 @@ class OnboardingViewModel @Inject constructor(
         // Ready for a next time, after all the data is deleted.
         _state.value = OnboardingState.SPLASH
         restoredFromImport = false
+        askingToDelete = false
         followingBase = emptySet()
     }
 

@@ -258,6 +258,33 @@ class OnboardingCurrencyTest {
     }
 
     @Test
+    fun `back while the rates download leaves the wallet in its own currency, whenever they come`() = runTest {
+        // given
+        restoreInEuros()
+        downloaded = CompletableDeferred()
+        choose("USD")
+
+        // when
+        viewModel.onBack()
+        downloaded.complete(Unit)
+
+        // then: nothing ends onboarding under the question
+        viewModel.state.value shouldBe OnboardingState.CURRENCY
+        preferences.isOnboardingCompleted() shouldBe false
+        preferences.baseCurrency() shouldBe "EUR"
+        inBaseCurrency() shouldBe listOf(500.0, 1_000.0, 3_000.0, 300.0)
+
+        // when: the import is kept, and the currency chosen again
+        viewModel.onEvent(OnboardingEvent.KeepImport)
+        choose("USD")
+
+        // then
+        preferences.baseCurrency() shouldBe "USD"
+        inBaseCurrency() shouldBe listOf(1_000.0, 2_000.0, 6_000.0, 600.0)
+        preferences.isOnboardingCompleted() shouldBe true
+    }
+
+    @Test
     fun `the starter accounts take the currency chosen, however many times it's chosen again`() = runTest {
         // given
         choose("USD")

@@ -373,6 +373,9 @@
     <string name="reports">Reports</string>
     <string name="loans">Loans</string>
     <string name="set_currency">Set currency</string>
+    <!-- What Back asks there at the first start, once something was imported -->
+    <string name="delete_import_question">Delete what you imported?</string>
+    <string name="delete_import_description">Going back deletes everything you\'ve added so far, but not the file.</string>
     <string name="no_transactions">No transactions</string>
     <string name="no_transactions_description">Add one with the + button</string>
     <string name="no_loans">No loans</string>
