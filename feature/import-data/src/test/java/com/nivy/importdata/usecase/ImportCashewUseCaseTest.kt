@@ -16,6 +16,7 @@ import com.nivy.data.model.Category
 import com.nivy.data.model.ExchangeRate
 import com.nivy.data.model.Loan
 import com.nivy.data.model.LoanRecord
+import com.nivy.data.model.MissingRate
 import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.primitive.AssetCode
@@ -85,15 +86,15 @@ class ImportCashewUseCaseTest {
     private val savedTransactions = mutableListOf<List<Transaction>>()
     private val savedRates = mutableListOf<List<ExchangeRate>>()
 
-    // The base currencies the wallet took, each once the import is in, and whether there was a rate.
+    // The base currencies the wallet took, each once the import is in, and the rate there was none of.
     private val takenCurrencies = mutableListOf<String>()
-    private var rateMissing = false
+    private var missingRate: MissingRate? = null
     private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase> {
         coEvery { changeWithImport(any(), any()) } coAnswers {
             // Saved whole, as the real one does.
             withContext(NonCancellable) { secondArg<suspend () -> Unit>()() }
             takenCurrencies += firstArg<AssetCode>().code
-            !rateMissing
+            missingRate
         }
     }
     private val dataObserver = DataObserver()
@@ -391,7 +392,7 @@ class ImportCashewUseCaseTest {
 
         // then
         takenCurrencies shouldBe listOf("USD")
-        imported.result.ratesMissing shouldBe false
+        imported.result.missingRate shouldBe null
 
         // when the wallet has an account already
         existingAccounts = listOf(account("Cash"))
@@ -408,7 +409,7 @@ class ImportCashewUseCaseTest {
             wallet("w1", "Dollars", currency = "usd")
             settings("""{"selectedWalletPk":"w1"}""")
         }
-        rateMissing = true
+        missingRate = MissingRate(from = AssetCode.EUR, to = AssetCode.USD)
 
         // when
         val imported = useCase.import(uri) {}
@@ -416,7 +417,7 @@ class ImportCashewUseCaseTest {
         // then
         takenCurrencies shouldBe listOf("USD")
         imported.result.accountsImported shouldBe 1
-        imported.result.ratesMissing shouldBe true
+        imported.result.missingRate shouldBe missingRate
     }
 
     @Test

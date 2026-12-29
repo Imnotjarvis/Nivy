@@ -17,5 +17,7 @@ data class OnboardingDetailState(
     // An account's dialog, or a new one's; null while it's closed.
     val accountModalData: AccountModalData?,
     val categories: ImmutableList<Category>,
-    val categorySuggestions: ImmutableList<CreateCategoryData>
+    val categorySuggestions: ImmutableList<CreateCategoryData>,
+    // Back, which deletes what was imported, asks first.
+    val askingToDelete: Boolean,
 )

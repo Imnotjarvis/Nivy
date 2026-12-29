@@ -46,6 +46,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -92,8 +93,13 @@ class OnboardingViewModel @Inject constructor(
     private var categorySuggestions by mutableStateOf<ImmutableList<CreateCategoryData>>(persistentListOf())
 
     // The user restored their data with an import, rather than starting fresh: the currency step
-    // then finishes onboarding, and going back from it discards the import.
+    // then finishes onboarding, and going back from it deletes the import, once it's asked ([askingToDelete]).
     private var restoredFromImport = false
+    private var askingToDelete by mutableStateOf(false)
+
+    // The currency step stays on screen until the import is gone: Back and a currency do nothing meanwhile.
+    private var deletingImport = false
+
     private var systemDarkMode = false
 
     // The accounts whose currency nobody chose: the starter ones, and those a CSV file gave none. They
@@ -119,6 +125,7 @@ class OnboardingViewModel @Inject constructor(
             accountModalData = accountModalData,
             categories = categories,
             categorySuggestions = categorySuggestions,
+            askingToDelete = askingToDelete,
         )
     }
 
@@ -155,11 +162,14 @@ class OnboardingViewModel @Inject constructor(
     // Back goes one step back. The screen doesn't send it on the welcome step, where back leaves the
     // app, and it does nothing on the splash.
     fun onBack() {
+        if (deletingImport) return
         when (_state.value) {
             OnboardingState.SPLASH, OnboardingState.WELCOME -> {}
             OnboardingState.CHOOSE_PATH -> _state.value = OnboardingState.WELCOME
             OnboardingState.CURRENCY -> if (restoredFromImport) {
-                discardImport()
+                // Let go on, the change would end onboarding under the question.
+                currencyChange?.cancel()
+                askingToDelete = true
             } else {
                 _state.value = OnboardingState.CHOOSE_PATH
             }
@@ -168,17 +178,22 @@ class OnboardingViewModel @Inject constructor(
         }
     }
 
-    private fun discardImport() {
-        viewModelScope.launch {
-            currencyChange?.cancelAndJoin()
-            if (!save { deleteAllDataUseCase() }) return@launch
-            nav.resetBackStack()
-            nav.navigateTo(OnboardingScreen)
-            restoredFromImport = false
-            followingBase = emptySet()
-            start(systemDarkMode)
-            _state.value = OnboardingState.WELCOME
-        }
+    private suspend fun deleteImport() {
+        // Closed meanwhile, as onboarding ended under it.
+        if (!askingToDelete) return
+        askingToDelete = false
+        deletingImport = true
+        // Stopped while it's saved, the change is saved whole first.
+        currencyChange?.cancelAndJoin()
+        val deleted = save { deleteAllDataUseCase() }
+        deletingImport = false
+        if (!deleted) return
+        nav.resetBackStack()
+        nav.navigateTo(OnboardingScreen)
+        restoredFromImport = false
+        followingBase = emptySet()
+        start(systemDarkMode)
+        _state.value = OnboardingState.WELCOME
     }
 
     override fun onEvent(event: OnboardingEvent) {
@@ -191,6 +206,8 @@ class OnboardingViewModel @Inject constructor(
                 is OnboardingEvent.OnAccountModalData -> accountModalData = event.data
                 is OnboardingEvent.CreateAccount -> createAccount(event.data)
                 is OnboardingEvent.EditAccount -> editAccount(event.account, event.newBalance)
+                OnboardingEvent.DeleteImport -> deleteImport()
+                OnboardingEvent.KeepImport -> askingToDelete = false
                 OnboardingEvent.OnAddAccountsDone -> showCategories()
                 OnboardingEvent.OnAddAccountsSkip -> skipAccounts()
                 is OnboardingEvent.CreateCategory -> categoryCreator.createCategory(event.data) { loadCategories() }
@@ -227,25 +244,28 @@ class OnboardingViewModel @Inject constructor(
     }
 
     private suspend fun setBaseCurrency(chosen: NivyCurrency) {
+        if (deletingImport) return
         // Tapped again while the rates download, it's the change already under way; another one takes its place.
         if (currencyChange?.isActive == true && chosen == changingTo) return
         currencyChange?.cancel()
         changingTo = chosen
-        // What a restored wallet holds in its own currency, as its budgets, is converted: whether all of it
-        // was, and null for a change that couldn't be saved.
+        // What a restored wallet holds in its own currency, as its budgets, is converted, or there's no rate
+        // for it.
         val change = viewModelScope.async {
-            var converted: Boolean? = null
             save {
-                converted = baseCurrencyAmountsUseCase.changeBaseCurrency(
+                val missingRate = baseCurrencyAmountsUseCase.changeBaseCurrency(
                     to = AssetCode.unsafe(chosen.code),
                     following = followingBase,
                 )
+                // Stopped while it's saved, the change is saved whole, and this isn't said again.
+                withContext(NonCancellable) {
+                    missingRate?.let { toaster.show(R.string.msg_amounts_not_converted, it.from.code, it.to.code) }
+                }
             }
-            converted
         }
         currencyChange = change
-        val converted = change.await() ?: return
-        if (!converted) toaster.show(R.string.msg_exchange_rates_not_downloaded)
+        val saved = change.await()
+        if (!saved) return
         currency = chosen
         if (restoredFromImport) {
             finish()
@@ -322,6 +342,7 @@ class OnboardingViewModel @Inject constructor(
         // Ready for a next time, after all the data is deleted.
         _state.value = OnboardingState.SPLASH
         restoredFromImport = false
+        askingToDelete = false
         followingBase = emptySet()
     }
 

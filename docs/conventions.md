@@ -100,8 +100,10 @@ One that looks smaller than those around it gives way to another drawing, as
   them when that currency changes, in Settings, at the first start or with an import that brings
   another, and a loan's when its account is deleted; a new one goes there. What the import brings is
   in its currency already, and stays as it is. With no rate kept for a change of currency it
-  downloads them first; with none to be had the numbers stay as they are, and a message says so. At
-  the first start another currency chosen meanwhile takes its place: the last one is the wallet's.
+  downloads them first; with none to be had the numbers stay as they are, and a message says so,
+  with the two currencies. At the first start another currency chosen meanwhile takes its place: the
+  last one is the wallet's. After an import, Back stops the change there, and asks before it deletes
+  what came in.
 - **An exchange rate set by hand** stays until a person changes or removes it: a download never
   replaces it (`SyncExchangeRatesUseCase`). When the base currency changes, all of them carry over
   to the new one, worth the same and still set by hand, and leave the old one
@@ -610,16 +612,16 @@ One that looks smaller than those around it gives way to another drawing, as
   away is read again first. An editor that saves as it changes deletes once its saves are done, and
   saves nothing after. What takes away much at once asks first (`DeleteModal`), and its button says
   which it does: Skip all, which can be undone too, or Delete, for an account, a category, a credit
-  card, a loan with its payments, a tag, or all the data, which can't. Skip all asks the same wherever
-  it is, and says how many it skips (`SkipAllModal`). A first question that only leads to a second, as
-  an account's, a category's or all the data's, says Continue, without a bin. A question that deletes
-  nothing, as before an account's currency changes, or a loan's with its account, is a
-  `QuestionModal`: the same, with its title in the text's color and its button, which says what it
-  does, in the accent. In its first half second a question takes no touches, as a second tap on what
-  opened it could land on its button.
-  Clear alone doesn't ask: a chat is no record of money, and it's all back with Undo. An account, a
-  category or a loan deleted ends the Undo there was (`UndoOffers.withdraw`): what it would bring back
-  may have nothing left to go into.
+  card, a loan with its payments, a tag, all the data, or what was imported at the first start, as Back
+  leaves it, which can't. Skip all asks the same wherever it is, and says how many it skips
+  (`SkipAllModal`). A first question that only leads to a second, as an account's, a category's or all
+  the data's, says Continue, without a bin. A question that deletes nothing, as before an account's
+  currency changes, or a loan's with its account, is a `QuestionModal`: the same, with its title in the
+  text's color and its button, which says what it does, in the accent. In its first half second a
+  question takes no touches, as a second tap on what opened it could land on its button. Clear alone
+  doesn't ask: a chat is no record of money, and it's all back with Undo. An account, a category or a
+  loan deleted ends the Undo there was (`UndoOffers.withdraw`): what it would bring back may have
+  nothing left to go into.
 - **Dark:** there's one dark theme, on true black (`TrueBlack`): the pages, and the sheets and menus
   over them, are off on an OLED screen, and the panels a step lighter (`CardDark`). Black doesn't
   show where it starts over black, so what opens over a page has an edge in the panels' grey: a
@@ -1004,9 +1006,13 @@ One that looks smaller than those around it gives way to another drawing, as
   and "Like my phone" where Nivy follows the phone's setting. A switch is named for what it shows or
   turns on ("Total above accounts"), except where hiding is the point, as Privacy's "Hide amounts".
   When what a switch turns on has failed, its grey line says so instead, and what to do, in the
-  text's color, as the weekly backup's does when it can't get to its folder. Deleting everything is
-  a panel of its own under Your data's, away from what's tapped more often, in the text's color,
-  behind two confirmations: no red, and no Danger zone.
+  text's color, as the weekly backup's does when it can't get to its folder. When the phone keeps it
+  from working, the line says why and the row under it asks for what's missing, or opens the phone's
+  page for it: "Set a screen lock" in place of "Lock after leaving", for Lock app on a phone without
+  one, and "Allow notifications" for a Daily reminder that Android blocks; turning that one on asks
+  for them too. What the phone allows is read again each time Settings is back at the front. Deleting
+  everything is a panel of its own under Your data's, away from what's tapped more often, in the
+  text's color, behind two confirmations: no red, and no Danger zone.
 - **Payments from notifications:** before any app is chosen, the page says what Nivy reads and what
   leaves the phone, and leads to the apps. After that its first panel says how it's going: while it
   can't listen, the switch's line says why in the text's color, and the row under it does something

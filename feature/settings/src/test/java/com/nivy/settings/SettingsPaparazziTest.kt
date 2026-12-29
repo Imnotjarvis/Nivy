@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -31,10 +32,11 @@ import java.time.LocalDateTime
  * The Settings screen: its top, the whole page, from the title to the last row, with Lock app on,
  * and the top on a phone 360 dp wide, where the longer names wrap, in light and dark, in both color
  * modes; the Insights section with a key added, between the sections around it; Privacy with only
- * some amounts to hide, on that narrow phone; and Your data with the weekly backup off, on and
- * failing. The page has it on, and some of its other switches on, some off. Drawn at twice the size
- * of a dp on a phone as wide as a Pixel 6 Pro, as the budgets' whole pages are: the whole page is
- * one frame as tall as it, which scaled down to fit would be too small to read.
+ * some amounts to hide, on that narrow phone; Privacy and Notifications on a phone without a screen
+ * lock that blocks the reminder; and Your data with the weekly backup off, on and failing. The page
+ * has it on, and some of its other switches on, some off. Drawn at twice the size of a dp on a phone
+ * as wide as a Pixel 6 Pro, as the budgets' whole pages are: the whole page is one frame as tall as
+ * it, which scaled down to fit would be too small to read.
  */
 @RunWith(TestParameterInjector::class)
 class SettingsPaparazziTest(
@@ -57,70 +59,56 @@ class SettingsPaparazziTest(
     // Between Privacy and Notifications, as on the page, a key added: said to be there, never shown, with what it
     // was charged this month.
     @Test
-    fun `snapshot the Insights section, a key added`() {
-        paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x())
-        val dark = theme == PaparazziTheme.Dark
-        snapshot(theme, minimal = colors == Colors.Minimal) {
-            NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = FixedTime) {
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background)
-                        .padding(top = 8.dp)
-                ) {
-                    PrivacySection(
-                        state = SampleSettingsState,
-                        onEvent = {},
-                        onChooseLockDelay = {},
-                        onChooseAmountsToHide = {},
-                    )
-                    InsightsSection(
-                        keyAdded = true,
-                        model = InsightsSettings.DefaultModel,
-                        spent = InsightsSpent.Known(0.12),
-                        onChooseKey = {},
-                        onChooseModel = {},
-                    )
-                    NotificationsSection(SampleSettingsState, onEvent = {})
-                }
-            }
-        }
+    fun `snapshot the Insights section, a key added`() = sections(phoneAt2x()) {
+        Privacy(SampleSettingsState)
+        InsightsSection(
+            keyAdded = true,
+            model = InsightsSettings.DefaultModel,
+            spent = InsightsSpent.Known(0.12),
+            onChooseKey = {},
+            onChooseModel = {},
+        )
+        NotificationsSection(SampleSettingsState, onEvent = {})
     }
 
     // Only balances hidden, then all but them, the longest of what the row under Hide amounts can say.
     @Test
-    fun `snapshot Privacy with some amounts to hide, on a narrow phone`() {
-        paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x(width = Narrow))
-        val dark = theme == PaparazziTheme.Dark
-        snapshot(theme, minimal = colors == Colors.Minimal) {
-            NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = FixedTime) {
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background)
-                        .padding(top = 8.dp)
-                ) {
-                    listOf(
-                        persistentSetOf(AmountGroup.BALANCES),
-                        persistentSetOf(AmountGroup.INCOME, AmountGroup.SPENDING),
-                    ).forEach { toHide ->
-                        PrivacySection(
-                            state = SampleSettingsState.copy(hideAmounts = true, amountsToHide = toHide),
-                            onEvent = {},
-                            onChooseLockDelay = {},
-                            onChooseAmountsToHide = {},
-                        )
-                    }
-                }
-            }
-        }
+    fun `snapshot Privacy with some amounts to hide, on a narrow phone`() = sections(phoneAt2x(width = Narrow)) {
+        listOf(
+            persistentSetOf(AmountGroup.BALANCES),
+            persistentSetOf(AmountGroup.INCOME, AmountGroup.SPENDING),
+        ).forEach { Privacy(SampleSettingsState.copy(hideAmounts = true, amountsToHide = it)) }
     }
+
+    // Lock app without a screen lock to ask for, and the daily reminder blocked by Android: both on, saying why
+    // nothing comes of it over the row that helps.
+    @Test
+    fun `snapshot Privacy and Notifications, on a phone that keeps their switches from working`() =
+        sections(phoneAt2x()) {
+            val state = SampleSettingsState.copy(lockApp = true, hasScreenLock = false, showsReminder = false)
+            Privacy(state)
+            NotificationsSection(state, onEvent = {})
+        }
 
     // Off, as it starts; on, to a folder in the phone's Documents, with a backup made by hand since; and
     // when its folder can't be reached.
     @Test
-    fun `snapshot Your data, without a weekly backup, with one, and one that fails`() {
-        paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x(height = ThreeSections))
+    fun `snapshot Your data, without a weekly backup, with one, and one that fails`() =
+        sections(phoneAt2x(height = ThreeSections)) {
+            listOf(
+                SampleSettingsState,
+                SampleSettingsState.copy(weeklyBackup = Weekly, lastBackupAt = FixedTime.utcNow()),
+                SampleSettingsState.copy(weeklyBackup = Weekly.copy(failed = true), lastBackupAt = Weekly.savedAt),
+            ).forEach { YourDataSection(it, onEvent = {}, onDeleteAllData = {}) }
+        }
+
+    @Composable
+    private fun Privacy(state: SettingsState) =
+        PrivacySection(state, onEvent = {}, onChooseLockDelay = {}, onChooseAmountsToHide = {})
+
+    // Some of the page's [sections] by themselves, on [device].
+    private fun sections(device: DeviceConfig, sections: @Composable () -> Unit) {
+        paparazzi.unsafeUpdateConfig(deviceConfig = device)
         val dark = theme == PaparazziTheme.Dark
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = FixedTime) {
@@ -131,14 +119,7 @@ class SettingsPaparazziTest(
                             .background(MaterialTheme.colorScheme.background)
                             .padding(top = 8.dp)
                     ) {
-                        listOf(
-                            SampleSettingsState,
-                            SampleSettingsState.copy(weeklyBackup = Weekly, lastBackupAt = FixedTime.utcNow()),
-                            SampleSettingsState.copy(
-                                weeklyBackup = Weekly.copy(failed = true),
-                                lastBackupAt = Weekly.savedAt,
-                            ),
-                        ).forEach { YourDataSection(it, onEvent = {}, onDeleteAllData = {}) }
+                        sections()
                     }
                 }
             }

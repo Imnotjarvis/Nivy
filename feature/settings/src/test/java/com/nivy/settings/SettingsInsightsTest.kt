@@ -116,6 +116,7 @@ class SettingsInsightsTest {
             openRouter = openRouter,
             dispatchers = TestDispatchersProvider,
             paymentReader = mockk(relaxed = true),
+            phoneSettings = mockk(relaxed = true),
             context = mockk(),
         )
     }

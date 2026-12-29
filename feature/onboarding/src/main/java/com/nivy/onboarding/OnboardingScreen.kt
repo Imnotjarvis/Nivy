@@ -4,8 +4,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.data.model.Category
+import com.nivy.design.utils.hideKeyboard
 import com.nivy.wallet.data.model.AccountBalance
 import com.nivy.onboarding.steps.OnboardingAccounts
 import com.nivy.onboarding.steps.OnboardingCategories
@@ -13,9 +16,11 @@ import com.nivy.onboarding.steps.OnboardingSetCurrency
 import com.nivy.onboarding.steps.OnboardingSplashWelcome
 import com.nivy.onboarding.steps.OnboardingType
 import com.nivy.onboarding.viewmodel.OnboardingViewModel
+import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateCategoryData
+import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +39,10 @@ fun BoxWithConstraintsScope.OnboardingScreen() {
     }
 
     // Back goes to the previous step; on the welcome step it leaves the app.
+    val view = LocalView.current
     BackHandler(enabled = state != OnboardingState.WELCOME) {
+        // The keyboard of the currencies' search would push the question up over them.
+        hideKeyboard(view)
         viewModel.onBack()
     }
 
@@ -48,6 +56,8 @@ fun BoxWithConstraintsScope.OnboardingScreen() {
 
         categorySuggestions = uiState.categorySuggestions,
         categories = uiState.categories,
+
+        askingToDelete = uiState.askingToDelete,
 
         onEvent = viewModel::onEvent
 
@@ -65,6 +75,8 @@ private fun BoxWithConstraintsScope.UI(
 
     categorySuggestions: ImmutableList<CreateCategoryData>,
     categories: ImmutableList<Category>,
+
+    askingToDelete: Boolean,
 
     onEvent: (OnboardingEvent) -> Unit = {}
 ) {
@@ -87,6 +99,14 @@ private fun BoxWithConstraintsScope.UI(
             OnboardingSetCurrency(
                 preselectedCurrency = currency,
                 onSetCurrency = { onEvent(OnboardingEvent.SetBaseCurrency(it)) }
+            )
+
+            DeleteModal(
+                title = stringResource(R.string.delete_import_question),
+                description = stringResource(R.string.delete_import_description),
+                visible = askingToDelete,
+                dismiss = { onEvent(OnboardingEvent.KeepImport) },
+                onDelete = { onEvent(OnboardingEvent.DeleteImport) },
             )
         }
 
