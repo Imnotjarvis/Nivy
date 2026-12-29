@@ -806,6 +806,10 @@
     <string name="import_data">Import data</string>
     <string name="lock_app">Lock app</string>
     <string name="lock_app_description">Asks for your fingerprint, face or screen lock</string>
+    <!-- On a phone without a screen lock, in place of lock_app_description, over the row that opens the phone's page to
+         set one -->
+    <string name="lock_app_no_screen_lock">Your phone has no screen lock, so Nivy doesn\'t ask</string>
+    <string name="set_screen_lock">Set a screen lock</string>
     <string name="lock_after_leaving">Lock after leaving</string>
     <string name="lock_delay_immediately">Immediately</string>
     <string name="lock_delay_one_minute">1 minute</string>

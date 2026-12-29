@@ -181,8 +181,9 @@ internal fun AddingTransactionsSection(state: SettingsState, onEvent: (SettingsE
 
 /**
  * The lock, and whether amounts are hidden and which. "Lock after leaving" is there while Lock app is
- * on: once the settings are [loaded][SettingsState.loaded], switching Lock app opens and closes it in
- * place, the rows under it following; before, as they're read, it's drawn at once.
+ * on, or "Set a screen lock" on a phone without one: once the settings are [loaded][SettingsState.loaded],
+ * switching Lock app opens and closes it in place, the rows under it following; before, as they're read,
+ * it's drawn at once.
  */
 @Composable
 internal fun PrivacySection(
@@ -191,25 +192,39 @@ internal fun PrivacySection(
     onChooseLockDelay: () -> Unit,
     onChooseAmountsToHide: () -> Unit,
 ) {
+    val rootScreen = rootScreen()
+    val asksNothing = state.lockApp && !state.hasScreenLock
     Column {
         PanelSectionTitle(stringResource(R.string.privacy))
         SettingSwitchRow(
             icon = R.drawable.ic_fingerprint,
             name = stringResource(R.string.lock_app),
-            description = stringResource(R.string.lock_app_description),
+            description = stringResource(
+                if (asksNothing) R.string.lock_app_no_screen_lock else R.string.lock_app_description
+            ),
+            failed = asksNothing,
             on = state.lockApp,
             piece = First,
             onChange = { onEvent(SettingsEvent.SetLockApp(it)) },
         )
         key(if (state.loaded) null else state.lockApp) {
             AnimatedVisibility(visible = state.lockApp, enter = openInPlace(), exit = closeInPlace()) {
-                SettingRow(
-                    icon = R.drawable.ic_hourglass,
-                    name = stringResource(R.string.lock_after_leaving),
-                    value = state.lockDelay.label(),
-                    piece = PanelPiece.Middle,
-                    onClick = onChooseLockDelay,
-                )
+                if (state.hasScreenLock) {
+                    SettingRow(
+                        icon = R.drawable.ic_hourglass,
+                        name = stringResource(R.string.lock_after_leaving),
+                        value = state.lockDelay.label(),
+                        piece = PanelPiece.Middle,
+                        onClick = onChooseLockDelay,
+                    )
+                } else {
+                    SettingRow(
+                        icon = R.drawable.ic_key,
+                        name = stringResource(R.string.set_screen_lock),
+                        piece = PanelPiece.Middle,
+                        onClick = { onEvent(SettingsEvent.OpenScreenLock(rootScreen)) },
+                    )
+                }
             }
         }
         SettingSwitchRow(

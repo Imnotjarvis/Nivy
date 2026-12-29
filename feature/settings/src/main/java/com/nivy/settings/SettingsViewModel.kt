@@ -83,6 +83,7 @@ class SettingsViewModel @Inject constructor(
     private val openRouter: OpenRouterDataSource,
     private val dispatchers: DispatchersProvider,
     private val paymentReader: PaymentReader,
+    private val phoneSettings: PhoneSettings,
     @ApplicationContext
     private val context: Context,
 ) : ComposeViewModel<SettingsState, SettingsEvent>() {
@@ -96,6 +97,7 @@ class SettingsViewModel @Inject constructor(
     private val startDateOfMonth = mutableIntStateOf(1)
     private val progressState = mutableStateOf(false)
     private val notificationsAllowed = mutableStateOf(false)
+    private val hasScreenLock = mutableStateOf(true)
 
     // What Insights' key was charged this month, as last told, and the asking for it.
     private val insightsSpent = mutableStateOf<InsightsSpent>(InsightsSpent.Asked)
@@ -137,6 +139,7 @@ class SettingsViewModel @Inject constructor(
             weeklyBackup = backupSettings.weekly.collectAsState(initial = null).value,
             lastBackupAt = backupSettings.lastBackupAt.collectAsState(initial = null).value,
             paymentsFromNotifications = paymentsFromNotifications(),
+            hasScreenLock = hasScreenLock.value,
         )
     }
 
@@ -151,9 +154,10 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** Settings opens, or is at the front again: Android's page may have changed what Nivy can read. */
+    /** Settings opens, or is at the front again: the phone's own pages may have changed what Nivy can do. */
     fun onShown() {
         notificationsAllowed.value = paymentReader.allowed()
+        hasScreenLock.value = phoneSettings.hasScreenLock()
     }
 
     // The flag [this] is kept as.
@@ -218,6 +222,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetWeeklyBackup -> setWeeklyBackup(event.on, event.rootScreen)
             is SettingsEvent.SetTheme -> setTheme(event.theme)
             is SettingsEvent.SetLockApp -> setLockApp(event.lockApp)
+            is SettingsEvent.OpenScreenLock -> phoneSettings.openScreenLock(from = event.rootScreen)
             is SettingsEvent.SetLockDelay -> setLockDelay(event.delay)
             is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications)
 

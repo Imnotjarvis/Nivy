@@ -92,6 +92,7 @@ class SettingsNotSavedTest {
         openRouter = mockk(relaxed = true),
         dispatchers = TestDispatchersProvider,
         paymentReader = mockk(relaxed = true),
+        phoneSettings = mockk(relaxed = true),
         context = mockk(),
     )
 

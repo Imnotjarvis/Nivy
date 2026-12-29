@@ -19,6 +19,9 @@ sealed interface SettingsEvent {
     data class SetWeeklyBackup(val on: Boolean, val rootScreen: RootScreen) : SettingsEvent
     data class SetTheme(val theme: Theme) : SettingsEvent
     data class SetLockApp(val lockApp: Boolean) : SettingsEvent
+
+    /** Opens the phone's page to set a screen lock, without which Lock app asks for nothing. */
+    data class OpenScreenLock(val rootScreen: RootScreen) : SettingsEvent
     data class SetLockDelay(val delay: AppLockDelay) : SettingsEvent
     data class SetShowNotifications(val showNotifications: Boolean) : SettingsEvent
     data class SetHideAmounts(val hide: Boolean) : SettingsEvent

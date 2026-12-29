@@ -2,12 +2,14 @@ package com.nivy.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalContext
 import com.nivy.base.model.Theme
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
@@ -122,14 +124,16 @@ class LockDelayRowTest {
     @Composable
     private fun Settings(lockApp: Boolean, loaded: Boolean = true) {
         NivyPreview(theme = Theme.LIGHT) {
-            Column {
-                PrivacySection(
-                    state = SampleSettingsState.copy(lockApp = lockApp, loaded = loaded),
-                    onEvent = {},
-                    onChooseLockDelay = {},
-                    onChooseAmountsToHide = {},
-                )
-                NotificationsSection(SampleSettingsState, onEvent = {})
+            CompositionLocalProvider(LocalContext provides ActivityStandIn(LocalContext.current)) {
+                Column {
+                    PrivacySection(
+                        state = SampleSettingsState.copy(lockApp = lockApp, loaded = loaded),
+                        onEvent = {},
+                        onChooseLockDelay = {},
+                        onChooseAmountsToHide = {},
+                    )
+                    NotificationsSection(SampleSettingsState, onEvent = {})
+                }
             }
         }
     }

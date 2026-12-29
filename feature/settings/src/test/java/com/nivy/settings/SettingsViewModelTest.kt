@@ -92,6 +92,11 @@ class SettingsViewModelTest {
         every { available } returns true
         every { allowed() } returns true
     }
+
+    // A phone with a screen lock.
+    private val phoneSettings = mockk<PhoneSettings>(relaxUnitFun = true) {
+        every { hasScreenLock() } returns true
+    }
     private val syncExchangeRates = mockk<SyncExchangeRatesUseCase> {
         coEvery { sync(any()) } returns Unit.right()
     }
@@ -183,6 +188,7 @@ class SettingsViewModelTest {
             openRouter = mockk(),
             dispatchers = TestDispatchersProvider,
             paymentReader = paymentReader,
+            phoneSettings = phoneSettings,
             context = context,
         )
     }
@@ -265,12 +271,35 @@ class SettingsViewModelTest {
     }
 
     // What the row says after [steps].
-    private fun payments(vararg steps: () -> Unit): PaymentsFromNotifications? {
-        var said: PaymentsFromNotifications? = null
-        runComposeTest({ viewModel.uiState() }, actions = { steps.forEach { it() } }) {
-            said = paymentsFromNotifications
+    private fun payments(vararg steps: () -> Unit) = after(*steps) { paymentsFromNotifications }
+
+    // What Settings [shows] after [steps].
+    private fun <T> after(vararg steps: () -> Unit, shows: SettingsState.() -> T): T {
+        var shown: SettingsState? = null
+        runComposeTest({ viewModel.uiState() }, actions = { steps.forEach { it() } }) { shown = this }
+        return checkNotNull(shown).shows()
+    }
+
+    @Test
+    fun `whether the phone has a screen lock is read again each time Settings is at the front`() {
+        // given
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+        every { phoneSettings.hasScreenLock() } returns false
+
+        // then
+        after { hasScreenLock } shouldBe false
+
+        // when it's set on the phone's page
+        val rootScreen = mockk<RootScreen>()
+        val set = {
+            viewModel.onEvent(SettingsEvent.OpenScreenLock(rootScreen))
+            every { phoneSettings.hasScreenLock() } returns true
+            viewModel.onShown()
         }
-        return said
+
+        // then
+        after(set) { hasScreenLock } shouldBe true
+        verify(exactly = 1) { phoneSettings.openScreenLock(from = rootScreen) }
     }
 
     @Test
