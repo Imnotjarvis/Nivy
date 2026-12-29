@@ -133,7 +133,7 @@ class CapturePaymentNotificationUseCase @Inject constructor(
     // What it's paid from, as it says and those that [told] of it before. What only the bank of its card said is
     // left out when that's an account in another currency: the bank tells what it makes of it there.
     private suspend fun Handed.Payment.paidFrom(sources: Sources, told: List<ToldBy> = emptyList()): PaysFrom? {
-        val all = told + ToldBy(app, money.card)
+        val all = told + toldBy
         return paysFromUseCase.find(sources, all)?.takeIf { isCountedBy(it) }
             ?: paysFromUseCase.find(sources.asGiven, all)
     }
@@ -184,10 +184,10 @@ class CapturePaymentNotificationUseCase @Inject constructor(
                 counterpartCurrency = money.counterpart?.currency,
                 merchant = money.merchant,
                 card = money.card,
+                isCredit = money.isCredit,
                 transactionId = (added?.transactionId ?: decision.matches)?.value,
                 about = decision.about,
-                guessedAccount = from?.guess.takeIf { added != null },
-            )
+            ).putOn(from.takeIf { added != null })
         )
         // What was the same payment as one replaced is the same as this one.
         val listed = decision.about.takeIf { decision.outcome == Outcome.SamePayment }
@@ -229,16 +229,11 @@ class CapturePaymentNotificationUseCase @Inject constructor(
         val shop = posted.money.merchant
         val named = first.row.merchant == null && shop != null
         val told = earlier.map { it.row }.toldOf(first.row.id).map { it.toldBy }
-        val from = paysFromUseCase.find(sources, told + ToldBy(posted.app, posted.money.card))
-            ?.takeIf { first.isWhereItWasPut(paysFromUseCase.findPut(sources, told)) }
+        val from = if (first.isWhereItWasPut) paysFromUseCase.find(sources, told + posted.toldBy) else null
         val isThere = from != null && first.isPaidFrom(from)
         val moved = from != null && !isThere && transactions.move(first, from)
-        repository.save(
-            first.row.copy(
-                merchant = if (named) shop else first.row.merchant,
-                guessedAccount = if (isThere || moved) from.guess else first.row.guessedAccount,
-            )
-        )
+        val row = if (isThere || moved) first.row.putOn(from) else first.row
+        repository.save(row.copy(merchant = if (named) shop else row.merchant))
         val title = if (shop == null) null else knownShops.titleOnceNamed(first, shop)
         val titled = title != null && transactions.titleAs(title, first)
         return moved || titled

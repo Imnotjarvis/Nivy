@@ -108,6 +108,10 @@ internal val Equals = Regex(
 
 // ---- The card
 
+// What the card's last digits are after. "Ends" alone can be a shop's, "ODDS & ENDS 1234", or a day's.
+private const val CardEnds =
+    """(?:(?:termina(?:nte)?|ending)(?: (?:con|in|per|with))?|(?:terminata|finisce|ends) (?:con|in|per|with))"""
+
 internal val CardPatterns = listOf(
     Regex(
         """\b(?:carta|card)\s+(?:di\s+(?:credito|debito)\s+)?(?:n[.°r]*\s*)?[•*xX]*\s?(\d{4})\b""",
@@ -115,11 +119,24 @@ internal val CardPatterns = listOf(
     ),
     Regex("""(?:[•*]{1,4}|[Xx]{2,4})\s?(\d{4})\b"""),
     Regex("""\b(?:visa|mastercard|maestro|amex|bancomat)\s+(\d{4})\b""", RegexOption.IGNORE_CASE),
-    Regex("""\b(?:termina(?:nte)?|ending)(?:\s+(?:con|in|with))?\s+(\d{4})\b""", RegexOption.IGNORE_CASE),
+    Regex("""\b$CardEnds\s+(\d{4})\b""", RegexOption.IGNORE_CASE),
 )
 
 /** What it was paid with, right after the amount, as Google Wallet says without digits: "7,59 € con Visa". */
 internal val PaidWith = Regex("""\s(?:con|with|mit|avec)\s+\S""")
+
+internal val CreditWord = Regex("""\bcr[eé]dito?\b""", RegexOption.IGNORE_CASE)
+internal val DebitWord = Regex("""\bd[eé]bito?\b""", RegexOption.IGNORE_CASE)
+
+/** The cards that pay with another one, whose own name says nothing of that one. */
+internal val PaysWithAnother = Regex("""\b(?:curve|paypal)\b""", RegexOption.IGNORE_CASE)
+
+/** The banks with "credit" in their own name, which says nothing of the card. */
+internal val BankOfCredit = Regex(
+    """\bcr[eé]dito? (?:agricole|cooperativo|emiliano|valtellinese|mutuel|lyonnais|suisse|union)\b|""" +
+        """\b(?:banc[ao]|cassa) di credito\b""",
+    RegexOption.IGNORE_CASE,
+)
 
 // ---- What isn't a payment
 
@@ -199,6 +216,9 @@ internal val ToConfirm = signs(
     "(?<!(?:tu ad?|mai di) )(?:autorizz|approv|conferm)are(?! (?:\\S+ ){0,4}(?:pagamenti|operazioni|acquisti))",
     "per completare (?:il pagamento|l['’](?:acquisto|operazione))", "stai (?:effettuando|per pagare|pagando \\S*\\d)",
     "(?<!(?:trovi|riceverai)(?: la| una)? )(?:autorizza|conferma) (?:in|nell['’]|dall['’]) ?app",
+    "(?:verifica|(?:inserisci|digita|usa) (?:il|la) [^.\n\\d]{0,60}per) " +
+        "(?:il pagamento|l['’](?:acquisto|operazione)) di",
+    "(?:verify|(?:enter|use) (?:the|your) [^.\n\\d]{0,60}for) (?:the |this |your )?(?:payment|purchase|transaction) of",
     "(?:inserisci|digita|usa|enter|use) \\d{5,8}", "(?:serve|richiesta) la tua (?:conferma|autorizzazione)",
     "conferma di essere", "confirm it['’]s you",
     "(?<!(?:we|we can|(?:is|pleased|happy|writing) to|did not|didn['’]t|never[^.\n]{0,20}) )" +
@@ -228,7 +248,7 @@ private const val EnglishMonths =
 
 // What a card's digits or a year are after.
 private const val CardOrMonth =
-    """(?i:carta|card|visa|mastercard|bancomat|termina(?:nte)? con|ending(?: in| with)?|(?:$Months)\p{L}{0,7})"""
+    """(?i:carta|card|visa|mastercard|bancomat|$CardEnds|(?:$Months)\p{L}{0,7})"""
 
 // A code: four to eight digits, not a card's, a time, a date or an amount.
 private const val CodeStart = """(?<![\d•*xX.,:/])(?<!\b$CardOrMonth )\d{4,8}"""

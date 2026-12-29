@@ -3,10 +3,12 @@ package com.nivy.paymentreader
 import com.nivy.paymentreader.MoneyWay.Received
 import com.nivy.paymentreader.MoneyWay.Sent
 import com.nivy.paymentreader.MoneyWay.Spent
+import com.nivy.paymentreader.NotPayment.Code
 import com.nivy.paymentreader.NotPayment.Declined
 import com.nivy.paymentreader.NotPayment.NotYet
 import com.nivy.paymentreader.NotPayment.Offer
 import com.nivy.paymentreader.NotPayment.Other
+import com.nivy.paymentreader.NotPayment.Summary
 import org.junit.Test
 
 /**
@@ -27,6 +29,85 @@ class PaymentNotificationWordingsTest {
             to money(Spent, 550, "LADEN AM PLATZ", currency = "CHF"),
         wallet(null, "€9,90 with Demo Card ••0000") to money(Spent, 990, null, card = "0000"),
         wallet("Pagamento rifiutato", "€12,40 con Visa ••0000") to Reading.Ignored(Declined),
+    )
+
+    @Test
+    fun `a wallet's card is a credit card or a debit one by the name its owner gave it`() = expect(
+        wallet("CONAD", "12,50 € con BBVA Credit ••1501")
+            to money(Spent, 1250, "CONAD", card = "1501", isCredit = true),
+        wallet("CONAD", "€12.50 with BBVA debit") to money(Spent, 1250, "CONAD", isCredit = false),
+        wallet("CONAD", "12,50 € con Carta di credito ••1501")
+            to money(Spent, 1250, "CONAD", card = "1501", isCredit = true),
+        wallet("CONAD", "12,50 € con Mastercard Debito") to money(Spent, 1250, "CONAD", isCredit = false),
+        wallet("Joe's Diner", "$50.00 with BBVA Credit")
+            to money(Spent, 5000, "Joe's Diner", currency = "$", isCredit = true),
+        samsung("BBVA Credit", "NEGOZIO 284 €5.99") to money(Spent, 599, "NEGOZIO 284", isCredit = true),
+        // Neither, both, or in the name of the bank or of the shop.
+        wallet("CONAD", "12,50 € con Visa ••1501") to money(Spent, 1250, "CONAD", card = "1501"),
+        wallet("CONAD", "12,50 € con Credit o Debit") to money(Spent, 1250, "CONAD"),
+        wallet("CONAD", "12,50 € con UniCredit") to money(Spent, 1250, "CONAD"),
+        wallet("CONAD", "12,50 € con Crédit Agricole") to money(Spent, 1250, "CONAD"),
+        wallet("CONAD", "12,50 € con Credito Emiliano Debit") to money(Spent, 1250, "CONAD", isCredit = false),
+        wallet("Credit Cafe", "12,50 € con Visa") to money(Spent, 1250, "Credit Cafe"),
+        // One that pays with another card.
+        wallet("CONAD", "12,50 € con Curve Debit ••9876") to money(Spent, 1250, "CONAD", card = "9876"),
+        wallet("CONAD", "12,50 € con PayPal Debit Mastercard") to money(Spent, 1250, "CONAD"),
+        // A bank's words can be about the card's bill.
+        bank("BBVA", "Hai pagato 12,50 € presso CONAD con carta di credito *1501")
+            to money(Spent, 1250, "CONAD", card = "1501"),
+    )
+
+    @Test
+    fun `a card is known by the digits its number ends with, however a bank says it`() = expect(
+        bank("BBVA", "You've paid €12.50 at CONAD with your card ending in 1501")
+            to money(Spent, 1250, "CONAD", card = "1501"),
+        bank("BBVA", "Hai pagato 12,50 € da CONAD con la tua carta che termina in 1501")
+            to money(Spent, 1250, "CONAD", card = "1501"),
+        bank("BBVA", "Hai pagato 12,50 € da CONAD con la tua carta che finisce per 1501")
+            to money(Spent, 1250, "CONAD", card = "1501"),
+        bank("BBVA", "Pagamento di 12,50 € presso CONAD con la tua carta terminata in 1501")
+            to money(Spent, 1250, "CONAD", card = "1501"),
+        // Nor are they a code's, with a word for one.
+        bank("BBVA", "Spesa di 12,50 € presso CONAD con carta che finisce in 1501. Non sei stato tu? Verifica nell'app")
+            to money(Spent, 1250, "CONAD", card = "1501"),
+        // Nor is a shop's name, or a day.
+        bank("Revolut", "ODDS & ENDS 1234", "🍕 Hai speso 17 €") to money(Spent, 1700, "ODDS & ENDS 1234"),
+        bank("Bank", "You paid €9.99 to Netflix. Your free trial ends 2026-12-31") to money(Spent, 999, "Netflix"),
+    )
+
+    @Test
+    fun `a payment to approve, or a card's month, stays one with the card's digits`() = expect(
+        bank("Bank", "Verifica il pagamento di 12,50 € presso AMAZON con la tua carta terminata in 1501")
+            to Reading.Ignored(Code),
+        bank("Bank", "Verifica il pagamento di 12,50 € presso AMAZON con la tua carta ••1501")
+            to Reading.Ignored(Code),
+        bank("Bank", "Inserisci il PIN per il pagamento di 12,50 € presso AMAZON con la carta che finisce per 1501")
+            to Reading.Ignored(Code),
+        bank("Bank", "Usa il codice via SMS per l'acquisto di 12,50 € presso AMAZON con la carta terminata in 1501")
+            to Reading.Ignored(Code),
+        bank("Bank", "Please verify the payment of €12.50 at AMAZON with your card that ends in 1501")
+            to Reading.Ignored(Code),
+        bank("Bank", "A novembre hai speso 230 € con la tua carta terminata in 1501")
+            to Reading.Ignored(Summary),
+        bank("Bank", "In November you spent €230.00 with your card ••1501") to Reading.Ignored(Summary),
+        bank("Bank", "Hai speso 230 € con la tua carta terminata in 1501, rispetto a 200 € di ottobre")
+            to Reading.Ignored(Summary),
+        // One made says a code of its own, a bank's advice, the day, or what it's set against.
+        bank("Bank", "Il 5 novembre hai speso 230 € con la tua carta terminata in 1501")
+            to money(Spent, 23_000, null, card = "1501"),
+        bank("Bank", "Pagamento con QR-code di 12,50 € presso CONAD") to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Autorizzato con Codice PosteID il pagamento di 12,50 € presso AMAZON")
+            to money(Spent, 1250, "AMAZON"),
+        bank("Bank", "Payment of €12.50 at Lidl with card *1501. Beware of scams: never enter your PIN on a link")
+            to money(Spent, 1250, "Lidl", card = "1501"),
+        bank("Bank", "Pagamento contactless di 12,50 € presso CONAD. Al prossimo acquisto inserisci il PIN")
+            to money(Spent, 1250, "CONAD"),
+        bank("Bank", "Payment of €12.50 at Lidl with card *1501. Not you? Verify the payment in the app")
+            to money(Spent, 1250, "Lidl", card = "1501"),
+        bank("Bank", "LIDL PRAHA", "Hai speso 500 CZK (20,10 €) con la carta *1501. Il 2% in più rispetto al tasso BCE")
+            to money(Spent, 50_000, "LIDL PRAHA", "CZK", card = "1501").copy(counterpart = Counted(2010, "EUR")),
+        bank("Bank", "Esselunga", "You spent €12.50 with card 1501 (€230.00 in November)")
+            to money(Spent, 1250, "Esselunga", card = "1501"),
     )
 
     @Test

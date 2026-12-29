@@ -326,6 +326,25 @@ class WalletPaymentsPaidFromTest {
         }
 
     @Test
+    fun `the bank moves a payment from where the wallet put it, though the wallet was given another account since`() =
+        runTest {
+            // given
+            val intesa = numbers.account("Intesa")
+            val revolut = numbers.account("Revolut")
+            payments.chosen(Wallet, intesa)
+            payments.chosen(RevolutApp, revolut)
+            payments.capture(Wallet, "9,00 € con Visa", title = "EDICOLA")
+            payments.actions.setAppAccount(Wallet, revolut.id, creditCard = null)
+            paidFrom() shouldBe mapOf("EDICOLA" to (intesa.id to null))
+
+            // when
+            payments.capture(RevolutApp, "Hai pagato 9,00 € presso EDICOLA", at = Noon.plusSeconds(5))
+
+            // then
+            paidFrom() shouldBe mapOf("EDICOLA" to (revolut.id to null))
+        }
+
+    @Test
     fun `a bank's app not given an account yet still says more than a wallet that was`() = runTest {
         // given
         val intesa = numbers.account("Intesa")

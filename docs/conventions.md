@@ -151,8 +151,10 @@ One that looks smaller than those around it gives way to another drawing, as
   the surest of those that told of it says, whichever told first (`Sources`): a card that a person
   gave an account, then the bank's own app, then the wallet, whose account is only where its
   payments start. A wallet's card starts on the account of the bank that told of its last payment
-  too. A payment that a person moved, or put on a credit card, stays there. A payment gets the title
-  and category that the last one from its shop has by then, however the person changed them
+  too. When a wallet calls the card a credit card, as its owner named it, it's the account's credit
+  card, if it has only one; a debit one is the account itself. A payment that a person moved, or put
+  on a credit card, stays there: where Nivy put it is kept with it. A payment gets the title and
+  category that the last one from its shop has by then, however the person changed them
   (`KnownShops`). What comes in from there is kept apart from what's paid, and PayPal's own name is
   no shop's. What's still to be paid and what was spent in all, over a month or a day, are no
   payment, but what a bank says of either after a payment leaves it one, and so does a word that it

@@ -2,12 +2,18 @@ package com.nivy.domain.notification
 
 import com.nivy.data.db.entity.PaymentNotificationEntity
 import com.nivy.data.db.entity.PaymentSourceEntity
+import com.nivy.paymentreader.Handed
 import com.nivy.paymentreader.PaymentNotificationReader.PayWithOtherCards
 
-/** An [app] that told of a payment, and the last digits of the [card] it showed. */
-internal data class ToldBy(val app: String, val card: String?)
+/**
+ * An [app] that told of a payment, the last digits of the [card] it showed, and whether it called that a credit
+ * card or a debit one ([isCredit]).
+ */
+internal data class ToldBy(val app: String, val card: String?, val isCredit: Boolean? = null)
 
-internal val PaymentNotificationEntity.toldBy: ToldBy get() = ToldBy(packageName, card)
+internal val PaymentNotificationEntity.toldBy: ToldBy get() = ToldBy(packageName, card, isCredit)
+
+internal val Handed.Payment.toldBy: ToldBy get() = ToldBy(app, money.card, money.isCredit)
 
 /**
  * Who says what a payment is paid from, each surer than the ones before. It's [guessed] while nobody has said it
@@ -31,8 +37,11 @@ internal enum class Says(val guessed: Boolean = false, val ofWallet: Boolean = f
     Card,
 }
 
-/** The [source] that says what a payment is paid from, and who that is. */
-internal data class Said(val source: PaymentSourceEntity, val by: Says)
+/**
+ * The [source] that says what a payment is paid from, and who that is. [isCredit] is whether it's with a credit
+ * card of that account's, or not, once a wallet has called the card one or a debit one.
+ */
+internal data class Said(val source: PaymentSourceEntity, val by: Says, val isCredit: Boolean? = null)
 
 /**
  * What says what payments are paid from: the apps and cards as they were [given] accounts, and the notifications
@@ -54,19 +63,26 @@ internal class Sources(
     /** All that these apps, which [told] of one payment, say of it. */
     fun allOf(told: List<ToldBy>): List<Said> = told.flatMap(::allOf)
 
-    /**
-     * The surest of them. When that's the bank's app on an account, and only the wallet is on a credit card of
-     * that account, it's that one.
-     */
+    /** The surest of them, with what the others add. What a person gave the card itself is all there is to say. */
     fun surestOf(told: List<ToldBy>): Said? {
         val all = allOf(told)
-        val surest = all.maxByOrNull { it.by } ?: return null
-        val source = surest.source
-        val onCreditCard = all.map { it.source }
-            .find { it.creditCardId != null && !it.guessed && it.accountId == source.accountId }
-            .takeIf { source.creditCardId == null && surest.by != Says.Card }
-        return surest.copy(source = source.copy(creditCardId = source.creditCardId ?: onCreditCard?.creditCardId))
+        return all.maxByOrNull { it.by }?.let { if (it.by == Says.Card) it else it.with(all, told) }
     }
+
+    // When the bank's app is on an account, and only the wallet is on a credit card of that account, it's that one.
+    private fun Said.with(others: List<Said>, told: List<ToldBy>): Said {
+        val onCreditCard = others.map { it.source }
+            .find { it.creditCardId != null && !it.guessed && it.accountId == source.accountId }
+        return copy(
+            source = source.copy(creditCardId = source.creditCardId ?: onCreditCard?.creditCardId),
+            isCredit = told.firstNotNullOfOrNull { it.isCredit } ?: told.firstNotNullOfOrNull { isCredit(it.card) },
+        )
+    }
+
+    // What a wallet called the card of these digits, the last time one did: a bank's own app shows only those.
+    private fun isCredit(card: String?): Boolean? = kept
+        .filter { card != null && it.card == card && it.isCredit != null && app(it.packageName) != null }
+        .maxByOrNull { it.postTime }?.isCredit
 
     private fun allOf(told: ToldBy): List<Said> {
         val app = app(told.app) ?: return emptyList()

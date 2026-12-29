@@ -31,19 +31,18 @@ data class KeptNotification(
     val matchedOn: AccountId?,
 ) {
     /**
-     * Whether its transaction is still where it was put, which no person has changed since: on the account guessed
-     * for it, or on one of those that what told of it [said].
+     * Whether its transaction is still where Nivy put it, which no person has changed since. For one from before
+     * that was kept, only the account is known, while it was a guess: on a credit card, a person can have put it.
      */
-    fun isWhereItWasPut(said: List<PaysFrom>): Boolean {
-        val account = transaction?.getFromAccount() ?: return false
-        if (row.guessedAccount != null && row.guessedAccount != account.value) return false
-        val here = said.filter { it.account.id == account }
-        return here.any(::isPaidFrom) || here.isEmpty() && row.guessedAccount != null
-    }
+    val isWhereItWasPut: Boolean
+        get() = (row.accountId ?: row.guessedAccount)?.let { isOn(it, row.creditCardId) } == true
 
-    /** Whether its transaction is on [from]'s account, and on its credit card, which money received never is. */
-    fun isPaidFrom(from: PaysFrom): Boolean = transaction?.getFromAccount() == from.account.id &&
-        (transaction is Income || transaction.metadata.creditCard == from.creditCard?.id)
+    /** Whether its transaction is on what's paid [from]. */
+    fun isPaidFrom(from: PaysFrom): Boolean = isOn(from.account.id.value, from.creditCard?.id?.value)
+
+    // Money received is never on a credit card.
+    private fun isOn(account: UUID, creditCard: UUID?): Boolean = transaction?.getFromAccount()?.value == account &&
+        (transaction is Income || transaction.metadata.creditCard?.value == creditCard)
 }
 
 /** The notifications kept, each as it is now: one whose transaction was deleted since is undone. */
@@ -99,6 +98,13 @@ class KeptNotifications @Inject constructor(
 internal fun List<PaymentNotificationEntity>.toldOf(id: UUID): List<PaymentNotificationEntity> =
     filter { it.id == id } + filter { it.outcome == Outcome.SamePayment.name && it.about == id }
 
+/** This with its transaction put on what it's paid [from]: null when a person chose that. */
+internal fun PaymentNotificationEntity.putOn(from: PaysFrom?): PaymentNotificationEntity = copy(
+    accountId = from?.account?.id?.value,
+    creditCardId = from?.creditCard?.id?.value,
+    guessedAccount = from?.guess,
+)
+
 /** The transaction entered by hand that it was taken for: wrongly, once it's added after all. */
 internal fun PaymentNotificationEntity.wrongMatch(): UUID? = transactionId.takeIf { why == Why.AddedByHand.name }
 
@@ -127,6 +133,7 @@ internal fun PaymentNotificationEntity.money(): Reading.Money? = counted(cents, 
         merchant = merchant,
         card = card,
         counterpart = counted(counterpartCents, counterpartCurrency),
+        isCredit = isCredit,
     )
 }
 
