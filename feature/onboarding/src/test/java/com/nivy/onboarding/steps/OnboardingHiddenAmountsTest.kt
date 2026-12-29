@@ -2,6 +2,10 @@ package com.nivy.onboarding.steps
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.nivy.base.model.AmountGroup.BALANCES
 import com.nivy.base.model.AmountGroup.INCOME
@@ -11,6 +15,7 @@ import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.AccountBalance
 import com.nivy.wallet.ui.previewAccount
+import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
@@ -49,7 +54,14 @@ class OnboardingHiddenAmountsTest : HiddenAmountsTest() {
     private fun AccountsStep() = NivyPreview {
         // The keypad asks the app for a setting of its own, which a preview doesn't have.
         CompositionLocalProvider(LocalInspectionMode provides true) {
-            OnboardingAccounts(baseCurrency = "EUR", suggestions = emptyList(), accounts = listOf(InTheBank))
+            var dialog by remember { mutableStateOf<AccountModalData?>(null) }
+            OnboardingAccounts(
+                baseCurrency = "EUR",
+                suggestions = emptyList(),
+                accounts = listOf(InTheBank),
+                accountModalData = dialog,
+                onAccountModalData = { dialog = it },
+            )
         }
     }
 

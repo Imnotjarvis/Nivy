@@ -15,6 +15,7 @@ import com.nivy.navigation.TransactionsScreen
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.data.TransactionHistoryItem
+import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -29,6 +30,10 @@ internal class OpenPage(val screen: TransactionsScreen, period: TimePeriod) {
     /** Written whole, once all of it is read. */
     var content by mutableStateOf(PageContent())
     var reading: Job? = null
+
+    /** The account's dialog, until it's closed or what's in it is [saving] and saved. */
+    var accountModalData by mutableStateOf<AccountModalData?>(null)
+    var saving: Job? = null
 }
 
 /**

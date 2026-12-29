@@ -10,6 +10,7 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
+import com.nivy.design.system.colors.Palette
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
@@ -20,7 +21,12 @@ import com.nivy.onboarding.OnboardingEvent
 import com.nivy.onboarding.OnboardingState
 import com.nivy.onboarding.StarterData
 import com.nivy.ui.R
+import com.nivy.ui.testing.runComposeTest
+import com.nivy.ui.testing.runTest
 import com.nivy.wallet.domain.data.NivyCurrency
+import com.nivy.wallet.domain.logic.AccountCreator
+import com.nivy.wallet.ui.previewAccount
+import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -30,6 +36,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import java.io.IOException
+import java.util.UUID
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -64,13 +71,20 @@ class OnboardingViewModelTest {
 
     private val toaster = mockk<Toaster>(relaxed = true)
 
+    // Writes nothing until a test says so.
+    private val accountCreator = mockk<AccountCreator>(relaxed = true)
+    private val openCash = OnboardingEvent.OnAccountModalData(
+        AccountModalData(account = Cash, baseCurrency = "EUR", balance = 10.0)
+    )
+    private val saveCash = OnboardingEvent.EditAccount(Cash, newBalance = 10.0)
+
     private val viewModel = OnboardingViewModel(
         nav = nav,
         appPreferences = appPreferences,
         accountBalanceUseCase = mockk(relaxed = true),
         categoryCreator = mockk(relaxed = true),
         categoryRepository = categoryRepository,
-        accountCreator = mockk(relaxed = true),
+        accountCreator = accountCreator,
         accountRepository = accountRepository,
         baseCurrencyAmountsUseCase = baseCurrencyAmounts,
         transactionReminderScheduler = mockk(relaxed = true),
@@ -314,6 +328,54 @@ class OnboardingViewModelTest {
     }
 
     @Test
+    fun `an account's dialog stays open while it isn't saved, and closes once it is`() {
+        // when: refused, or not written
+        viewModel.runTest(events = listOf(openCash, saveCash)) {
+            // then
+            accountModalData shouldBe openCash.data
+        }
+
+        // given
+        coEvery { accountCreator.editAccount(any(), any(), any(), any()) } coAnswers {
+            arg<suspend () -> Unit>(3)()
+        }
+
+        // when
+        viewModel.runTest(events = listOf(saveCash)) {
+            // then
+            accountModalData shouldBe null
+        }
+    }
+
+    @Test
+    fun `an account is saved once however often Save is tapped, and closes no dialog opened since`() {
+        // given: the save ends once this completes
+        val saved = CompletableDeferred<Unit>()
+        coEvery { accountCreator.editAccount(any(), any(), any(), any()) } coAnswers {
+            saved.await()
+            arg<suspend () -> Unit>(3)()
+        }
+        val another = OnboardingEvent.OnAccountModalData(openCash.data?.copy(id = UUID(0, 2)))
+
+        // when: closed with × meanwhile, and another opened
+        viewModel.runTest(
+            events = listOf(openCash, saveCash, saveCash, OnboardingEvent.OnAccountModalData(null), another)
+        ) {}
+        runComposeTest(present = { viewModel.uiState() }, actions = { saved.complete(Unit) }) {
+            // then
+            accountModalData shouldBe another.data
+        }
+        coVerify(exactly = 1) { accountCreator.editAccount(any(), any(), any(), any()) }
+
+        // when: saved, then tapped once more as it closes
+        viewModel.runTest(events = listOf(saveCash, saveCash)) {
+            // then
+            accountModalData shouldBe null
+        }
+        coVerify(exactly = 2) { accountCreator.editAccount(any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `finishing the categories completes onboarding, and adds no starter category`() {
         // given
         toTheCategories()
@@ -467,5 +529,6 @@ class OnboardingViewModelTest {
         val Full = IOException("No space left on device")
         val Eur = NivyCurrency(code = "EUR", name = "Euro", isCrypto = false)
         val Usd = NivyCurrency(code = "USD", name = "US Dollar", isCrypto = false)
+        val Cash = previewAccount("Cash", color = Palette.Green, currency = "EUR")
     }
 }

@@ -5,6 +5,7 @@ import com.nivy.data.model.Category
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateCategoryData
+import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 
 sealed interface OnboardingEvent {
 
@@ -12,6 +13,9 @@ sealed interface OnboardingEvent {
     data object StartImport : OnboardingEvent
     data object StartFresh : OnboardingEvent
     data class SetBaseCurrency(val baseCurrency: NivyCurrency) : OnboardingEvent
+
+    /** Opens the dialog of an account on [data], or closes it with none. */
+    data class OnAccountModalData(val data: AccountModalData?) : OnboardingEvent
     data class EditAccount(val account: Account, val newBalance: Double) : OnboardingEvent
     data class CreateAccount(val data: CreateAccountData) : OnboardingEvent
     data object OnAddAccountsDone : OnboardingEvent

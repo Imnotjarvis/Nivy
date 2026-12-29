@@ -111,11 +111,12 @@ fun BoxWithConstraintsScope.AccountModal(
     }
     // A new account's cards are given its id once it's created.
     val accountId = remember(shown) { account?.id ?: AccountId(UUID.randomUUID()) }
-    var creditCardModalData: CreditCardModalData? by remember(shown) { mutableStateOf(null) }
 
-    var amountModalVisible by remember { mutableStateOf(false) }
-    var currencyModalVisible by remember { mutableStateOf(false) }
-    var chooseIconModalVisible by remember(shown) {
+    // What's open over the dialog goes with it: a save can end, and close it, under one.
+    var creditCardModalData: CreditCardModalData? by remember(modal?.id) { mutableStateOf(null) }
+    var amountModalVisible by remember(modal?.id) { mutableStateOf(false) }
+    var currencyModalVisible by remember(modal?.id) { mutableStateOf(false) }
+    var chooseIconModalVisible by remember(modal?.id) {
         mutableStateOf(false)
     }
 
@@ -145,7 +146,7 @@ fun BoxWithConstraintsScope.AccountModal(
             }
         }
     ) {
-        LaunchedEffect(Unit) {
+        LaunchedEffect(shown?.id) {
             if (shown?.adjustBalanceMode == true) {
                 amountModalVisible = true
             }
@@ -321,6 +322,8 @@ fun BoxWithConstraintsScope.AccountModal(
     }
 }
 
+// A new account's dialog closes at once. The page closes an edited one's, once it's saved: refused or not
+// written, it stays open as typed.
 private fun save(
     account: Account?,
     nameTextFieldValue: TextFieldValue,
@@ -366,9 +369,8 @@ private fun save(
                 creditCards = typeSettings.creditCards.orEmpty(),
             )
         )
+        dismiss()
     }
-
-    dismiss()
 }
 
 /** The type fields of the dialog, and the account's credit cards: null where it doesn't show them. */

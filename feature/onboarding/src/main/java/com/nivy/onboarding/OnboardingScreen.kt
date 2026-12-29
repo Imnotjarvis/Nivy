@@ -16,6 +16,7 @@ import com.nivy.onboarding.viewmodel.OnboardingViewModel
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateCategoryData
+import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.BackHandler
@@ -43,6 +44,7 @@ fun BoxWithConstraintsScope.OnboardingScreen() {
 
         accountSuggestions = uiState.accountSuggestions,
         accounts = uiState.accounts,
+        accountModalData = uiState.accountModalData,
 
         categorySuggestions = uiState.categorySuggestions,
         categories = uiState.categories,
@@ -59,6 +61,7 @@ private fun BoxWithConstraintsScope.UI(
 
     accountSuggestions: ImmutableList<CreateAccountData>,
     accounts: ImmutableList<AccountBalance>,
+    accountModalData: AccountModalData?,
 
     categorySuggestions: ImmutableList<CreateCategoryData>,
     categories: ImmutableList<Category>,
@@ -92,7 +95,9 @@ private fun BoxWithConstraintsScope.UI(
                 baseCurrency = currency.code,
                 suggestions = accountSuggestions,
                 accounts = accounts,
+                accountModalData = accountModalData,
 
+                onAccountModalData = { onEvent(OnboardingEvent.OnAccountModalData(it)) },
                 onCreateAccount = { onEvent(OnboardingEvent.CreateAccount(it)) },
                 onEditAccount = { account, newBalance ->
                     onEvent(

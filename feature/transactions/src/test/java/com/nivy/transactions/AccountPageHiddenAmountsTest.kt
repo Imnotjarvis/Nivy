@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
@@ -33,6 +37,7 @@ import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.previewTransaction
+import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.assertions.withClue
@@ -381,7 +386,7 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
 
     @Test
     fun `an account's dialog, opened from its page, hides its balance`() {
-        amountsLeftOn(tap("Edit")) { Sheet { SamplePage(PageSample.State) } } shouldBe emptySet()
+        amountsLeftOn(tap("Edit")) { Sheet { PageOpeningDialog() } } shouldBe emptySet()
 
         words shouldContain "Edit account"
     }
@@ -392,7 +397,7 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
 
         // The last that's hidden is the dialog's, over the page's own.
         tapThrough(tap("Edit"), tapNamed("Hidden"), tap("7"), tap("7"), tap("Enter")) {
-            Sheet { SamplePage(PageSample.State) }
+            Sheet { PageOpeningDialog() }
         }
 
         words shouldContain "77.00 EUR"
@@ -442,6 +447,25 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
 
         words shouldContain "77.00 EUR"
         words shouldNotContain "**** EUR"
+    }
+
+    /** The account's page, which opens its dialog as its view model does. */
+    @Composable
+    private fun BoxWithConstraintsScope.PageOpeningDialog() {
+        var state by remember { mutableStateOf(PageSample.State) }
+        SamplePage(state) { event ->
+            if (event is TransactionsEvent.OnEditAccountClick) {
+                state = state.copy(
+                    accountModalData = AccountModalData(
+                        account = state.account,
+                        baseCurrency = state.currency,
+                        balance = state.balance,
+                        adjustBalanceMode = event.adjustBalance,
+                        autoFocusKeyboard = false,
+                    )
+                )
+            }
+        }
     }
 
     @Composable

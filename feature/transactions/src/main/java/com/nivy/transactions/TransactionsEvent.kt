@@ -23,6 +23,10 @@ sealed interface TransactionsEvent {
     data object PreviousMonth : TransactionsEvent
     data class Delete(val screen: TransactionsScreen) : TransactionsEvent
     data class EditCategory(val updatedCategory: Category) : TransactionsEvent
+
+    /** Opens the account's dialog, with [adjustBalance] on the number keys of its balance. */
+    data class OnEditAccountClick(val adjustBalance: Boolean) : TransactionsEvent
+    data object OnDismissAccountModal : TransactionsEvent
     data class EditAccount(
         val account: Account,
         // Null when it's left as it was.

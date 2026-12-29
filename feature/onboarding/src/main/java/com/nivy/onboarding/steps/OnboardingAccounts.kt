@@ -14,10 +14,6 @@ import androidx.compose.foundation.layout.width
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,15 +44,15 @@ internal fun BoxWithConstraintsScope.OnboardingAccounts(
 
     suggestions: List<CreateAccountData>,
     accounts: List<AccountBalance>,
+    accountModalData: AccountModalData? = null,
 
+    onAccountModalData: (AccountModalData?) -> Unit = {},
     onCreateAccount: (CreateAccountData) -> Unit = { },
     onEditAccount: (Account, Double) -> Unit = { _, _ -> },
 
     onSkip: () -> Unit = {},
     onDoneClick: () -> Unit = {}
 ) {
-    var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
-
     AddStep(
         title = stringResource(R.string.add_accounts),
         picture = painterResource(R.drawable.onboarding_illustration_accounts),
@@ -66,11 +62,13 @@ internal fun BoxWithConstraintsScope.OnboardingAccounts(
         added = accounts.map { it.account.name.value },
         suggestions = suggestions.associate { it.name to { onCreateAccount(it) } },
         onAddNew = {
-            accountModalData = AccountModalData(
-                account = null,
-                baseCurrency = baseCurrency,
-                balance = 0.0,
-                creditCards = null,
+            onAccountModalData(
+                AccountModalData(
+                    account = null,
+                    baseCurrency = baseCurrency,
+                    balance = 0.0,
+                    creditCards = null,
+                )
             )
         },
         onSkip = onSkip,
@@ -78,13 +76,15 @@ internal fun BoxWithConstraintsScope.OnboardingAccounts(
     ) {
         for (account in accounts) {
             AccountCard(account) {
-                accountModalData = AccountModalData(
-                    account = account.account,
-                    baseCurrency = baseCurrency,
-                    balance = account.balance,
-                    // Cards come later, from the account's screen.
-                    creditCards = null,
-                    autoFocusKeyboard = false
+                onAccountModalData(
+                    AccountModalData(
+                        account = account.account,
+                        baseCurrency = baseCurrency,
+                        balance = account.balance,
+                        // Cards come later, from the account's screen.
+                        creditCards = null,
+                        autoFocusKeyboard = false,
+                    )
                 )
             }
 
@@ -96,9 +96,7 @@ internal fun BoxWithConstraintsScope.OnboardingAccounts(
         modal = accountModalData,
         onCreateAccount = onCreateAccount,
         onEditAccount = { account, balance, _ -> onEditAccount(account, balance) },
-        dismiss = {
-            accountModalData = null
-        }
+        dismiss = { onAccountModalData(null) },
     )
 }
 

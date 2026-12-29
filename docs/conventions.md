@@ -925,7 +925,9 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Accounts and cards:** an account's credit cards are added, changed and deleted in its dialog, and
   saved with it: × leaves the account and its cards as they were. The bin of a saved card asks first,
   and says that what was bought with it stays, and that it goes once the account is saved. One added in
-  the same dialog goes at once, as nothing was bought with it.
+  the same dialog goes at once, as nothing was bought with it. An account being edited closes its
+  dialog once it's saved: refused, for want of a rate, or not written, it stays open as typed, the
+  message over it. A new one's closes at once.
 - **Loans:** the list has "+ Add loan" at its foot, as Categories has its own. Under its title, "You
   owe" and "You're owed" tiles (`TotalsTiles`) say what's left of the open loans borrowed and lent,
   in the base currency, each counting its loans; a side with none open is left out. The open loans

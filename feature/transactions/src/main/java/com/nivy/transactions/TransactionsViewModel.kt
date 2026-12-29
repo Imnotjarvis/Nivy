@@ -48,6 +48,7 @@ import com.nivy.wallet.domain.logic.CategoryCreator
 import com.nivy.wallet.domain.logic.pay
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
+import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -126,7 +127,6 @@ class TransactionsViewModel @Inject constructor(
             categories = content.categories,
             accounts = content.accounts,
             account = content.account,
-            creditCards = content.creditCards,
             category = content.category,
             balance = content.balance,
             balanceBaseCurrency = content.balanceBaseCurrency,
@@ -146,6 +146,7 @@ class TransactionsViewModel @Inject constructor(
             enableDeletionButton = enableDeletionButton.value,
             skipAllModalVisible = skipAllModalVisible.value,
             deleteModalVisible = deleteModalVisible.value,
+            accountModalData = page?.accountModalData,
             budgetsDeletedToo = budgetsDeletedToo.value,
             choosePeriodModal = choosePeriodModal.value,
             showAccountColorsInTransactions =
@@ -167,6 +168,8 @@ class TransactionsViewModel @Inject constructor(
             is TransactionsEvent.Delete -> delete(event.screen)
             is TransactionsEvent.EditAccount -> editAccount(event.account, event.newBalance, event.creditCards)
             is TransactionsEvent.EditCategory -> editCategory(event.updatedCategory)
+            is TransactionsEvent.OnEditAccountClick -> openAccountDialog(event.adjustBalance)
+            is TransactionsEvent.OnDismissAccountModal -> pages.value.lastOrNull()?.accountModalData = null
             is TransactionsEvent.NextMonth -> changeMonth(months = 1L)
             is TransactionsEvent.PayOrGet -> payOrGet(event.transaction)
             is TransactionsEvent.PreviousMonth -> changeMonth(months = -1L)
@@ -394,13 +397,35 @@ class TransactionsViewModel @Inject constructor(
         }
     }
 
+    private fun openAccountDialog(adjustBalance: Boolean) {
+        val page = pages.value.lastOrNull() ?: return
+        val content = page.content
+        page.accountModalData = AccountModalData(
+            account = content.account ?: return,
+            creditCards = content.creditCards,
+            baseCurrency = content.currency,
+            balance = content.balance,
+            adjustBalanceMode = adjustBalance,
+            autoFocusKeyboard = false,
+        )
+    }
+
+    // The dialog closes once its account is saved: refused or not written, it stays open as typed. A second tap
+    // on Save, while the first one's save runs or as it closes the dialog, does nothing.
     private fun editAccount(
         account: Account,
         newBalance: Double?,
         creditCards: List<CreditCard>?,
     ) {
-        viewModelScope.launch {
-            accountCreator.editAccount(account, newBalance, creditCards) { reload() }
+        val page = pages.value.lastOrNull() ?: return
+        val dialog = page.accountModalData?.id
+        if (dialog == null || page.saving?.isActive == true) return
+        page.saving = viewModelScope.launch {
+            accountCreator.editAccount(account, newBalance, creditCards) {
+                // Closed meanwhile, with another open since, it's not that one that closes.
+                if (page.accountModalData?.id == dialog) page.accountModalData = null
+                reload()
+            }
         }
     }
 

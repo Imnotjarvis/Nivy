@@ -68,10 +68,11 @@ fun BoxWithConstraintsScope.CreditCardModal(
     var closingDay by remember(shown) { mutableStateOf(card?.statementClosingDay) }
     var creditLimit by remember(shown) { mutableStateOf(card?.creditLimit?.value) }
 
-    var chargeDayModalVisible by remember(shown) { mutableStateOf(false) }
-    var closingDayModalVisible by remember(shown) { mutableStateOf(false) }
-    var creditLimitModalVisible by remember(shown) { mutableStateOf(false) }
-    var deleteModalVisible by remember(modal) { mutableStateOf(false) }
+    // What's open over the dialog goes with it: its account's save can end, and close both, under one.
+    var chargeDayModalVisible by remember(modal?.id) { mutableStateOf(false) }
+    var closingDayModalVisible by remember(modal?.id) { mutableStateOf(false) }
+    var creditLimitModalVisible by remember(modal?.id) { mutableStateOf(false) }
+    var deleteModalVisible by remember(modal?.id) { mutableStateOf(false) }
 
     NivyModal(
         modifier = modifier,
