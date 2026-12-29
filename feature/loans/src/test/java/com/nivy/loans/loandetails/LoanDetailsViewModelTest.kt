@@ -86,6 +86,7 @@ class LoanDetailsViewModelTest {
     private val loanRepository = mockk<LoanRepository>(relaxUnitFun = true) {
         coEvery { findById(loan.id) } answers { loan }
         coEvery { findRecordsByLoanId(loan.id) } answers { records }
+        coEvery { findRecordById(any()) } answers { records.find { it.id == LoanRecordId(firstArg()) } }
     }
     private val paymentTransaction = mockk<Transaction>()
     private val transactionRepository = mockk<TransactionRepository> {
@@ -428,10 +429,17 @@ class LoanDetailsViewModelTest {
     }
 
     @Test
-    fun `a payment deleted while its dialog saves is deleted after it`() {
-        // given: the save ends once this completes
+    fun `a payment deleted while its dialog saves is deleted after it, and Undo says it as it was saved`() {
+        // given: moved to dollars, and more borrowed now; the save ends once this completes
         val saved = CompletableDeferred<Unit>()
-        coEvery { loanTransactionsUseCase.saveRecord(any(), any(), any()) } coAnswers { saved.await() }
+        val moved = payment.copy(account = dollars.id, type = LoanRecordType.INCREASE)
+        coEvery { loanTransactionsUseCase.saveRecord(any(), any(), any()) } coAnswers {
+            saved.await()
+            records = listOf(secondArg())
+        }
+        val savePayment = LoanRecordModalEvent.OnEditLoanRecord(
+            EditLoanRecordData(newLoanRecord = moved, originalLoanRecord = payment)
+        )
 
         // when
         viewModel.runTest(
@@ -445,7 +453,7 @@ class LoanDetailsViewModelTest {
         runComposeTest(present = { viewModel.uiState() }, actions = { saved.complete(Unit) }) {}
 
         // then
-        coVerify(exactly = 1) { deleteWithUndo.loanPayment(payment.id, Eur, AmountKind.Spending) }
+        coVerify(exactly = 1) { deleteWithUndo.loanPayment(payment.id, Usd, AmountKind.Income) }
     }
 
     @Test

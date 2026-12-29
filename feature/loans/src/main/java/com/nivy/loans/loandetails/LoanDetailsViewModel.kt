@@ -15,7 +15,6 @@ import com.nivy.data.model.Loan
 import com.nivy.data.model.LoanId
 import com.nivy.data.model.LoanRecord
 import com.nivy.data.model.LoanRecordId
-import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountRepository
@@ -370,13 +369,15 @@ class LoanDetailsViewModel @Inject constructor(
     }
 
     private fun deleteLoanRecord(loanRecord: LoanRecord) {
-        val shown = shown() ?: return
-        // As its dialog shows the amount.
-        val currency = AssetCode.unsafe(loanRecordModalData.value?.baseCurrency ?: shown.currency)
-        val kind = paymentKind(shown.loan.type, loanRecord.type)
+        val loan = shown()?.loan ?: return
         viewModelScope.launch {
             // Its dialog is still open while it's saved: written after, the payment would be back.
             saving?.join()
+            // As it's saved by then, for Undo's message: that save may have moved it to another currency.
+            val saved = loanRepository.findRecordById(loanRecord.id) ?: loanRecord
+            val account = accounts.value.find { it.id == saved.account }
+            val currency = account?.asset ?: currencyRepository.getBaseCurrency()
+            val kind = paymentKind(loan.type, saved.type)
             val deleted = userWrites.run(R.string.msg_change_not_saved) {
                 deleteWithUndo.loanPayment(loanRecord.id, currency, kind)
             }
