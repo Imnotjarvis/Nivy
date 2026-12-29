@@ -1,6 +1,7 @@
 package com.nivy.transactions
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
@@ -113,7 +114,15 @@ class TransactionsViewModel @Inject constructor(
 
     /** The state of [screen]'s page, which isn't whole before all of it is read for the first time. */
     @Composable
-    fun uiState(screen: TransactionsScreen): TransactionsState = stateOf(pageOf(screen))
+    fun uiState(screen: TransactionsScreen): TransactionsState {
+        val page = pageOf(screen)
+        // What's typed in the account's dialog goes with the page, as while the app is locked, or as the phone is
+        // turned: the dialog goes too, rather than come back as it opened.
+        DisposableEffect(page) {
+            onDispose { page?.accountModalData = null }
+        }
+        return stateOf(page)
+    }
 
     @Composable
     override fun uiState(): TransactionsState = stateOf(pages.value.lastOrNull())

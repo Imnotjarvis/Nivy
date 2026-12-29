@@ -335,16 +335,21 @@ class OnboardingViewModelTest {
             accountModalData shouldBe openCash.data
         }
 
-        // given
-        coEvery { accountCreator.editAccount(any(), any(), any(), any()) } coAnswers {
-            arg<suspend () -> Unit>(3)()
-        }
-
-        // when
-        viewModel.runTest(events = listOf(saveCash)) {
+        // when: refused, then saved
+        runComposeTest(
+            present = { viewModel.uiState() },
+            actions = {
+                listOf(openCash, saveCash).forEach(viewModel::onEvent)
+                coEvery { accountCreator.editAccount(any(), any(), any(), any()) } coAnswers {
+                    arg<suspend () -> Unit>(3)()
+                }
+                viewModel.onEvent(saveCash)
+            },
+        ) {
             // then
             accountModalData shouldBe null
         }
+        coVerify(exactly = 3) { accountCreator.editAccount(any(), any(), any(), any()) }
     }
 
     @Test
@@ -358,21 +363,40 @@ class OnboardingViewModelTest {
         val another = OnboardingEvent.OnAccountModalData(openCash.data?.copy(id = UUID(0, 2)))
 
         // when: closed with × meanwhile, and another opened
-        viewModel.runTest(
-            events = listOf(openCash, saveCash, saveCash, OnboardingEvent.OnAccountModalData(null), another)
-        ) {}
-        runComposeTest(present = { viewModel.uiState() }, actions = { saved.complete(Unit) }) {
+        runComposeTest(
+            present = { viewModel.uiState() },
+            actions = {
+                listOf(openCash, saveCash, saveCash, OnboardingEvent.OnAccountModalData(null), another)
+                    .forEach(viewModel::onEvent)
+                saved.complete(Unit)
+            },
+        ) {
             // then
             accountModalData shouldBe another.data
         }
         coVerify(exactly = 1) { accountCreator.editAccount(any(), any(), any(), any()) }
 
         // when: saved, then tapped once more as it closes
-        viewModel.runTest(events = listOf(saveCash, saveCash)) {
+        viewModel.runTest(events = listOf(another, saveCash, saveCash)) {
             // then
             accountModalData shouldBe null
         }
         coVerify(exactly = 2) { accountCreator.editAccount(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `an account's dialog closes as its page leaves the screen, and drawn anew doesn't open it again`() {
+        // when: opened, then the page goes, as when the phone is turned
+        viewModel.runTest(events = listOf(openCash)) {
+            // then
+            accountModalData shouldBe openCash.data
+        }
+
+        // when
+        viewModel.runTest {
+            // then
+            accountModalData shouldBe null
+        }
     }
 
     @Test

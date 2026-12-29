@@ -928,11 +928,12 @@ One that looks smaller than those around it gives way to another drawing, as
   and says that what was bought with it stays, and that it goes once the account is saved. One added in
   the same dialog goes at once, as nothing was bought with it. An account being edited closes its
   dialog once it's saved: refused, for want of a rate, or not written, it stays open as typed, the
-  message over it. A new one's closes at once. Saved in another currency, an account asks first
-  (`AccountCurrencyQuestion`), the number keys that save its balance too: its amounts keep their
-  numbers, as the balance the dialog opened with shows, and what's counted at today's rate is said.
-  Closed, it leaves the dialog as it was typed. One with no transactions and a balance of 0 doesn't
-  ask, nor does the first start.
+  message over it. A new one's closes at once. Open as its page leaves the screen, as while the app is
+  locked, a dialog closes, and nothing opens it again by itself. Saved in another currency, an account
+  asks first (`AccountCurrencyQuestion`), the number keys that save its balance too: its amounts keep
+  their numbers, as the balance the dialog opened with shows, and what's counted at today's rate is
+  said. Closed, it leaves the dialog as it was typed. One with no transactions and a balance of 0
+  doesn't ask, nor does the first start.
 - **Loans:** the list has "+ Add loan" at its foot, as Categories has its own. Under its title, "You
   owe" and "You're owed" tiles (`TotalsTiles`) say what's left of the open loans borrowed and lent,
   in the base currency, each counting its loans; a side with none open is left out. The open loans

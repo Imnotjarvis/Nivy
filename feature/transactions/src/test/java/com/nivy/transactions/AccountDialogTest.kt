@@ -44,6 +44,7 @@ import java.math.BigDecimal
 class AccountDialogTest {
     // Writes nothing until a test says so.
     private val accountCreator = mockk<AccountCreator>(relaxed = true)
+    private val page = TransactionsScreen(accountId = Abroad.id.value)
     private val open = OnEditAccountClick(adjustBalance = false)
     private val save = TransactionsEvent.EditAccount(Abroad, newBalance = null, creditCards = null)
 
@@ -229,7 +230,31 @@ class AccountDialogTest {
         coVerify(exactly = 2) { accountCreator.editAccount(any(), any(), any(), any()) }
     }
 
-    private fun start() = viewModel.start(TransactionsScreen(accountId = Abroad.id.value))
+    @Test
+    fun `it closes as its page leaves the screen, and the page drawn anew doesn't open it again`() {
+        listOf(true, false).forEach { adjustBalance ->
+            // when: opened, then the page goes, as while the app is locked, or as the phone is turned
+            onPage(OnEditAccountClick(adjustBalance)) {
+                // then
+                accountModalData?.account shouldBe Abroad
+            }
+
+            // when
+            onPage {
+                // then
+                accountModalData shouldBe null
+            }
+        }
+    }
+
+    // Draws the page for as long as [events] take, and what's checked after them.
+    private fun onPage(vararg events: TransactionsEvent, verify: TransactionsState.() -> Unit) = runComposeTest(
+        present = { viewModel.uiState(page) },
+        actions = { events.forEach(viewModel::onEvent) },
+        verify = verify,
+    )
+
+    private fun start() = viewModel.start(page)
 
     private companion object {
         val Abroad = previewAccount("Savings abroad", color = Palette.Green, currency = "USD")

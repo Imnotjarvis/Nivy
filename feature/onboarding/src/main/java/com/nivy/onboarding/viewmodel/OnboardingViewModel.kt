@@ -1,6 +1,7 @@
 package com.nivy.onboarding.viewmodel
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -104,14 +105,22 @@ class OnboardingViewModel @Inject constructor(
     private var changingTo: NivyCurrency? = null
 
     @Composable
-    override fun uiState() = OnboardingDetailState(
-        currency = currency,
-        accounts = accounts,
-        accountSuggestions = accountSuggestions,
-        accountModalData = accountModalData,
-        categories = categories,
-        categorySuggestions = categorySuggestions,
-    )
+    override fun uiState(): OnboardingDetailState {
+        // What's typed in the account's dialog goes with the page, as when the phone is turned: the dialog goes
+        // too, rather than come back as it opened.
+        DisposableEffect(Unit) {
+            onDispose { accountModalData = null }
+        }
+
+        return OnboardingDetailState(
+            currency = currency,
+            accounts = accounts,
+            accountSuggestions = accountSuggestions,
+            accountModalData = accountModalData,
+            categories = categories,
+            categorySuggestions = categorySuggestions,
+        )
+    }
 
     fun start(isSystemDarkMode: Boolean) {
         systemDarkMode = isSystemDarkMode
