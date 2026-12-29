@@ -159,13 +159,14 @@ fun BoxWithConstraintsScope.LoanModal(
     var codeFocused by remember { mutableStateOf(false) }
     val scrollState = remember(shown?.id) { ScrollState(0) }
 
-    var accountChangeModal by remember { mutableStateOf(false) }
-    var amountModalVisible by remember { mutableStateOf(false) }
-    var chooseIconModalVisible by remember(shown?.id) {
+    // What's open over the dialog goes with it: a save can end, and close it, under one.
+    var accountChangeModal by remember(modal?.id) { mutableStateOf(false) }
+    var amountModalVisible by remember(modal?.id) { mutableStateOf(false) }
+    var chooseIconModalVisible by remember(modal?.id) {
         mutableStateOf(false)
     }
 
-    var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
+    var accountModalData: AccountModalData? by remember(modal?.id) { mutableStateOf(null) }
 
     NivyModal(
         modifier = modifier,
@@ -194,7 +195,6 @@ fun BoxWithConstraintsScope.LoanModal(
 
                         onCreateLoan = onCreateLoan,
                         onEditLoan = onEditLoan,
-                        dismiss = dismiss
                     )
                 }
             }
@@ -398,7 +398,6 @@ fun BoxWithConstraintsScope.LoanModal(
 
             onCreateLoan = onCreateLoan,
             onEditLoan = onEditLoan,
-            dismiss = dismiss
         )
         accountChangeModal = false
     }
@@ -480,6 +479,7 @@ private fun ColumnScope.ColorRow(
     }
 }
 
+// The page closes the dialog, once it's saved: refused or not written, it stays open as typed.
 private fun save(
     loan: Loan?,
     nameTextFieldValue: TextFieldValue,
@@ -494,7 +494,6 @@ private fun save(
 
     onCreateLoan: (CreateLoanData) -> Unit,
     onEditLoan: (Loan, Boolean) -> Unit,
-    dismiss: () -> Unit
 ) {
     if (loan != null) {
         val name = NotBlankTrimmedString.from(nameTextFieldValue.text).getOrNull()
@@ -528,6 +527,4 @@ private fun save(
             )
         )
     }
-
-    dismiss()
 }

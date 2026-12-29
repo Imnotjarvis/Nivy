@@ -125,9 +125,10 @@ fun BoxWithConstraintsScope.LoanRecordModal(
     // Closing sets the page's date back to now: the dialog keeps the one picked.
     val pickedTime = dialogData(dateTime, visible = modal != null)
     val dateTime = shown?.loanRecord?.dateTime ?: pickedTime
-    var amountModalVisible by remember { mutableStateOf(false) }
-    var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
-    var accountChangeConformationModal by remember { mutableStateOf(false) }
+    // What's open over the dialog goes with it: a save can end, and close it, under one.
+    var amountModalVisible by remember(modal?.id) { mutableStateOf(false) }
+    var accountModalData: AccountModalData? by remember(modal?.id) { mutableStateOf(null) }
+    var accountChangeConformationModal by remember(modal?.id) { mutableStateOf(false) }
     var noteFocused by remember { mutableStateOf(false) }
     val scrollState = remember(shown?.id) { ScrollState(0) }
 
@@ -157,7 +158,6 @@ fun BoxWithConstraintsScope.LoanRecordModal(
 
                         onCreate = onCreate,
                         onEdit = onEdit,
-                        dismiss = dismiss,
                     )
                 }
             }
@@ -376,7 +376,6 @@ fun BoxWithConstraintsScope.LoanRecordModal(
 
             onCreate = onCreate,
             onEdit = onEdit,
-            dismiss = dismiss,
         )
 
         accountChangeConformationModal = false
@@ -393,6 +392,7 @@ private data class BeforeAnotherCurrency(
     val reCalculate: Boolean,
 )
 
+// The page closes the dialog, once it's saved: refused or not written, it stays open as typed.
 private fun save(
     loanRecord: LoanRecord?,
     noteTextFieldValue: TextFieldValue,
@@ -406,7 +406,6 @@ private fun save(
 
     onCreate: (CreateLoanRecordData) -> Unit,
     onEdit: (EditLoanRecordData) -> Unit,
-    dismiss: () -> Unit
 ) {
     if (loanRecord != null) {
         val positiveAmount = PositiveDouble.from(amount).getOrNull()
@@ -441,8 +440,6 @@ private fun save(
             )
         )
     }
-
-    dismiss()
 }
 
 /**

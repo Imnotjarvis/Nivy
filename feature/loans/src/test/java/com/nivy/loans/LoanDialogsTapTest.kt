@@ -15,6 +15,9 @@ import com.nivy.loans.model.CreateLoanData
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
 import io.kotest.assertions.assertSoftly
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import java.time.Instant
@@ -105,6 +108,45 @@ class LoanDialogsTapTest : PageTapTest() {
         // then
         dateRow() shouldBe listOf("Fri, Nov\u00A020", "12:00 PM")
         edited shouldBe listOf(dated)
+    }
+
+    @Test
+    fun `a dialog tapped on Save or Add stays open, as typed, until its page closes it`() {
+        // given
+        loan = edit(LoanSamples.Car)
+
+        // when
+        on({ LoanDialog() }, type("Van", field = 0), tap("Save"))
+
+        // then
+        words shouldContainAll listOf("Edit loan", "Van")
+        edited.map { it.name.value } shouldBe listOf("Van")
+
+        // when: the payment starts on the number keys
+        on({ NewPayment() }, *keys("50"), tap("Enter"), type("In cash", field = 0), tap("Add"))
+
+        // then
+        words shouldContainAll listOf("New payment", "50.00 EUR", "In cash")
+    }
+
+    @Test
+    fun `what's open over a dialog as its save ends goes with it`() {
+        // given
+        loan = edit(LoanSamples.Car)
+
+        // when
+        on({ LoanDialog() }, tap("Save"), tap("Dollars"), tap("Save"), look, { loan = null })
+
+        // then
+        seen shouldContain "Change the account?"
+        words.shouldBeEmpty()
+
+        // when
+        on({ NewPayment() }, look, { payment = null })
+
+        // then
+        seen shouldContain "Enter"
+        words.shouldBeEmpty()
     }
 
     // What the row of the loan's date reads, between the checkbox and the color.
