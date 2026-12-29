@@ -62,14 +62,14 @@ internal fun LentNextDays(shown: NextDaysShown) {
 internal fun LentAccountValue(shown: AccountValueShown) {
     val names = monthNames(shown.months)
     ChartPanel(title = shown.account, legend = { ValueLegend() }) {
-        ValueLines(values = shown.months.map { it.value }, invested = shown.months.map { it.invested })
-        Spacer(Modifier.height(4.dp))
-        // On a narrow phone, or in large text, every other name gives way in turn.
-        AxisLabels(
-            labels = names,
-            selectedIndex = names.lastIndex,
-            optional = (names.lastIndex - 1 downTo 0 step 2).toSet(),
-        )
+        ValueLines(values = shown.months.map { it.value }, invested = shown.months.map { it.invested }) {
+            // On a narrow phone, or in large text, every other name gives way in turn.
+            AxisLabels(
+                labels = names,
+                selectedIndex = names.lastIndex,
+                optional = (names.lastIndex - 1 downTo 0 step 2).toSet(),
+            )
+        }
         Spacer(Modifier.height(12.dp))
         worthText(shown)?.let {
             PanelNote(it)

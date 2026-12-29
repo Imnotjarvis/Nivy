@@ -64,7 +64,7 @@ data class TransactionsState(
  * @property invested the money put in and invested: what the account's transactions add up to,
  * less its [cash].
  * @property gain how much more (or less) it's worth; null before a value was entered.
- * @property cash the money put in that isn't invested, when the last value has its cash.
+ * @property cash the money put in that isn't invested, when the last value has some cash.
  * @property values the values entered, the latest first.
  * @property chart the value and the money invested at the end of each of the last months, from the
  * one of the first value; the current month's now.

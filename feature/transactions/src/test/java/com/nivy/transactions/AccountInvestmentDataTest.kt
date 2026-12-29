@@ -112,6 +112,20 @@ class AccountInvestmentDataTest {
     }
 
     @Test
+    fun `after a cash of 0, the money moved in each month is invested in that month`() = runTest {
+        // given: 100 more in October and in November, neither valued again
+        moved = mapOf(at("2026-09-05") to 1_000.0, at("2026-10-10") to 100.0, at("2026-11-10") to 100.0)
+        values = listOf(value(1_050.0, "2026-09-20", cash = 0.0))
+
+        // then
+        pageChart() shouldBe listOf(
+            point(September, value = 1_050.0, invested = 1_000.0),
+            point(October, value = 1_150.0, invested = 1_100.0),
+            point(November, value = 1_250.0, invested = 1_200.0),
+        )
+    }
+
+    @Test
     fun `months starting on the 25th end on the 24th`() = runTest {
         // given: valued on the last day of the month that starts in August, and once in each of the next two
         periodState.setStartDayOfMonth(25)

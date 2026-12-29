@@ -69,9 +69,11 @@ class AccountBalanceUseCase @Inject constructor(
             ?: return AccountBalanceDetails(account = account, balance = balance)
         val putInThen = sumAt(last.time).toBigDecimal()
         val gain = last.total.toBigDecimal() - putInThen
-        // Money moved in since waits as cash, until it's invested; money taken out comes from the
-        // cash, and from the investments once it's spent.
-        val cash = last.cash?.let { (it.value.toBigDecimal() + balance - putInThen).max(BigDecimal.ZERO) }
+        // Where some of it was cash, money moved in since waits as cash too, until it's invested, and money
+        // taken out comes from the cash, and from the investments once it's spent. With no cash then, all
+        // that moves is invested: a cash of 0 is what an account without any was entered with.
+        val cash = last.cash?.value?.takeIf { it > 0 }
+            ?.let { (it.toBigDecimal() + balance - putInThen).max(BigDecimal.ZERO) }
         return AccountBalanceDetails(account = account, balance = balance + gain, gain = gain, cash = cash)
     }
 
@@ -83,7 +85,7 @@ class AccountBalanceUseCase @Inject constructor(
 /**
  * @property gain for an investment account with a value entered, how much more (or less,
  * negative) it's worth than the money put in, which is [balance] less it.
- * @property cash of that money, what isn't invested, when the last value has its cash.
+ * @property cash of that money, what isn't invested, when the last value has some cash.
  */
 data class AccountBalanceDetails(
     val account: Account,

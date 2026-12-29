@@ -11,8 +11,10 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
+import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.data.model.Month
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -40,6 +42,21 @@ class AccountValueChartPaparazziTest(
         }
     }
 
+    @Test
+    fun `snapshot a year of large amounts on a narrow phone, in large text`() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x(width = 640, height = 1_000).copy(fontScale = 1.5f))
+        snapshot(theme, minimal = colors == Colors.Minimal) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(vertical = 16.dp)
+            ) {
+                ValueChart(points = Year)
+            }
+        }
+    }
+
     private companion object {
         // June to November: money put in three times, and a value that dips once on the way up.
         val Points = persistentListOf(
@@ -50,5 +67,11 @@ class AccountValueChartPaparazziTest(
             ValuePoint(Month.monthsList()[9], value = 7_350.0, invested = 7_000.0),
             ValuePoint(Month.monthsList()[10], value = 7_820.0, invested = 7_000.0),
         )
+
+        // 1,000 put in a month, and a gain that shows from October on.
+        val Year = Month.monthsList().mapIndexed { index, month ->
+            val invested = 92_000.0 + index * 1_000
+            ValuePoint(month, value = invested + 1_500 + maxOf(index - 8, 0) * 2_300, invested = invested)
+        }.toImmutableList()
     }
 }

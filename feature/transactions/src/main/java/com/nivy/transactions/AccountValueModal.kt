@@ -193,7 +193,7 @@ fun BoxWithConstraintsScope.AccountValueModal(
         initialAmount = cash,
         dismiss = { cashModalVisible = false }
     ) {
-        // Zero is kept: none is uninvested now, and money moved in later waits as cash.
+        // Zero is kept as it was entered, and counts as none: money moved in later is invested.
         cash = it
     }
 }

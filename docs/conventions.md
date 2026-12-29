@@ -1123,7 +1123,10 @@ One that looks smaller than those around it gives way to another drawing, as
   initials with a month picked, and with none, as in an answer, every other one is left out, or
   more. Initials with no room are left out the same way, never the picked month's.
 - **Names along a chart:** Pressure's 80% and 100% are named at the end of their lines, in a strip no
-  bar comes into, so that the names read over any bars. The amounts under Three months ahead are left
+  bar comes into, so that the names read over any bars. So are the round amounts an investment's value
+  is drawn over (`AmountAxis`), on the right, next to the latest one: four parts at most, fewer in
+  large text, from a line under the least amount, as what it's worth changes little beside what it
+  is. They're whole where they all can be, and shortened together from 100k on. The amounts under Three months ahead are left
   out as the dates are where they have no room beside each other (`LabelsWithRoom`). When you spend's
   parts of the day, too few to leave one out, are on two lines instead, every other one lower.
 - **Page headers:** every page has the same header (`PageHeader`), so nothing jumps from one to the
