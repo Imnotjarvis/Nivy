@@ -16,7 +16,7 @@ import com.nivy.wallet.ui.edit.core.AccountSheets
 import com.nivy.wallet.ui.edit.core.CategoryDialogs
 import com.nivy.wallet.ui.edit.core.OpenDialogs
 import com.nivy.wallet.ui.theme.components.ChangeTransactionTypeModal
-import com.nivy.wallet.ui.theme.modal.DeleteModal
+import com.nivy.wallet.ui.theme.modal.LoanAccountQuestion
 import com.nivy.wallet.ui.theme.modal.ProgressModal
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.ui.theme.modal.edit.DescriptionModal
@@ -35,12 +35,16 @@ internal class OpenModals : OpenDialogs() {
     var tags by mutableStateOf(false)
 }
 
-/** The editor's modals, each shown while [open] says so; [afterCategoryChoice] runs once one is chosen. */
+/**
+ * The editor's modals, each shown while [open] says so; [isAmountHidden] while the page hides its amount, and
+ * [afterCategoryChoice] runs once one is chosen.
+ */
 @Composable
 internal fun BoxWithConstraintsScope.EditTransactionModals(
     open: OpenModals,
     screen: EditTransactionScreen,
     state: EditTransactionViewState,
+    isAmountHidden: Boolean,
     onEvent: (EditTransactionViewEvent) -> Unit,
     afterCategoryChoice: () -> Unit,
 ) {
@@ -96,12 +100,8 @@ internal fun BoxWithConstraintsScope.EditTransactionModals(
         onEvent(EditTransactionViewEvent.OnSetTransactionType(it))
     }
 
-    DeleteModal(
-        visible = open.loanAccount != null,
-        title = stringResource(R.string.confirm_account_change),
-        description = stringResource(R.string.confirm_account_change_description),
-        buttonText = stringResource(R.string.confirm),
-        iconStart = R.drawable.ic_agreed,
+    LoanAccountQuestion(
+        change = open.loanAccount?.let { state.loanAccountChange(it.account, isAmountHidden) },
         dismiss = {
             open.loanAccount = null
         }
@@ -111,8 +111,8 @@ internal fun BoxWithConstraintsScope.EditTransactionModals(
     }
 
     ProgressModal(
-        title = stringResource(R.string.confirm_account_change),
-        description = stringResource(R.string.confirm_account_loan_change),
+        title = stringResource(R.string.loan_recalculating_payments),
+        description = stringResource(R.string.loan_recalculating_payments_description),
         visible = state.backgroundProcessingStarted
     )
 

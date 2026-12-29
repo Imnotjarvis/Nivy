@@ -319,13 +319,13 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
     fun `a loan's transaction with no rate to the loan's currency isn't saved, and says why`() {
         val payment = lunch().run { copy(metadata = metadata.copy(loanId = UUID.randomUUID())) }
         coEvery { transactionRepo.findById(payment.id) } returns payment
-        coEvery { loanTransactionsUseCase.updateFromTransaction(any()) } throws NoLoanExchangeRate(Usd, Eur)
+        coEvery { loanTransactionsUseCase.updateFromTransaction(any()) } throws NoLoanExchangeRate(listOf(Usd))
 
         viewModel.start(EditTransactionScreen(initialTransactionId = payment.id.value, type = TransactionType.EXPENSE))
         viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(30.0))
 
         coVerify(exactly = 0) { transactionRepo.save(any()) }
-        coVerify { toaster.show(R.string.msg_no_loan_exchange_rate) }
+        coVerify { toaster.show(R.string.msg_no_loan_exchange_rate, "USD") }
     }
 
     @Test

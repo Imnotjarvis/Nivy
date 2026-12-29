@@ -103,6 +103,15 @@ class UserWritesTest {
     }
 
     @Test
+    fun `why a save can't be made can name what it's about`() = runTest {
+        // when
+        userWrites.refuse(Failed, "GBP", "USD")
+
+        // then
+        coVerify(exactly = 1) { toaster.show(Failed, "GBP", "USD") }
+    }
+
+    @Test
     fun `a write cut short by leaving the screen is cancelled, not failed`() = runTest {
         // when
         shouldThrow<CancellationException> {

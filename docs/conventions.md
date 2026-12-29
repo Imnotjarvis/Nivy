@@ -161,8 +161,9 @@ One that looks smaller than those around it gives way to another drawing, as
   Interest records stay out of the loan's total.
 - **A loan's account given another currency:** what its payments count for is worked out again at the
   rate, in the account's own database transaction (`LoanTransactionsUseCase.saveAccount`); with none
-  to be had the account stays as it was, and a message says why. A loan's own transaction can be made
-  a transfer: it then stays one, and the loan stays borrowed or lent.
+  to be had the account stays as it was, and a message names the currency to add a rate for, never the
+  main one, which needs none (`NoLoanExchangeRate.sayWhy`). A loan's own transaction can be made a
+  transfer: it then stays one, and the loan stays borrowed or lent.
 - **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many
   times, as Balance's month and Trends draw, `AccountBalanceUseCase.balances` adds up what moved
   them, read once (`TransactionDao.balanceChanges`): both queries count by the same SQL, and their
@@ -611,11 +612,13 @@ One that looks smaller than those around it gives way to another drawing, as
   which it does: Skip all, which can be undone too, or Delete, for an account, a category, a loan
   with its payments, a tag, or all the data, which can't. Skip all asks the same wherever it is, and
   says how many it skips (`SkipAllModal`). A first question that only leads to a second, as an
-  account's, a category's or all the data's, says Continue, without a bin. In its first half second a
-  question takes no touches, as a second tap on what opened it could land on its button. Clear alone
-  doesn't ask: a chat is no record of money, and it's all back with Undo. An account, a category or a
-  loan deleted ends the Undo there was (`UndoOffers.withdraw`): what it would bring back may have
-  nothing left to go into.
+  account's, a category's or all the data's, says Continue, without a bin. A question that deletes
+  nothing, as before a loan's account changes its currency, is a `QuestionModal`: the same, with its
+  title in the text's color and its button, which says what it does, in the accent. In its first half
+  second a question takes no touches, as a second tap on what opened it could land on its button.
+  Clear alone doesn't ask: a chat is no record of money, and it's all back with Undo. An account, a
+  category or a loan deleted ends the Undo there was (`UndoOffers.withdraw`): what it would bring back
+  may have nothing left to go into.
 - **Dark:** there's one dark theme, on true black (`TrueBlack`): the pages, and the sheets and menus
   over them, are off on an OLED screen, and the panels a step lighter (`CardDark`). Black doesn't
   show where it starts over black, so what opens over a page has an edge in the panels' grey: a
@@ -935,8 +938,13 @@ One that looks smaller than those around it gives way to another drawing, as
   dialogs start with the amount; the account is "Paid into" or "Paid from", as the money goes, with
   "Also add it to X's transactions" under it; a payment back can be ticked "This is interest"; the
   color is a row that opens the picker. A loan with no date, as older backups have, reads "No date"
-  there and keeps none, nor does its transaction's date move, until a day is picked. A delete names
-  what it deletes, and a wait has no close button.
+  there and keeps none, nor does its transaction's date move, until a day is picked. A loan or a
+  payment saved with an account in another currency than it had asks first, here and in the
+  transaction editor (`LoanAccountQuestion`): the amount keeps its number, and what counts at today's
+  rate is said. Closed, it puts back the account there was, with its currency. A new one doesn't ask. A
+  dialog closes once what's in it is saved: refused, for want of a rate, or not written, it stays open
+  as typed, the message over it. The transaction editor, which saves as it changes, goes back to the
+  account it had instead. A delete names what it deletes, and a wait has no close button.
 - **Search:** it finds a transaction by its title, its note, its amount, and the name of its
   category, its account, either account of a transfer or one of its tags, with or without the #. An
   amount is found by the digits typed, however its thousands and decimals are set apart: "24" finds

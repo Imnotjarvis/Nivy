@@ -1,5 +1,6 @@
 package com.nivy.loans.loandetails
 
+import android.database.sqlite.SQLiteFullException
 import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
@@ -30,7 +31,8 @@ import com.nivy.domain.usecase.loan.NoLoanExchangeRate
 import com.nivy.wallet.domain.pure.loan.LoanProgress
 import com.nivy.loans.loan.data.DisplayLoanRecord
 import com.nivy.loans.loandetails.events.DeleteLoanModalEvent
-import com.nivy.loans.loandetails.events.LoanDetailsScreenEvent
+import com.nivy.loans.loandetails.events.LoanDetailsScreenEvent.OnAddRecord
+import com.nivy.loans.loandetails.events.LoanDetailsScreenEvent.OnEditLoanClick
 import com.nivy.loans.loandetails.events.LoanModalEvent
 import com.nivy.loans.loandetails.events.LoanRecordModalEvent
 import com.nivy.loans.model.CreateLoanRecordData
@@ -84,6 +86,7 @@ class LoanDetailsViewModelTest {
     private val loanRepository = mockk<LoanRepository>(relaxUnitFun = true) {
         coEvery { findById(loan.id) } answers { loan }
         coEvery { findRecordsByLoanId(loan.id) } answers { records }
+        coEvery { findRecordById(any()) } answers { records.find { it.id == LoanRecordId(firstArg()) } }
     }
     private val paymentTransaction = mockk<Transaction>()
     private val transactionRepository = mockk<TransactionRepository> {
@@ -132,6 +135,26 @@ class LoanDetailsViewModelTest {
         dispatchers = TestDispatchersProvider,
         userWrites = UserWrites(toaster, saveHaptics),
     ).also { it.screen = LoanDetailsScreen(loanId = loan.id.value) }
+
+    /** A payment added, in a new one's dialog. */
+    private val addPayment = LoanRecordModalEvent.OnCreateLoanRecord(
+        CreateLoanRecordData(
+            note = null,
+            amount = 100.0,
+            dateTime = Instant.parse("2026-11-10T10:00:00Z"),
+            loanRecordType = LoanRecordType.DECREASE,
+        )
+    )
+
+    /** The payment saved, as it was. */
+    private val savePayment = LoanRecordModalEvent.OnEditLoanRecord(
+        EditLoanRecordData(newLoanRecord = payment, originalLoanRecord = payment)
+    )
+
+    /** The payment's dialog, opened. */
+    private val openPayment = LoanRecordModalEvent.OnClickLoanRecord(
+        DisplayLoanRecord(payment, account = bank, loanCurrencyCode = "EUR", loanRecordCurrencyCode = "EUR")
+    )
 
     @Test
     fun `a loan's page shows its records with their accounts, and how much is paid back`() {
@@ -208,8 +231,7 @@ class LoanDetailsViewModelTest {
         val laptop = loan.copy(id = LoanId(UUID.randomUUID()))
         coEvery { loanRepository.findById(laptop.id) } returns laptop
         coEvery { loanRepository.findRecordsByLoanId(laptop.id) } returns emptyList()
-        val edited = EditLoanRecordData(newLoanRecord = payment, originalLoanRecord = payment)
-        viewModel.runTest(events = listOf(LoanRecordModalEvent.OnEditLoanRecord(edited))) {}
+        viewModel.runTest(events = listOf(openPayment, savePayment)) {}
 
         // when
         viewModel.screen = LoanDetailsScreen(loanId = laptop.id.value)
@@ -232,7 +254,7 @@ class LoanDetailsViewModelTest {
         )
 
         // when
-        viewModel.runTest(events = listOf(LoanRecordModalEvent.OnCreateLoanRecord(newPayment))) {
+        viewModel.runTest(events = listOf(OnAddRecord, LoanRecordModalEvent.OnCreateLoanRecord(newPayment))) {
             // then
             progress.paid shouldBe 250.0
         }
@@ -247,7 +269,7 @@ class LoanDetailsViewModelTest {
     fun `a record in another currency with no exchange rate isn't saved, and the page says why`() {
         // given
         coEvery { loanTransactionsUseCase.convertedAmount(any(), any(), any(), any()) } throws
-            NoLoanExchangeRate(AssetCode.unsafe("USD"), Eur)
+            NoLoanExchangeRate(listOf(Usd))
         val newPayment = CreateLoanRecordData(
             note = null,
             amount = 100.0,
@@ -257,11 +279,11 @@ class LoanDetailsViewModelTest {
         )
 
         // when
-        viewModel.runTest(events = listOf(LoanRecordModalEvent.OnCreateLoanRecord(newPayment))) {}
+        viewModel.runTest(events = listOf(OnAddRecord, LoanRecordModalEvent.OnCreateLoanRecord(newPayment))) {}
 
         // then
         coVerify(exactly = 0) { loanTransactionsUseCase.saveRecord(any(), any(), any()) }
-        coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate, "USD") }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
     }
 
@@ -269,20 +291,169 @@ class LoanDetailsViewModelTest {
     fun `when a record can't be converted, the page says why and shows the loan as it was`() {
         // given
         coEvery { loanTransactionsUseCase.saveLoan(any(), any(), any()) } throws
-            NoLoanExchangeRate(AssetCode.unsafe("USD"), Eur)
+            NoLoanExchangeRate(listOf(Usd))
         val moved = loan.copy(account = dollars.id)
 
         // when
-        viewModel.runTest(
-            events = listOf(LoanModalEvent.PerformCalculation, LoanModalEvent.OnEditLoanModal(moved, true))
-        ) {
+        viewModel.runTest(events = moveTo(moved)) {
             // then
             waitModalVisible shouldBe false
         }
-        coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate, "USD") }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
         // Loaded once, when the page opened.
         coVerify(exactly = 1) { loanRepository.findRecordsByLoanId(loan.id) }
+    }
+
+    @Test
+    fun `a dialog closes once it's saved, and the next one is from now again`() {
+        // given: dated November 20, except the payment
+        val opened = listOf(
+            listOf(OnAddRecord, LoanRecordModalEvent.OnChangeDate, addPayment),
+            listOf(openPayment, savePayment),
+            listOf(OnEditLoanClick, LoanModalEvent.OnChangeDate, LoanModalEvent.OnEditLoanModal(loan, true)),
+        )
+
+        opened.forEach { events ->
+            // when
+            viewModel.runTest(events = events) {
+                // then
+                loanRecordModalData shouldBe null
+                loanModalData shouldBe null
+                dateTime shouldBe FixedTime.utcNow()
+            }
+        }
+        verify(exactly = 3) { saveHaptics.ended(saved = true) }
+    }
+
+    @Test
+    fun `a dialog stays open while nothing is saved, for want of an exchange rate or of room on the phone`() {
+        listOf(NoLoanExchangeRate(listOf(Usd)), SQLiteFullException()).forEach { failure ->
+            // given
+            coEvery { loanTransactionsUseCase.saveRecord(any(), any(), any()) } throws failure
+            coEvery { loanTransactionsUseCase.saveLoan(any(), any(), any()) } throws failure
+
+            // when, then
+            listOf(OnAddRecord to addPayment, openPayment to savePayment).forEach { (open, save) ->
+                var dialog: LoanRecordModalData? = null
+                viewModel.runTest(events = listOf(open)) { dialog = loanRecordModalData }
+                viewModel.runTest(events = listOf(save)) { loanRecordModalData shouldBe dialog }
+            }
+            viewModel.runTest(events = listOf(LoanRecordModalEvent.OnDismissLoanRecord) + moveTo(loan)) {
+                loanModalData?.loan shouldBe loan
+                waitModalVisible shouldBe false
+            }
+            viewModel.runTest(events = listOf(LoanModalEvent.OnDismissLoanModal)) {}
+        }
+        coVerify(exactly = 3) { toaster.show(R.string.msg_no_loan_exchange_rate, "USD") }
+        coVerify(exactly = 3) { toaster.show(R.string.msg_change_not_saved) }
+        verify(exactly = 6) { saveHaptics.ended(saved = false) }
+    }
+
+    @Test
+    fun `more taps on Add, while the first one saves and once it has, add nothing`() {
+        // given: the save ends once this completes
+        val saved = CompletableDeferred<Unit>()
+        coEvery { loanTransactionsUseCase.saveRecord(any(), any(), any()) } coAnswers { saved.await() }
+
+        // when
+        viewModel.runTest(events = listOf(OnAddRecord, addPayment, addPayment)) {
+            // then
+            (loanRecordModalData != null) shouldBe true
+        }
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState() },
+            actions = {
+                saved.complete(Unit)
+                viewModel.onEvent(addPayment)
+            },
+        ) {
+            // then
+            loanRecordModalData shouldBe null
+        }
+        coVerify(exactly = 1) { loanTransactionsUseCase.saveRecord(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a save that ends late closes only its own dialog, not one opened since`() {
+        // given: the save ends once this completes
+        val saved = CompletableDeferred<Unit>()
+        coEvery { loanTransactionsUseCase.saveRecord(any(), any(), any()) } coAnswers { saved.await() }
+
+        // when: closed with × meanwhile, and the loan's opened
+        val closed = listOf(openPayment, savePayment, LoanRecordModalEvent.OnDismissLoanRecord)
+        viewModel.runTest(events = closed + moveTo(loan)) {
+            // then: it isn't saved before the first is, nor waited for
+            (loanModalData != null) shouldBe true
+            waitModalVisible shouldBe false
+        }
+
+        // when
+        runComposeTest(present = { viewModel.uiState() }, actions = { saved.complete(Unit) }) {
+            // then
+            loanModalData?.loan shouldBe loan
+        }
+        coVerify(exactly = 0) { loanTransactionsUseCase.saveLoan(any(), any(), any()) }
+
+        // when
+        viewModel.runTest(events = moveTo(loan)) {
+            // then
+            loanModalData shouldBe null
+            waitModalVisible shouldBe false
+        }
+        coVerify(exactly = 1) { loanTransactionsUseCase.saveLoan(loan, bank.id, createTransaction = true) }
+    }
+
+    @Test
+    fun `the wait stays while the loan's payments are worked out again, the dialog open under it`() {
+        // given: the save ends once this completes
+        val saved = CompletableDeferred<Unit>()
+        coEvery { loanTransactionsUseCase.saveLoan(any(), any(), any()) } coAnswers { saved.await() }
+
+        // when: the question's button was tapped twice
+        viewModel.runTest(events = moveTo(loan) + moveTo(loan).drop(1)) {
+            // then
+            (loanModalData != null) shouldBe true
+            waitModalVisible shouldBe true
+        }
+
+        // when
+        runComposeTest(present = { viewModel.uiState() }, actions = { saved.complete(Unit) }) {
+            // then
+            loanModalData shouldBe null
+            waitModalVisible shouldBe false
+        }
+        coVerify(exactly = 1) { loanTransactionsUseCase.saveLoan(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a payment deleted while its dialog saves is deleted after it, and Undo says it as it was saved`() {
+        // given: moved to dollars, and more borrowed now; the save ends once this completes
+        val saved = CompletableDeferred<Unit>()
+        val moved = payment.copy(account = dollars.id, type = LoanRecordType.INCREASE)
+        coEvery { loanTransactionsUseCase.saveRecord(any(), any(), any()) } coAnswers {
+            saved.await()
+            records = listOf(secondArg())
+        }
+        val savePayment = LoanRecordModalEvent.OnEditLoanRecord(
+            EditLoanRecordData(newLoanRecord = moved, originalLoanRecord = payment)
+        )
+
+        // when
+        viewModel.runTest(
+            events = listOf(openPayment, savePayment, LoanRecordModalEvent.OnDeleteLoanRecord(payment))
+        ) {}
+
+        // then
+        coVerify(exactly = 0) { deleteWithUndo.loanPayment(any(), any(), any()) }
+
+        // when
+        runComposeTest(present = { viewModel.uiState() }, actions = { saved.complete(Unit) }) {}
+
+        // then
+        coVerify(exactly = 1) { deleteWithUndo.loanPayment(payment.id, Usd, AmountKind.Income) }
     }
 
     @Test
@@ -296,7 +467,7 @@ class LoanDetailsViewModelTest {
         )
 
         // when
-        viewModel.runTest(events = listOf(LoanRecordModalEvent.OnCreateLoanRecord(nothing))) {}
+        viewModel.runTest(events = listOf(OnAddRecord, LoanRecordModalEvent.OnCreateLoanRecord(nothing))) {}
 
         // then
         coVerify(exactly = 0) { loanTransactionsUseCase.saveRecord(any(), any(), any()) }
@@ -315,6 +486,7 @@ class LoanDetailsViewModelTest {
         // when
         viewModel.runTest(
             events = listOf(
+                openPayment,
                 LoanRecordModalEvent.OnEditLoanRecord(
                     EditLoanRecordData(
                         newLoanRecord = edited,
@@ -348,14 +520,24 @@ class LoanDetailsViewModelTest {
         val moved = loan.copy(account = dollars.id)
 
         // when
-        viewModel.runTest(
-            events = listOf(LoanModalEvent.PerformCalculation, LoanModalEvent.OnEditLoanModal(moved, true))
-        ) {
+        viewModel.runTest(events = moveTo(moved)) {
             // then
             waitModalVisible shouldBe false
         }
         coVerify(exactly = 1) {
             loanTransactionsUseCase.saveLoan(moved, oldAccount = bank.id, createTransaction = true)
+        }
+    }
+
+    @Test
+    fun `the loan's dialog knows which currencies its payments are in, the main one without an account`() {
+        // given
+        records = listOf(payment, record(100.0, LoanRecordType.DECREASE, account = dollars), interest)
+
+        // when
+        viewModel.runTest(events = listOf(OnEditLoanClick)) {
+            // then
+            loanModalData?.paymentCurrencies shouldBe setOf("EUR", "USD")
         }
     }
 
@@ -374,20 +556,14 @@ class LoanDetailsViewModelTest {
 
     @Test
     fun `the phone clicks for a record added, one edited and the loan edited`() {
-        // given
-        val newPayment = CreateLoanRecordData(
-            note = null,
-            amount = 100.0,
-            dateTime = Instant.parse("2026-11-10T10:00:00Z"),
-            loanRecordType = LoanRecordType.DECREASE,
-        )
-        val edited = EditLoanRecordData(newLoanRecord = payment, originalLoanRecord = payment)
-
         // when
         viewModel.runTest(
             events = listOf(
-                LoanRecordModalEvent.OnCreateLoanRecord(newPayment),
-                LoanRecordModalEvent.OnEditLoanRecord(edited),
+                OnAddRecord,
+                addPayment,
+                openPayment,
+                savePayment,
+                OnEditLoanClick,
                 LoanModalEvent.OnEditLoanModal(loan, false),
             )
         ) {}
@@ -410,13 +586,8 @@ class LoanDetailsViewModelTest {
 
     @Test
     fun `a date picked for a payment keeps its time, and a time picked keeps its date`() {
-        // given: its dialog, open
-        val open = LoanRecordModalEvent.OnClickLoanRecord(
-            DisplayLoanRecord(payment, account = bank, loanCurrencyCode = "EUR", loanRecordCurrencyCode = "EUR")
-        )
-
         // when
-        viewModel.runTest(events = listOf(open, LoanRecordModalEvent.OnChangeDate)) {
+        viewModel.runTest(events = listOf(openPayment, LoanRecordModalEvent.OnChangeDate)) {
             // then
             loanRecordModalData?.loanRecord?.dateTime shouldBe Instant.parse("2026-11-20T10:00:00Z")
             loanModalData shouldBe null
@@ -424,7 +595,7 @@ class LoanDetailsViewModelTest {
         verify { dateTimePicker.pickDate(LocalDate.of(2026, 11, 1), any(), any(), any()) }
 
         // when
-        viewModel.runTest(events = listOf(open, LoanRecordModalEvent.OnChangeTime)) {
+        viewModel.runTest(events = listOf(openPayment, LoanRecordModalEvent.OnChangeTime)) {
             // then
             loanRecordModalData?.loanRecord?.dateTime shouldBe Instant.parse("2026-11-01T18:45:00Z")
         }
@@ -435,7 +606,7 @@ class LoanDetailsViewModelTest {
     fun `a date and a time picked for the loan, which had none, start from now`() {
         // when
         viewModel.runTest(
-            events = listOf(LoanDetailsScreenEvent.OnEditLoanClick, LoanModalEvent.OnChangeDate)
+            events = listOf(OnEditLoanClick, LoanModalEvent.OnChangeDate)
         ) {
             // then
             loanModalData?.loan?.dateTime shouldBe LocalDateTime.of(2026, 11, 20, 12, 0)
@@ -454,7 +625,7 @@ class LoanDetailsViewModelTest {
         // when
         viewModel.runTest(
             events = listOf(
-                LoanDetailsScreenEvent.OnAddRecord,
+                OnAddRecord,
                 LoanRecordModalEvent.OnChangeDate,
                 LoanRecordModalEvent.OnChangeTime,
             )
@@ -475,7 +646,7 @@ class LoanDetailsViewModelTest {
     @Test
     fun `a date picked for a new payment stays as the page loads again under its dialog`() {
         // given
-        viewModel.runTest(events = listOf(LoanDetailsScreenEvent.OnAddRecord, LoanRecordModalEvent.OnChangeDate)) {}
+        viewModel.runTest(events = listOf(OnAddRecord, LoanRecordModalEvent.OnChangeDate)) {}
 
         // when
         viewModel.runTest {
@@ -483,6 +654,10 @@ class LoanDetailsViewModelTest {
             dateTime shouldBe Instant.parse("2026-11-20T12:00:00Z")
         }
     }
+
+    // The loan's dialog, saved as [moved] once what changes with its account is agreed to.
+    private fun moveTo(moved: Loan) =
+        listOf(OnEditLoanClick, LoanModalEvent.PerformCalculation, LoanModalEvent.OnEditLoanModal(moved, true))
 
     private fun record(
         amount: Double,

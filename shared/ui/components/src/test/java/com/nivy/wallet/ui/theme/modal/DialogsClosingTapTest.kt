@@ -293,7 +293,7 @@ class DialogsClosingTapTest : PageTapTest() {
     @Test
     fun `the question before a delete keeps its words and its button, though its page cleared what it names`() {
         // when
-        on({ Question() }, tap("Continue"))
+        on({ DeleteQuestion() }, tap("Continue"))
 
         // then
         lastOf("Delete Bank?") shouldContainAll listOf("Its transactions are deleted too", "Continue")
@@ -308,6 +308,19 @@ class DialogsClosingTapTest : PageTapTest() {
         // then
         lastOf("Confirm deletion") shouldContain "Bank"
         words shouldNotContain "Bank"
+    }
+
+    @Test
+    fun `a question keeps all it reads as it closes, though its page has changed that by then`() {
+        // given
+        description = "Its amounts keep their numbers"
+
+        // when: what it asks about is gone once it's answered
+        on({ Question() }, tap("Change Currency"))
+
+        // then
+        read.last { it.isNotEmpty() } shouldBe listOf("Currency", "Its amounts keep their numbers", "Change Currency")
+        open shouldBe false
     }
 
     @Test
@@ -358,7 +371,7 @@ class DialogsClosingTapTest : PageTapTest() {
 
     // Its page has nothing to name once it's closed.
     @Composable
-    private fun BoxWithConstraintsScope.Question() = DeleteModal(
+    private fun BoxWithConstraintsScope.DeleteQuestion() = DeleteModal(
         title = if (open) "Delete Bank?" else "Delete ?",
         description = if (open) "Its transactions are deleted too" else "",
         buttonText = if (open) "Continue" else "Delete",
@@ -377,6 +390,19 @@ class DialogsClosingTapTest : PageTapTest() {
         onAccountNameChange = {},
         dismiss = close,
     ) {}
+
+    @Composable
+    private fun BoxWithConstraintsScope.Question() = QuestionModal(
+        title = title,
+        description = description.orEmpty(),
+        buttonText = "Change $title",
+        visible = open,
+        dismiss = close,
+    ) {
+        title = ""
+        description = null
+        open = false
+    }
 
     @Composable
     private fun BoxWithConstraintsScope.Currency() = CurrencyModal(

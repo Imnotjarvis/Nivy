@@ -1,5 +1,6 @@
 package com.nivy.loans.loan
 
+import android.database.sqlite.SQLiteFullException
 import androidx.compose.ui.graphics.Color
 import arrow.core.Some
 import com.nivy.base.SaveHaptics
@@ -26,7 +27,9 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.LoanRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.loans.model.CreateLoanData
+import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.ui.time.impl.DateTimePicker
 import io.kotest.matchers.shouldBe
@@ -36,6 +39,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -69,7 +73,21 @@ class LoanViewModelTest {
         coEvery { findMaxOrderNum() } returns 0.0
         coEvery { saveMany(any()) } returns Unit
     }
+    private val loanTransactionsUseCase = mockk<LoanTransactionsUseCase>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
+
+    private val addBike = LoanScreenEvent.OnLoanCreate(
+        CreateLoanData(
+            name = "Bike",
+            amount = 900.0,
+            type = LoanType.BORROW,
+            color = Color.Red,
+            icon = null,
+            account = bank,
+            note = null,
+            dateTime = FixedTime.localNow(),
+        )
+    )
 
     private val viewModel = LoanViewModel(
         loanRepository = loanRepository,
@@ -78,7 +96,7 @@ class LoanViewModelTest {
             coEvery { lastSelectedAccountId() } answers { lastSelectedAccount?.id?.value?.toString() }
         },
         accountCreator = mockk(relaxed = true),
-        loanTransactionsUseCase = mockk(relaxed = true),
+        loanTransactionsUseCase = loanTransactionsUseCase,
         exchangeUseCase = mockk<ExchangeUseCase> {
             coEvery { convert(any<PositiveValue>(), any()) } answers { Some(firstArg()) }
             coEvery { convert(PositiveValue(PositiveDouble.unsafe(100.0), Usd), to = Eur) } returns
@@ -182,18 +200,6 @@ class LoanViewModelTest {
 
     @Test
     fun `the phone clicks for a new loan, not for a new order`() {
-        // given
-        val bike = CreateLoanData(
-            name = "Bike",
-            amount = 900.0,
-            type = LoanType.BORROW,
-            color = Color.Red,
-            icon = null,
-            account = bank,
-            note = null,
-            dateTime = FixedTime.localNow(),
-        )
-
         // when
         viewModel.runTest(events = listOf(LoanScreenEvent.OnReordered(emptyList()))) {}
 
@@ -202,10 +208,58 @@ class LoanViewModelTest {
         verify { saveHaptics wasNot Called }
 
         // when
-        viewModel.runTest(events = listOf(LoanScreenEvent.OnLoanCreate(bike))) {}
+        viewModel.runTest(events = listOf(LoanScreenEvent.OnAddLoan, addBike)) {}
 
         // then
         verify(exactly = 1) { saveHaptics.ended(saved = true) }
+    }
+
+    @Test
+    fun `a new loan's dialog closes once it's added, and stays open when it couldn't be`() {
+        // given
+        coEvery { loanTransactionsUseCase.saveLoan(any(), any(), any()) } throws SQLiteFullException()
+
+        // when
+        viewModel.runTest(events = listOf(LoanScreenEvent.OnAddLoan, LoanScreenEvent.OnChangeDate, addBike)) {
+            // then
+            (loanModalData != null) shouldBe true
+            dateTime shouldBe Instant.parse("2026-11-20T12:00:00Z")
+        }
+        verify(exactly = 1) { saveHaptics.ended(saved = false) }
+
+        // given: there's room again
+        coEvery { loanTransactionsUseCase.saveLoan(any(), any(), any()) } returns Unit
+
+        // when
+        viewModel.runTest(events = listOf(addBike)) {
+            // then
+            loanModalData shouldBe null
+            dateTime shouldBe FixedTime.utcNow()
+        }
+    }
+
+    @Test
+    fun `a loan is added once however often Add is tapped, and closes no dialog opened since`() {
+        // given: the save ends once this completes
+        val saved = CompletableDeferred<Unit>()
+        coEvery { loanTransactionsUseCase.saveLoan(any(), any(), any()) } coAnswers { saved.await() }
+
+        // when: closed with × meanwhile, and another opened
+        val addedTwice = listOf(LoanScreenEvent.OnAddLoan, addBike, addBike)
+        val another = listOf(LoanScreenEvent.OnLoanModalDismiss, LoanScreenEvent.OnAddLoan, addBike)
+        viewModel.runTest(events = addedTwice + another) {}
+        runComposeTest(present = { viewModel.uiState() }, actions = { saved.complete(Unit) }) {
+            // then
+            (loanModalData != null) shouldBe true
+        }
+        coVerify(exactly = 1) { loanTransactionsUseCase.saveLoan(any(), any(), any()) }
+
+        // when: added, then tapped once more as it closes
+        viewModel.runTest(events = listOf(addBike, addBike)) {
+            // then
+            loanModalData shouldBe null
+        }
+        coVerify(exactly = 2) { loanTransactionsUseCase.saveLoan(any(), any(), any()) }
     }
 
     // A loan of [amount] from the bank, in euros, with one payment of [paidBack].

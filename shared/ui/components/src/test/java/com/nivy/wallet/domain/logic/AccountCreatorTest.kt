@@ -112,14 +112,14 @@ class AccountCreatorTest {
     fun `without a rate for a loan's payments, an account keeps its currency and the message says why`() = runTest {
         // given
         val dollars = AssetCode.unsafe("USD")
-        coEvery { loanTransactions.saveAccount(any()) } throws NoLoanExchangeRate(from = dollars, to = bank.asset)
+        coEvery { loanTransactions.saveAccount(any()) } throws NoLoanExchangeRate(listOf(dollars))
         var shown = false
 
         // when
         creator.editAccount(bank.copy(asset = dollars), newBalance = 80.0, creditCards = emptyList()) { shown = true }
 
         // then
-        coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate, "USD") }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
         coVerify(exactly = 0) {
             accountCards.save(any(), any())

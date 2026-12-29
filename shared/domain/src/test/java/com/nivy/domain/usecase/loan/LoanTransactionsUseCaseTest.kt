@@ -99,6 +99,7 @@ class LoanTransactionsUseCaseTest {
         coEvery { accountRepository.findById(EurAccount.id) } returns EurAccount
         coEvery { accountRepository.findById(UsdAccount.id) } returns UsdAccount
         coEvery { currencyRepository.getBaseCurrency() } returns Bgn
+        coEvery { exchangeUseCase.hasRate(any()) } returns true
         coEvery { categoryRepository.findAll() } returns listOf(LoansCategory)
         coEvery { transactionRepository.findLoanTransaction(any()) } returns null
         coEvery { transactionRepository.findLoanRecordTransaction(any()) } returns null
@@ -332,6 +333,37 @@ class LoanTransactionsUseCaseTest {
                 record = record(type = LoanRecordType.DECREASE, account = EurAccount.id),
             )
         }
+    }
+
+    @Test
+    fun `what can't be converted names the currencies without a rate, never the main one`() = runTest {
+        // given: BGN is the main currency
+        coEvery { exchangeUseCase.convert(any<PositiveValue>(), any()) } returns None
+        val inEuros = record(type = LoanRecordType.DECREASE, account = EurAccount.id)
+        val inLev = record(type = LoanRecordType.DECREASE, account = BgnAccount.id)
+        suspend fun missing(record: LoanRecord, loanAccount: Account) =
+            shouldThrow<NoLoanExchangeRate> { useCase.convertedAmount(loanAccount.id, record) }.missing
+
+        // when only dollars have none
+        coEvery { exchangeUseCase.hasRate(Usd) } returns false
+
+        // then
+        missing(inEuros, UsdAccount) shouldBe listOf(Usd)
+        missing(inLev, UsdAccount) shouldBe listOf(Usd)
+
+        // when euros have none either
+        coEvery { exchangeUseCase.hasRate(Eur) } returns false
+
+        // then
+        missing(inEuros, UsdAccount) shouldBe listOf(Eur, Usd)
+        missing(inEuros, BgnAccount) shouldBe listOf(Eur)
+
+        // when a download has just brought both
+        coEvery { exchangeUseCase.hasRate(any()) } returns true
+
+        // then
+        missing(inEuros, UsdAccount) shouldBe listOf(Eur, Usd)
+        missing(inLev, UsdAccount) shouldBe listOf(Usd)
     }
 
     @Test

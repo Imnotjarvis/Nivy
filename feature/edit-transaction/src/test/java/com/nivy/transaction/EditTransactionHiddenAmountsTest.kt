@@ -94,6 +94,22 @@ class EditTransactionHiddenAmountsTest : HiddenAmountsTest() {
     }
 
     @Test
+    fun `the question before a loan's payment changes currency hides the amount as the page does`() {
+        // when
+        amountsLeftOn(tap("Pay with"), tap("Travel card")) { Page(LoanRecord) } shouldBe emptySet()
+
+        // then
+        words.any { "so ****\u00A0EUR becomes ****\u00A0USD" in it } shouldBe true
+
+        // when: it's typed here
+        AmountPrivacy.hidden = true
+        tapThrough(*typed("7", "7"), tap("Pay with"), tap("Travel card")) { Page(LoanRecord) }
+
+        // then
+        words.any { "so 77.00\u00A0EUR becomes 77.00\u00A0USD" in it } shouldBe true
+    }
+
+    @Test
     fun `it shows while the number keys are up, and hides again when they're left as they came`() {
         AmountPrivacy.hidden = true
         var typing = emptyList<String>()

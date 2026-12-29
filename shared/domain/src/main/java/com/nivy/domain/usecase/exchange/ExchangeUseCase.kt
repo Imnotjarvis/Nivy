@@ -34,6 +34,12 @@ class ExchangeUseCase @Inject constructor(
         )
     }
 
+    /** Whether amounts in [currency] can be converted: it has a rate, or is the base one, which needs none. */
+    suspend fun hasRate(currency: AssetCode): Boolean {
+        val base = currencyRepository.getBaseCurrency()
+        return currency == base || rate(base, currency).isSome()
+    }
+
     private suspend fun convertAmount(
         amount: Double,
         from: AssetCode,

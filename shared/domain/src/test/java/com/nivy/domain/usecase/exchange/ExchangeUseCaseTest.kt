@@ -59,6 +59,13 @@ class ExchangeUseCaseTest {
         useCase.convert(positive(10.0, GBP), to = BGN) shouldBe None
     }
 
+    @Test
+    fun `the base currency needs no rate, and another has one only when it's there`() = runTest {
+        useCase.hasRate(BGN) shouldBe true
+        useCase.hasRate(EUR) shouldBe true
+        useCase.hasRate(GBP) shouldBe false
+    }
+
     private fun Option<PositiveValue>.amountOrNull(): Double? = getOrNull()?.amount?.value
 
     private fun positive(amount: Double, asset: AssetCode) =

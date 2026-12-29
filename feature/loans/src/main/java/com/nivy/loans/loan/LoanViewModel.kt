@@ -46,6 +46,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -83,6 +84,7 @@ class LoanViewModel @Inject constructor(
     private var allLoans: ImmutableList<DisplayLoan> = persistentListOf()
     private var defaultCurrencyCode = ""
     private var totals = OpenTotals()
+    private var saving: Job? = null
 
     @Composable
     override fun uiState(): LoanScreenState {
@@ -123,8 +125,7 @@ class LoanViewModel @Inject constructor(
             }
 
             is LoanScreenEvent.OnLoanModalDismiss -> {
-                loanModalData = null
-                dateTime = timeProvider.utcNow()
+                closeDialog()
             }
 
             is LoanScreenEvent.OnReOrderModalShow -> {
@@ -221,8 +222,17 @@ class LoanViewModel @Inject constructor(
         }
     }
 
+    private fun closeDialog() {
+        loanModalData = null
+        dateTime = timeProvider.utcNow()
+    }
+
+    // The dialog closes once its loan is saved: not written, it stays open as typed. A second tap on Add,
+    // while the first one's loan is written or as the dialog closes, does nothing.
     private fun createLoan(data: CreateLoanData) {
-        viewModelScope.launch {
+        val dialog = loanModalData?.id
+        if (dialog == null || saving?.isActive == true) return
+        saving = viewModelScope.launch {
             val loan = either {
                 Loan(
                     id = LoanId(UUID.randomUUID()),
@@ -245,7 +255,10 @@ class LoanViewModel @Inject constructor(
                     createTransaction = data.createLoanTransaction,
                 )
             }
-            if (saved) start()
+            if (!saved) return@launch
+            // Closed meanwhile, with another open since, it's not that one that closes.
+            if (loanModalData?.id == dialog) closeDialog()
+            start()
         }
     }
 

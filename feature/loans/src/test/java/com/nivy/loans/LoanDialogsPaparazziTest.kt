@@ -16,6 +16,9 @@ import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewLoanRecord
+import com.nivy.wallet.ui.theme.modal.LoanAccountChange
+import com.nivy.wallet.ui.theme.modal.LoanAccountQuestion
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDateTime
@@ -23,8 +26,9 @@ import com.nivy.loans.loandetails.UI as LoanPage
 
 /**
  * The loan dialogs, with an account picked among three: a new loan and the car's being edited, a
- * payment of a borrowed loan and one of a lent loan, and the wait while an account change
- * recalculates the payments; in light and dark, in both color modes.
+ * payment of a borrowed loan and one of a lent loan, the question before a payment's currency changes with
+ * its account, and the wait over a loan's dialog while its account change recalculates the payments; in light
+ * and dark, in both color modes.
  */
 @RunWith(TestParameterInjector::class)
 class LoanDialogsPaparazziTest(
@@ -118,10 +122,46 @@ class LoanDialogsPaparazziTest(
         )
     }
 
-    // The car's page while a change of its account recalculates its payments.
+    // Saved with an account in dollars picked, which the dialog is in by then: what that changes, before it does.
+    @Test
+    fun `snapshot the question before a payment changes currency`() = shot {
+        LoanRecordModal(
+            modal = LoanRecordModalData(
+                loanRecord = record,
+                loanType = LoanType.BORROW,
+                baseCurrency = "USD",
+                selectedAccount = LoanSamples.Dollars,
+            ),
+            dateTime = FixedTime.utcNow(),
+            onSetDate = {},
+            onSetTime = {},
+            onCreate = {},
+            onEdit = {},
+            onDelete = {},
+            dismiss = {},
+            accounts = persistentListOf(bank, LoanSamples.Dollars),
+        )
+        LoanAccountQuestion(
+            change = LoanAccountChange(
+                account = LoanSamples.Dollars,
+                amount = record.amount.value,
+                currency = "EUR",
+                isAmountHidden = false,
+                isPayment = true,
+                atRate = true,
+            ),
+            dismiss = {},
+            onConfirm = {},
+        )
+    }
+
+    // The car moved to an account in dollars, which its dialog is in by then: it stays open while the payments
+    // are recalculated.
     @Test
     fun `snapshot the recalculating wait`() = shot {
-        LoanPage(state = LoanSamples.pageState(LoanSamples.Car, LoanSamples.CarRecords, waiting = true))
+        val page = LoanSamples.pageState(LoanSamples.Car, LoanSamples.CarRecords, waiting = true)
+        val dialog = LoanModalData(LoanSamples.Car, baseCurrency = "USD", selectedAccount = LoanSamples.Dollars)
+        LoanPage(state = page.copy(loanModalData = dialog))
     }
 
     // The dialogs show the loan's date: on a stopped clock, one that stays the same.

@@ -15,8 +15,8 @@ class Toaster @Inject constructor(
     private val resourceProvider: ResourceProvider,
     private val dispatchers: DispatchersProvider,
 ) {
-    suspend fun show(@StringRes messageId: Int) {
-        show(resourceProvider.getString(messageId))
+    suspend fun show(@StringRes messageId: Int, vararg args: Any) {
+        show(resourceProvider.getString(messageId, *args))
     }
 
     suspend fun show(message: String) {

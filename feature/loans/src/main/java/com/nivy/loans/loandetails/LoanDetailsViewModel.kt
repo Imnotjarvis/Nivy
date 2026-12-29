@@ -15,7 +15,6 @@ import com.nivy.data.model.Loan
 import com.nivy.data.model.LoanId
 import com.nivy.data.model.LoanRecord
 import com.nivy.data.model.LoanRecordId
-import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountRepository
@@ -44,10 +43,12 @@ import com.nivy.ui.R
 import com.nivy.ui.time.impl.DateTimePicker
 import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.model.CreateAccountData
+import com.nivy.wallet.domain.logic.sayWhy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -79,6 +80,7 @@ class LoanDetailsViewModel @Inject constructor(
     private val content = mutableStateOf<LoanContent?>(null)
     private val accounts = mutableStateOf<ImmutableList<Account>>(persistentListOf())
     private var loading: Job? = null
+    private var saving: Job? = null
     private val loanModalData = mutableStateOf<LoanModalData?>(null)
     private val loanRecordModalData = mutableStateOf<LoanRecordModalData?>(null)
     private val waitModalVisible = mutableStateOf(false)
@@ -144,8 +146,7 @@ class LoanDetailsViewModel @Inject constructor(
             }
 
             LoanRecordModalEvent.OnDismissLoanRecord -> {
-                loanRecordModalData.value = null
-                dateTime.value = timeProvider.utcNow()
+                closeDialog()
             }
 
             is LoanRecordModalEvent.OnEditLoanRecord -> {
@@ -160,8 +161,7 @@ class LoanDetailsViewModel @Inject constructor(
     private fun handleLoanModalEvents(event: LoanModalEvent) {
         when (event) {
             LoanModalEvent.OnDismissLoanModal -> {
-                loanModalData.value = null
-                dateTime.value = timeProvider.utcNow()
+                closeDialog()
             }
 
             is LoanModalEvent.OnEditLoanModal -> {
@@ -169,7 +169,8 @@ class LoanDetailsViewModel @Inject constructor(
             }
 
             LoanModalEvent.PerformCalculation -> {
-                waitModalVisible.value = true
+                // With no save to come, nothing would hide it.
+                if (canSave()) waitModalVisible.value = true
             }
 
             LoanModalEvent.OnChangeDate -> changeDate()
@@ -199,6 +200,7 @@ class LoanDetailsViewModel @Inject constructor(
                     loan = content.loan,
                     baseCurrency = content.currency,
                     selectedAccount = content.account,
+                    paymentCurrencies = content.records.map { it.loanRecordCurrencyCode }.toImmutableSet(),
                     createLoanTransaction = content.hasTransaction
                 )
             }
@@ -265,21 +267,46 @@ class LoanDetailsViewModel @Inject constructor(
         )
     }
 
-    fun editLoan(loan: Loan, createLoanTransaction: Boolean = false) {
-        viewModelScope.launch {
-            val oldAccount = shown()?.loan?.account
-            // When a record can't be converted to the new account's currency, the loan stays as it was.
+    // The loan's dialog or a payment's, the one that's open.
+    private fun openDialog(): UUID? = loanModalData.value?.id ?: loanRecordModalData.value?.id
+
+    private fun closeDialog() {
+        loanModalData.value = null
+        loanRecordModalData.value = null
+        dateTime.value = timeProvider.utcNow()
+    }
+
+    // A second tap on Save, while the first one's save runs or as it closes the dialog, does nothing.
+    private fun canSave(): Boolean = openDialog() != null && saving?.isActive != true
+
+    /**
+     * Runs [save], of what's in the open dialog, and closes that dialog once it's saved: refused or not written,
+     * it stays open as typed. One opened since, of another loan's page too, isn't closed by it.
+     */
+    private fun saveDialog(save: suspend () -> Boolean) {
+        if (!canSave()) return
+        val dialog = openDialog()
+        saving = viewModelScope.launch {
             val saved = try {
-                userWrites.save(R.string.msg_change_not_saved) {
-                    loanTransactionsUseCase.saveLoan(loan, oldAccount, createTransaction = createLoanTransaction)
-                }
-            } catch (ignored: NoLoanExchangeRate) {
-                userWrites.refuse(R.string.msg_no_loan_exchange_rate)
+                save()
+            } catch (e: NoLoanExchangeRate) {
+                e.sayWhy(userWrites::refuse)
                 false
+            } finally {
+                // Shown while an account change recalculates the records; nothing else hides it.
+                waitModalVisible.value = false
             }
-            if (saved) load()
-            // Shown while an account change recalculates the records; nothing else hides it.
-            waitModalVisible.value = false
+            if (!saved) return@launch
+            if (openDialog() == dialog) closeDialog()
+            load()
+        }
+    }
+
+    private fun editLoan(loan: Loan, createLoanTransaction: Boolean) = saveDialog {
+        val oldAccount = shown()?.loan?.account
+        // When a record can't be converted to the new account's currency, the loan stays as it was.
+        userWrites.save(R.string.msg_change_not_saved) {
+            loanTransactionsUseCase.saveLoan(loan, oldAccount, createTransaction = createLoanTransaction)
         }
     }
 
@@ -293,7 +320,7 @@ class LoanDetailsViewModel @Inject constructor(
 
     private fun createLoanRecord(data: CreateLoanRecordData) {
         val loan = shown()?.loan ?: return
-        viewModelScope.launch {
+        saveDialog {
             val record = either {
                 LoanRecord(
                     id = LoanRecordId(UUID.randomUUID()),
@@ -306,62 +333,51 @@ class LoanDetailsViewModel @Inject constructor(
                     convertedAmount = null,
                     type = data.loanRecordType,
                 )
-            }.getOrNull() ?: return@launch
-            val withConvertedAmount = try {
-                record.copy(
-                    convertedAmount = loanTransactionsUseCase.convertedAmount(
-                        loanAccount = loan.account,
-                        record = record,
-                    )
+            }.getOrNull() ?: return@saveDialog false
+            userWrites.save(R.string.msg_change_not_saved) {
+                val convertedAmount = loanTransactionsUseCase.convertedAmount(
+                    loanAccount = loan.account,
+                    record = record,
                 )
-            } catch (ignored: NoLoanExchangeRate) {
-                userWrites.refuse(R.string.msg_no_loan_exchange_rate)
-                return@launch
-            }
-            val saved = userWrites.save(R.string.msg_change_not_saved) {
                 loanTransactionsUseCase.saveRecord(
                     loan = loan,
-                    record = withConvertedAmount,
+                    record = record.copy(convertedAmount = convertedAmount),
                     createTransaction = data.createLoanRecordTransaction,
                 )
             }
-            if (saved) load()
         }
     }
 
     private fun editLoanRecord(editLoanRecordData: EditLoanRecordData) {
         val loan = shown()?.loan ?: return
-        viewModelScope.launch {
-            val record = try {
-                editLoanRecordData.newLoanRecord.copy(
-                    convertedAmount = loanTransactionsUseCase.convertedAmount(
-                        loanAccount = loan.account,
-                        record = editLoanRecordData.newLoanRecord,
-                        oldRecord = editLoanRecordData.originalLoanRecord,
-                        recalculate = editLoanRecordData.reCalculateLoanAmount,
-                    )
+        val record = editLoanRecordData.newLoanRecord
+        saveDialog {
+            userWrites.save(R.string.msg_change_not_saved) {
+                val convertedAmount = loanTransactionsUseCase.convertedAmount(
+                    loanAccount = loan.account,
+                    record = record,
+                    oldRecord = editLoanRecordData.originalLoanRecord,
+                    recalculate = editLoanRecordData.reCalculateLoanAmount,
                 )
-            } catch (ignored: NoLoanExchangeRate) {
-                userWrites.refuse(R.string.msg_no_loan_exchange_rate)
-                return@launch
-            }
-            val saved = userWrites.save(R.string.msg_change_not_saved) {
                 loanTransactionsUseCase.saveRecord(
                     loan = loan,
-                    record = record,
+                    record = record.copy(convertedAmount = convertedAmount),
                     createTransaction = editLoanRecordData.createLoanRecordTransaction,
                 )
             }
-            if (saved) load()
         }
     }
 
     private fun deleteLoanRecord(loanRecord: LoanRecord) {
-        val shown = shown() ?: return
-        // As its dialog shows the amount.
-        val currency = AssetCode.unsafe(loanRecordModalData.value?.baseCurrency ?: shown.currency)
-        val kind = paymentKind(shown.loan.type, loanRecord.type)
+        val loan = shown()?.loan ?: return
         viewModelScope.launch {
+            // Its dialog is still open while it's saved: written after, the payment would be back.
+            saving?.join()
+            // As it's saved by then, for Undo's message: that save may have moved it to another currency.
+            val saved = loanRepository.findRecordById(loanRecord.id) ?: loanRecord
+            val account = accounts.value.find { it.id == saved.account }
+            val currency = account?.asset ?: currencyRepository.getBaseCurrency()
+            val kind = paymentKind(loan.type, saved.type)
             val deleted = userWrites.run(R.string.msg_change_not_saved) {
                 deleteWithUndo.loanPayment(loanRecord.id, currency, kind)
             }

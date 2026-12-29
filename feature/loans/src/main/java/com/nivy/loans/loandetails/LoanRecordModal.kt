@@ -40,7 +40,8 @@ import com.nivy.wallet.ui.theme.components.AccountsRow
 import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
 import com.nivy.wallet.ui.theme.components.SectionTitle
 import com.nivy.wallet.ui.theme.components.SegmentedTrack
-import com.nivy.wallet.ui.theme.modal.DeleteModal
+import com.nivy.wallet.ui.theme.modal.LoanAccountChange
+import com.nivy.wallet.ui.theme.modal.LoanAccountQuestion
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.ModalAmountSection
 import com.nivy.wallet.ui.theme.modal.ModalDelete
@@ -52,6 +53,7 @@ import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
+import com.nivy.wallet.ui.theme.modal.hiddenInForm
 import java.time.Instant
 import java.util.UUID
 
@@ -113,6 +115,9 @@ fun BoxWithConstraintsScope.LoanRecordModal(
     var reCalculateVisible by remember(shown?.id) {
         mutableStateOf(shown?.loanAccountCurrencyCode != null && shown.loanAccountCurrencyCode != shown.baseCurrency)
     }
+    var before by remember(shown?.id) {
+        mutableStateOf<BeforeAnotherCurrency?>(null)
+    }
     var loanRecordType by remember(shown?.id) {
         mutableStateOf(shown?.loanRecord?.type ?: LoanRecordType.DECREASE)
     }
@@ -120,9 +125,10 @@ fun BoxWithConstraintsScope.LoanRecordModal(
     // Closing sets the page's date back to now: the dialog keeps the one picked.
     val pickedTime = dialogData(dateTime, visible = modal != null)
     val dateTime = shown?.loanRecord?.dateTime ?: pickedTime
-    var amountModalVisible by remember { mutableStateOf(false) }
-    var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
-    var accountChangeConformationModal by remember { mutableStateOf(false) }
+    // What's open over the dialog goes with it: a save can end, and close it, under one.
+    var amountModalVisible by remember(modal?.id) { mutableStateOf(false) }
+    var accountModalData: AccountModalData? by remember(modal?.id) { mutableStateOf(null) }
+    var accountChangeConformationModal by remember(modal?.id) { mutableStateOf(false) }
     var noteFocused by remember { mutableStateOf(false) }
     val scrollState = remember(shown?.id) { ScrollState(0) }
 
@@ -136,9 +142,7 @@ fun BoxWithConstraintsScope.LoanRecordModal(
                 item = initialRecord,
                 enabled = amount > 0 && selectedAcc != null
             ) {
-                accountChangeConformationModal =
-                    initialRecord != null && shown.selectedAccount != null &&
-                            shown.baseCurrency != currencyCode && currencyCode != shown.loanAccountCurrencyCode
+                accountChangeConformationModal = initialRecord != null && currencyCode != shown.baseCurrency
 
                 if (!accountChangeConformationModal) {
                     save(
@@ -154,7 +158,6 @@ fun BoxWithConstraintsScope.LoanRecordModal(
 
                         onCreate = onCreate,
                         onEdit = onEdit,
-                        dismiss = dismiss,
                     )
                 }
             }
@@ -246,6 +249,10 @@ fun BoxWithConstraintsScope.LoanRecordModal(
             accounts = accounts,
             selectedAccount = selectedAcc,
             onSelectedAccountChanged = {
+                if (currencyCode == shown?.baseCurrency) {
+                    before = BeforeAnotherCurrency(selectedAcc, reCalculateVisible, reCalculate)
+                }
+
                 currencyCode = it.asset.code
 
                 reCalculateVisible =
@@ -334,14 +341,25 @@ fun BoxWithConstraintsScope.LoanRecordModal(
         }
     )
 
-    DeleteModal(
-        visible = accountChangeConformationModal,
-        title = stringResource(R.string.confirm_account_change),
-        description = stringResource(R.string.account_change_warning),
-        buttonText = stringResource(R.string.confirm),
-        iconStart = R.drawable.ic_agreed,
+    LoanAccountQuestion(
+        change = selectedAcc?.takeIf { accountChangeConformationModal }?.let { account ->
+            val kind = paymentKind(shown?.loanType ?: LoanType.BORROW, loanRecordType)
+            LoanAccountChange(
+                account = account,
+                amount = amount,
+                currency = shown?.baseCurrency.orEmpty(),
+                isAmountHidden = hiddenInForm(amount, saved = initialRecord?.amount?.value, currencyCode, kind),
+                isPayment = true,
+                atRate = currencyCode != shown?.loanAccountCurrencyCode,
+            )
+        },
         dismiss = {
-            selectedAcc = shown?.selectedAccount ?: selectedAcc
+            before?.let {
+                selectedAcc = it.account
+                currencyCode = shown?.baseCurrency.orEmpty()
+                reCalculateVisible = it.reCalculateVisible
+                reCalculate = it.reCalculate
+            }
             accountChangeConformationModal = false
         }
     ) {
@@ -358,13 +376,23 @@ fun BoxWithConstraintsScope.LoanRecordModal(
 
             onCreate = onCreate,
             onEdit = onEdit,
-            dismiss = dismiss,
         )
 
         accountChangeConformationModal = false
     }
 }
 
+/**
+ * What an account in another currency changes in a payment's dialog as it's picked, as it was then: it's put back
+ * when the question about it is closed.
+ */
+private data class BeforeAnotherCurrency(
+    val account: Account?,
+    val reCalculateVisible: Boolean,
+    val reCalculate: Boolean,
+)
+
+// The page closes the dialog, once it's saved: refused or not written, it stays open as typed.
 private fun save(
     loanRecord: LoanRecord?,
     noteTextFieldValue: TextFieldValue,
@@ -378,7 +406,6 @@ private fun save(
 
     onCreate: (CreateLoanRecordData) -> Unit,
     onEdit: (EditLoanRecordData) -> Unit,
-    dismiss: () -> Unit
 ) {
     if (loanRecord != null) {
         val positiveAmount = PositiveDouble.from(amount).getOrNull()
@@ -413,8 +440,6 @@ private fun save(
             )
         )
     }
-
-    dismiss()
 }
 
 /**

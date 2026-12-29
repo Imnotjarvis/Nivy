@@ -58,7 +58,8 @@ import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
 import com.nivy.wallet.ui.theme.components.SectionTitle
 import com.nivy.wallet.ui.theme.components.SegmentedTrack
 import com.nivy.wallet.ui.theme.modal.ChooseIconModal
-import com.nivy.wallet.ui.theme.modal.DeleteModal
+import com.nivy.wallet.ui.theme.modal.LoanAccountChange
+import com.nivy.wallet.ui.theme.modal.LoanAccountQuestion
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.ModalAmountSection
 import com.nivy.wallet.ui.theme.modal.ModalNameInput
@@ -70,15 +71,23 @@ import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.ui.theme.modal.edit.IconNameRow
+import com.nivy.wallet.ui.theme.modal.hiddenInForm
 import com.nivy.wallet.utils.isNotNullOrBlank
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentSetOf
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
 
+/**
+ * The loan dialog's data: the [loan] edited, or none for a new one, on [selectedAccount], if it has one, and in
+ * [baseCurrency]. Its payments so far are in [paymentCurrencies].
+ */
 data class LoanModalData(
     val loan: Loan?,
     val baseCurrency: String,
     val selectedAccount: Account? = null,
+    val paymentCurrencies: ImmutableSet<String> = persistentSetOf(),
     val autoOpenAmountModal: Boolean = false,
     val createLoanTransaction: Boolean = false,
     val id: UUID = UUID.randomUUID()
@@ -133,6 +142,10 @@ fun BoxWithConstraintsScope.LoanModal(
     var selectedAcc by remember(shown?.id) {
         mutableStateOf(shown?.selectedAccount)
     }
+    // The last picked in the loan's own currency: the one it's back on when the question about another is closed.
+    var accountBefore by remember(shown?.id) {
+        mutableStateOf(shown?.selectedAccount)
+    }
 
     var createLoanTrans by remember(shown?.id) {
         mutableStateOf(shown?.createLoanTransaction ?: false)
@@ -146,13 +159,14 @@ fun BoxWithConstraintsScope.LoanModal(
     var codeFocused by remember { mutableStateOf(false) }
     val scrollState = remember(shown?.id) { ScrollState(0) }
 
-    var accountChangeModal by remember { mutableStateOf(false) }
-    var amountModalVisible by remember { mutableStateOf(false) }
-    var chooseIconModalVisible by remember(shown?.id) {
+    // What's open over the dialog goes with it: a save can end, and close it, under one.
+    var accountChangeModal by remember(modal?.id) { mutableStateOf(false) }
+    var amountModalVisible by remember(modal?.id) { mutableStateOf(false) }
+    var chooseIconModalVisible by remember(modal?.id) {
         mutableStateOf(false)
     }
 
-    var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
+    var accountModalData: AccountModalData? by remember(modal?.id) { mutableStateOf(null) }
 
     NivyModal(
         modifier = modifier,
@@ -164,9 +178,7 @@ fun BoxWithConstraintsScope.LoanModal(
                 item = shown?.loan,
                 enabled = nameTextFieldValue.text.isNotNullOrBlank() && amount > 0 && selectedAcc != null
             ) {
-                accountChangeModal =
-                    loan != null && shown.selectedAccount != null &&
-                    currencyCode != shown.selectedAccount.asset.code
+                accountChangeModal = loan != null && currencyCode != shown.baseCurrency
 
                 if (!accountChangeModal) {
                     save(
@@ -183,7 +195,6 @@ fun BoxWithConstraintsScope.LoanModal(
 
                         onCreateLoan = onCreateLoan,
                         onEditLoan = onEditLoan,
-                        dismiss = dismiss
                     )
                 }
             }
@@ -255,6 +266,7 @@ fun BoxWithConstraintsScope.LoanModal(
             onSelectedAccountChanged = {
                 selectedAcc = it
                 currencyCode = it.asset.code
+                if (currencyCode == shown?.baseCurrency) accountBefore = it
             },
             onAddNewAccount = {
                 accountModalData = AccountModalData(
@@ -354,14 +366,20 @@ fun BoxWithConstraintsScope.LoanModal(
         icon = it
     }
 
-    DeleteModal(
-        visible = accountChangeModal,
-        title = stringResource(R.string.confirm_account_change),
-        description = stringResource(R.string.confirm_account_change_warning),
-        buttonText = stringResource(R.string.confirm),
-        iconStart = R.drawable.ic_agreed,
+    LoanAccountQuestion(
+        change = selectedAcc?.takeIf { accountChangeModal }?.let { account ->
+            LoanAccountChange(
+                account = account,
+                amount = amount,
+                currency = shown?.baseCurrency.orEmpty(),
+                isAmountHidden = hiddenInForm(amount, saved = loan?.amount?.value, currencyCode),
+                isPayment = false,
+                atRate = shown?.paymentCurrencies.orEmpty().any { it != currencyCode },
+            )
+        },
         dismiss = {
-            selectedAcc = shown?.selectedAccount ?: selectedAcc
+            selectedAcc = accountBefore
+            currencyCode = shown?.baseCurrency.orEmpty()
             accountChangeModal = false
         }
     ) {
@@ -380,7 +398,6 @@ fun BoxWithConstraintsScope.LoanModal(
 
             onCreateLoan = onCreateLoan,
             onEditLoan = onEditLoan,
-            dismiss = dismiss
         )
         accountChangeModal = false
     }
@@ -462,6 +479,7 @@ private fun ColumnScope.ColorRow(
     }
 }
 
+// The page closes the dialog, once it's saved: refused or not written, it stays open as typed.
 private fun save(
     loan: Loan?,
     nameTextFieldValue: TextFieldValue,
@@ -476,7 +494,6 @@ private fun save(
 
     onCreateLoan: (CreateLoanData) -> Unit,
     onEditLoan: (Loan, Boolean) -> Unit,
-    dismiss: () -> Unit
 ) {
     if (loan != null) {
         val name = NotBlankTrimmedString.from(nameTextFieldValue.text).getOrNull()
@@ -510,6 +527,4 @@ private fun save(
             )
         )
     }
-
-    dismiss()
 }
