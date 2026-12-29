@@ -573,7 +573,8 @@ class EditTransactionViewModel @Inject constructor(
 
     private suspend fun saveInternal(closeScreen: Boolean, byButton: Boolean) {
         var asSaved = stored
-        val saved = transactionSaving.trySaving {
+        var refused: UUID? = null
+        val saved = transactionSaving.trySaving(onNoRate = { refused?.let { goBackFrom(it) } }) {
             // First: what's changed while it waits for the rate is saved too.
             val arrives = received()
             loadedTransaction = loadedTransaction().copy(
@@ -598,6 +599,7 @@ class EditTransactionViewModel @Inject constructor(
             )
 
             val draft = loadedTransaction()
+            refused = draft.accountId
             val afterSave = suspend {
                 tags.onSaved(draft.id)
                 // In the same database transaction: what changes it after that is another's.
@@ -615,6 +617,30 @@ class EditTransactionViewModel @Inject constructor(
             closeScreen -> nav.backOrMain()
             else -> accounts.readBalances(loadedTransaction())
         }
+    }
+
+    /**
+     * Puts a loan's transaction back on the account it was last saved on, with its card and the rate of a
+     * transfer from there, once the [refused] one has no rate to the loan's currency: every later change
+     * would be refused for it too. All else stays as entered, and so does another account picked since.
+     */
+    private suspend fun goBackFrom(refused: UUID) {
+        val before = stored?.toDraft() ?: return
+        val all = accountRepository.findAll()
+        if (before.accountId == refused || accounts.account?.id?.value != refused) return
+
+        val draft = loadedTransaction().copy(
+            accountId = before.accountId,
+            creditCardId = before.creditCardId,
+            chargeShift = before.chargeShift,
+            chargedAt = before.chargedAt,
+        )
+        loadedTransaction = draft
+        accounts.show(draft, all)
+        updateCurrency()
+        rateCard.show(before, accounts.account, all.find { it.id.value == before.toAccountId }, currency)
+        updateCustomExchangeRateState()
+        accounts.readBalances(draft)
     }
 
     private fun reset() {

@@ -943,7 +943,8 @@ One that looks smaller than those around it gives way to another drawing, as
   transaction editor (`LoanAccountQuestion`): the amount keeps its number, and what counts at today's
   rate is said. Closed, it puts back the account there was, with its currency. A new one doesn't ask. A
   dialog closes once what's in it is saved: refused, for want of a rate, or not written, it stays open
-  as typed, the message over it. A delete names what it deletes, and a wait has no close button.
+  as typed, the message over it. The transaction editor, which saves as it changes, goes back to the
+  account it had instead. A delete names what it deletes, and a wait has no close button.
 - **Search:** it finds a transaction by its title, its note, its amount, and the name of its
   category, its account, either account of a transfer or one of its tags, with or without the #. An
   amount is found by the digits typed, however its thousands and decimals are set apart: "24" finds
