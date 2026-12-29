@@ -402,7 +402,8 @@ One that looks smaller than those around it gives way to another drawing, as
   next day on; data that doesn't read, as another version's may not, leaves only that panel out. A
   panel with nothing to show for what the model gave, or the same as one before it, is dropped, and
   a screen that fails lends nothing: the answer, paid for by then, shows without it. The account
-  page's panels are of one account each, never an archived one.
+  page's panels are of one account each, never an archived one. An investment's value is the one an
+  answer draws in its own way, by the month (`ValueLines`): its page has every update.
 - **What the page draws:** a request offers a kind only with the data for it: a finding, tiles and
   rows always; bars over 2 to 37 buckets, or over 2 categories or more; shares when the period's
   spending is above zero, with 2 categories or more or with habits; budgets with a budget; the split
@@ -463,7 +464,8 @@ One that looks smaller than those around it gives way to another drawing, as
 - **One Nivy fills, from what's on the phone:** a `ScreenPanel` in its screen's `ScreenPanels`, made
   of a serializable class of all it draws and the composable that draws it; and, in `ready`, the
   function that takes that class from the page's own figures, null with nothing to show. The page
-  and the answer share the chart, so a change to one is a change to both. A screen that lends none
+  and the answer share the chart, so a change to one is a change to both, an investment's value
+  apart (`ValueLines`, `ValueGraphPanel`). A screen that lends none
   yet binds its `ScreenPanels` into the set, and joins `ScreenPanelsTest`, in `app`, which holds
   that each kind Nivy fills is lent by one screen.
 - **One the model fills, from what's sent:** when it's offered (`hasDataFor`), how it's read into a
@@ -729,6 +731,8 @@ One that looks smaller than those around it gives way to another drawing, as
   out where nothing else in its place needs it. A line or bars hidden beside others that show, on
   one scale, are left out (`hidesBeside`), and a panel with nothing else to say goes with them.
   So are the round amounts a chart is over (`AmountAxis`): its last one can show as the balance.
+  An investment's graph is then its value's line alone, straight from update to update, and nothing
+  under it says what moved in or out, or what was gained, by year or since an update.
   Insights and the simulator mix everything: they hide all their amounts, and the percentages of
   them, once any is hidden. It keeps a glance or a screenshot from telling them, not someone with
   the phone in hand, who can add up an account's transactions, or take a page's rows from their
@@ -779,7 +783,11 @@ One that looks smaller than those around it gives way to another drawing, as
   another year written whole has no comma ("November 2025"). All time is "All time", and "all time"
   in a sentence, never the day it runs to; only a page opened from a budget's goes by the days that
   one covers. Until another period is picked, a page is on this month, whichever it is as the page
-  loads (`PeriodState`, and `BudgetsPeriod` for Budgets'); a period picked stays.
+  loads (`PeriodState`, and `BudgetsPeriod` for Budgets'); a period picked stays. How far back an
+  investment's value is drawn is the graph's own, whatever the bar says: a track under it has 3M,
+  1Y, All and Dates, the ranges the account is too young for left out, and Dates opens the bar's
+  choice of a period, with the last one picked there. It's kept while its page is open
+  (`ValueRange`).
 - **Another day:** the app can stay open for days. Back on screen on another day than its pages
   loaded on, they load again (`UndoViewModel.onAppShown`), as after Undo: "Today", what's due and
   this month are the new day's, and a period picked, a search or what's typed stays. The balance
@@ -831,6 +839,19 @@ One that looks smaller than those around it gives way to another drawing, as
   its first month is a full one. Else it's counted from the first full month, or with none yet from
   the first finished one the app was used in, and says so, as over All ("since October 2026";
   `changeSince`).
+- **Return by year:** under an investment's graph, once there are two rows or more, the latest
+  first: a year, what it returned at the end, green or red ("+7.6%"), its bar, and in grey what it
+  gained or lost. The bars are on one scale, a gain's to the right of zero and a loss's to its left;
+  this year's, "2026 so far", is lightly filled. A year ends at the update nearest to its end, in
+  December or January. With none, it goes with the next ("2022 and 2023"), by what they returned a
+  year ("+4.8% a year"), and a grey line says so. One finished without it, and with none after, says
+  up to when ("Up to Jun 14, 2025").
+- **Value updates:** an investment's values, a row each, the latest first. Under its day, when the
+  one before was and what moved in or out since ("Since Oct 4, 300.00 EUR in"), and under the value
+  how much more was gained since then, green or red with its sign, or "0.00 EUR" in grey. The first
+  has the money invested by then, and all it had gained. More than five are the latest four and
+  "Show all 8", as in an import's result (`shownOf`); once shown, they all stay while the page is
+  open.
 - **Left out:** what the salary's split leaves out of the statistics, on the month's Salary split
   and the range's Where the salary went, is a row each under the buckets (`LeftOutRows`): a grey
   name, as it's context, that wraps rather than being cut, and the amount at the end, as in
@@ -1142,19 +1163,28 @@ One that looks smaller than those around it gives way to another drawing, as
   mark (`LegendMark`), and a legend lists only what its chart draws. A category's or an account's
   own color is drawn as everywhere, only softened (`asItemColor`), its name and its figure beside
   it, or in its row, whose dot has the same color; in minimal colors its grey keeps 3:1 against the
-  panel (`asMark`), and a donut's parts take theirs by their place (`partGreys`).
+  panel (`asMark`), and a donut's parts take theirs by their place (`partGreys`). On an investment's
+  page a value's line has no fill: what's between it and the money put in is lightly shaded
+  (`ShadeAlpha`), green for a gain and red for a loss, and the cash that isn't invested grey. It's
+  dotted where no update came for more than 6 months, as a note says, and its updates' dots get
+  smaller as they crowd, or go.
 - **Legends:** a panel's legend is at the end of its title's row or, where the two would meet, under
-  the title, its keys side by side. Where the title changes with the range, as over Trends' net
-  worth, it's under the title over all of them (`legendUnder`), so the chart stays where it is.
-  Where a day held is read in the legend's place, as Day by day's and Next 30 days' are, there's
-  room from the start for the longest it can read (`widestLegend`), under the title where that
-  doesn't fit beside it, so nothing moves under the finger.
+  the title, its keys side by side, on as many lines as they need. Where the title changes with the
+  range, as over Trends' net worth, it's under the title over all of them (`legendUnder`), so the
+  chart stays where it is. Where a day held is read in the legend's place, as Day by day's, Next 30
+  days' and an investment's updates are, there's room from the start for the longest it can read
+  (`widestLegend`), under the title where that doesn't fit beside it, so nothing moves under the
+  finger.
 - **Dates under a chart:** over more than a year, Trends' charts name each January and the first month
   there is. No two touch (`MonthLabels`): the first month's gives way to a January near it, and where
   the Januaries themselves have no room, every other one is left out, or more. Where a narrow phone
   or larger text leaves the months' short names no room, in the simulator too, they turn into
   initials with a month picked, and with none, as in an answer, every other one is left out, or
-  more. Initials with no room are left out the same way, never the picked month's.
+  more. Initials with no room are left out the same way, never the picked month's. An investment's
+  graph goes by the day, so a month's name is under the middle of the part of it there is and, where
+  every month is named, one with less than half its days there has none. Two dates of one's own are
+  at the graph's ends (`GraphDates`), by their day for three months or less and by their month for
+  more, with the 1sts or the Januaries between them where they all have room.
 - **Names along a chart:** Pressure's 80% and 100% are named at the end of their lines, in a strip no
   bar comes into, so that the names read over any bars. So are the round amounts an investment's value
   is drawn over (`AmountAxis`), on the right, next to the latest one: four parts at most, fewer in
@@ -1225,6 +1255,7 @@ One that looks smaller than those around it gives way to another drawing, as
 - **A finding names what it's of** where a panel beside it could read the same ("Balance heading
   for 6,950 EUR by Nov 30", "Spending heading for 1,240 EUR by Nov 30"). A chart has one finding;
   with nothing for it to compare, as on March 30th after February, the next fact up is the finding.
+  Return by year has none: its rows say it all.
 - **An average** is a dashed grey line over the bars, named in the legend ("Average") and said as
   the finding ("42.10 EUR a day on average"), never written on the chart.
 - **Left out under a chart** says of what ("10,000.00 EUR of spending left out"), and what the

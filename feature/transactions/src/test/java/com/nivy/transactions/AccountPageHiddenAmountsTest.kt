@@ -28,9 +28,14 @@ import com.nivy.transactions.insights.LentNextDays
 import com.nivy.transactions.insights.LentSample
 import com.nivy.transactions.insights.LentSample.ahead
 import com.nivy.transactions.insights.NextDaysShown
+import com.nivy.transactions.investment.HistorySample.Utc
+import com.nivy.transactions.investment.HistorySample.history
+import com.nivy.transactions.investment.HistorySample.move
+import com.nivy.transactions.investment.entriesOf
+import com.nivy.transactions.investment.toUpdate
+import com.nivy.transactions.investment.yearReturns
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
@@ -42,9 +47,11 @@ import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Instant
@@ -88,11 +95,9 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
                     gain = 820.0,
                     cash = 150.0,
                     transfersIn = 3,
-                    values = persistentListOf(ValueEntry(Worth, invested = 7_000.0)),
-                    chart = persistentListOf(
-                        ValuePoint(Month.monthsList()[9], value = 7_350.0, invested = 7_000.0),
-                        ValuePoint(Month.monthsList()[10], value = 7_820.0, invested = 7_000.0),
-                    ),
+                    values = Invested.entriesOf(listOf(LastYear, Worth)).asReversed().toImmutableList(),
+                    history = Invested,
+                    years = Invested.yearReturns(Utc),
                 ),
             )
         ),
@@ -282,10 +287,10 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
     @Test
     fun `on an investment's page, what was put in goes with its balance and its transfers, as its gain does`() {
         val now = setOf("2,419.50 EUR", "150.00 EUR not invested")
-        val putIn = setOf("7,000.00 EUR", "+820.00 EUR", "+11.7% return", "Invested 7,000.00 EUR")
+        val putIn = setOf("7,000.00 EUR", "+820.00 EUR", "+11.7% return", "Invested 6,650.00 EUR")
         mapOf(
             setOf(BALANCES) to setOf("-3.80 EUR"),
-            // The value entered is another day's, and its gain in percent would tell it.
+            // The value entered is another day's: what moved since, what it gained, or its year returned, tells it.
             setOf(INCOME) to now + putIn + "-3.80 EUR",
             setOf(SPENDING) to now,
             setOf(BALANCES, INCOME) to setOf("-3.80 EUR"),
@@ -294,10 +299,22 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
                 amountsLeftOn(hiding = hiding, shares = true) {
                     Sheet { SamplePage(Page.Investments.state) }
                 } shouldBe left
-                // The tile's: the chart's line of it, and its name, are left out.
-                words.count { it == "Invested" } shouldBe 1
+                // The tiles': the graph's line of the one and shade of the other, and their names, are left out.
+                words.count { it == "Invested" } to words.count { it == "Gain" } shouldBe (1 to 1)
+                words shouldNotContain "Return by year"
+                words shouldContain "Since Dec\u00A029,\u00A02025"
             }
         }
+    }
+
+    @Test
+    fun `with all amounts hidden, an investment's years keep their returns, and its values their signs`() {
+        amountsLeftOn { Sheet { SamplePage(Page.Investments.state) } } shouldBe emptySet()
+
+        words shouldContainAll listOf("Return by year", "2026\u00A0so\u00A0far", "2025", "****\u00A0EUR gained")
+        words.count { Regex("""\+\d+\.\d%""").matches(it) } shouldBe 2
+        words shouldContain "Since Dec\u00A029,\u00A02025, ****\u00A0EUR\u00A0in"
+        words.count { it == "+**** EUR" } shouldBe 3
     }
 
     @Test
@@ -502,6 +519,18 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
             time = Instant.parse("2026-11-20T12:00:00Z"),
             value = NonNegativeDouble.unsafe(7_820.0),
             cash = NonNegativeDouble.unsafe(150.0),
+        )
+
+        // As the year before ended, before 500 more went in.
+        val LastYear = Worth.copy(
+            id = AccountValueId(UUID(0, 42)),
+            time = Instant.parse("2025-12-29T12:00:00Z"),
+            value = NonNegativeDouble.unsafe(7_010.0),
+            cash = null,
+        )
+        val Invested = history(
+            moves = listOf(move("2025-03-02", 6_650.0), move("2026-10-30", 500.0)),
+            updates = listOf(LastYear, Worth).map(AccountValue::toUpdate),
         )
 
         val Lent = AccountValueShown("Broker", "EUR", LentSample.BrokerMonths, now = 7_820.0, putIn = 7_000.0)

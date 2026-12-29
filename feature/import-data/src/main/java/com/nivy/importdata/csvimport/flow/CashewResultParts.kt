@@ -18,7 +18,9 @@ import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.ui.component.GreyText
 import com.nivy.wallet.ui.component.PanelSectionTitle
 import com.nivy.wallet.ui.component.RowName
+import com.nivy.wallet.ui.component.ShowAllChip
 import com.nivy.wallet.ui.component.panel
+import com.nivy.wallet.ui.component.shownOf
 import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.utils.unbroken
 
@@ -57,7 +59,9 @@ private fun LazyListScope.reasons(
             when (line) {
                 is Line.Why -> RowName(stringResource(line.reason.text()), Modifier.padding(top = 16.dp))
                 is Line.About -> GreyText(line.item.text(), Modifier.padding(top = 4.dp))
-                is Line.More -> ShowAll(line.count, Modifier.padding(top = 12.dp)) { onShowAll(line.reason) }
+                is Line.More -> ShowAllChip(line.count, Modifier.padding(top = 12.dp), onPanel = true) {
+                    onShowAll(line.reason)
+                }
             }
         }
     }

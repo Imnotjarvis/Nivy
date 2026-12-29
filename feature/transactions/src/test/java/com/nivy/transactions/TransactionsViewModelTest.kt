@@ -44,6 +44,7 @@ import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.navigation.BudgetPage
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.TransactionsScreen
+import com.nivy.transactions.investment.ValueRange
 import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
@@ -828,6 +829,57 @@ class TransactionsViewModelTest {
                 initWithTransactions shouldBe true
             }
             periodState.selected shouldBe TimePeriod(month = November, year = 2026)
+        }
+    }
+
+    @Test
+    fun `the range of an investment's graph, and all its values shown, are each page's own, and Back finds them`() {
+        // given
+        every { nav.isOpen(bankPage) } returns true
+        val pages = mutableListOf<Triple<Account?, ValueRange, Boolean>>()
+
+        // when: another account's page is opened from one, and left
+        runComposeTest(
+            present = {
+                viewModel.uiState().also { pages += Triple(it.account, it.valueRange, it.allValuesShown) }
+            },
+            actions = {
+                viewModel.start(bankPage)
+                viewModel.onEvent(TransactionsEvent.SetValueRange(ValueRange.ThreeMonths))
+                viewModel.onEvent(TransactionsEvent.ShowAllValues)
+                viewModel.start(TransactionsScreen(accountId = dollars.id.value))
+                viewModel.start(bankPage)
+            },
+        ) {
+            // then
+            pages.last() shouldBe Triple(bank, ValueRange.ThreeMonths, true)
+            pages.filter { (account) -> account == dollars }.distinct() shouldBe
+                listOf(Triple(dollars, ValueRange.All, false))
+        }
+    }
+
+    @Test
+    fun `dates picked for an investment's graph aren't the page's period nor the app's, and stay to be picked again`() {
+        // given
+        val lastDecember = TimePeriod(month = December, year = 2025)
+        viewModel.start(bankPage)
+
+        // when
+        viewModel.runTest(events = listOf(TransactionsEvent.SetValueRange(ValueRange.Own(lastDecember)))) {
+            // then
+            valueRange shouldBe ValueRange.Own(lastDecember)
+            valuePeriod shouldBe lastDecember
+            period shouldBe TimePeriod(month = November, year = 2026)
+        }
+        periodState.selected shouldBe TimePeriod(month = November, year = 2026)
+
+        // when: another range, then another month
+        val yearAndNext = listOf(TransactionsEvent.SetValueRange(ValueRange.Year), TransactionsEvent.NextMonth)
+        viewModel.runTest(events = yearAndNext) {
+            // then
+            valueRange shouldBe ValueRange.Year
+            valuePeriod shouldBe lastDecember
+            period shouldBe TimePeriod(month = December, year = 2026)
         }
     }
 }

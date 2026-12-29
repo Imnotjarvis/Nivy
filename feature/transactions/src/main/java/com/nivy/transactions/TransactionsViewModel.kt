@@ -39,6 +39,7 @@ import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.TransactionsScreen
+import com.nivy.transactions.investment.ValueRange
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.R
 import com.nivy.wallet.PeriodState
@@ -167,7 +168,10 @@ class TransactionsViewModel @Inject constructor(
                 features.showAccountColorsInTransactions.asEnabledState(),
             compactTransactions = features.compactTransactionsMode.asEnabledState(),
             investment = content.investment,
+            valueRange = page?.valueRange ?: ValueRange.All,
+            valuePeriod = page?.valuePeriod,
             valuesExpanded = valuesExpanded.value,
+            allValuesShown = page?.allValuesShown == true,
             periodChart = content.chart,
             periodChartExpanded = periodChartExpanded.value,
             nextDays = content.nextDays,
@@ -193,7 +197,9 @@ class TransactionsViewModel @Inject constructor(
             is TransactionsEvent.UpdateAccountDeletionState -> updateAccountDeletionState(event.confirmationText)
             is TransactionsEvent.SetOverdueExpanded -> setOverdueExpanded(event.expanded)
             is TransactionsEvent.SetUpcomingExpanded -> setUpcomingExpanded(event.expanded)
+            is TransactionsEvent.SetValueRange -> setValueRange(event.range)
             is TransactionsEvent.SetValuesExpanded -> valuesExpanded.value = event.expanded
+            is TransactionsEvent.ShowAllValues -> pages.value.lastOrNull()?.allValuesShown = true
             is TransactionsEvent.SetPeriodChartExpanded -> setPeriodChartExpanded(event.expanded)
             is TransactionsEvent.SaveValue -> saveValue(event.value)
             is TransactionsEvent.DeleteValue -> deleteValue(event.value)
@@ -343,6 +349,13 @@ class TransactionsViewModel @Inject constructor(
 
     private fun setOverdueExpanded(expanded: Boolean) {
         overdueExpanded.value = expanded
+    }
+
+    // The graph's own, on this page alone. A period picked for it stays, for the next time one is.
+    private fun setValueRange(range: ValueRange) {
+        val page = pages.value.lastOrNull() ?: return
+        page.valueRange = range
+        if (range is ValueRange.Own) page.valuePeriod = range.period
     }
 
     // Kept for every account's and category's page from then on.

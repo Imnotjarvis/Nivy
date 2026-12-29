@@ -76,11 +76,11 @@ private fun Double.roundedHalfUp(decimals: Int): Number =
 
 /** [gain] as a share of [invested], signed, to one decimal: +6.2%; null when nothing is invested. */
 fun formatGainPercent(gain: Double, invested: Double): String? =
-    if (invested > 0) {
-        (gain / invested * Percent).let { (if (it > 0) "+" else "") + it.formatDecimals(1) + "%" }
-    } else {
-        null
-    }
+    if (invested > 0) formatReturn(gain / invested) else null
+
+/** What was [returned] on the money invested, 0.062 of it, as a percentage, signed, to one decimal: +6.2%. */
+fun formatReturn(returned: Double): String =
+    (returned * Percent).let { (if (it > 0) "+" else "") + it.formatDecimals(1) + "%" }
 
 private const val Percent = 100
 

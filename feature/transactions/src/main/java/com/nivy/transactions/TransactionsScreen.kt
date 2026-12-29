@@ -43,7 +43,6 @@ import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.data.model.TimePeriod
-import androidx.compose.foundation.lazy.items
 import com.nivy.design.system.colors.Nivy
 import com.nivy.wallet.ui.component.transaction.RowsMotion
 import com.nivy.wallet.ui.component.transaction.SectionDivider
@@ -60,7 +59,11 @@ import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.design.system.colors.Gray
+import com.nivy.transactions.investment.ValueGraphPanel
+import com.nivy.transactions.investment.ValueRange
+import com.nivy.transactions.investment.YearReturnsPanel
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
+import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModal
@@ -115,10 +118,14 @@ internal fun BoxWithConstraintsScope.UI(
             valueModalData = AccountValueModalData(value = null, account = investmentAccount.id, currency = currency)
         }
     }
+    // The graph's own dates, picked as the page's period is, and apart from it: those picked last, or none yet.
+    var valueDatesModal: ChoosePeriodModalData? by remember { mutableStateOf(null) }
+    val pickValueDates = { valueDatesModal = ChoosePeriodModalData(period = state.valuePeriod ?: TimePeriod()) }
     val editAccount = { adjustBalance: Boolean -> onEvent(TransactionsEvent.OnEditAccountClick(adjustBalance)) }
 
     var chartFolding by remember { mutableStateOf(false) }
-    val rowsMotion = rowsMotion(month, folding = chartFolding)
+    val valueRange = rememberChangeInPlace(state.valueRange)
+    val rowsMotion = rowsMotion(month, panelChanging = chartFolding || valueRange.changing)
     // The rows' actions are made here, as the list's content isn't composable and can't remember
     // them: given new ones each time, every row would be composed again.
     val onPayOrGet = { transaction: Transaction -> onEvent(TransactionsEvent.PayOrGet(transaction)) }
@@ -187,11 +194,13 @@ internal fun BoxWithConstraintsScope.UI(
                         RoundedTopJoin(itemColor)
 
                         Column {
-                            // With two months or more there's a line to draw.
-                            if (investment.chart.size > 1) {
-                                Spacer(Modifier.height(24.dp))
-                                ValueChart(points = investment.chart)
-                            }
+                            ValuePanels(
+                                investment = investment,
+                                currency = currency,
+                                picked = state.valueRange,
+                                onPick = { onEvent(TransactionsEvent.SetValueRange(it)) },
+                                onPickDates = pickValueDates,
+                            )
 
                             SectionDivider(
                                 expanded = state.valuesExpanded,
@@ -203,15 +212,13 @@ internal fun BoxWithConstraintsScope.UI(
                     }
                 }
                 if (state.valuesExpanded) {
-                    items(investment.values, key = { it.value.id.value }) { entry ->
-                        Spacer(Modifier.height(12.dp))
-                        ValueEntryRow(entry = entry, currency = currency) {
-                            valueModalData = AccountValueModalData(
-                                value = entry.value,
-                                account = account.id,
-                                currency = currency,
-                            )
-                        }
+                    valueEntries(
+                        entries = investment.values,
+                        currency = currency,
+                        whole = state.allValuesShown,
+                        onShowAll = { onEvent(TransactionsEvent.ShowAllValues) },
+                    ) { value ->
+                        valueModalData = AccountValueModalData(value, account = account.id, currency = currency)
                     }
                 }
             }
@@ -324,6 +331,13 @@ internal fun BoxWithConstraintsScope.UI(
         onEvent(TransactionsEvent.SetPeriod(it))
     }
 
+    ChoosePeriodModal(
+        modal = valueDatesModal,
+        dismiss = { valueDatesModal = null },
+    ) {
+        onEvent(TransactionsEvent.SetValueRange(ValueRange.Own(it)))
+    }
+
     AccountValueModal(
         modal = valueModalData,
         onSave = { onEvent(TransactionsEvent.SaveValue(it)) },
@@ -342,12 +356,41 @@ internal fun BoxWithConstraintsScope.UI(
 internal fun AccountModalData.balanceToSave(edited: Account, balance: Double): Double? =
     balance.takeIf { it != this.balance || edited.type != account?.type }
 
+// The [investment]'s graph, over the [picked] range, and under it what it returned in each year.
+@Composable
+private fun ValuePanels(
+    investment: InvestmentData,
+    currency: String,
+    picked: ValueRange,
+    onPick: (ValueRange) -> Unit,
+    onPickDates: () -> Unit,
+) {
+    // With two values or more there's a line to draw.
+    val history = investment.history?.takeIf { it.updates.size > 1 } ?: return
+    Column {
+        Spacer(Modifier.height(24.dp))
+        ValueGraphPanel(
+            history = history,
+            yearly = investment.yearly,
+            currency = currency,
+            picked = picked,
+            onPick = onPick,
+            onPickDates = onPickDates,
+        )
+        // How much each year gained would tell hidden amounts from those that show.
+        if (investment.years.size > 1 && !hidesInvested()) {
+            Spacer(Modifier.height(16.dp))
+            YearReturnsPanel(years = investment.years, currency = currency)
+        }
+    }
+}
+
 // How the rows move: as another month's take their place, each comes and goes where it is; in the same
-// month, those around one that comes or goes slide to their new places. While the chart folds or opens
-// they follow its edge: sliding on their own, they'd trail behind it. They still fade, as another month can
-// come before it's done.
-private fun rowsMotion(month: ChangingContent<TransactionsState>, folding: Boolean): RowsMotion =
-    if (month.changing || folding) RowsMotion.InPlace else RowsMotion.Each
+// month, those around one that comes or goes slide to their new places. While the chart folds or opens, or the
+// value's graph turns into another range's, they follow the panel's edge: sliding on their own, they'd trail behind
+// it. They still fade, as another month can come before it's done.
+private fun rowsMotion(month: ChangingContent<TransactionsState>, panelChanging: Boolean): RowsMotion =
+    if (month.changing || panelChanging) RowsMotion.InPlace else RowsMotion.Each
 
 // Under "No transactions": the [period] that has none and how to add one. A page without a period was given
 // some, so without any it had them until a moment ago.

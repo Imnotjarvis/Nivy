@@ -12,6 +12,7 @@ import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
 import com.nivy.navigation.BudgetPage
 import com.nivy.navigation.TransactionsScreen
+import com.nivy.transactions.investment.ValueRange
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.data.TransactionHistoryItem
@@ -30,6 +31,13 @@ internal class OpenPage(val screen: TransactionsScreen, period: TimePeriod) {
     /** Written whole, once all of it is read. */
     var content by mutableStateOf(PageContent())
     var reading: Job? = null
+
+    /** The range an investment's value is drawn over, and the last period of one's own picked for it. */
+    var valueRange by mutableStateOf<ValueRange>(ValueRange.All)
+    var valuePeriod by mutableStateOf<TimePeriod?>(null)
+
+    /** Whether all of an investment's values are listed, once asked for. */
+    var allValuesShown by mutableStateOf(false)
 
     /** The account's dialog, until it's closed or what's in it is saved, and whether a save of it runs. */
     var accountModalData by mutableStateOf<AccountModalData?>(null)

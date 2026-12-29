@@ -88,7 +88,8 @@ import kotlin.math.sign
  * turns it without a stop. A press on an option shows where its fill would be; all of the option takes
  * the tap. The caller gives the room at its sides with [modifier]. The track is [track]: the panels'
  * color, or on a panel the page's. The options are side by side, or one under the other where a word of
- * a label wouldn't fit beside the others with 8 dp on each side of it.
+ * a label wouldn't fit beside the others with 8 dp on each side of it. The one that [opens] something, by its
+ * index, is a button: tapped again once it's selected, it opens it again.
  */
 @Composable
 fun SegmentedTrack(
@@ -96,6 +97,7 @@ fun SegmentedTrack(
     selected: Int,
     modifier: Modifier = Modifier,
     track: Color = MaterialTheme.colorScheme.surfaceVariant,
+    opens: Int? = null,
     onSelect: (Int) -> Unit,
 ) {
     // Where each option is in the track, as laid out: the fill goes from one to the other, either
@@ -139,6 +141,8 @@ fun SegmentedTrack(
             SegmentedOption(
                 label = label,
                 selected = index == selected,
+                // Of a selected radio button, TalkBack doesn't say that it takes a tap.
+                role = if (index == opens) Role.Button else Role.RadioButton,
                 color = if (index == selected && !gliding) onFill else Gray,
                 shape = shape,
                 modifier = Modifier.onPlaced { options[index] = it.boundsInParent() },
@@ -187,6 +191,7 @@ private fun evenShares(room: Int, shares: Int): List<Int> {
 private fun SegmentedOption(
     label: String,
     selected: Boolean,
+    role: Role,
     color: Color,
     shape: Shape,
     modifier: Modifier = Modifier,
@@ -200,7 +205,7 @@ private fun SegmentedOption(
         Text(
             modifier = Modifier
                 .fillMaxSize()
-                .selectable(selected, touches, indication = null, role = Role.RadioButton, onClick = onClick)
+                .selectable(selected, touches, indication = null, role = role, onClick = onClick)
                 // Outside the fill, and inside it, around the label.
                 .padding(vertical = FillInset)
                 .padding(8.dp)

@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.ui.testing.FingerTest
 import com.nivy.wallet.NivyPreview
@@ -85,6 +86,21 @@ class ChartTicksTest : FingerTest() {
     }
 
     @Test
+    fun `points not evenly apart are held where they are on the chart, inside what takes the finger`() {
+        // given: the chart is from 20 dp to 220 of the 300
+        val places = listOf(0f, 0.25f, 0.75f)
+
+        // when: from past its start to past its end
+        touch({ Line(places, before = 20.dp, after = 80.dp) }) {
+            listOf(0f, 0.95f).map { part(Chart).at(it) }
+        }
+
+        // then
+        held.distinct() shouldBe listOf(0, 1, 2, null)
+        felt shouldBe ticks(2)
+    }
+
+    @Test
     fun `across bars, each month the finger moves to ticks`() {
         // when: from the middle of the second to the middle of the fifth
         touch({ Bars() }) { listOf(1, 4).map { part(BarsChart).at((it + 0.5f) / Months) } }
@@ -111,6 +127,16 @@ class ChartTicksTest : FingerTest() {
                 .size(width = 300.dp, height = 160.dp)
                 .testTag(Chart)
                 .holdPoints(points, 0 until points, LocalHapticFeedback.current, mark) { held += it }
+        )
+    }
+
+    @Composable
+    private fun Line(places: List<Float>, before: Dp, after: Dp) {
+        Box(
+            Modifier
+                .size(width = 300.dp, height = 160.dp)
+                .testTag(Chart)
+                .holdPoints(places, LocalHapticFeedback.current, before, after) { held += it }
         )
     }
 

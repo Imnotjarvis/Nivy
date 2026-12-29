@@ -32,10 +32,11 @@ import com.nivy.wallet.ui.component.GreyText
 import com.nivy.wallet.ui.component.PageAction
 import com.nivy.wallet.ui.component.PanelSectionTitle
 import com.nivy.wallet.ui.component.RowName
+import com.nivy.wallet.ui.component.ShowAllChip
 import com.nivy.wallet.ui.component.panel
 import com.nivy.wallet.ui.component.readAsOne
+import com.nivy.wallet.ui.component.shownOf
 import com.nivy.wallet.ui.component.transaction.panelPiece
-import com.nivy.wallet.ui.edit.core.EditorChip
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.utils.formatInt
 
@@ -153,7 +154,7 @@ private fun LazyListScope.rowsNotImported(rows: List<RowNotImported>, whole: Boo
                 .padding(horizontal = 16.dp)
                 .padding(top = if (row != null) 16.dp else 12.dp, bottom = if (piece.last) 16.dp else 0.dp),
         ) {
-            if (row != null) FailedRow(row) else ShowAll(rows.size, onClick = onShowAll)
+            if (row != null) FailedRow(row) else ShowAllChip(rows.size, onPanel = true, onClick = onShowAll)
         }
     }
 }
@@ -178,27 +179,6 @@ private fun FailedRow(row: RowNotImported) {
             GreyText(text = values.joinToString(BetweenValues), maxLines = 3)
         }
     }
-}
-
-/**
- * What's shown of a list that can be long: all of it when it's [whole] or has five at most, else its
- * first four, over the chip that shows the rest ([ShowAll]).
- */
-internal fun <T> shownOf(items: List<T>, whole: Boolean): List<T> =
-    if (whole || items.size <= MaxShown) items else items.take(MaxShown - 1)
-
-private const val MaxShown = 5
-
-/** Shows a list of [count] whole. */
-@Composable
-internal fun ShowAll(count: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    EditorChip(
-        modifier = modifier,
-        text = stringResource(R.string.import_show_all, formatInt(count.toLong())),
-        icon = R.drawable.ic_expandarrow,
-        onPanel = true,
-        onClick = onClick,
-    )
 }
 
 @StringRes

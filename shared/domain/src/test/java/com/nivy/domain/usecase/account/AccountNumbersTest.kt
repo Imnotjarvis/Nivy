@@ -34,7 +34,7 @@ class AccountNumbersTest {
         home.expense(bank, 40.0)
         home.transfer(bank, cash, 300.0)
         home.transfer(cash, bank, 50.0)
-        val allTime = ClosedTimeRange.allTimeNivy(Today)
+        val allTime = ClosedTimeRange.to(Today.utcNow())
 
         val without = incomeExpense.incomeExpense(bank, allTime)
         without.income.toDouble() shouldBe (1_000.0 plusOrMinus Cent)
@@ -49,7 +49,7 @@ class AccountNumbersTest {
     fun `an account's income tells its balance while all of it is what the account was added with`() = runTest {
         // given: 100 the account was added with
         val bank = home.account("Bank")
-        val allTime = ClosedTimeRange.allTimeNivy(Today)
+        val allTime = ClosedTimeRange.to(Today.utcNow())
         adjust.adjust(bank, newBalance = 100.0)
 
         // when

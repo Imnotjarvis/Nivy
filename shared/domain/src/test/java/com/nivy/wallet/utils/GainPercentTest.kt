@@ -27,6 +27,13 @@ class GainPercentTest {
     }
 
     @Test
+    fun `a return is written as a gain's share is`() {
+        formatReturn(0.0763) shouldBe "+7.6%"
+        formatReturn(-0.0381) shouldBe "-3.8%"
+        formatReturn(0.0) shouldBe "0.0%"
+    }
+
+    @Test
     fun `without money put in there's no share`() {
         formatGainPercent(gain = 50.0, invested = 0.0) shouldBe null
         formatGainPercent(gain = 50.0, invested = -10.0) shouldBe null

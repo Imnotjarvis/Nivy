@@ -34,9 +34,9 @@ import com.nivy.wallet.utils.keptAmount
 import com.nivy.wallet.utils.showsAsZero
 import kotlin.math.abs
 
-// The account page's panels in an answer: its own strip, chart and notes over what the answer kept,
-// standing still, under the account's name. An answer hides all its amounts once any is hidden, so these don't
-// say their kind.
+// The account page's panels in an answer: its own strip and notes, and an investment's value month by month, over
+// what the answer kept, standing still, under the account's name. An answer hides all its amounts once any is hidden,
+// so these don't say their kind.
 
 /**
  * An account's next 30 days, as its page's panel draws them, without the list of what's scheduled. The
@@ -57,7 +57,10 @@ internal fun LentNextDays(shown: NextDaysShown) {
     }
 }
 
-/** An investment's value over the money invested, as its page's chart draws them, with what it's worth now. */
+/**
+ * An investment's value over the money invested at each month's end, a simpler chart than its page's graph, with what
+ * it's worth now.
+ */
 @Composable
 internal fun LentAccountValue(shown: AccountValueShown) {
     val names = monthNames(shown.months)

@@ -34,4 +34,18 @@ class ChartHoldTest {
         heldPoint(x = 10f, width = 0f, points = 30, allowed = 0..29) shouldBe 0
         heldPoint(x = 10f, width = 100f, points = 1, allowed = 0..0) shouldBe 0
     }
+
+    @Test
+    fun `of points not evenly apart, a finger holds the nearest, past either end too`() {
+        val places = listOf(0f, 0.1f, 0.6f, 1f)
+
+        heldPlace(at = 0.04f, places) shouldBe 0
+        heldPlace(at = 0.34f, places) shouldBe 1
+        heldPlace(at = 0.36f, places) shouldBe 2
+        heldPlace(at = -0.2f, places) shouldBe 0
+        heldPlace(at = 1.3f, places) shouldBe 3
+        heldPlace(at = 0.5f, places = emptyList()) shouldBe null
+        // of two at one place, the later
+        heldPlace(at = 0.5f, listOf(0f, 0.6f, 0.6f, 1f)) shouldBe 2
+    }
 }
