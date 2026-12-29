@@ -96,6 +96,10 @@ class OnboardingViewModel @Inject constructor(
     // then finishes onboarding, and going back from it deletes the import, once it's asked ([askingToDelete]).
     private var restoredFromImport = false
     private var askingToDelete by mutableStateOf(false)
+
+    // The currency step stays on screen until the import is gone: Back and a currency do nothing meanwhile.
+    private var deletingImport = false
+
     private var systemDarkMode = false
 
     // The accounts whose currency nobody chose: the starter ones, and those a CSV file gave none. They
@@ -158,6 +162,7 @@ class OnboardingViewModel @Inject constructor(
     // Back goes one step back. The screen doesn't send it on the welcome step, where back leaves the
     // app, and it does nothing on the splash.
     fun onBack() {
+        if (deletingImport) return
         when (_state.value) {
             OnboardingState.SPLASH, OnboardingState.WELCOME -> {}
             OnboardingState.CHOOSE_PATH -> _state.value = OnboardingState.WELCOME
@@ -177,9 +182,12 @@ class OnboardingViewModel @Inject constructor(
         // Closed meanwhile, as onboarding ended under it.
         if (!askingToDelete) return
         askingToDelete = false
+        deletingImport = true
         // Stopped while it's saved, the change is saved whole first.
         currencyChange?.cancelAndJoin()
-        if (!save { deleteAllDataUseCase() }) return
+        val deleted = save { deleteAllDataUseCase() }
+        deletingImport = false
+        if (!deleted) return
         nav.resetBackStack()
         nav.navigateTo(OnboardingScreen)
         restoredFromImport = false
@@ -236,6 +244,7 @@ class OnboardingViewModel @Inject constructor(
     }
 
     private suspend fun setBaseCurrency(chosen: NivyCurrency) {
+        if (deletingImport) return
         // Tapped again while the rates download, it's the change already under way; another one takes its place.
         if (currencyChange?.isActive == true && chosen == changingTo) return
         currencyChange?.cancel()

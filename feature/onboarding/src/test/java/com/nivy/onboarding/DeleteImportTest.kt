@@ -31,6 +31,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -117,6 +118,32 @@ class DeleteImportTest : PageTapTest() {
             words shouldContain Currency
         }
         coVerify(exactly = 0) { deleteAllData() }
+    }
+
+    @Test
+    fun `back again while it's deleted asks nothing more, nor when starting fresh after it`() {
+        // given
+        val deleted = CompletableDeferred<Unit>()
+        coEvery { deleteAllData() } coAnswers { deleted.await() }
+
+        // when
+        onTheCurrency(
+            back::letGo,
+            tap("Delete"),
+            back::letGo,
+            {
+                words shouldContain Currency
+                words shouldNotContain Question
+                deleted.complete(Unit)
+            },
+            tap("Get started"),
+            tap("Start fresh"),
+        )
+
+        // then
+        words shouldContain Currency
+        words shouldNotContain Question
+        coVerify(exactly = 1) { deleteAllData() }
     }
 
     @Test

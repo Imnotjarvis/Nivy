@@ -318,6 +318,31 @@ class OnboardingViewModelTest {
     }
 
     @Test
+    fun `a currency chosen while the restored wallet is deleted changes nothing, and doesn't end onboarding`() {
+        // given
+        val deleted = CompletableDeferred<Unit>()
+        coEvery { deleteAllData() } coAnswers { deleted.await() }
+        viewModel.importFinished(success = true)
+        viewModel.onBack()
+        viewModel.onEvent(OnboardingEvent.DeleteImport)
+
+        // when
+        viewModel.onEvent(OnboardingEvent.SetBaseCurrency(Usd))
+        deleted.complete(Unit)
+
+        // then
+        step shouldBe OnboardingState.WELCOME
+        coVerify(exactly = 0) { baseCurrencyAmounts.changeBaseCurrency(any(), any()) }
+        coVerify(exactly = 0) { appPreferences.setOnboardingCompleted(any()) }
+
+        // when
+        viewModel.onEvent(OnboardingEvent.SetBaseCurrency(Usd))
+
+        // then: a new wallet's
+        step shouldBe OnboardingState.ACCOUNTS
+    }
+
+    @Test
     fun `an import kept is still there, and its currency can be chosen again`() {
         // given: back asked while the rates downloaded
         coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } coAnswers { awaitCancellation() }
@@ -579,6 +604,14 @@ class OnboardingViewModelTest {
         saysNotSaved(times = 1)
         step shouldBe OnboardingState.CURRENCY
         verify(exactly = 0) { nav.navigateTo(OnboardingScreen) }
+
+        // when: asked again
+        coEvery { deleteAllData() } returns Unit
+        viewModel.onBack()
+        viewModel.onEvent(OnboardingEvent.DeleteImport)
+
+        // then
+        step shouldBe OnboardingState.WELCOME
     }
 
     private fun saysNotSaved(times: Int) = coVerify(exactly = times) { toaster.show(R.string.msg_change_not_saved) }
