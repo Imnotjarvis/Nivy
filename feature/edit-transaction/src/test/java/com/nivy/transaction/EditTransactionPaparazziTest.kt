@@ -35,8 +35,8 @@ import org.junit.runner.RunWith
 /**
  * The transaction editor as it opens a new transaction, its amount being typed, and existing ones: paid
  * by card, left out of the statistics, a planned payment's, a transfer between currencies; with its
- * account sheet and its category and tag dialogs, its menu open, and on a narrow phone. In light and
- * dark, in both color modes.
+ * account and description sheets and its category and tag dialogs, its menu open, and on a narrow
+ * phone. In light and dark, in both color modes.
  */
 @RunWith(TestParameterInjector::class)
 class EditTransactionPaparazziTest(
@@ -120,6 +120,11 @@ class EditTransactionPaparazziTest(
     @Test
     fun `snapshot the account sheet`() = shot {
         EditorSheet(PaidByCard) { payWith = true }
+    }
+
+    @Test
+    fun `snapshot the description sheet`() = shot {
+        EditorSheet(SampleExpense) { description = true }
     }
 
     @Test

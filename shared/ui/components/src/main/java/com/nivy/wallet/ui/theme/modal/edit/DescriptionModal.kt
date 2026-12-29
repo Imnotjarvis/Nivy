@@ -1,10 +1,12 @@
 package com.nivy.wallet.ui.theme.modal.edit
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -14,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalView
@@ -32,9 +33,8 @@ import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyTextField
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
-import com.nivy.wallet.ui.theme.modal.ModalAdd
+import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.ModalDelete
-import com.nivy.wallet.ui.theme.modal.ModalSave
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.dialogOpening
 import androidx.compose.material3.MaterialTheme
@@ -49,36 +49,47 @@ fun BoxWithConstraintsScope.DescriptionModal(
     modifier: Modifier = Modifier,
     dismiss: () -> Unit,
 ) {
-    // The button goes by the description the dialog opened on, which it changes as it closes.
-    val initial = dialogData(description, visible)
+    // The buttons go by the description the dialog opened on, which it changes as it closes.
+    val initial = dialogData(description, visible)?.takeIf { it.isNotBlank() }
     var descTextFieldValue by remember(dialogOpening(visible)) {
         mutableStateOf(selectEndTextFieldValue(description))
     }
     val view = LocalView.current
+    val change = { changed: String? ->
+        onDescriptionChanged(changed)
+        view.hideKeyboard()
+        dismiss()
+    }
 
     NivyModal(
         modifier = modifier,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
-            PrimaryAction(
-                initialEmpty = initial.isNullOrBlank(),
-                initialChanged = initial != descTextFieldValue.text,
-                onSave = {
-                    onDescriptionChanged(descTextFieldValue.text)
-                    view.hideKeyboard()
-                },
-                onDelete = {
-                    onDescriptionChanged(null)
-                    view.hideKeyboard()
-                },
-                dismiss = dismiss
-            )
+            val typed = descTextFieldValue.text
+            ModalAddSave(
+                item = initial,
+                enabled = if (initial == null) typed.isNotBlank() else typed != initial
+            ) {
+                change(typed.takeIf { it.isNotBlank() })
+            }
         }
     ) {
         Spacer(Modifier.height(32.dp))
 
-        ModalTitle(text = stringResource(R.string.description))
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ModalTitle(text = stringResource(R.string.description))
+
+            if (initial != null) {
+                Spacer(Modifier.weight(1f))
+
+                ModalDelete { change(null) }
+
+                Spacer(Modifier.width(24.dp))
+            }
+        }
 
         Spacer(Modifier.height(24.dp))
 
@@ -121,32 +132,5 @@ fun BoxWithConstraintsScope.DescriptionModal(
                     focus.requestFocus()
                 }
         )
-    }
-}
-
-// Add for a new description, Save for a changed one, Delete for one left as it was.
-@Composable
-private fun PrimaryAction(
-    initialEmpty: Boolean,
-    initialChanged: Boolean,
-    onDelete: () -> Unit,
-    dismiss: () -> Unit,
-    onSave: () -> Unit
-) {
-    when {
-        initialEmpty -> ModalAdd(testTag = "modal_desc_save") {
-            onSave()
-            dismiss()
-        }
-
-        !initialChanged -> ModalDelete(testTag = "modal_desc_delete") {
-            onDelete()
-            dismiss()
-        }
-
-        else -> ModalSave(modifier = Modifier.testTag("modal_desc_save")) {
-            onSave()
-            dismiss()
-        }
     }
 }
