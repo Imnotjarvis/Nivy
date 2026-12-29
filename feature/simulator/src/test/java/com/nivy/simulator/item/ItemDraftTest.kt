@@ -1,5 +1,6 @@
 package com.nivy.simulator.item
 
+import arrow.core.left
 import com.nivy.simulator.SimulatorSample
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
@@ -88,10 +89,50 @@ class ItemDraftTest {
     }
 
     @Test
-    fun `a payment too low to pay the loan back has no rate`() {
-        val loan = ItemDraft.of(SimulatorSample.Items.first()).copy(payment = 150.0)
+    fun `a payment too low to pay the loan back has no rate, nor has one higher than any rate asks`() {
+        // given 11,000 borrowed over 60 payments
+        val loan = ItemDraft.of(SimulatorSample.Items.first())
 
-        loan.workedRate.shouldBeNull()
-        loan.kind().shouldBeNull()
+        listOf(150.0 to NoRate.PaymentTooLow, 20_000.0 to NoRate.PaymentTooHigh).forEach { (payment, why) ->
+            val typed = loan.copy(payment = payment)
+
+            typed.rateOf(payment) shouldBe why.left()
+            typed.workedRate.shouldBeNull()
+            typed.kind().shouldBeNull()
+        }
+    }
+
+    @Test
+    fun `a payment that only just pays the loan back has a rate of 0, and a cent less is too low`() {
+        // given 11,000 over 60 payments, 183.33 each to the cent, which come to 20 cents less
+        val loan = ItemDraft.of(SimulatorSample.Items.first())
+
+        loan.rateOf(183.33).getOrNull() shouldBe 0.0
+        loan.rateOf(183.32) shouldBe NoRate.PaymentTooLow.left()
+        // With a final payment, 4,500 are left for the 60, 75 each.
+        loan.copy(finalPayment = 6_500.0).rateOf(75.0).getOrNull() shouldBe 0.0
+        loan.copy(finalPayment = 6_500.0).rateOf(74.99) shouldBe NoRate.PaymentTooLow.left()
+    }
+
+    @Test
+    fun `without a price, something to borrow or a payment, that's why there's no rate, in this order`() {
+        val loan = ItemDraft.of(SimulatorSample.Items.first())
+        val noPrice = loan.copy(price = 0.0, downPayment = 0.0)
+
+        // No payment pays back nothing, at a rate of 0: it isn't one.
+        noPrice.rateOf(0.0) shouldBe NoRate.NoPrice.left()
+        noPrice.rateOf(250.0) shouldBe NoRate.NoPrice.left()
+        noPrice.copy(downPayment = 4_900.0).rateOf(250.0) shouldBe NoRate.NoPrice.left()
+        // The down payment is the price, or more.
+        loan.copy(downPayment = 15_900.0).rateOf(0.0) shouldBe NoRate.NothingToBorrow.left()
+        loan.copy(downPayment = 16_000.0).rateOf(250.0) shouldBe NoRate.NothingToBorrow.left()
+        loan.rateOf(0.0) shouldBe NoRate.NoPayment.left()
+    }
+
+    @Test
+    fun `typing the rate again before there's a price keeps the rate there was`() {
+        val loan = ItemDraft.of(SimulatorSample.Items.first()).copy(price = 0.0, downPayment = 0.0)
+
+        loan.typingPayment().typingRate() shouldBe loan
     }
 }

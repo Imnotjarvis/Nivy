@@ -3,6 +3,7 @@ package com.nivy.simulator
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.simulator.item.ItemDraft
 import com.nivy.ui.testing.NarrowPhone
 import com.nivy.ui.testing.PanelsFrame
 import com.nivy.ui.testing.PaparazziScreenshotTest
@@ -15,7 +16,8 @@ import org.junit.runner.RunWith
 /**
  * The simulator on a phone 360 dp wide, no name or note of it cut: a usual month, two years month by month
  * with a month past the cap picked beside the highest, and a loan's tiles, its amounts level, in normal and
- * larger text; and the sheet that adds it all as planned payments.
+ * larger text; a loan's sheet in larger text, with nothing to borrow; and the sheet that adds it all as
+ * planned payments.
  */
 @RunWith(TestParameterInjector::class)
 class SimulatorNarrowPaparazziTest : PaparazziScreenshotTest(showSystemUi = false, useDeviceResolution = true) {
@@ -42,6 +44,19 @@ class SimulatorNarrowPaparazziTest : PaparazziScreenshotTest(showSystemUi = fals
                         },
                     )
                 )
+            }
+        }
+    }
+
+    @Test
+    fun `snapshot a loan's sheet with nothing to borrow on a narrow phone, in larger text`() {
+        val draft = ItemDraft.of(SimulatorSample.Items.first()).copy(id = null, downPayment = 15_900.0, payment = 250.0)
+        paparazzi.unsafeUpdateConfig(
+            deviceConfig = phoneAt2x(width = 720, height = 2_700).copy(fontScale = TextSize.Larger.scale),
+        )
+        snapshot(PaparazziTheme.Light) {
+            NivyPreview(timeProvider = SimulatorSample.November9) {
+                SimulatorUi(state = SimulatorSample.state(sheet = SimulatorSample.sheet(draft)), onEvent = {})
             }
         }
     }
