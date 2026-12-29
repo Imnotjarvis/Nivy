@@ -592,15 +592,15 @@ One that looks smaller than those around it gives way to another drawing, as
   it (`SaveClicks`), as the page that saved may be gone by then.
 - **Undo:** a tap that takes something off a page, or adds it, without asking first says what it did
   in a message with Undo, over whatever page is on screen: Skip, Pay, Get and Transfer, a quick add,
-  "Add it" for a payment from a notification, the automatic payments added as the app opens, and
-  Delete of one thing (`DeleteWithUndoUseCase`): a transaction, a planned payment, a quick add, a
-  budget, a loan's payment, an investment's value, a simulation or one of its items; and Clear of
-  Insights' chat (`KeptChat`). What does it offers it (`UndoOffers`), its use case most of the time,
-  with what puts everything back as it was, and the app's root shows it (`UndoViewModel`,
-  `UndoMessage`), one at a time, the latest. It says what, how much and, for a payment that doesn't
-  count today, the day it does: "Paid Rent, 650.00 EUR, on Nov 1". It stays 5 seconds, 8 for what
-  the app added by itself, and goes with the person from page to page, but not into an editor. It
-  sits above the bottom bar, in the same place on a page without one, above the keyboard, and 12 dp
+  a transaction's Duplicate, "Add it" for a payment from a notification, the automatic payments
+  added as the app opens, and Delete of one thing (`DeleteWithUndoUseCase`): a transaction, a
+  planned payment, a quick add, a budget, a loan's payment, an investment's value, a simulation or
+  one of its items; and Clear of Insights' chat (`KeptChat`). What does it offers it (`UndoOffers`),
+  its use case most of the time, with what puts everything back as it was, and the app's root shows it
+  (`UndoViewModel`, `UndoMessage`), one at a time, the latest. It says what, how much and, for a payment
+  that doesn't count today, the day it does: "Paid Rent, 650.00 EUR, on Nov 1". It stays 5 seconds, 8
+  for what the app added by itself, and goes with the person from page to page, but not into an editor.
+  It sits above the bottom bar, in the same place on a page without one, above the keyboard, and 12 dp
   over what a page keeps at its foot (`PageFoot`), as Insights does its box. A page that loads as it
   opens takes `LocalOutsideChanges` as its key, so Undo loads it again, or loads in
   `PageLoadEffect`, which says whether it's opening, where a month, a row or a search would

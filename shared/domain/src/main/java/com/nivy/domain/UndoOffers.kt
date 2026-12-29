@@ -20,8 +20,8 @@ import javax.inject.Singleton
 
 /** Something done that the person can take back, as the message over the page tells it. */
 sealed interface Undoable {
-    /** A [transaction] added with one tap: a quick add's, or a notification's payment. */
-    data class QuickAdded(val transaction: Transaction) : Undoable
+    /** A [transaction] added with one tap: a quick add's, a notification's payment, or a copy of another. */
+    data class Added(val transaction: Transaction) : Undoable
 
     /** The automatic planned payments added as the app opened, one [transactions] each. */
     data class AddedAutomatically(val transactions: List<Transaction>) : Undoable

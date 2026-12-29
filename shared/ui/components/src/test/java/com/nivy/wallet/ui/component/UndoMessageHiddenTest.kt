@@ -41,7 +41,7 @@ class UndoMessageHiddenTest(@TestParameter private val case: Case) : HiddenAmoun
         // The groups that hide its amount, each on its own.
         internal val hiddenWith: Set<AmountGroup> = setOf(AmountGroup.SPENDING),
     ) {
-        Quick(Undoable.QuickAdded(payment("Metro", 2.2)), "Added Metro, **** EUR"),
+        Quick(Undoable.Added(payment("Metro", 2.2)), "Added Metro, **** EUR"),
         Automatic(Undoable.AddedAutomatically(listOf(payment("Rent", 800.0))), "Added automatically: Rent, **** EUR"),
         Paid(Undoable.Paid(payment("Rent", 650.0)), "Paid Rent, **** EUR"),
         PaidLate(

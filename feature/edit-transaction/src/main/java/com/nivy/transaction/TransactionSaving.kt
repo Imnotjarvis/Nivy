@@ -11,6 +11,8 @@ import com.nivy.data.model.copy
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.mapper.TransactionMapper
+import com.nivy.domain.UndoOffers
+import com.nivy.domain.Undoable
 import com.nivy.domain.notification.PaymentNotificationActions
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
@@ -38,6 +40,7 @@ class TransactionSaving @Inject constructor(
     private val dispatchers: DispatchersProvider,
     private val timeProvider: TimeProvider,
     private val databaseTransaction: DatabaseTransaction,
+    private val undoOffers: UndoOffers,
 ) {
     fun validTransaction(
         scope: CoroutineScope,
@@ -146,7 +149,10 @@ class TransactionSaving @Inject constructor(
         return true
     }
 
-    /** Saves a copy of [draft] as [id], dated now, then [copyTags]; false when it isn't a valid one. */
+    /**
+     * Saves a copy of [draft] as [id], dated now, then [copyTags], and offers to take it back; false when it
+     * isn't a valid one.
+     */
     internal suspend fun saveCopy(draft: TransactionDraft, id: UUID, copyTags: suspend () -> Unit): Boolean {
         val copy = draft
             .copy(
@@ -161,12 +167,14 @@ class TransactionSaving @Inject constructor(
                 loanRecordId = null,
             )
             .toDomain(transactionMapper)
+            ?.let { creditCardChargeUseCase.dated(it) }
             ?: return false
         // One database transaction: the copy isn't left without its tags.
         databaseTransaction.run {
-            transactionRepo.save(creditCardChargeUseCase.dated(copy))
+            transactionRepo.save(copy)
             copyTags()
         }
+        undoOffers.offer(Undoable.Added(copy)) { transactionRepo.deleteById(copy.id) }
         return true
     }
 
