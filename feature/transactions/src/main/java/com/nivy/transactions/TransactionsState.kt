@@ -6,8 +6,8 @@ import com.nivy.data.model.AccountValue
 import com.nivy.data.model.Category
 import com.nivy.data.model.Transaction
 import com.nivy.transactions.investment.ValueHistory
+import com.nivy.transactions.investment.ValueRange
 import com.nivy.transactions.investment.YearReturn
-import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
@@ -56,6 +56,10 @@ data class TransactionsState(
     val compactTransactions: Boolean = false,
     // An investment account's money in, gain and values; null for other accounts and categories.
     val investment: InvestmentData? = null,
+    // How far back its value's graph goes, whatever the page's period, and the last period of one's own picked
+    // for it; null until one is.
+    val valueRange: ValueRange = ValueRange.All,
+    val valuePeriod: TimePeriod? = null,
     val valuesExpanded: Boolean = true,
     // The period's money in and out added up, under its switcher; null while nothing moved in it.
     val periodChart: PeriodChart? = null,
@@ -70,8 +74,6 @@ data class TransactionsState(
  * @property gain how much more (or less) it's worth; null before a value was entered.
  * @property cash the money put in that isn't invested, when the last value has some cash.
  * @property values the values entered, the latest first.
- * @property chart the value and the money invested at the end of each of the last months, from the
- * one of the first value; the current month's now.
  * @property history the values entered and the money moved in and out, by when, which its graph draws; null
  * before a value was entered.
  * @property yearly what the money invested returned a year, 0.1 for 10%; null until the account is a year old.
@@ -84,18 +86,9 @@ data class InvestmentData(
     val cash: Double?,
     val transfersIn: Int,
     val values: ImmutableList<ValueEntry>,
-    val chart: ImmutableList<ValuePoint> = persistentListOf(),
     val history: ValueHistory? = null,
     val yearly: Double? = null,
     val years: ImmutableList<YearReturn> = persistentListOf(),
-)
-
-/** A [month]'s value and the money invested at its end. */
-@Immutable
-data class ValuePoint(
-    val month: Month,
-    val value: Double,
-    val invested: Double,
 )
 
 /**

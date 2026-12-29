@@ -60,7 +60,10 @@ import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.design.system.colors.Gray
+import com.nivy.transactions.investment.ValueGraphPanel
+import com.nivy.transactions.investment.ValueRange
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
+import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModal
@@ -115,6 +118,9 @@ internal fun BoxWithConstraintsScope.UI(
             valueModalData = AccountValueModalData(value = null, account = investmentAccount.id, currency = currency)
         }
     }
+    // The graph's own dates, picked as the page's period is, and apart from it: those picked last, or none yet.
+    var valueDatesModal: ChoosePeriodModalData? by remember { mutableStateOf(null) }
+    val pickValueDates = { valueDatesModal = ChoosePeriodModalData(period = state.valuePeriod ?: TimePeriod()) }
     val editAccount = { adjustBalance: Boolean -> onEvent(TransactionsEvent.OnEditAccountClick(adjustBalance)) }
 
     var chartFolding by remember { mutableStateOf(false) }
@@ -187,10 +193,17 @@ internal fun BoxWithConstraintsScope.UI(
                         RoundedTopJoin(itemColor)
 
                         Column {
-                            // With two months or more there's a line to draw.
-                            if (investment.chart.size > 1) {
+                            // With two values or more there's a line to draw.
+                            investment.history?.takeIf { it.updates.size > 1 }?.let { history ->
                                 Spacer(Modifier.height(24.dp))
-                                ValueChart(points = investment.chart)
+                                ValueGraphPanel(
+                                    history = history,
+                                    yearly = investment.yearly,
+                                    currency = currency,
+                                    picked = state.valueRange,
+                                    onPick = { onEvent(TransactionsEvent.SetValueRange(it)) },
+                                    onPickDates = pickValueDates,
+                                )
                             }
 
                             SectionDivider(
@@ -322,6 +335,13 @@ internal fun BoxWithConstraintsScope.UI(
         dismiss = { onEvent(TransactionsEvent.OnChoosePeriodModalData(null)) },
     ) {
         onEvent(TransactionsEvent.SetPeriod(it))
+    }
+
+    ChoosePeriodModal(
+        modal = valueDatesModal,
+        dismiss = { valueDatesModal = null },
+    ) {
+        onEvent(TransactionsEvent.SetValueRange(ValueRange.Own(it)))
     }
 
     AccountValueModal(

@@ -220,6 +220,9 @@ enum class LegendMark {
 
     /** A square's edge ([outlined]): a bar, or a part of one, of a time the chart partly covers. */
     Outlined,
+
+    /** A square as light as the area between two lines it stands for ([ShadeAlpha]). */
+    Area,
 }
 
 /** A series' color in a chart's legend, drawn as its [mark], and its name. */
@@ -249,9 +252,13 @@ fun LegendDot(color: Color, label: String, modifier: Modifier = Modifier, mark: 
                     pathEffect = stroke.pathEffect,
                 )
             }
-            LegendMark.LightFilled, LegendMark.Outlined -> Canvas(Modifier.size(SquareKey)) {
+            LegendMark.LightFilled, LegendMark.Outlined, LegendMark.Area -> Canvas(Modifier.size(SquareKey)) {
                 val square = roundBar(Offset.Zero, size, SquareRadius.toPx())
-                if (mark == LegendMark.LightFilled) lightFilled(square, color) else outlined(square, color)
+                when (mark) {
+                    LegendMark.LightFilled -> lightFilled(square, color)
+                    LegendMark.Outlined -> outlined(square, color)
+                    else -> drawPath(square, color.copy(alpha = ShadeAlpha))
+                }
             }
         }
         Spacer(Modifier.width(4.dp))

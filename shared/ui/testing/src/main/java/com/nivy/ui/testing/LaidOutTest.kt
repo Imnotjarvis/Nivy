@@ -1,6 +1,7 @@
 package com.nivy.ui.testing
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
@@ -35,14 +36,24 @@ abstract class LaidOutTest {
     /** The texts that lose some of what they say. */
     protected fun cut(): List<String> = texts.filter { it.isCut }.map { it.words }
 
+    /** The texts that are over one another, two by two: of those drawn, not of one only measured. */
+    protected fun overlapping(): List<Pair<String, String>> {
+        val drawn = texts.filter { it.isDrawn && it.words.isNotBlank() }
+        return drawn.flatMapIndexed { index, text ->
+            drawn.drop(index + 1).filter { it.box.overlaps(text.box) }.map { text.words to it.words }
+        }
+    }
+
     private fun laidText(node: SemanticsNode): LaidText? {
         val laid = mutableListOf<TextLayoutResult>()
         node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(laid)
-        return laid.firstOrNull()?.let { LaidText(it, node.positionInRoot.y + node.size.height / 2f) }
+        val middle = node.positionInRoot.y + node.size.height / 2f
+        return laid.firstOrNull()?.let { LaidText(it, middle, node.boundsInRoot, node.layoutInfo.isPlaced) }
     }
 
-    // A text [laid] out, its [middle], in pixels: a field's too, with as much room over it as under.
-    private class LaidText(laid: TextLayoutResult, middle: Float) {
+    // A text [laid] out, its [middle], in pixels: a field's too, with as much room over it as under; and what it
+    // takes up on the page, once [isDrawn].
+    private class LaidText(laid: TextLayoutResult, middle: Float, val box: Rect, val isDrawn: Boolean) {
         val words = laid.layoutInput.text.text
 
         val level = (middle - laid.size.height / 2f + laid.getLineBottom(0) / 2) / PxAt2x

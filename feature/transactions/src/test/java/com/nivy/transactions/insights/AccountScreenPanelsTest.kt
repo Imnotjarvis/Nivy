@@ -35,7 +35,6 @@ import com.nivy.transactions.NextDaysLoader
 import com.nivy.transactions.insights.LentSample.Asked
 import com.nivy.transactions.insights.LentSample.account
 import com.nivy.transactions.insights.LentSample.dec
-import com.nivy.wallet.PeriodState
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
 import com.nivy.wallet.ui.insights.PanelInput
 import com.nivy.wallet.ui.insights.PanelsAsked
@@ -122,7 +121,6 @@ class AccountScreenPanelsTest {
             dispatchers = TestDispatchersProvider,
         ),
         accountInvestmentData = AccountInvestmentData(
-            periodState = PeriodState(Asked),
             accountTransactionsUseCase = mockk(),
             accountBalanceUseCase = accountBalanceUseCase,
             accountValueRepository = accountValueRepository,

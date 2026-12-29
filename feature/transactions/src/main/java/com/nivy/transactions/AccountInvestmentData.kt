@@ -17,8 +17,6 @@ import com.nivy.transactions.investment.toUpdate
 import com.nivy.transactions.investment.valueHistory
 import com.nivy.transactions.investment.yearReturns
 import com.nivy.transactions.investment.yearlyReturn
-import com.nivy.wallet.PeriodState
-import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.period
 import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
@@ -30,9 +28,8 @@ import kotlinx.serialization.Serializable
 import java.time.YearMonth
 import javax.inject.Inject
 
-/** An investment account's money in, gain, values and history, as its page shows them, and its value chart. */
+/** What an investment account's page shows of its money and its values, and its value month by month for answers. */
 class AccountInvestmentData @Inject constructor(
-    private val periodState: PeriodState,
     private val accountTransactionsUseCase: AccountTransactionsUseCase,
     private val accountBalanceUseCase: AccountBalanceUseCase,
     private val accountValueRepository: AccountValueRepository,
@@ -61,9 +58,6 @@ class AccountInvestmentData @Inject constructor(
         )
         val valued = history.takeIf { it.updates.isNotEmpty() }
         return InvestmentData(
-            chart = valueChart(account, values.firstOrNull(), periodState.startDayOfMonth)
-                .map { ValuePoint(Month.fromMonthValue(it.month.monthValue), it.value, it.invested) }
-                .toImmutableList(),
             invested = invested(balance, gain, cash),
             gain = gain,
             cash = cash,
@@ -82,16 +76,8 @@ class AccountInvestmentData @Inject constructor(
      * them then: from the month of its first value, before which there's no value to show, to the running
      * one, as it is now. Months start on [startDayOfMonth].
      */
-    suspend fun valueChart(account: Account, startDayOfMonth: Int): List<MonthValue> =
-        valueChart(account, accountValueRepository.findByAccount(account.id).firstOrNull(), startDayOfMonth)
-
-    // The chart of an account whose first value is read already.
-    private suspend fun valueChart(
-        account: Account,
-        firstValue: AccountValue?,
-        startDayOfMonth: Int,
-    ): List<MonthValue> {
-        if (firstValue == null) return emptyList()
+    suspend fun valueChart(account: Account, startDayOfMonth: Int): List<MonthValue> {
+        val firstValue = accountValueRepository.findByAccount(account.id).firstOrNull() ?: return emptyList()
         val running = monthOf(timeProvider.localDateNow(), startDayOfMonth)
         val now = timeProvider.utcNow()
         return (ChartMonths - 1 downTo 0L).mapNotNull { monthsAgo ->

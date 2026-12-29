@@ -727,13 +727,14 @@ One that looks smaller than those around it gives way to another drawing, as
   another group's amount, how long the money lasts, an account's share of what's owned, the plus or
   minus and the color of what's worked out from several (`hidesSign`). It reads `****`, or is left
   out where nothing else in its place needs it. A line or bars hidden beside others that show, on
-  one scale, are left out (`hidesBeside`), and a panel with nothing else to say goes with them.
-  So are the round amounts a chart is over (`AmountAxis`): its last one can show as the balance.
-  Insights and the simulator mix everything: they hide all their amounts, and the percentages of
-  them, once any is hidden. It keeps a glance or a screenshot from telling them, not someone with
-  the phone in hand, who can add up an account's transactions, or take a page's rows from their
-  total; and while balances show, how they change tells what comes in and goes out, as Settings says
-  under the choice.
+  one scale, are left out (`hidesBeside`), and a panel with nothing else to say goes with them. So
+  are the round amounts a chart is over (`AmountAxis`): its last one can show as the balance. An
+  investment's graph is then its value's line alone, and what it gained isn't said. Insights and the
+  simulator mix everything: they hide all their amounts, and the percentages of them, once any is
+  hidden. It keeps a glance or a screenshot from telling them, not someone with the phone in hand,
+  who can add up an account's transactions, or take a page's rows from their total; and while
+  balances show, how they change tells what comes in and goes out, as Settings says under the
+  choice.
 - **One name for a total:** "Active balance" is what the accounts in the balance hold: Home's figure,
   the Balance page it opens, the widget, Accounts' total and what Insights sends. "Net worth" is
   every account's, on Accounts and Trends. Neither has another name, nor goes by the other's.
@@ -779,7 +780,11 @@ One that looks smaller than those around it gives way to another drawing, as
   another year written whole has no comma ("November 2025"). All time is "All time", and "all time"
   in a sentence, never the day it runs to; only a page opened from a budget's goes by the days that
   one covers. Until another period is picked, a page is on this month, whichever it is as the page
-  loads (`PeriodState`, and `BudgetsPeriod` for Budgets'); a period picked stays.
+  loads (`PeriodState`, and `BudgetsPeriod` for Budgets'); a period picked stays. How far back an
+  investment's value is drawn is the graph's own, whatever the bar says: a track under it has 3M,
+  1Y, All and Dates, the ranges the account is too young for left out, and Dates opens the bar's
+  choice of a period, with the last one picked there. It's kept while its page is open
+  (`ValueRange`).
 - **Another day:** the app can stay open for days. Back on screen on another day than its pages
   loaded on, they load again (`UndoViewModel.onAppShown`), as after Undo: "Today", what's due and
   this month are the new day's, and a period picked, a search or what's typed stays. The balance
@@ -1136,25 +1141,35 @@ One that looks smaller than those around it gives way to another drawing, as
   shows by its shape, never by fading: a dashed line for what's planned or charged later, a dotted
   one for a likely course or a pace, a light fill inside a full-strength edge (`lightFilled`) for an
   amount that can still change (a month not finished yet, a planned split, the usual pace), and an
-  outline (`outlined`) for a month or year a range only partly covers. The fill under a balance's or
-  a value's line is light and even, down to its chart's foot (`lineOverArea`). A limit is a grey
-  tick; a bar gone past its limit is red, with a gap where the limit falls. A key is drawn like its
-  mark (`LegendMark`), and a legend lists only what its chart draws. A category's or an account's
-  own color is drawn as everywhere, only softened (`asItemColor`), its name and its figure beside
-  it, or in its row, whose dot has the same color; in minimal colors its grey keeps 3:1 against the
-  panel (`asMark`), and a donut's parts take theirs by their place (`partGreys`).
+  outline (`outlined`) for a month or year a range only partly covers. The fill under a balance's
+  line, or a value's in an answer, is light and even, down to its chart's foot (`lineOverArea`). On
+  an investment's page what's between two lines is shaded, as lightly (`ShadeAlpha`): the gain green
+  and the loss red, between the value and the money put in, and in grey the cash that isn't
+  invested. Its line is dotted where no update came for more than 6 months, as a note says, and its
+  updates' dots get smaller as they crowd, or go. A limit is a grey tick; a bar gone past its limit
+  is red, with a gap where the limit falls. A key is drawn like its mark (`LegendMark`), and a
+  legend lists only what its chart draws. A category's or an account's own color is drawn as
+  everywhere, only softened (`asItemColor`), its name and its figure beside it, or in its row, whose
+  dot has the same color; in minimal colors its grey keeps 3:1 against the panel (`asMark`), and a
+  donut's parts take theirs by their place (`partGreys`).
 - **Legends:** a panel's legend is at the end of its title's row or, where the two would meet, under
-  the title, its keys side by side. Where the title changes with the range, as over Trends' net
-  worth, it's under the title over all of them (`legendUnder`), so the chart stays where it is.
-  Where a day held is read in the legend's place, as Day by day's and Next 30 days' are, there's
-  room from the start for the longest it can read (`widestLegend`), under the title where that
-  doesn't fit beside it, so nothing moves under the finger.
-- **Dates under a chart:** over more than a year, Trends' charts name each January and the first month
-  there is. No two touch (`MonthLabels`): the first month's gives way to a January near it, and where
-  the Januaries themselves have no room, every other one is left out, or more. Where a narrow phone
-  or larger text leaves the months' short names no room, in the simulator too, they turn into
-  initials with a month picked, and with none, as in an answer, every other one is left out, or
-  more. Initials with no room are left out the same way, never the picked month's.
+  the title, its keys side by side, on as many lines as they need. Where the title changes with the
+  range, as over Trends' net worth, it's under the title over all of them (`legendUnder`), so the
+  chart stays where it is. Where a day held is read in the legend's place, as Day by day's, Next 30
+  days' and an investment's updates are, there's room from the start for the longest it can read
+  (`widestLegend`), under the title where that doesn't fit beside it, so nothing moves under the
+  finger. An investment's updates aren't evenly apart: each has room under the finger, 8 dp or an
+  even share (`fingerPlaces`).
+- **Dates under a chart:** over more than a year, Trends' charts name each January and the first
+  month there is. No two touch (`MonthLabels`): the first month's gives way to a January near it,
+  and where the Januaries themselves have no room, every other one is left out, or more. Where a
+  narrow phone or larger text leaves the months' short names no room, in the simulator too, they
+  turn into initials with a month picked, and with none, as in an answer, every other one is left
+  out, or more. Initials with no room are left out the same way, never the picked month's. An
+  investment's graph goes by the day, so a month's name is under the middle of the part of it there
+  is, and one with less than half its days there has none. Two dates of one's own are at the graph's
+  ends (`GraphDates`), by their day for three months or less and by their month for more, with the
+  1sts or the Januaries between them where they have room.
 - **Names along a chart:** Pressure's 80% and 100% are named at the end of their lines, in a strip no
   bar comes into, so that the names read over any bars. So are the round amounts an investment's value
   is drawn over (`AmountAxis`), on the right, next to the latest one: four parts at most, fewer in

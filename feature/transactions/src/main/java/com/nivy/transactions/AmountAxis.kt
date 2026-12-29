@@ -32,17 +32,19 @@ import kotlin.math.roundToLong
  *
  * @property names the [amounts]' names, none while they're hidden: the [strip] stays.
  * @property overhang how far a name reaches past its line, over the top one and under the chart's foot.
+ * @property plot how far the foot is from the top line.
  */
 internal class AmountAxis(
     private val least: Double,
     private val most: Double,
     private val amounts: List<Double>,
     private val names: List<TextLayoutResult>,
-    private val strip: Dp,
+    val strip: Dp,
     private val overhang: Dp,
+    private val plot: Dp,
 ) {
     /** How tall the chart is, its top and bottom lines' names whole in it. */
-    val height: Dp = PlotHeight + overhang * 2
+    val height: Dp = plot + overhang * 2
 
     /** Keeps what's drawn on the axis, and what's under it, out of the names' strip. */
     val besideNames: Modifier = Modifier.absolutePadding(right = strip)
@@ -50,7 +52,7 @@ internal class AmountAxis(
     /** How far down the chart [amount] is. */
     fun heightOf(amount: Double, scope: DrawScope): Float = with(scope) {
         val span = (most - least).takeIf { it > 0 } ?: 1.0
-        (overhang + PlotHeight).toPx() - ((amount - least) / span).toFloat() * PlotHeight.toPx()
+        (overhang + plot).toPx() - ((amount - least) / span).toFloat() * plot.toPx()
     }
 
     /** How far down the chart its foot is. */
@@ -70,17 +72,17 @@ internal class AmountAxis(
 }
 
 /**
- * The [AmountAxis] of a chart with these amounts [drawn] on it, with as many lines as its text has room for.
- * While only some amounts are hidden it has none, and goes from the least of those [drawn] to the most: from a
- * balance that shows, lines at round amounts would tell the others.
+ * The [AmountAxis] of a chart with these amounts [drawn] on it, with as many lines as its text has room for in
+ * a [plot] this tall. While only some amounts are hidden it has none, and goes from the least of those [drawn]
+ * to the most: from a balance that shows, lines at round amounts would tell the others.
  */
 @Composable
-internal fun amountAxis(drawn: List<Double>): AmountAxis {
+internal fun amountAxis(drawn: List<Double>, plot: Dp = PlotHeight): AmountAxis {
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelSmall.copy(color = Gray)
     return with(LocalDensity.current) {
         val nameHeight = measurer.measure("0", style).size.height.toDp()
-        val parts = (PlotHeight / (nameHeight + NameGap)).toInt().coerceIn(FewestParts, MostParts)
+        val parts = (plot / (nameHeight + NameGap)).toInt().coerceIn(FewestParts, MostParts)
         val amounts = roundAmounts(drawn.min(), drawn.max(), parts)
         val names = amountNames(amounts).map { measurer.measure(it, style) }
         val told = !AmountPrivacy.hidesHint(AmountKind.Mixed)
@@ -91,6 +93,7 @@ internal fun amountAxis(drawn: List<Double>): AmountAxis {
             names = if (AmountPrivacy.hides(AmountKind.Mixed)) emptyList() else names,
             strip = names.maxOf { it.size.width }.toDp() + NameGap,
             overhang = nameHeight / 2,
+            plot = plot,
         )
     }
 }

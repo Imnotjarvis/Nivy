@@ -30,6 +30,9 @@ val ChartPointRing = 7.dp
 /** The alpha of the band an outlook's likely values stay within. */
 const val LikelyBandAlpha = 0.2f
 
+/** The alpha of an area between two lines that stands for an amount, and of its key ([LegendMark.Area]). */
+const val ShadeAlpha = 0.2f
+
 /** A line through [points] in [color], over a light, even fill in that color down to [bottom]. */
 fun DrawScope.lineOverArea(points: List<Offset>, color: Color, bottom: Float = size.height) {
     if (points.isEmpty()) return

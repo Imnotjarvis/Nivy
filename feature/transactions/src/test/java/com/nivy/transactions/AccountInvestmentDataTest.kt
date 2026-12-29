@@ -22,7 +22,6 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.account.AccountTransactionsUseCase
 import com.nivy.transactions.insights.LentSample
-import com.nivy.wallet.PeriodState
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
@@ -67,7 +66,6 @@ class AccountInvestmentDataTest {
         TestDispatchersProvider,
     )
     private val investmentData = AccountInvestmentData(
-        periodState = PeriodState(clock),
         accountTransactionsUseCase = mockk<AccountTransactionsUseCase> {
             coEvery { transactions(any(), any()) } answers {
                 val range = secondArg<ClosedTimeRange>()

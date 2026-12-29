@@ -28,9 +28,11 @@ import com.nivy.transactions.insights.LentNextDays
 import com.nivy.transactions.insights.LentSample
 import com.nivy.transactions.insights.LentSample.ahead
 import com.nivy.transactions.insights.NextDaysShown
+import com.nivy.transactions.investment.HistorySample.history
+import com.nivy.transactions.investment.HistorySample.move
+import com.nivy.transactions.investment.HistorySample.update
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
@@ -91,9 +93,12 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
                     values = persistentListOf(
                         ValueEntry(Worth, invested = 7_000.0, since = null, moved = 0.0, change = 820.0)
                     ),
-                    chart = persistentListOf(
-                        ValuePoint(Month.monthsList()[9], value = 7_350.0, invested = 7_000.0),
-                        ValuePoint(Month.monthsList()[10], value = 7_820.0, invested = 7_000.0),
+                    history = history(
+                        moves = listOf(move("2026-09-01", 7_000.0)),
+                        updates = listOf(
+                            update("2026-10-20", 7_350.0),
+                            update("2026-11-20", 7_670.0, cash = 150.0),
+                        ),
                     ),
                 ),
             )
@@ -296,8 +301,8 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
                 amountsLeftOn(hiding = hiding, shares = true) {
                     Sheet { SamplePage(Page.Investments.state) }
                 } shouldBe left
-                // The tile's: the chart's line of it, and its name, are left out.
-                words.count { it == "Invested" } shouldBe 1
+                // The tiles': the graph's line of the one and shade of the other, and their names, are left out.
+                words.count { it == "Invested" } to words.count { it == "Gain" } shouldBe (1 to 1)
             }
         }
     }

@@ -46,6 +46,7 @@ internal data class GraphUpdate(
  * @property losses when it was worth less than the money put in, the gain going evenly from an update's to the next's:
  * the rest of the graph is a gain. The lines alone don't tell: a step of the money invested can go over the straight
  * line of the value where nothing was lost. One too small to show isn't there.
+ * @property gains whether it was worth more than the money put in at some time in it, by an amount that shows.
  * @property updates the updates in it, the oldest first.
  * @property endsNow whether it goes on to now, and its line to the balance.
  */
@@ -57,10 +58,11 @@ internal data class ValueGraph(
     val invested: ImmutableList<GraphPoint>,
     val putIn: ImmutableList<GraphPoint>?,
     val losses: ImmutableList<TimeSpan>,
+    val gains: Boolean,
     val updates: ImmutableList<GraphUpdate>,
     val endsNow: Boolean,
 ) {
-    /** Whether any of it is a loss, to say so in its legend. */
+    /** Whether any of it is a loss, to draw it and say so in its legend, as [gains] does of a gain. */
     val loses: Boolean get() = losses.isNotEmpty()
 
     /** Whether any of its line is dotted, to say why. */
@@ -87,6 +89,7 @@ internal fun ValueHistory.graph(from: Instant, to: Instant, currency: NivyCurren
         corners(from, to) { it.cash.toDouble() }.any { !it.amount.showsAsZero(currency) }
     },
     losses = losses(from, to, currency),
+    gains = gainLine().within(from, to).any { it.amount > 0 && !it.amount.showsAsZero(currency) },
     updates = updates.withIndex().filter { it.value.time in from..to }.map { (index, update) ->
         GraphUpdate(index, update.time, update.total, gain = gain(update), invested = invested(update))
     }.toImmutableList(),
@@ -205,10 +208,13 @@ private fun ValueHistory.corners(
     }.withoutRepeats()
 }
 
-// When the gain is below zero, going evenly from one update's to the next's, and staying at the last one's.
-private fun ValueHistory.losses(from: Instant, to: Instant, currency: NivyCurrency?): ImmutableList<TimeSpan> {
-    val gains = updates.map { GraphPoint(it.time, gain(it)) }
-    return (gains + GraphPoint(now, gains.last().amount))
+// The gain, going evenly from one update's to the next's, and staying at the last one's.
+private fun ValueHistory.gainLine(): List<GraphPoint> =
+    updates.map { GraphPoint(it.time, gain(it)) } + GraphPoint(now, gain(updates.last()))
+
+// When the gain is below zero.
+private fun ValueHistory.losses(from: Instant, to: Instant, currency: NivyCurrency?): ImmutableList<TimeSpan> =
+    gainLine()
         .zipWithNext { one, next -> lossBetween(one, next, from, to) }
         .filterNotNull()
         .fold(emptyList<Loss>()) { all, loss ->
@@ -222,7 +228,6 @@ private fun ValueHistory.losses(from: Instant, to: Instant, currency: NivyCurren
         .filterNot { it.least.showsAsZero(currency) }
         .map { TimeSpan(it.from, it.to) }
         .toImmutableList()
-}
 
 /** A loss [from] a time [to] another, [least] being the lowest the gain gets. */
 private class Loss(val from: Instant, val to: Instant, val least: Double)

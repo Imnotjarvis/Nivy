@@ -1,28 +1,41 @@
 package com.nivy.transactions
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.AmountGroup.BALANCES
 import com.nivy.base.model.AmountGroup.INCOME
 import com.nivy.base.model.AmountGroup.SPENDING
 import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.colors.MediumWhite
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.transactions.insights.LentSample
+import com.nivy.transactions.investment.GraphDates
+import com.nivy.transactions.investment.GraphSample
+import com.nivy.transactions.investment.HistorySample.history
+import com.nivy.transactions.investment.SampleGraph
+import com.nivy.transactions.investment.ValueGraphPlot
+import com.nivy.transactions.investment.ValueHistory
+import com.nivy.transactions.investment.ValueRange.ThreeMonths
+import com.nivy.transactions.investment.over
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.ui.component.ShadeAlpha
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.assertions.withClue
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
-import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -81,19 +94,73 @@ class HiddenHintsTest {
     }
 
     @Test
-    fun `an investment's value is drawn the same 400 higher, but where the lines it's over may be seen`() {
-        // given
-        fun chart(higher: Double, hiding: Set<AmountGroup>?): List<Int> {
-            val points = LentSample.BrokerMonths.map {
-                ValuePoint(Month.fromMonthValue(it.month.monthValue), it.value + higher, it.invested + higher)
-            }
-            draw(hiding) { ValueChart(points.toImmutableList()) }
-            return pixels()
+    fun `an investment's graph is over the money invested, but while only some amounts are hidden`() {
+        // given: its lines alone, without the grey names and notes around them
+        val shown = count(Gray, hiding = null, OnTheLines, GraphAlone)
+
+        // then
+        shown shouldBeGreaterThan 0
+        count(Gray, AmountGroup.All, OnTheLines, GraphAlone) shouldBe shown
+        eachSome { hiding -> count(Gray, hiding, content = GraphAlone) shouldBe 0 }
+
+        // Beside them are the names of the amounts they're at, hidden with the rest.
+        count(Gray, hiding = null, BesideThem, GraphAlone) shouldBeGreaterThan 0
+        count(Gray, AmountGroup.All, BesideThem, GraphAlone) shouldBe 0
+    }
+
+    @Test
+    fun `an investment's graph is shaded for a gain and for a loss, also while all amounts are hidden`() {
+        listOf(incomeGreen(MediumWhite), expenseRed(MediumWhite)).forEach { color ->
+            // As light as over the panel.
+            val shade = color.copy(alpha = ShadeAlpha).compositeOver(MediumWhite)
+            val shown = count(shade, hiding = null, OnTheLines, GraphAlone)
+
+            shown shouldBeGreaterThan 0
+            count(shade, AmountGroup.All, OnTheLines, GraphAlone) shouldBe shown
+        }
+    }
+
+    @Test
+    fun `whatever was invested, an investment's graph looks the same while only some amounts are hidden`() {
+        // given: at a loss, or at a gain with 4,000 less put in
+        val less = GraphSample.Losing.run {
+            history(listOf(moves.first().copy(amount = 1_000.0)) + moves.drop(1), updates)
         }
 
-        // then: beside a balance that shows, the round amounts would tell the others
-        eachSome { hiding -> (chart(higher = 0.0, hiding) == chart(higher = 400.0, hiding)) shouldBe true }
-        (chart(higher = 0.0, hiding = null) == chart(higher = 400.0, hiding = null)) shouldBe false
+        // with an update held too
+        listOf(null, 2).forEach { held ->
+            fun drawn(account: ValueHistory, hiding: Set<AmountGroup>?): List<Int> {
+                draw(hiding) { SampleGraph(account, ThreeMonths, held = held) }
+                return pixels()
+            }
+
+            // then
+            eachSome { hiding -> (drawn(GraphSample.Losing, hiding) == drawn(less, hiding)) shouldBe true }
+            (drawn(GraphSample.Losing, hiding = null) == drawn(less, hiding = null)) shouldBe false
+        }
+    }
+
+    @Test
+    fun `an investment's value is drawn the same 400 higher, but where the lines it's over may be seen`() {
+        // given: on its page, and in an answer
+        val months = LentSample.BrokerMonths
+        val onItsPage: @Composable (Double) -> Unit = { higher ->
+            SampleGraph(GraphSample.Losing.higher(by = higher), ThreeMonths)
+        }
+        val inAnAnswer: @Composable (Double) -> Unit = { higher ->
+            ValueLines(months.map { it.value + higher }, months.map { it.invested + higher }, months = {})
+        }
+
+        listOf(onItsPage, inAnAnswer).forEach { chart ->
+            fun drawn(higher: Double, hiding: Set<AmountGroup>?): List<Int> {
+                draw(hiding) { chart(higher) }
+                return pixels()
+            }
+
+            // then: beside a balance that shows, the round amounts would tell the others
+            eachSome { hiding -> (drawn(higher = 0.0, hiding) == drawn(higher = 400.0, hiding)) shouldBe true }
+            (drawn(higher = 0.0, hiding = null) == drawn(higher = 400.0, hiding = null)) shouldBe false
+        }
     }
 
     @Test
@@ -138,6 +205,12 @@ class HiddenHintsTest {
         (page(income = 100.0, AmountGroup.All) == page(income = 900.0, AmountGroup.All)) shouldBe false
     }
 
+    // As if as much more had been put in with the first of its moves.
+    private fun ValueHistory.higher(by: Double) = history(
+        moves = listOf(moves.first().run { copy(amount = amount + by) }) + moves.drop(1),
+        updates = updates.map { it.copy(value = it.value + by) },
+    )
+
     private fun eachSome(check: (Set<AmountGroup>) -> Unit) =
         listOf(setOf(BALANCES), setOf(INCOME), setOf(SPENDING), setOf(BALANCES, INCOME)).forEach { hiding ->
             withClue(hiding) { check(hiding) }
@@ -168,7 +241,19 @@ class HiddenHintsTest {
     private companion object {
         const val Same = 30
 
-        // Where the value's lines are in a frame, and the names on their right, "8,000" the longest.
+        // Three months that gained, then lost, on the panel's color.
+        val GraphAlone: @Composable () -> Unit = {
+            Box(Modifier.background(MediumWhite)) {
+                ValueGraphPlot(
+                    graph = GraphSample.Losing.over(ThreeMonths).graph,
+                    dates = GraphDates(persistentListOf(), ends = false),
+                    held = null,
+                    onHold = {},
+                )
+            }
+        }
+
+        // Where the value's lines are in a frame, and the names on their right, "8,000" or "12,000" the longest.
         val OnTheLines = 0f..0.85f
         val BesideThem = 0.9f..1f
     }

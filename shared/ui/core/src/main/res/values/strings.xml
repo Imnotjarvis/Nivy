@@ -1039,6 +1039,7 @@
     <string name="purchased_on">Purchased on %1$s</string>
     <string name="invested">Invested</string>
     <string name="gain">Gain</string>
+    <string name="loss">Loss</string>
     <string name="gain_percent">Gain · %1$s</string>
     <string name="chart_reading">%1$s · %2$s</string>
     <string name="chart_reading_planned">%1$s · %2$s planned</string>
@@ -1057,6 +1058,27 @@
     <string name="value_updates">Value updates</string>
     <string name="last_value_update">Last update %1$s</string>
     <string name="invested_amount">Invested %1$s</string>
+    <!-- An investment's page: under its graph, the range of one's own beside 3M, 1Y and All -->
+    <string name="value_range_dates">Dates</string>
+    <!-- What's said under the graph: "About 7% return a year, as of Nov 20", over the whole of it -->
+    <string name="value_yearly_return">About %1$d%% return a year, as of %2$s</string>
+    <string name="value_yearly_loss">About %1$d%% lost a year, as of %2$s</string>
+    <string name="value_yearly_return_least">Under 1%% return a year, as of %1$s</string>
+    <string name="value_yearly_loss_least">Under 1%% lost a year, as of %1$s</string>
+    <string name="value_yearly_how">Counts how long each transfer was invested</string>
+    <!-- "310.00 EUR gained since Nov 14", or "from Nov 14 to Dec 17" when there are later updates -->
+    <string name="value_gained_since">%1$s gained since %2$s</string>
+    <string name="value_lost_since">%1$s lost since %2$s</string>
+    <string name="value_gained_between">%1$s gained from %2$s to\u00A0%3$s</string>
+    <string name="value_lost_between">%1$s lost from %2$s to\u00A0%3$s</string>
+    <string name="value_invested_since">%1$s invested since then</string>
+    <string name="value_taken_out_since">%1$s taken out since then</string>
+    <string name="value_invested_between">%1$s invested in between</string>
+    <string name="value_taken_out_between">%1$s taken out in between</string>
+    <string name="value_no_updates">No value updates in this period</string>
+    <string name="value_one_update">Only one value update in this period</string>
+    <string name="value_two_updates_needed">It takes two to count a gain</string>
+    <string name="value_dotted">Dotted where no update came for 6 months</string>
     <!-- An account's page: its balance over the next 30 days, from what's scheduled on it -->
     <string name="account_next_days">Next 30 days</string>
     <string name="account_next_days_below_zero">Below zero</string>

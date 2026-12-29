@@ -240,6 +240,28 @@ class ValueGraphTest {
         graphOf(history, from = "2026-04-01", to = "2026-05-01").losses shouldBe
             listOf(TimeSpan(at("2026-04-01"), at("2026-05-01")))
         graphOf(history, from = "2026-06-01").losses.shouldBeEmpty()
+
+        // It's a gain on either side of it.
+        graph.gains shouldBe true
+        graphOf(history, from = "2026-02-20", to = "2026-05-06").gains shouldBe false
+        graphOf(history, from = "2026-02-20", to = "2026-05-07").gains shouldBe true
+        graphOf(history, from = "2026-02-19", to = "2026-05-06").gains shouldBe true
+    }
+
+    @Test
+    fun `a gain of less than half a cent isn't there, nor is one where there was only a loss`() {
+        fun gainsAt(value: Double) = graphOf(
+            history(
+                moves = listOf(move("2026-01-01", 1_000.0)),
+                updates = listOf(update("2026-01-01", 1_000.0), update("2026-04-11", value)),
+            ),
+            from = "2026-01-01",
+        ).gains
+
+        gainsAt(1_000.0) shouldBe false
+        gainsAt(1_000.004) shouldBe false
+        gainsAt(1_000.01) shouldBe true
+        gainsAt(990.0) shouldBe false
     }
 
     @Test
