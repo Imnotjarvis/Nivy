@@ -114,16 +114,18 @@ class CapturePaymentNotificationUseCase @Inject constructor(
         if (decision !is Decision.Keep) return null
         // What it says of the one that's listed for the same payment.
         val first = earlier.find { decision.outcome == Outcome.SamePayment && it.row.id == decision.about }
-        val completed = first != null && complete(first, posted.money.merchant, from, sources)
+        val told = if (first == null) emptyList() else earlier.map { it.row }.toldOf(first.row.id).map { it.toldBy }
+        val completed = first != null && complete(first, posted, told, sources)
         val added = keep(posted, new, from, decision, earlier)
+        learnCards(first?.row?.id ?: new.id, sources)
         return if (completed) Kept(tellAgain(first.row.id), changed = true) else Kept(added)
     }
 
     // The same payment entered by hand or planned, unless it was matched with another notification. While
-    // the account is a guess, it can be on any of them.
+    // the account isn't certain, it can be on any of them.
     private suspend fun inNivy(posted: Handed.Payment, from: PaysFrom, earlier: List<KeptNotification>): InNivy? {
         if (posted.money.currency != from.account.asset.code) return null
-        val accounts = if (from.guessed) accountRepository.findAll() else listOf(from.account)
+        val accounts = if (from.isCertain) listOf(from.account) else accountRepository.findAll()
         return paymentInNivyUseCase.find(
             accounts = accounts.filter { it.asset == from.account.asset }.map { it.id },
             cents = posted.money.cents,
@@ -158,7 +160,7 @@ class CapturePaymentNotificationUseCase @Inject constructor(
                 card = money.card,
                 transactionId = (added?.transactionId ?: decision.matches)?.value,
                 about = decision.about,
-                guessedAccount = from?.takeIf { added != null && it.guessed }?.account?.id?.value,
+                guessedAccount = from?.takeIf { added != null }?.guess(),
             )
         )
         // What was the same payment as one replaced is the same as this one.
@@ -177,27 +179,52 @@ class CapturePaymentNotificationUseCase @Inject constructor(
         return PaymentAdded(id, transaction.id, value, money.merchant, from.name)
     }
 
-    // The second app can say what the [first] didn't know: the [shop], and, where that guessed it, what
-    // the payment is paid [from]. It takes both, unless a person has changed them by then. True when its
-    // transaction changed.
+    // Another app can say what the [first], and those that [told] of its payment since, didn't know: the shop,
+    // and what it's paid from. The payment takes both, unless a person has changed them by then. True when
+    // its transaction changed.
     private suspend fun complete(
         first: KeptNotification,
-        shop: String?,
-        from: PaysFrom?,
+        posted: Handed.Payment,
+        told: List<ToldBy>,
         sources: List<PaymentSourceEntity>,
     ): Boolean {
-        val isGuess = sources.knownSource(first.row.packageName, first.row.card) == null
-        val moved = isGuess && from != null && !from.guessed && transactions.move(first, from)
+        val shop = posted.money.merchant
         val named = first.row.merchant == null && shop != null
+        val from = paysFromUseCase.find(sources, told + ToldBy(posted.app, posted.money.card))
+            ?.takeIf { first.isWhereItWasPut(paysFromUseCase.find(sources, told)) }
+        val isThere = from != null && first.isPaidFrom(from)
+        val moved = from != null && !isThere && transactions.move(first, from)
         repository.save(
             first.row.copy(
                 merchant = if (named) shop else first.row.merchant,
-                guessedAccount = first.row.guessedAccount.takeUnless { moved },
+                guessedAccount = if (isThere || moved) from.guess() else first.row.guessedAccount,
             )
         )
         val title = if (shop == null) null else knownShops.titleOnceNamed(first, shop)
         val titled = title != null && transactions.titleAs(title, first)
         return moved || titled
+    }
+
+    // Remembers what the wallets' cards that paid the payment [id] pay from, once its bank has told of it too:
+    // their next payment starts there, and what the bank tells of then can change it. A card that a person gave
+    // an account keeps it.
+    private suspend fun learnCards(id: UUID, sources: List<PaymentSourceEntity>) {
+        val told = repository.findSince(keptNotifications.oldest).toldOf(id)
+        val source = sources.sourceOf(told.map { it.toldBy })?.takeIf { it.isCertain } ?: return
+        told.filter { isWallet(it.packageName) && sources.sourceOf(listOf(it.toldBy))?.isCertain == false }
+            .forEach { row ->
+                val card = row.card ?: return@forEach
+                repository.saveSource(
+                    PaymentSourceEntity(
+                        kind = PaymentSourceEntity.Card,
+                        id = card,
+                        name = row.appName,
+                        accountId = source.accountId,
+                        creditCardId = source.creditCardId,
+                        guessed = true,
+                    )
+                )
+            }
     }
 
     private suspend fun tellAgain(id: UUID): PaymentAdded? {
@@ -207,6 +234,9 @@ class CapturePaymentNotificationUseCase @Inject constructor(
             PaymentAdded(id, expense.id, expense.value, payment.row.merchant, from.name, isNew = false)
         }
     }
+
+    // The account a payment is put on, while that's a guess.
+    private fun PaysFrom.guess(): UUID? = account.id.value.takeIf { guessed }
 
     private fun KeptNotification.isAbout(replaced: Set<UUID>) =
         outcome == Outcome.SamePayment && row.about in replaced

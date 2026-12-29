@@ -7,6 +7,7 @@ import com.nivy.data.db.entity.PaymentSourceEntity
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
+import com.nivy.data.model.getFromAccount
 import com.nivy.data.repository.PaymentNotificationRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.paymentreader.Counted
@@ -24,7 +25,25 @@ data class KeptNotification(
     val outcome: Outcome,
     val why: Why?,
     val transaction: Transaction?,
-)
+) {
+    /** Whether its transaction is still on the account that was guessed for it. */
+    val isOnItsGuess: Boolean
+        get() = row.guessedAccount != null && transaction?.getFromAccount()?.value == row.guessedAccount
+
+    /**
+     * Whether its transaction is still where it was put, and no person has moved it: on the account guessed for
+     * it, or on what it's paid from as those that told of it said until now, [before].
+     */
+    fun isWhereItWasPut(before: PaysFrom?): Boolean {
+        val put = row.guessedAccount ?: before?.account?.id?.value
+        val now = transaction?.takeIf { it.getFromAccount().value == put } ?: return false
+        return now.getFromAccount() != before?.account?.id || now.metadata.creditCard == before.creditCard?.id
+    }
+
+    /** Whether its transaction is on [from]'s account, and on its credit card. */
+    fun isPaidFrom(from: PaysFrom): Boolean =
+        transaction?.getFromAccount() == from.account.id && transaction.metadata.creditCard == from.creditCard?.id
+}
 
 /** The notifications kept, each as it is now: one whose transaction was deleted since is undone. */
 class KeptNotifications @Inject constructor(
@@ -75,6 +94,12 @@ class KeptNotifications @Inject constructor(
     }
 }
 
+/** Those that told of the payment that [id] is listed for: it first, then the other apps' of the same one. */
+internal fun List<PaymentNotificationEntity>.toldOf(id: UUID): List<PaymentNotificationEntity> =
+    filter { it.id == id } + filter { it.outcome == Outcome.SamePayment.name && it.about == id }
+
+internal val PaymentNotificationEntity.toldBy: ToldBy get() = ToldBy(packageName, card)
+
 /** What the rules for payments told of twice look at, paid from what the [sources] say now. */
 internal fun KeptNotification.asEarlier(sources: List<PaymentSourceEntity>) = Earlier(
     id = row.id,
@@ -83,7 +108,7 @@ internal fun KeptNotification.asEarlier(sources: List<PaymentSourceEntity>) = Ea
     keyMark = row.keyMark,
     textMark = row.textMark,
     money = row.money(),
-    account = sources.knownSource(row.packageName, row.card)?.let { AccountId(it.accountId) },
+    account = sources.certainSourceOf(row.toldBy)?.let { AccountId(it.accountId) },
     outcome = outcome,
     why = why,
     about = row.about,

@@ -528,6 +528,41 @@ class PaymentNotificationActionsTest {
     }
 
     @Test
+    fun `another account given to a wallet is for the next payments`() = runTest {
+        // given
+        val intesa = numbers.account("Intesa")
+        val revolut = numbers.account("Revolut")
+        payments.chosen(Wallet, intesa)
+        payments.capture(Wallet, "4,20 € con Mastercard", title = "Bar Roma")
+
+        // when
+        actions.setAppAccount(Wallet, revolut.id, creditCard = null)
+        payments.capture(Wallet, "9,00 € con Mastercard", title = "Conad")
+
+        // then
+        payments.transactions().associate { it.title?.value to it.getFromAccount() } shouldBe
+            mapOf("Bar Roma" to intesa.id, "Conad" to revolut.id)
+    }
+
+    @Test
+    fun `a wallet's payment that the bank told of too is added again on the bank's account`() = runTest {
+        // given
+        val revolut = numbers.account("Revolut")
+        payments.chosen(Wallet, numbers.account("Intesa"))
+        payments.chosen(RevolutApp, revolut)
+        payments.capture(Wallet, "4,20 € con Mastercard", title = "Bar Roma")
+        payments.capture(RevolutApp, "Hai pagato 4,20 € presso BAR ROMA", at = Noon.plusSeconds(5))
+        val id = payments.list.load().added.single().id
+        actions.undo(id)
+
+        // when
+        actions.add(id)
+
+        // then
+        payments.transactions().single().getFromAccount() shouldBe revolut.id
+    }
+
+    @Test
     fun `an app's account is given to the next payments`() = runTest {
         // given
         val revolut = numbers.account("Revolut")

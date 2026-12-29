@@ -8,7 +8,6 @@ import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.Transfer
-import com.nivy.data.model.getFromAccount
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
@@ -78,13 +77,11 @@ class NotificationTransactions @Inject constructor(
     }
 
     /**
-     * Moves a [payment]'s transaction from the account it was put on by a guess to what it's paid [from],
-     * as if it had been added there; the rest of it stays as it is. False when a person has moved it since,
-     * or when it can't be, without a rate between the two accounts' currencies.
+     * Moves a [payment]'s transaction to what it's paid [from], as if it had been added there; the rest of it
+     * stays as it is. False when it can't be, without a rate between the two accounts' currencies.
      */
     suspend fun move(payment: KeptNotification, from: PaysFrom): Boolean {
-        val moved = payment.transaction?.takeIf { it.getFromAccount().value == payment.row.guessedAccount }
-            ?.let { moved(it, payment.row, from) }
+        val moved = payment.transaction?.let { moved(it, payment.row, from) }
         if (moved != null) transactionRepository.save(creditCardChargeUseCase.dated(moved))
         return moved != null
     }

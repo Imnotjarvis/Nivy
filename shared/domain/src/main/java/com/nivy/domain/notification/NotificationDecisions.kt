@@ -66,7 +66,7 @@ enum class Why(val canBeAdded: Boolean = true) {
 
 /**
  * A notification read before, and what became of it. [account] is what its app or its card pays from, or
- * null while that's a guess. [about] is the one it repeats, or, when it's the [Outcome.SamePayment], the
+ * null while that isn't certain. [about] is the one it repeats, or, when it's the [Outcome.SamePayment], the
  * one that's listed for that payment.
  */
 data class Earlier(
@@ -251,10 +251,10 @@ object NotificationDecisions {
         private fun canBeAnother(payment: Earlier): Boolean = isPaidFromAnother(payment) ||
             toldOf(payment).none { it.isMinutesFrom(posted) || it.canBeAtShopOf(posted) }
 
-        // A guess can be any account.
+        // What isn't certain can be any account.
         private fun isPaidFromAnother(payment: Earlier): Boolean {
-            val known = from?.takeUnless { it.guessed }?.account?.id
-            return known != null && toldOf(payment).any { it.account != null && it.account != known }
+            val certain = from?.takeIf { it.isCertain }?.account?.id
+            return certain != null && toldOf(payment).any { it.account != null && it.account != certain }
         }
     }
 

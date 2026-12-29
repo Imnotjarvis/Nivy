@@ -112,7 +112,8 @@ class PaymentNotificationActions @Inject constructor(
     }
 
     private suspend fun add(row: PaymentNotificationEntity): AddResult {
-        val from = paysFromUseCase.find(repository.findSources(), row.packageName, row.card)
+        val told = repository.findSince(keptNotifications.oldest).toldOf(row.id).map { it.toldBy }
+        val from = paysFromUseCase.find(repository.findSources(), told)
         val account = from?.account ?: editorStartsOn()
         val asset = account?.asset ?: currencyRepository.getBaseCurrency()
         val money = row.money()
@@ -237,23 +238,15 @@ class PaymentNotificationActions @Inject constructor(
     private suspend fun payFrom(source: PaymentSourceEntity): Boolean {
         repository.saveSource(source)
         val sources = repository.findSources()
-        val from = paysFromUseCase.find(source, guessed = false) ?: return false
         val kept = keptNotifications.findAll()
-        return kept.filter { it.transaction != null && source == sources.sourceOf(it, kept) }
-            .filter { transactions.move(it, from) }
-            .onEach { repository.save(it.row.copy(guessedAccount = source.accountId)) }
+        val rows = kept.map { it.row }
+        return kept.filter { it.isOnItsGuess }
+            .associateWith { payment -> rows.toldOf(payment.row.id).map { it.toldBy } }
+            .filterValues { told -> sources.sourceOf(told)?.isOf(source) == true }
+            .mapNotNull { (payment, told) -> paysFromUseCase.find(sources, told)?.let { payment to it } }
+            .filter { (payment, from) -> transactions.move(payment, from) }
+            .onEach { (payment) -> repository.save(payment.row.copy(guessedAccount = source.accountId)) }
             .isNotEmpty()
-    }
-
-    // What says where the [payment] is paid from: its own app or card, or the other app's that told of it
-    // too, whichever a person has given an account; else its own guess.
-    private fun List<PaymentSourceEntity>.sourceOf(
-        payment: KeptNotification,
-        kept: List<KeptNotification>,
-    ): PaymentSourceEntity? {
-        val copies = kept.filter { it.outcome == Outcome.SamePayment && it.row.about == payment.row.id }
-        return (listOf(payment) + copies).firstNotNullOfOrNull { knownSource(it.row.packageName, it.row.card) }
-            ?: sourceOf(payment.row.packageName, payment.row.card)
     }
 
     /**
