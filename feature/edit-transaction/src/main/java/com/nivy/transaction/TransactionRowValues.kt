@@ -1,7 +1,9 @@
 package com.nivy.transaction
 
 import com.nivy.base.model.TransactionType
+import com.nivy.data.model.Account
 import com.nivy.wallet.domain.pure.transaction.transactionAmountKind
+import com.nivy.wallet.ui.theme.modal.LoanAccountChange
 import com.nivy.wallet.ui.theme.modal.workedOutAmount
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.rateText
@@ -42,6 +44,23 @@ internal val EditTransactionViewState.amountKind: AmountKind
         val isWholeLoan = displayLoanHelper.isLoan && !displayLoanHelper.isLoanRecord
         return transactionAmountKind(transactionType, initialTitle, isWholeLoan)
     }
+
+/** What moving the loan, or the payment of one, this transaction is to [account], in another currency, does. */
+internal fun EditTransactionViewState.loanAccountChange(account: Account, isAmountHidden: Boolean): LoanAccountChange {
+    val loan = displayLoanHelper
+    return LoanAccountChange(
+        account = account,
+        amount = amount,
+        currency = currency,
+        isAmountHidden = isAmountHidden,
+        isPayment = loan.isLoanRecord,
+        atRate = if (loan.isLoanRecord) {
+            loan.currency != account.asset.code
+        } else {
+            loan.paymentCurrencies.any { it != account.asset.code }
+        },
+    )
+}
 
 /** Between two currencies, a transfer has a rate it's made at. */
 internal val EditTransactionViewState.isBetweenCurrencies: Boolean

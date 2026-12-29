@@ -428,7 +428,8 @@ class LoanTransactionsUseCase @Inject constructor(
         return category.id
     }
 
-    private suspend fun currencyOf(account: AccountId?): AssetCode =
+    /** What a loan or a record on [account] is in: the main currency without one, or once it's deleted. */
+    suspend fun currencyOf(account: AccountId?): AssetCode =
         account?.let { accountRepository.findById(it)?.asset } ?: currencyRepository.getBaseCurrency()
 
     /** Never one for one: amounts in different currencies aren't added up without a rate. */

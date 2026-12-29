@@ -58,7 +58,8 @@ import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
 import com.nivy.wallet.ui.theme.components.SectionTitle
 import com.nivy.wallet.ui.theme.components.SegmentedTrack
 import com.nivy.wallet.ui.theme.modal.ChooseIconModal
-import com.nivy.wallet.ui.theme.modal.DeleteModal
+import com.nivy.wallet.ui.theme.modal.LoanAccountChange
+import com.nivy.wallet.ui.theme.modal.LoanAccountQuestion
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.ModalAmountSection
 import com.nivy.wallet.ui.theme.modal.ModalNameInput
@@ -70,15 +71,23 @@ import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.ui.theme.modal.edit.IconNameRow
+import com.nivy.wallet.ui.theme.modal.hiddenInForm
 import com.nivy.wallet.utils.isNotNullOrBlank
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentSetOf
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
 
+/**
+ * The loan dialog's data: the [loan] edited, or none for a new one, on [selectedAccount], if it has one, and in
+ * [baseCurrency]. Its payments so far are in [paymentCurrencies].
+ */
 data class LoanModalData(
     val loan: Loan?,
     val baseCurrency: String,
     val selectedAccount: Account? = null,
+    val paymentCurrencies: ImmutableSet<String> = persistentSetOf(),
     val autoOpenAmountModal: Boolean = false,
     val createLoanTransaction: Boolean = false,
     val id: UUID = UUID.randomUUID()
@@ -164,9 +173,7 @@ fun BoxWithConstraintsScope.LoanModal(
                 item = shown?.loan,
                 enabled = nameTextFieldValue.text.isNotNullOrBlank() && amount > 0 && selectedAcc != null
             ) {
-                accountChangeModal =
-                    loan != null && shown.selectedAccount != null &&
-                    currencyCode != shown.selectedAccount.asset.code
+                accountChangeModal = loan != null && currencyCode != shown.baseCurrency
 
                 if (!accountChangeModal) {
                     save(
@@ -354,12 +361,17 @@ fun BoxWithConstraintsScope.LoanModal(
         icon = it
     }
 
-    DeleteModal(
-        visible = accountChangeModal,
-        title = stringResource(R.string.confirm_account_change),
-        description = stringResource(R.string.confirm_account_change_warning),
-        buttonText = stringResource(R.string.confirm),
-        iconStart = R.drawable.ic_agreed,
+    LoanAccountQuestion(
+        change = selectedAcc?.takeIf { accountChangeModal }?.let { account ->
+            LoanAccountChange(
+                account = account,
+                amount = amount,
+                currency = shown?.baseCurrency.orEmpty(),
+                isAmountHidden = hiddenInForm(amount, saved = loan?.amount?.value, currencyCode),
+                isPayment = false,
+                atRate = shown?.paymentCurrencies.orEmpty().any { it != currencyCode },
+            )
+        },
         dismiss = {
             selectedAcc = shown?.selectedAccount ?: selectedAcc
             accountChangeModal = false

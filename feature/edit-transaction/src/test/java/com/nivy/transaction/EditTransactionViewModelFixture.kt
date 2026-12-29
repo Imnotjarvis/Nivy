@@ -30,6 +30,7 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
+import com.nivy.data.repository.LoanRepository
 import com.nivy.data.repository.TagRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.mapper.TransactionMapper
@@ -101,6 +102,7 @@ abstract class EditTransactionViewModelFixture {
     protected val toaster = mockk<Toaster>(relaxed = true)
     protected val saveHaptics = mockk<SaveHaptics>(relaxed = true)
     protected val loanTransactionsUseCase = mockk<LoanTransactionsUseCase>(relaxed = true)
+    protected val loanRepository = mockk<LoanRepository> { coEvery { findById(any()) } returns null }
     protected val dueTransactionsUseCase = mockk<DueTransactionsUseCase>(relaxed = true)
     protected val paymentNotificationActions = mockk<PaymentNotificationActions> {
         // It runs the save in its own database transaction.
@@ -155,7 +157,7 @@ abstract class EditTransactionViewModelFixture {
         }
         val features = mockk<Features>(relaxed = true)
         viewModel = EditTransactionViewModel(
-            transactionLoanDisplay = TransactionLoanDisplay(loanDao = mockk(relaxed = true)),
+            transactionLoanDisplay = TransactionLoanDisplay(loanRepository, loanTransactionsUseCase),
             transferExchangeRate = TransferExchangeRate(exchangeUseCase),
             transactionSaving = TransactionSaving(
                 toaster = toaster,

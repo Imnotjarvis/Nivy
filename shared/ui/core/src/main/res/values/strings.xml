@@ -111,9 +111,6 @@
     <!-- What's asked before a delete, by the name of what goes: "Delete Bank?", "Delete #holiday?" -->
     <string name="delete_question">Delete %1$s?</string>
     <string name="confirm_deletion">Confirm deletion</string>
-    <string name="confirm_account_change">Confirm account change</string>
-    <string name="confirm_account_change_description">Note: You are attempting to change the account associated with the loan to an account in a different currency.\nAll loan records will be recalculated based on today’s exchange rates.</string>
-    <string name="confirm">Confirm</string>
     <!-- A transaction left out of the statistics: still in the balance, marked in the lists, and
          what's left out said under the statistics it would be in -->
     <string name="leave_out_of_statistics">Leave out of statistics</string>
@@ -383,7 +380,6 @@
     <string name="all_loans_paid_back">All paid back</string>
     <string name="all_loans_paid_back_description">Add one with the Add loan button</string>
     <string name="loan_confirm_deletion_description">Deleting this loan will also delete its payments, and every transaction the loan or its payments added to your accounts.</string>
-    <string name="confirm_account_loan_change">Please wait, recalculating all loan records</string>
     <string name="interest">Interest</string>
     <string name="add_loan">Add loan</string>
     <string name="loans_you_owe">You owe</string>
@@ -410,6 +406,14 @@
     <string name="loan_from_account">From %1$s</string>
     <string name="loan_into_account">Into %1$s</string>
     <string name="loan_counts_as">Counts as %1$s</string>
+    <!-- Before a loan, or one of its payments, moves to an account in another currency, with the account's name and
+         currency and the amount before and after: "Dollars is in USD, so 400.00 EUR becomes 400.00 USD." -->
+    <string name="loan_change_account_question">Change the account?</string>
+    <string name="loan_change_account">Change account</string>
+    <string name="loan_changes_currency">%1$s is in %2$s, so %3$s becomes %4$s.</string>
+    <string name="loan_changes_currency_payments_at_rate">%1$s is in %2$s, so %3$s becomes %4$s. Payments in other currencies count toward it at today\'s rate.</string>
+    <string name="loan_payment_changes_currency">%1$s is in %2$s, so %3$s becomes %4$s. The loan\'s other payments don\'t change.</string>
+    <string name="loan_payment_changes_currency_at_rate">%1$s is in %2$s, so %3$s becomes %4$s. It counts toward the loan at today\'s rate. The loan\'s other payments don\'t change.</string>
     <string name="loan_recalculating_payments">Recalculating payments</string>
     <string name="loan_recalculating_payments_description">Converting each payment at today\'s rate</string>
     <string name="loan_amount">Amount</string>
@@ -917,13 +921,11 @@
     <string name="edit_loan">Edit loan</string>
     <string name="new_loan">New loan</string>
     <string name="loan_name">Loan name</string>
-    <string name="confirm_account_change_warning">"If you try to change the account linked to the loan to one in a different currency, all loan records will be recalculated using today\'s exchange rates."</string>
     <string name="loan_type">Loan type</string>
     <string name="borrow_money">Borrow money</string>
     <string name="lend_money">Lend money</string>
     <string name="note">Note</string>
     <string name="recalculate_amount_with_today_exchange_rates">Update the amount using today\'s exchange rates</string>
-    <string name="account_change_warning">"If you attempt to change the account associated with the loan record to one in a different currency, all loan records will be recalculated based on today\'s exchange rates."</string>
     <string name="schedule">Schedule</string>
     <string name="one_time">One time</string>
     <string name="multiple_times">Multiple times</string>

@@ -119,7 +119,13 @@ internal fun BoxWithConstraintsScope.UI(
         TransactionRows(state = state, typing = typing, open = open, onEvent = onEvent)
     }
 
-    EditTransactionModals(open = open, screen = screen, state = state, onEvent = onEvent) {
+    EditTransactionModals(
+        open = open,
+        screen = screen,
+        state = state,
+        isAmountHidden = typing.isHidden,
+        onEvent = onEvent,
+    ) {
         ask(steps.afterCategory(titleTextFieldValue.text, state.transactionType, state.amount))
     }
 }

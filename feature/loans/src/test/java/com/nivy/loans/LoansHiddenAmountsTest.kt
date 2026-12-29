@@ -170,6 +170,38 @@ class LoansHiddenAmountsTest : HiddenAmountsTest() {
     }
 
     @Test
+    fun `the question before another currency hides the amount as its dialog does, and shows one typed`() {
+        // when
+        amountsLeftOn(tap("Dollars"), tap("Save")) { On { PaymentDialog(LoanSamples.CarPayment) } } shouldBe emptySet()
+
+        // then
+        words.any { "so **** EUR becomes **** USD" in it.withPlainSpaces() } shouldBe true
+
+        // when
+        amountsLeftOn(tap("Dollars"), tap("Save")) { On { LoanDialog(LoanSamples.Car) } } shouldBe emptySet()
+
+        // then
+        words.any { "so **** EUR becomes **** USD" in it.withPlainSpaces() } shouldBe true
+
+        // when: only what isn't the payment's hides
+        amountsLeftOn(tap("Dollars"), tap("Save"), hiding = setOf(INCOME)) {
+            On { PaymentDialog(LoanSamples.CarPayment) }
+        }
+
+        // then
+        words.any { "so 400.00 EUR becomes 400.00 USD" in it.withPlainSpaces() } shouldBe true
+
+        // when
+        AmountPrivacy.hidden = true
+        tapThrough(tapNamed("Hidden"), tap("7"), tap("7"), tap("Enter"), tap("Dollars"), tap("Save")) {
+            On { PaymentDialog(LoanSamples.CarPayment) }
+        }
+
+        // then
+        words.any { "so 77.00 EUR becomes 77.00 USD" in it.withPlainSpaces() } shouldBe true
+    }
+
+    @Test
     fun `an amount typed in a payment's dialog shows`() {
         AmountPrivacy.hidden = true
 
@@ -187,6 +219,8 @@ class LoansHiddenAmountsTest : HiddenAmountsTest() {
 
         words shouldContain "77.00 EUR"
     }
+
+    private fun String.withPlainSpaces() = replace('\u00A0', ' ')
 
     // What can still be read on the loans list with only these groups hidden.
     private fun listHiding(vararg groups: AmountGroup) = amountsLeftOn(hiding = groups.toSet(), shares = true) {

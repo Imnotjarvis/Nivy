@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.theme.modal
 
-import android.os.SystemClock
 import com.nivy.design.system.colors.deleteRed
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Spacer
@@ -22,9 +21,6 @@ import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyNameTextField
 import androidx.compose.material3.MaterialTheme
 
-// How long a question takes no touches as it opens: more than between two quick taps.
-private const val UnreadMillis = 500L
-
 @Composable
 fun BoxWithConstraintsScope.DeleteModal(
     title: String,
@@ -42,11 +38,9 @@ fun BoxWithConstraintsScope.DeleteModal(
     val shownDescription = dialogData(description, visible)
     val shownButtonText = dialogData(buttonText, visible)
     val shownIcon = dialogData(iconStart, visible)
-    // Its button can come where the one that opened it was: a second tap there would answer it unread.
-    val unreadUntil = remember(dialogOpening(visible)) { SystemClock.uptimeMillis() + UnreadMillis }
 
     NivyModal(
-        modifier = modifier.blockTouchesBefore(unreadUntil),
+        modifier = modifier.blockTouchesBefore(unreadUntil(visible)),
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
@@ -58,22 +52,7 @@ fun BoxWithConstraintsScope.DeleteModal(
             }
         }
     ) {
-        Spacer(Modifier.height(32.dp))
-
-        ModalTitle(text = shownTitle, color = deleteRed())
-
-        Spacer(Modifier.height(24.dp))
-
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = shownDescription,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Medium
-            )
-        )
-
-        Spacer(Modifier.height(48.dp))
+        QuestionWords(title = shownTitle, description = shownDescription, titleColor = deleteRed())
     }
 }
 

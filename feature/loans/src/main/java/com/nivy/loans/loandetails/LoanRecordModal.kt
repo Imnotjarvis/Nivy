@@ -40,7 +40,8 @@ import com.nivy.wallet.ui.theme.components.AccountsRow
 import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
 import com.nivy.wallet.ui.theme.components.SectionTitle
 import com.nivy.wallet.ui.theme.components.SegmentedTrack
-import com.nivy.wallet.ui.theme.modal.DeleteModal
+import com.nivy.wallet.ui.theme.modal.LoanAccountChange
+import com.nivy.wallet.ui.theme.modal.LoanAccountQuestion
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.ModalAmountSection
 import com.nivy.wallet.ui.theme.modal.ModalDelete
@@ -52,6 +53,7 @@ import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
+import com.nivy.wallet.ui.theme.modal.hiddenInForm
 import java.time.Instant
 import java.util.UUID
 
@@ -136,9 +138,7 @@ fun BoxWithConstraintsScope.LoanRecordModal(
                 item = initialRecord,
                 enabled = amount > 0 && selectedAcc != null
             ) {
-                accountChangeConformationModal =
-                    initialRecord != null && shown.selectedAccount != null &&
-                            shown.baseCurrency != currencyCode && currencyCode != shown.loanAccountCurrencyCode
+                accountChangeConformationModal = initialRecord != null && currencyCode != shown.baseCurrency
 
                 if (!accountChangeConformationModal) {
                     save(
@@ -334,12 +334,18 @@ fun BoxWithConstraintsScope.LoanRecordModal(
         }
     )
 
-    DeleteModal(
-        visible = accountChangeConformationModal,
-        title = stringResource(R.string.confirm_account_change),
-        description = stringResource(R.string.account_change_warning),
-        buttonText = stringResource(R.string.confirm),
-        iconStart = R.drawable.ic_agreed,
+    LoanAccountQuestion(
+        change = selectedAcc?.takeIf { accountChangeConformationModal }?.let { account ->
+            val kind = paymentKind(shown?.loanType ?: LoanType.BORROW, loanRecordType)
+            LoanAccountChange(
+                account = account,
+                amount = amount,
+                currency = shown?.baseCurrency.orEmpty(),
+                isAmountHidden = hiddenInForm(amount, saved = initialRecord?.amount?.value, currencyCode, kind),
+                isPayment = true,
+                atRate = currencyCode != shown?.loanAccountCurrencyCode,
+            )
+        },
         dismiss = {
             selectedAcc = shown?.selectedAccount ?: selectedAcc
             accountChangeConformationModal = false

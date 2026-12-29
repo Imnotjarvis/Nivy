@@ -360,6 +360,18 @@ class LoanDetailsViewModelTest {
     }
 
     @Test
+    fun `the loan's dialog knows which currencies its payments are in, the main one without an account`() {
+        // given
+        records = listOf(payment, record(100.0, LoanRecordType.DECREASE, account = dollars), interest)
+
+        // when
+        viewModel.runTest(events = listOf(LoanDetailsScreenEvent.OnEditLoanClick)) {
+            // then
+            loanModalData?.paymentCurrencies shouldBe setOf("EUR", "USD")
+        }
+    }
+
+    @Test
     fun `deleting the loan deletes it, with its records and transactions, and leaves its page`() {
         // when
         viewModel.runTest(events = listOf(DeleteLoanModalEvent.OnDeleteLoan)) {

@@ -16,6 +16,9 @@ import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewLoanRecord
+import com.nivy.wallet.ui.theme.modal.LoanAccountChange
+import com.nivy.wallet.ui.theme.modal.LoanAccountQuestion
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDateTime
@@ -23,8 +26,9 @@ import com.nivy.loans.loandetails.UI as LoanPage
 
 /**
  * The loan dialogs, with an account picked among three: a new loan and the car's being edited, a
- * payment of a borrowed loan and one of a lent loan, and the wait while an account change
- * recalculates the payments; in light and dark, in both color modes.
+ * payment of a borrowed loan and one of a lent loan, the question before a payment's currency changes with
+ * its account, and the wait while a loan's account change recalculates the payments; in light and dark, in
+ * both color modes.
  */
 @RunWith(TestParameterInjector::class)
 class LoanDialogsPaparazziTest(
@@ -115,6 +119,39 @@ class LoanDialogsPaparazziTest(
             onDelete = {},
             dismiss = {},
             accounts = accounts,
+        )
+    }
+
+    // Saved with an account in dollars picked, which the dialog is in by then: what that changes, before it does.
+    @Test
+    fun `snapshot the question before a payment changes currency`() = shot {
+        LoanRecordModal(
+            modal = LoanRecordModalData(
+                loanRecord = record,
+                loanType = LoanType.BORROW,
+                baseCurrency = "USD",
+                selectedAccount = LoanSamples.Dollars,
+            ),
+            dateTime = FixedTime.utcNow(),
+            onSetDate = {},
+            onSetTime = {},
+            onCreate = {},
+            onEdit = {},
+            onDelete = {},
+            dismiss = {},
+            accounts = persistentListOf(bank, LoanSamples.Dollars),
+        )
+        LoanAccountQuestion(
+            change = LoanAccountChange(
+                account = LoanSamples.Dollars,
+                amount = record.amount.value,
+                currency = "EUR",
+                isAmountHidden = false,
+                isPayment = true,
+                atRate = true,
+            ),
+            dismiss = {},
+            onConfirm = {},
         )
     }
 

@@ -49,6 +49,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -200,6 +201,7 @@ class LoanDetailsViewModel @Inject constructor(
                     loan = content.loan,
                     baseCurrency = content.currency,
                     selectedAccount = content.account,
+                    paymentCurrencies = content.records.map { it.loanRecordCurrencyCode }.toImmutableSet(),
                     createLoanTransaction = content.hasTransaction
                 )
             }
