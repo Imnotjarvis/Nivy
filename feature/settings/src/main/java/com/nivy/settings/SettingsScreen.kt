@@ -240,11 +240,10 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
     )
 
     DeleteModal(
-        title = stringResource(R.string.delete_all_user_data_question),
-        description = stringResource(
-            R.string.delete_all_user_data_warning,
-            stringResource(R.string.your_account)
-        ),
+        title = stringResource(R.string.delete_all_data_question),
+        description = stringResource(R.string.delete_all_data_warning),
+        buttonText = stringResource(R.string.continue_label),
+        iconStart = null,
         visible = deleteAllDataModalVisible,
         dismiss = { deleteAllDataModalVisible = false },
         onDelete = {
