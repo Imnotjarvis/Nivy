@@ -36,6 +36,7 @@ import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.heldMarker
 import com.nivy.wallet.ui.component.holdPoints
 import com.nivy.wallet.ui.component.likelyLine
+import com.nivy.wallet.ui.component.linePath
 
 /**
  * A [graph] of an account's value over the money invested in it, each amount at its time, with the [dates] under
@@ -52,14 +53,7 @@ internal fun ValueGraphPlot(graph: ValueGraph?, dates: GraphDates, held: Int?, o
     val amounts = graph?.run { if (alone) valueAmounts else valueAmounts + investedAmounts }
     val axis = amountAxis(amounts ?: listOf(0.0), plot = PlotHeight)
     val panel = MaterialTheme.colorScheme.surfaceVariant
-    val colors = GraphColors(
-        line = MaterialTheme.colorScheme.surface,
-        value = Nivy,
-        invested = Gray,
-        gain = incomeGreen(panel),
-        loss = expenseRed(panel),
-        panel = panel,
-    )
+    val line = MaterialTheme.colorScheme.surface
     val places = remember(graph) { graph?.run { updates.map { place(it.time) } }.orEmpty() }
     val currentOnHold by rememberUpdatedState(onHold)
     Column {
@@ -74,8 +68,8 @@ internal fun ValueGraphPlot(graph: ValueGraph?, dates: GraphDates, held: Int?, o
                 .testTag("value_graph")
         ) {
             if (graph == null) return@Canvas
-            axis.draw(this, colors.line)
-            with(DrawnGraph(graph, axis, colors, this)) {
+            axis.draw(this, line)
+            with(DrawnGraph(graph, axis, panel, this)) {
                 if (!alone) invested()
                 value(held)
             }
@@ -93,21 +87,11 @@ internal fun Modifier.withEdgeRoom(): Modifier = layout { measurable, constraint
     layout(placeable.width - room, placeable.height) { placeable.place(-room, 0) }
 }
 
-/** What the graph is drawn in: the axis' [line]s, its parts, and the [panel] around a held point. */
-private class GraphColors(
-    val line: Color,
-    val value: Color,
-    val invested: Color,
-    val gain: Color,
-    val loss: Color,
-    val panel: Color,
-)
-
-/** A [graph]'s marks on its [axis], as wide as the [scope] it's drawn in. */
+/** A [graph]'s marks on its [axis] and the [panel]'s color, as wide as the [scope] it's drawn in. */
 private class DrawnGraph(
     private val graph: ValueGraph,
     private val axis: AmountAxis,
-    private val colors: GraphColors,
+    private val panel: Color,
     private val scope: DrawScope,
 ) {
     private val valueLine = graph.value.flatMap { it.points }.map(::at)
@@ -125,9 +109,9 @@ private class DrawnGraph(
         if (putIn != null) {
             // Up to the value where that's lower.
             val underValue = area(valueLine, listOf(Offset(0f, size.height), Offset(size.width, size.height)))
-            clipPath(underValue) { drawPath(area(putIn, invested), colors.invested.copy(alpha = ShadeAlpha)) }
+            clipPath(underValue) { drawPath(area(putIn, invested), Gray.copy(alpha = ShadeAlpha)) }
         }
-        investedLine(invested, colors.invested)
+        investedLine(invested)
     }
 
     // The [area] between the value and the money put in, each part of it by whether it was a loss then.
@@ -136,40 +120,37 @@ private class DrawnGraph(
             drawPath(area, color.copy(alpha = ShadeAlpha))
         }
         val losses = graph.losses.map { graph.place(it.from) * size.width to graph.place(it.to) * size.width }
-        losses.forEach { (from, to) -> shade(from, to, colors.loss) }
+        losses.forEach { (from, to) -> shade(from, to, expenseRed(panel)) }
         if (graph.gains) {
             val starts = listOf(0f) + losses.map { it.second }
             val ends = losses.map { it.first } + size.width
-            starts.zip(ends) { from, to -> if (from < to) shade(from, to, colors.gain) }
+            starts.zip(ends) { from, to -> if (from < to) shade(from, to, incomeGreen(panel)) }
         }
     }
 
     /** The value's line, dotted where no update came for long, with its updates' dots and the one [held] marked. */
     fun value(held: Int?) = with(scope) {
         val (dotted, solid) = graph.value.partition { it.dotted }
-        dotted.forEach { likelyLine(it.points.map(::at), colors.value) }
-        solid.forEach { chartLine(it.points.map(::at), colors.value) }
+        dotted.forEach { likelyLine(it.points.map(::at), Nivy) }
+        solid.forEach { chartLine(it.points.map(::at), Nivy) }
 
         val dots = graph.updates.map { at(GraphPoint(it.time, it.total)) }
         val end = if (graph.endsNow) valueLine.last() else dots.lastOrNull()
         val clear = (EndDot + UpdateDot).toPx()
         dots.zip(dotSizes(dots.map { it.x.toDp() })).forEachIndexed { index, (dot, radius) ->
             val apart = end == null || (dot - end).getDistance() >= clear
-            if (apart && index != held) drawCircle(colors.value, radius.toPx(), dot)
+            if (apart && index != held) drawCircle(Nivy, radius.toPx(), dot)
         }
         val marked = held?.let(dots::getOrNull)
-        if (end != null && end != marked) drawCircle(colors.value, EndDot.toPx(), end)
-        if (marked != null) heldMarker(marked, colors.value, colors.panel, colors.invested)
+        // It would stick out from behind the mark of an update held beside it.
+        val hidden = end == null || marked != null && (marked - end).getDistance() < (EndDot + HeldMark).toPx()
+        if (end != null && !hidden) drawCircle(Nivy, EndDot.toPx(), end)
+        if (marked != null) heldMarker(marked, Nivy, panel, Gray)
     }
 }
 
 // Between a line and [another], both from the graph's start to its end.
-private fun area(line: List<Offset>, another: List<Offset>) = Path().apply {
-    (line + another.asReversed()).forEachIndexed { index, corner ->
-        if (index == 0) moveTo(corner.x, corner.y) else lineTo(corner.x, corner.y)
-    }
-    close()
-}
+private fun area(line: List<Offset>, another: List<Offset>) = linePath(line + another.asReversed()).apply { close() }
 
 /**
  * How large the dots of updates this far [across] a graph are, in order: smaller where two come close, and none where
@@ -194,7 +175,8 @@ internal fun dotSizes(across: List<Dp>): List<Dp> {
 
 private val PlotHeight = 160.dp
 
-// The dots' radiuses, and how near two of them come before they're smaller, or gone.
+// The dots' radiuses, a held one's with its ring, and how near two of them come before they're smaller, or gone.
+private val HeldMark = 6.5.dp
 private val EndDot = 6.dp
 private val UpdateDot = 3.dp
 private val CrowdedDot = 2.5.dp

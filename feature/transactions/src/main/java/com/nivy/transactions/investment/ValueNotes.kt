@@ -31,9 +31,9 @@ internal data class ValueNotes(val finding: String?, val loss: Boolean, val more
 
 /** The [notes] under an investment's graph; nothing, nor any room, without one. */
 @Composable
-internal fun ValueNotes(notes: ValueNotes, modifier: Modifier = Modifier) {
+internal fun ValueNotes(notes: ValueNotes) {
     if (notes.finding == null && notes.more.isEmpty()) return
-    Column(modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         notes.finding?.let { finding ->
             val color = with(MaterialTheme.colorScheme) { if (notes.loss) expenseRed(surfaceVariant) else onSurface }
             PanelNote(finding, color = color)

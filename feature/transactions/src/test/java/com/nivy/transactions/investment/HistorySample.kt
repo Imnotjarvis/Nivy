@@ -35,6 +35,12 @@ internal object HistorySample {
         clock: FixedTimeProvider = Now,
     ): ValueHistory = valueHistory(updates, moves, clock.utcNow())
 
+    /** The same [many] times over. */
+    fun ValueHistory.times(many: Int) = history(
+        moves = moves.map { it.copy(amount = it.amount * many) },
+        updates = updates.map { it.copy(value = it.value * many, cash = it.cash * many) },
+    )
+
     /** A clock stopped at a [local] time in a [zone]. */
     fun clock(local: String, zone: String = "UTC") = FixedTimeProvider(LocalDateTime.parse(local), ZoneId.of(zone))
 

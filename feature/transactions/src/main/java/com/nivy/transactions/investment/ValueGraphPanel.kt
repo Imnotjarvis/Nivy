@@ -34,11 +34,13 @@ import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.theme.components.SegmentedTrack
+import kotlinx.collections.immutable.persistentListOf
 
 /**
  * How the value of an account that holds investments went, by its [history], in [currency]: a graph over the range
  * [picked], and what that comes to. [yearly] is its return a year. [onPick] is told another range picked under the
- * graph, and [onPickDates] that one's own dates are to be picked.
+ * graph, and [onPickDates] that one's own dates are to be picked. While only some amounts are hidden, its line goes
+ * from update to update alone: a step of what moved would tell its scale, and so the others.
  */
 @Composable
 internal fun ValueGraphPanel(
@@ -48,15 +50,16 @@ internal fun ValueGraphPanel(
     picked: ValueRange,
     onPick: (ValueRange) -> Unit,
     onPickDates: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val startDay = LocalPeriodState.current.startDayOfMonth
     val converter = LocalTimeConverter.current
     val provider = LocalTimeProvider.current
     val shownIn = NivyCurrency.fromCode(currency)
-    val whole = remember(history, currency) { history.graph(history.updates.first().time, history.now, shownIn) }
-    val shown = remember(history, yearly, currency, picked, startDay, converter, provider) {
-        history.shown(picked, yearly, shownIn, startDay, converter, provider)
+    val alone = hidesInvested()
+    val told = remember(history, alone) { if (alone) history.copy(moves = persistentListOf()) else history }
+    val whole = remember(told, currency) { told.graph(told.updates.first().time, told.now, shownIn) }
+    val shown = remember(told, yearly, currency, picked, startDay, converter, provider) {
+        told.shown(picked, yearly, shownIn, startDay, converter, provider)
     }
     // What a finger holds, forgotten with the range.
     var held by remember(shown) { mutableStateOf<Int?>(null) }
@@ -68,7 +71,6 @@ internal fun ValueGraphPanel(
         onHold = { held = it },
         onPick = onPick,
         onPickDates = onPickDates,
-        modifier = modifier,
     )
 }
 
@@ -86,14 +88,13 @@ internal fun ValueGraphPanel(
     onHold: (Int?) -> Unit,
     onPick: (ValueRange) -> Unit,
     onPickDates: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val converter = LocalTimeConverter.current
     val change = rememberChangeInPlace(shown, contentKey = { it.range })
     val holding = shown.graph?.updates?.getOrNull(held ?: -1)
     ChartPanel(
         title = stringResource(R.string.value),
-        modifier = modifier.testTag("account_value_chart"),
+        modifier = Modifier.testTag("account_value_chart"),
         legend = {
             if (holding != null) {
                 HeldUpdate(updateReading(holding, currency))
@@ -101,13 +102,7 @@ internal fun ValueGraphPanel(
                 shown.graph?.let { GraphLegend(it) }
             }
         },
-        widestLegend = {
-            // As wide as all of it on one line, or as the panel, even where it's then on more.
-            Box(Modifier.width(IntrinsicSize.Max)) {
-                GraphLegend(whole)
-                longestReading(whole.updates, currency)?.let { HeldUpdate(it) }
-            }
-        },
+        widestLegend = { WidestLegend(whole, currency) },
     ) {
         InPlace(change, Modifier.withEdgeRoom()) {
             val range = change.shown
@@ -120,6 +115,16 @@ internal fun ValueGraphPanel(
     }
 }
 
+// The longest of the legend and what's read in its place, for all of the [whole] graph: on its own, not to be worked
+// out again at each update a finger passes. As wide as on one line, or as the panel, even where it's on more.
+@Composable
+private fun WidestLegend(whole: ValueGraph, currency: String) {
+    Box(Modifier.width(IntrinsicSize.Max)) {
+        GraphLegend(whole)
+        HeldUpdate(longestReading(whole.updates, currency))
+    }
+}
+
 // The ranges to pick from, and one's own dates last: tapped again, they're to be picked again.
 @Composable
 private fun RangeTrack(shown: RangeShown, onPick: (ValueRange) -> Unit, onPickDates: () -> Unit) {
@@ -129,6 +134,7 @@ private fun RangeTrack(shown: RangeShown, onPick: (ValueRange) -> Unit, onPickDa
         selected = offered.indexOf(shown.range).takeIf { it >= 0 } ?: offered.size,
         modifier = Modifier.testTag("value_range"),
         track = MaterialTheme.colorScheme.surface,
+        opens = offered.size,
     ) { index ->
         offered.getOrNull(index)?.let(onPick) ?: onPickDates()
     }
@@ -162,7 +168,7 @@ private fun GraphLegend(graph: ValueGraph) {
         if (graph.gains) {
             LegendDot(color = incomeGreen(panel), label = stringResource(R.string.gain), mark = LegendMark.Area)
         }
-        if (graph.loses) {
+        if (graph.losses.isNotEmpty()) {
             LegendDot(color = expenseRed(panel), label = stringResource(R.string.loss), mark = LegendMark.Area)
         }
     }

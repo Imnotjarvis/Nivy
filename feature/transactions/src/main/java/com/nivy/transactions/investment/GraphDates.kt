@@ -125,44 +125,23 @@ internal fun nameOf(mark: DateMark): String = when (mark.named) {
     DateName.Year -> pointLabel(mark.day, ChartStep.Year, spansYears = true)
 }
 
-// The first and the last of [labels], with those between that have room. Where the two have none beside each other,
-// as dates with their year in large text, the last is a line lower.
+// The first and the last of [labels], with those between where they all have room side by side, but for one too near
+// to either. Where the two have none, as dates with their year in large text, the last is a line lower.
 @Composable
 private fun LabelsBetweenEnds(labels: List<Pair<Float, String>>) {
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal)
-    val widths = labels.map { (_, text) -> measurer.measure(text, style).size.width }
     val gap = with(LocalDensity.current) { LabelsGap.roundToPx() }
+    val ends = labels.take(1) + labels.drop(1).takeLast(1)
     BoxWithConstraints {
-        if (widths.size < 2 || widths.first() + gap + widths.last() <= constraints.maxWidth) {
-            AxisLabels(labels.slice(betweenEnds(labels.map { it.first }, widths, constraints.maxWidth, gap)))
-        } else {
-            Column {
-                AxisLabels(labels.take(1))
-                AxisLabels(labels.takeLast(1))
-            }
+        fun fit(labels: List<Pair<Float, String>>) =
+            labels.sumOf { (_, text) -> measurer.measure(text, style).size.width + gap } - gap <= constraints.maxWidth
+        when {
+            fit(labels) -> AxisLabels(labels, optional = (1..<labels.lastIndex).toSet())
+            fit(ends) -> AxisLabels(ends)
+            else -> Column { ends.forEach { AxisLabels(listOf(it)) } }
         }
     }
-}
-
-/**
- * Which labels under a chart [width] wide to show, by index: the first and the last, which have room for each other,
- * and of those between that come no nearer to either than a [gap], every one, every other one, or fewer, for as many
- * as stay that far apart. Each is centered on its one of [places] across the chart, from 0 to 1, as wide as its one
- * of [widths], and kept inside the chart, as [AxisLabels] draws it.
- */
-internal fun betweenEnds(places: List<Float>, widths: List<Int>, width: Int, gap: Int): List<Int> {
-    val spans = places.zip(widths) { place, label ->
-        val left = (place * width - label / 2f).coerceIn(0f, (width - label).coerceAtLeast(0).toFloat())
-        left..left + label
-    }
-    fun clear(one: Int, next: Int) = spans[one].endInclusive + gap <= spans[next].start
-    val last = places.lastIndex
-    val between = (1..<last).filter { clear(0, it) && clear(it, last) }
-    val shown = (1..between.size).asSequence()
-        .map { every -> between.filterIndexed { index, _ -> index % every == 0 } }
-        .firstOrNull { shown -> shown.zipWithNext().all { (one, next) -> clear(one, next) } }
-    return (listOf(0) + shown.orEmpty() + last).distinct()
 }
 
 private const val Middle = 0.5f

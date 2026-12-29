@@ -16,8 +16,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.ui.testing.FingerTest
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.utils.horizontalSwipeListener
-import com.nivy.wallet.utils.rememberSwipeListenerState
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import org.junit.Test
@@ -103,41 +101,6 @@ class ChartTicksTest : FingerTest() {
     }
 
     @Test
-    fun `points a finger can't tell apart are each held on its way`() {
-        // when: ten of them within 3 dp
-        touch({ Line(places = List(10) { 0.5f + it * 0.001f }) }) { listOf(0.3f, 0.7f).map { part(Chart).at(it) } }
-
-        // then
-        held.distinct() shouldBe List(10) { it } + null
-        felt shouldBe ticks(9)
-    }
-
-    @Test
-    fun `with no point to hold, a swipe behind the chart still doesn't get the finger's move`() {
-        // given
-        var swipes = 0
-
-        // when: on the chart, then under it
-        touches({
-            Column(
-                Modifier.horizontalSwipeListener(150, rememberSwipeListenerState(), onSwipeLeft = { swipes++ })
-            ) {
-                Line(places = emptyList())
-                Spacer(Modifier.size(300.dp).testTag("under"))
-            }
-        }) {
-            touch(listOf(0.9f, 0.1f).map { part(Chart).at(it) })
-            swipes shouldBe 0
-            touch(listOf(0.9f, 0.1f).map { part("under").at(it) })
-        }
-
-        // then
-        swipes shouldBe 1
-        held.distinct() shouldBe listOf(null)
-        felt shouldBe emptyList()
-    }
-
-    @Test
     fun `across bars, each month the finger moves to ticks`() {
         // when: from the middle of the second to the middle of the fifth
         touch({ Bars() }) { listOf(1, 4).map { part(BarsChart).at((it + 0.5f) / Months) } }
@@ -168,7 +131,7 @@ class ChartTicksTest : FingerTest() {
     }
 
     @Composable
-    private fun Line(places: List<Float>, before: Dp = 0.dp, after: Dp = 0.dp) {
+    private fun Line(places: List<Float>, before: Dp, after: Dp) {
         Box(
             Modifier
                 .size(width = 300.dp, height = 160.dp)

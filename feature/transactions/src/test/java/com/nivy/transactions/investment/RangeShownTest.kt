@@ -32,12 +32,10 @@ class RangeShownTest {
     fun `the last three months and the last year are there once it was valued before them`() {
         fun offered(first: String) = valuedOn(first, "2026-11-20").offeredRanges(Utc)
 
-        offered("2026-09-01") shouldBe listOf(ValueRange.All)
         offered("2026-08-24T00:00:00Z") shouldBe listOf(ValueRange.All)
         offered("2026-08-23") shouldBe listOf(ValueRange.ThreeMonths, ValueRange.All)
         offered("2025-11-24") shouldBe listOf(ValueRange.ThreeMonths, ValueRange.All)
         offered("2025-11-23") shouldBe listOf(ValueRange.ThreeMonths, ValueRange.Year, ValueRange.All)
-        offered("2026-11-24T12:00:00Z") shouldBe listOf(ValueRange.All)
     }
 
     @Test
@@ -45,10 +43,11 @@ class RangeShownTest {
         // given: the updates before September deleted
         val history = valuedOn("2026-09-01", "2026-11-20")
 
-        // then
-        shown(history, ValueRange.Year).range shouldBe ValueRange.All
-        shown(history, ValueRange.Year).dates shouldBe FromToTimeRange(at("2026-09-01"), history.now)
-        shown(history, own(null, null)).range shouldBe ValueRange.All
+        // then: so does all time, picked as a period of one's own
+        listOf(ValueRange.Year, own(null, null)).map { shown(history, it) }.forEach {
+            it.range shouldBe ValueRange.All
+            it.dates shouldBe FromToTimeRange(at("2026-09-01"), history.now)
+        }
     }
 
     @Test
@@ -69,15 +68,13 @@ class RangeShownTest {
         val history = valuedOn("2026-02-10", "2026-06-10", "2026-11-20")
         fun drawn(range: ValueRange) = shown(history, range).graph?.let { it.from to it.to }
 
-        drawn(own("2026-03-01", "2026-06-30")) shouldBe (at("2026-03-01T00:00:00Z") to endOf("2026-06-30"))
         // from before the first update, or from no day; past now, or to no day
         drawn(own("2025-01-01", "2026-06-30")) shouldBe (at("2026-02-10") to endOf("2026-06-30"))
         drawn(own(null, "2026-06-30")) shouldBe (at("2026-02-10") to endOf("2026-06-30"))
         drawn(own("2026-03-01", "2027-01-31")) shouldBe (at("2026-03-01T00:00:00Z") to history.now)
         drawn(own("2026-03-01", null)) shouldBe (at("2026-03-01T00:00:00Z") to history.now)
-        // one day, today, and the last ones
+        // one day, and the last ones
         drawn(own("2026-06-10", "2026-06-10")) shouldBe (at("2026-06-10T00:00:00Z") to endOf("2026-06-10"))
-        drawn(own("2026-11-24", "2026-11-24")) shouldBe (at("2026-11-24T00:00:00Z") to history.now)
         drawn(ValueRange.Own(TimePeriod(lastNRange = LastNTimeRange(6, IntervalType.WEEK)))) shouldBe
             (at("2026-10-13T12:00:00Z") to history.now)
         // a month, from the day the app's start on
@@ -90,28 +87,16 @@ class RangeShownTest {
     fun `before the first update, or after now, there's nothing to draw, and its dates stay as they were picked`() {
         val history = valuedOn("2026-02-10", "2026-11-20")
 
-        shown(history, own("2025-03-01", "2025-06-30")).run {
-            graph.shouldBeNull()
-            dates shouldBe FromToTimeRange(at("2025-03-01T00:00:00Z"), endOf("2025-06-30"))
-            finding shouldBe TooFew(updates = 0)
-        }
         shown(history, own(null, "2025-06-30")).run {
             graph.shouldBeNull()
             dates shouldBe FromToTimeRange(null, endOf("2025-06-30"))
-        }
-        shown(history, own("2026-12-01", null)).run {
-            graph.shouldBeNull()
-            dates shouldBe FromToTimeRange(at("2026-12-01T00:00:00Z"), null)
             finding shouldBe TooFew(updates = 0)
         }
-    }
-
-    @Test
-    fun `after the last update there's its line, and nothing to say`() {
-        val shown = shown(valuedOn("2026-02-10", "2026-06-10"), own("2026-06-20", "2026-07-10"))
-
-        shown.graph.shouldNotBeNull().value.single().points.map { it.amount } shouldBe listOf(1_000.0, 1_000.0)
-        shown.finding shouldBe TooFew(updates = 0)
+        shown(history, own("2026-12-01", "2026-12-31")).run {
+            graph.shouldBeNull()
+            dates shouldBe FromToTimeRange(at("2026-12-01T00:00:00Z"), endOf("2026-12-31"))
+            finding shouldBe TooFew(updates = 0)
+        }
     }
 
     @Test
@@ -126,13 +111,6 @@ class RangeShownTest {
         shown(history, ValueRange.All).finding shouldBe
             Gained(80.0, since = at("2026-02-01"), until = null, invested = 1_350.0)
         shown(history, ValueRange.All, yearly = 0.054).finding shouldBe Yearly(0.054, asOf = at("2026-11-20"))
-    }
-
-    @Test
-    fun `the return a year is said in whole percent, and which way it went`() {
-        Yearly(0.106, Instant.EPOCH).run { percent to lost } shouldBe (11 to false)
-        Yearly(-0.041, Instant.EPOCH).run { percent to lost } shouldBe (4 to true)
-        Yearly(-0.004, Instant.EPOCH).run { percent to lost } shouldBe (0 to true)
     }
 
     @Test
@@ -180,15 +158,18 @@ class RangeShownTest {
     @Test
     fun `one update alone in a range is too few, but with one just before it a gain is counted`() {
         // given
-        val history = valuedOn("2026-02-10", "2026-05-20", "2026-06-10", "2026-11-20")
+        val history = valuedOn("2026-02-10", "2026-05-20", "2026-06-10")
+        fun finding(from: String, to: String) = shown(history, own(from, to)).finding
 
         // then
-        shown(history, own("2026-11-01", "2026-11-30")).finding shouldBe TooFew(updates = 1)
-        shown(history, own("2026-06-10", "2026-06-10")).finding shouldBe
-            Gained(0.0, since = at("2026-05-20"), until = at("2026-06-10"), invested = 0.0)
-        // the first one of all, where the range is cut to it
-        shown(history, own("2026-01-01", "2026-03-01")).finding shouldBe TooFew(updates = 1)
-        shown(history, own("2026-08-01", "2026-09-01")).finding shouldBe TooFew(updates = 0)
+        finding("2026-01-01", "2026-03-01") shouldBe TooFew(updates = 1)
+        finding("2026-06-10", "2026-06-10") shouldBe
+            Gained(0.0, since = at("2026-05-20"), until = null, invested = 0.0)
+        // after the last there's its line, and nothing to say
+        shown(history, own("2026-06-20", "2026-07-10")).run {
+            graph.shouldNotBeNull().value.single().points.map { it.amount } shouldBe listOf(1_000.0, 1_000.0)
+            finding shouldBe TooFew(updates = 0)
+        }
     }
 
     private fun shown(

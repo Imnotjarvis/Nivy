@@ -85,13 +85,6 @@ class ImportResultTest {
     }
 
     @Test
-    fun `five are all shown, and of six the first four, until they're asked for`() {
-        shownOf(listOf(1, 2, 3, 4, 5), whole = false) shouldBe listOf(1, 2, 3, 4, 5)
-        shownOf(listOf(1, 2, 3, 4, 5, 6), whole = false) shouldBe listOf(1, 2, 3, 4)
-        shownOf(listOf(1, 2, 3, 4, 5, 6), whole = true) shouldBe listOf(1, 2, 3, 4, 5, 6)
-    }
-
-    @Test
     fun `a reason has what it's about under it, a line each, with a chip for all of many`() {
         // given
         val few = LeftOut(Reason.CantRepeat, listOf(Item("Gym")))

@@ -4,7 +4,6 @@ import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.localDate
 import java.math.BigDecimal
 import java.time.Instant
-import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.pow
 
@@ -40,9 +39,6 @@ internal fun periodReturn(opening: Double, flows: List<Move>, closing: Double, f
 internal fun yearly(returned: Double, from: Instant, to: Instant): Double =
     (1 + returned).pow(SecondsInAYear / from.secondsTo(to)) - 1
 
-/** Whether a time is of a year or more, by its days: from one to the same of the next year. */
-internal fun isAYear(from: LocalDate, to: LocalDate): Boolean = to >= from.plusYears(1)
-
 /**
  * What the money invested returned a year, since the account's first move or update up to its last update; null until
  * that's a year or more, and without a rate.
@@ -56,8 +52,8 @@ internal class Returned(val rate: Double, val yearly: Boolean)
 
 /**
  * What the money invested returned from one standing to a later one, cash left out; made yearly where it goes
- * [overYears], for a year or more. While nothing is invested no time counts: money put in at the end of a year returned
- * what it did since then.
+ * [overYears], for a year or more, by its days. While nothing is invested no time counts: money put in at the end of a
+ * year returned what it did since then, and all of it sold at its start, what it did until then.
  */
 internal fun ValueHistory.returnBetween(
     from: Standing,
@@ -67,9 +63,12 @@ internal fun ValueHistory.returnBetween(
 ): Returned? {
     val flows = investedBetween(from, to)
     val start = (if (from.value.signum() > 0) from.time else flows.firstOrNull()?.time) ?: return null
-    val madeYearly = overYears && isAYear(start.localDate(converter), to.time.localDate(converter))
-    return periodReturn(from.value.toDouble(), flows, to.value.toDouble(), start, to.time)?.let { rate ->
-        Returned(if (madeYearly) yearly(rate, start, to.time) else rate, madeYearly)
+    val madeYearly = overYears && to.time.localDate(converter) >= start.localDate(converter).plusYears(1)
+    // A return a year is the same with the time after it was all sold as without.
+    val sold = flows.lastOrNull()?.takeIf { !madeYearly && to.value.signum() == 0 && it.amount < 0 }
+    val end = sold?.time ?: to.time
+    return periodReturn(from.value.toDouble(), flows, to.value.toDouble(), start, end)?.let { rate ->
+        Returned(if (madeYearly) yearly(rate, start, end) else rate, madeYearly)
     }
 }
 

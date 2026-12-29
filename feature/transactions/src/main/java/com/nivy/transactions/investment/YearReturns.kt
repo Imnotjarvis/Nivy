@@ -7,10 +7,11 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
 import java.time.Month
+import kotlin.math.abs
 
 /**
  * What the money invested gained in a year, from [first] to [last]: more than one where no update came near the end of
- * the [missing] ones to tell them apart.
+ * those before the last to tell them apart.
  *
  * @property running whether it's this year, or ends with it: up to the last update.
  * @property upTo the day of the last update, in a year that's finished where none came near its end; null otherwise.
@@ -22,17 +23,12 @@ import java.time.Month
 data class YearReturn(
     val first: Int,
     val last: Int,
-    val missing: ImmutableList<Int>,
     val running: Boolean,
     val upTo: LocalDate?,
     val gained: Double,
     val returned: Double?,
     val yearly: Boolean,
 )
-
-/** Where a return's bar goes on the scale of them all, from 0 to 1: a gain's starts at zero, a loss's ends there. */
-@Immutable
-internal data class ReturnBar(val start: Float, val end: Float)
 
 /**
  * The return by year of an account valued at least once, the latest first: calendar years, in the phone's time zone. A
@@ -42,22 +38,19 @@ internal data class ReturnBar(val start: Float, val end: Float)
 internal fun ValueHistory.yearReturns(converter: TimeConverter): ImmutableList<YearReturn> {
     val last = standing(updates.lastIndex)
     val thisYear = now.localDate(converter).year
-    val missing = mutableListOf<Int>()
     val rows = mutableListOf<YearReturn>()
     var from = opening(converter)
-    for (year in from.time.localDate(converter).year..thisYear) {
+    var first = from.time.localDate(converter).year
+    for (year in first..thisYear) {
         val nearItsEnd = if (year < thisYear) updateNearEndOf(year, converter)?.let(::standing) else last
-        val to = nearItsEnd ?: last.takeIf { it.time.localDate(converter).year <= year }
-        if (to == null) {
-            // Later updates came, so it's told with the next year.
-            missing += year
-        } else if (from.time.localDate(converter) < to.time.localDate(converter)) {
-            // One that ends on the day it starts has nothing to measure: the next starts there too.
-            val returned = returnBetween(from, to, converter, overYears = missing.isNotEmpty())
+        // Without one, and with later updates, it's told with the next year.
+        val to = nearItsEnd ?: last.takeIf { it.time.localDate(converter).year <= year } ?: continue
+        // One that ends on the day it starts has nothing to measure: the next starts there too.
+        if (from.time.localDate(converter) < to.time.localDate(converter)) {
+            val returned = returnBetween(from, to, converter, overYears = first < year)
             rows += YearReturn(
-                first = missing.firstOrNull() ?: year,
+                first = first,
                 last = year,
-                missing = missing.toImmutableList(),
                 running = year == thisYear,
                 upTo = if (nearItsEnd == null) to.time.localDate(converter) else null,
                 gained = (to.gain - from.gain).toDouble(),
@@ -65,32 +58,19 @@ internal fun ValueHistory.yearReturns(converter: TimeConverter): ImmutableList<Y
                 yearly = returned?.yearly == true,
             )
             from = to
-            missing.clear()
         }
-        if (to?.step == last.step) break
+        first = year + 1
     }
     return rows.asReversed().toImmutableList()
-}
-
-/** The bars of these returns, on one scale from the least to the most, with zero in it; null for one without. */
-internal fun List<YearReturn>.bars(): List<ReturnBar?> {
-    val returns = mapNotNull { it.returned }
-    val least = minOf(0.0, returns.minOrNull() ?: 0.0)
-    val most = maxOf(0.0, returns.maxOrNull() ?: 0.0)
-    fun place(returned: Double): Float = if (least < most) ((returned - least) / (most - least)).toFloat() else 0f
-    return map { year ->
-        year.returned?.let { ReturnBar(start = place(minOf(0.0, it)), end = place(maxOf(0.0, it))) }
-    }
 }
 
 // The update nearest to the midnight that ends a [year], of those in the 31 days on either side of it; of two at one
 // time, the last.
 private fun ValueHistory.updateNearEndOf(year: Int, converter: TimeConverter): Int? {
     val nextYear = LocalDate.of(year + 1, Month.JANUARY, 1)
-    val end = with(converter) { nextYear.atStartOfDay().toUTC() }
-    val from = with(converter) { nextYear.minusMonths(1).atStartOfDay().toUTC() }
-    val until = with(converter) { nextYear.plusMonths(1).atStartOfDay().toUTC() }
-    val near = updates.filter { it.time >= from && it.time < until }
-    val nearest = near.minByOrNull { minOf(it.time, end).secondsTo(maxOf(it.time, end)) } ?: return null
-    return updates.indexOfLast { it.time == nearest.time }
+    fun startOf(day: LocalDate) = with(converter) { day.atStartOfDay().toUTC() }
+    return updates.indices.reversed()
+        .filter { updates[it].time >= startOf(nextYear.minusMonths(1)) }
+        .filter { updates[it].time < startOf(nextYear.plusMonths(1)) }
+        .minByOrNull { abs(updates[it].time.secondsTo(startOf(nextYear))) }
 }

@@ -171,6 +171,7 @@ class TransactionsViewModel @Inject constructor(
             valueRange = page?.valueRange ?: ValueRange.All,
             valuePeriod = page?.valuePeriod,
             valuesExpanded = valuesExpanded.value,
+            allValuesShown = page?.allValuesShown == true,
             periodChart = content.chart,
             periodChartExpanded = periodChartExpanded.value,
             nextDays = content.nextDays,
@@ -198,6 +199,7 @@ class TransactionsViewModel @Inject constructor(
             is TransactionsEvent.SetUpcomingExpanded -> setUpcomingExpanded(event.expanded)
             is TransactionsEvent.SetValueRange -> setValueRange(event.range)
             is TransactionsEvent.SetValuesExpanded -> valuesExpanded.value = event.expanded
+            is TransactionsEvent.ShowAllValues -> pages.value.lastOrNull()?.allValuesShown = true
             is TransactionsEvent.SetPeriodChartExpanded -> setPeriodChartExpanded(event.expanded)
             is TransactionsEvent.SaveValue -> saveValue(event.value)
             is TransactionsEvent.DeleteValue -> deleteValue(event.value)

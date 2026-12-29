@@ -47,11 +47,9 @@ fun Modifier.holdPoints(
 }
 
 /**
- * Holds one of the points at these [places] across a chart, from 0 to 1, in order and not evenly apart, as the
- * [holdPoints] of those that are does. Points nearer to each other than a finger can tell are given room under
- * it ([fingerPlaces]). The chart is [before] in from the left of what takes the finger, and [after] from its
- * right, where the point at that end is held. With no point there's nothing to hold, and a sideways move is
- * taken all the same.
+ * Holds one of the points at these [places] across a chart, from 0 to 1 and not evenly apart, as the [holdPoints]
+ * of those that are does: the nearest ([heldPlace]). The chart is [before] in from the left of what takes the
+ * finger, and [after] from its right. With no point to hold a sideways move is taken all the same.
  */
 fun Modifier.holdPoints(
     places: List<Float>,
@@ -61,33 +59,12 @@ fun Modifier.holdPoints(
     onHold: (Int?) -> Unit,
 ): Modifier = pointerInput(places, haptics, before, after) {
     val width = size.width - before.toPx() - after.toPx()
-    val touched = if (width > 0f) fingerPlaces(places, least = FingerRoom.toPx() / width) else places
-    holds(haptics, onHold) { x -> heldPlace((x - before.toPx()) / width, touched) }
+    holds(haptics, onHold) { x -> heldPlace((x - before.toPx()) / width, places) }
 }
 
-/** The one of these [places], in order, that a finger [at] its place holds: the nearest; null without any. */
-internal fun heldPlace(at: Float, places: List<Float>): Int? = places.indices.minByOrNull { abs(places[it] - at) }
-
-/**
- * Where a finger finds the points at these [places] across a chart, from 0 to 1 and in order: each where it is
- * or, where another comes nearer than [least], as little to its side as gives each of them that much of the
- * chart; an even share of it, where that's less.
- */
-internal fun fingerPlaces(places: List<Float>, least: Float): List<Float> {
-    if (places.isEmpty()) return places
-    val room = minOf(least, 1f / places.size)
-    // With the room of those before it taken off, a place only has to come no earlier than theirs: the ones
-    // that do are all put at their middle.
-    val runs = mutableListOf<List<Float>>()
-    places.forEachIndexed { index, place ->
-        var run = listOf(place - index * room)
-        while (runs.isNotEmpty() && runs.last().average() > run.average()) run = runs.removeAt(runs.lastIndex) + run
-        runs += run
-    }
-    val last = 1f - (places.size - Half) * room
-    return runs.flatMap { run -> List(run.size) { run.average().toFloat() } }
-        .mapIndexed { index, place -> place.coerceAtMost(last).coerceAtLeast(room * Half) + index * room }
-}
+/** Which of these [places], in order, a finger [at] its place holds: the nearest, the later of two at one place. */
+internal fun heldPlace(at: Float, places: List<Float>): Int? =
+    places.indices.reversed().minByOrNull { abs(places[it] - at) }
 
 // Tells [onHold] what [pointAt] has at the finger, from its press until it's let go.
 private suspend fun PointerInputScope.holds(
@@ -121,8 +98,5 @@ fun DrawScope.heldMarker(point: Offset, color: Color, ring: Color, line: Color) 
     pointInRing(point, color, ring, ChartPoint, ChartPoint + HeldRing)
 }
 
-/** The least of a chart's width that a finger tells from what's beside it. */
-private val FingerRoom = 8.dp
-private const val Half = 0.5f
 private val HeldLineWidth = 1.dp
 private val HeldRing = 2.dp

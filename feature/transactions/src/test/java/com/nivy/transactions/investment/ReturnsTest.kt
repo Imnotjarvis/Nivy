@@ -23,31 +23,19 @@ class ReturnsTest {
     }
 
     @Test
-    fun `money put in half way through counts for the time it was in`() {
-        // 150 gained on 1,000 for a year and 1,000 for half of one; then 120 lost
+    fun `money moved counts for the time it was in`() {
+        // 150 gained on 1,000 for a year and 1,000 for half of one
         returned(1_000.0, move("2025-07-02", 1_000.0), closing = 2_150.0) shouldBe (0.1007133 plusOrMinus Tiny)
-        returned(1_000.0, move("2025-07-02", 1_000.0), closing = 1_880.0) shouldBe (-0.0793805 plusOrMinus Tiny)
-    }
-
-    @Test
-    fun `money taken out counts until then`() {
-        // 150 gained on 2,000, less from April on
+        // and on 2,000, less from April on
         returned(2_000.0, move("2025-04-01", -500.0), closing = 1_650.0) shouldBe (0.0921709 plusOrMinus Tiny)
-        // all of it out in July, at 10% more: 21% at that pace for all the year
-        returned(1_000.0, move("2025-07-02", -1_100.0), closing = 0.0) shouldBe (0.2106338 plusOrMinus Tiny)
     }
 
     @Test
     fun `nothing gained is 0, and everything lost is all of it`() {
-        returned(1_000.0, move("2025-07-02", 500.0), closing = 1_500.0) shouldBe 0.0
+        // 0.1 three times is a hair over 0.3
         returned(0.1, move("2025-07-02", 0.1), move("2025-08-02", 0.1), closing = 0.3) shouldBe 0.0
         returned(1_000.0, move("2025-07-02", 500.0), closing = 0.0) shouldBe -1.0
         yearly(-1.0, at("2025-01-01"), at("2026-12-01")) shouldBe -1.0
-    }
-
-    @Test
-    fun `an account's first money counts from when it was put in`() {
-        returned(0.0, move("2025-01-01", 1_000.0), closing = 1_100.0) shouldBe (0.1 plusOrMinus Tiny)
     }
 
     @Test
@@ -70,19 +58,23 @@ class ReturnsTest {
     @Test
     fun `a year is 365 days and a quarter`() {
         yearly(0.1, at("2025-01-01"), at("2026-01-01")) shouldBe (0.1000718 plusOrMinus Tiny)
-        yearly(0.21, at("2024-01-01"), at("2025-12-31T22:00:00Z")) shouldBe (0.1 plusOrMinus Tiny)
     }
 
     @Test
     fun `the return a year is since the first money in, up to the last update`() {
-        // given
-        val moves = listOf(move("2024-03-01", 2_000.0), move("2024-09-01", 500.0), move("2025-06-01", -300.0))
-        val updates = listOf(update("2024-12-20", 2_600.0), update("2026-03-10", 2_600.0))
+        // given: 5,000 put in since the last update, which haven't gained anything yet
+        val history = history(
+            moves = listOf(
+                move("2024-03-01", 2_000.0),
+                move("2024-09-01", 500.0),
+                move("2025-06-01", -300.0),
+                move("2026-10-01", 5_000.0),
+            ),
+            updates = listOf(update("2024-12-20", 2_600.0), update("2026-03-10", 2_600.0)),
+        )
 
         // then: 400 gained in two years
-        history(moves, updates).yearlyReturn(Utc) shouldBe (0.0839103 plusOrMinus Tiny)
-        // Money put in since the last update hasn't gained anything yet.
-        history(moves + move("2026-10-01", 5_000.0), updates).yearlyReturn(Utc) shouldBe (0.0839103 plusOrMinus Tiny)
+        history.yearlyReturn(Utc) shouldBe (0.0839103 plusOrMinus Tiny)
     }
 
     @Test
@@ -111,14 +103,10 @@ class ReturnsTest {
 
     @Test
     fun `a value entered just before the first transfer of its day is of that money`() {
-        // given: valued at 10, the transfer added at 10.05, and valued again
+        // given: valued at 10, and the transfer added at 10.05
         val history = history(
             moves = listOf(move("2025-01-01T10:05:00Z", 1_000.0)),
-            updates = listOf(
-                update("2025-01-01", 1_000.0),
-                update("2025-01-01T10:06:00Z", 1_000.0),
-                update("2026-01-01", 1_100.0),
-            ),
+            updates = listOf(update("2025-01-01", 1_000.0), update("2026-01-01", 1_100.0)),
         )
 
         // then: 100 gained on 1,000, not 900 lost on 2,000

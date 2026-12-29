@@ -13,7 +13,7 @@ internal fun ValueHistory.entriesOf(values: List<AccountValue>): List<ValueEntry
             value = value,
             invested = invested(update),
             since = before?.time,
-            moved = if (before == null) 0.0 else (exactPutIn(update.time) - exactPutIn(before.time)).toDouble(),
+            moved = if (before == null) 0.0 else (putIn(update.time) - putIn(before.time)).toDouble(),
             change = if (before == null) gain(update) else (exactGain(update) - exactGain(before)).toDouble(),
         )
     }

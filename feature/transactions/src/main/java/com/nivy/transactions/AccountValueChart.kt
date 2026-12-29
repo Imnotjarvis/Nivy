@@ -11,8 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -25,6 +23,7 @@ import com.nivy.ui.R
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.lineOverArea
+import com.nivy.wallet.ui.component.linePath
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 
@@ -72,7 +71,7 @@ internal fun ValueLines(
                 listOf(Offset(x(index), y(under[maxOf(index - 1, 0)])), Offset(x(index), y(amount)))
             }.drop(1)
             // On to the lines' end, so that the last month's is a step too.
-            investedLine(steps + under.takeLast(1).map { Offset(size.width, y(it)) }, Gray)
+            investedLine(steps + under.takeLast(1).map { Offset(size.width, y(it)) })
 
             val points = values.mapIndexed { index, value -> Offset(x(index), y(value)) }
             lineOverArea(points, Nivy, bottom = axis.foot(this))
@@ -85,16 +84,11 @@ internal fun ValueLines(
     }
 }
 
-/** The money invested in an account, a dashed step in [color] through its [corners]. */
-internal fun DrawScope.investedLine(corners: List<Offset>, color: Color) {
-    val line = Path().apply {
-        corners.forEachIndexed { index, corner ->
-            if (index == 0) moveTo(corner.x, corner.y) else lineTo(corner.x, corner.y)
-        }
-    }
+/** The money invested in an account, a dashed grey step through its [corners]. */
+internal fun DrawScope.investedLine(corners: List<Offset>) {
     drawPath(
-        line,
-        color = color,
+        linePath(corners),
+        color = Gray,
         style = Stroke(
             width = DashWidth.toPx(),
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(Dash.toPx(), Dash.toPx())),

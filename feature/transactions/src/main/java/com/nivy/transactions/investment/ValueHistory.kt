@@ -36,17 +36,8 @@ data class ValueHistory(
     /** How the account stood after each move and each update, in their order. */
     internal val steps: List<HistoryStep> by lazy { historySteps(updates, moves) }
 
-    /** The money put in by [at], less what was taken out. */
-    fun putIn(at: Instant): Double = exactPutIn(at).toDouble()
-
-    /** Of the money put in, what isn't invested [at] a time: none before the first update. */
-    fun cash(at: Instant): Double = stepAt(at)?.cash?.toDouble() ?: 0.0
-
-    /** Of the money put in, what's invested [at] a time. */
-    fun invested(at: Instant): Double = stepAt(at)?.invested?.toDouble() ?: 0.0
-
     /** Of the money put in by an [update], what was invested. */
-    fun invested(update: ValueUpdate): Double = (exactPutIn(update.time) - update.cash.toBigDecimal()).toDouble()
+    fun invested(update: ValueUpdate): Double = (putIn(update.time) - update.cash.toBigDecimal()).toDouble()
 
     /** How much more the account was worth at an [update] than the money put in by then; less, below zero. */
     fun gain(update: ValueUpdate): Double = exactGain(update).toDouble()
@@ -57,15 +48,17 @@ data class ValueHistory(
     /** What it's worth [at] a time: the last update by then and what moved since, or before any, the money put in. */
     internal fun worth(at: Instant): BigDecimal {
         val last = updates.getOrNull(updates.countBy(at, ValueUpdate::time) - 1)
-        return exactPutIn(at) + (last?.let(::exactGain) ?: BigDecimal.ZERO)
+        return putIn(at) + (last?.let(::exactGain) ?: BigDecimal.ZERO)
     }
 
     internal fun exactGain(update: ValueUpdate): BigDecimal =
-        update.value.toBigDecimal() + update.cash.toBigDecimal() - exactPutIn(update.time)
+        update.value.toBigDecimal() + update.cash.toBigDecimal() - putIn(update.time)
 
-    internal fun exactPutIn(at: Instant): BigDecimal = stepAt(at)?.putIn ?: BigDecimal.ZERO
+    /** The money put in by [at], less what was taken out. */
+    internal fun putIn(at: Instant): BigDecimal = stepAt(at)?.putIn ?: BigDecimal.ZERO
 
-    private fun stepAt(at: Instant): HistoryStep? = steps.getOrNull(steps.countBy(at, HistoryStep::time) - 1)
+    /** The last of its [steps] [at] a time, null before any. */
+    internal fun stepAt(at: Instant): HistoryStep? = steps.getOrNull(steps.countBy(at, HistoryStep::time) - 1)
 }
 
 /** How an account stands after a move or an update at [time]: the money [putIn] by then, and what of it is [cash]. */

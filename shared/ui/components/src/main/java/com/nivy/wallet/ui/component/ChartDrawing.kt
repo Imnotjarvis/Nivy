@@ -124,9 +124,9 @@ fun DrawScope.pointInRing(
     drawCircle(color, radius.toPx(), center)
 }
 
-private fun linePath(points: List<Offset>) = Path().apply {
-    moveTo(points.first().x, points.first().y)
-    for (index in 1..points.lastIndex) lineTo(points[index].x, points[index].y)
+/** Straight from each of these [points] to the next. */
+fun linePath(points: List<Offset>): Path = Path().apply {
+    points.forEachIndexed { index, point -> if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y) }
 }
 
 private const val AreaAlpha = 0.12f

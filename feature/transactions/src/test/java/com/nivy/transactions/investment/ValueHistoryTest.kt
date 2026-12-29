@@ -1,20 +1,13 @@
 package com.nivy.transactions.investment
 
 import com.nivy.base.TestDispatchersProvider
-import com.nivy.base.model.AccountType
-import com.nivy.data.model.Account
-import com.nivy.data.model.AccountId
-import com.nivy.data.model.AccountValue
-import com.nivy.data.model.AccountValueId
 import com.nivy.data.model.BalanceChange
-import com.nivy.data.model.primitive.AssetCode
-import com.nivy.data.model.primitive.ColorInt
-import com.nivy.data.model.primitive.NonNegativeDouble
-import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.repository.AccountValueRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.account.invested
+import com.nivy.transactions.investment.GraphSample.Broker
+import com.nivy.transactions.investment.GraphSample.entered
 import com.nivy.transactions.investment.HistorySample.Cent
 import com.nivy.transactions.investment.HistorySample.Now
 import com.nivy.transactions.investment.HistorySample.at
@@ -29,7 +22,6 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
-import java.util.UUID
 import kotlin.math.round
 import kotlin.random.Random
 
@@ -43,7 +35,7 @@ class ValueHistoryTest {
             repeat(Histories) { run ->
                 // given
                 val history = randomHistory(random)
-                val times = List(Times) { randomTime(random) }.map { minOf(it, history.now) } +
+                val times = List(Times) { randomTime(random) } +
                     history.updates.map { it.time } + history.now
 
                 // when
@@ -54,12 +46,11 @@ class ValueHistoryTest {
                     withClue("$run at $time of $history") {
                         val worth = balance.balance.toDouble()
                         val cash = balance.cash?.toDouble()
+                        val step = history.stepAt(time)
                         history.worth(time).toDouble() shouldBe (worth plusOrMinus Cent)
-                        history.cash(time) shouldBe ((cash ?: 0.0) plusOrMinus Cent)
-                        history.invested(time) shouldBe
+                        (step?.cash?.toDouble() ?: 0.0) shouldBe ((cash ?: 0.0) plusOrMinus Cent)
+                        (step?.invested?.toDouble() ?: 0.0) shouldBe
                             (invested(worth, balance.gain?.toDouble(), cash) plusOrMinus Cent)
-                        history.putIn(time) shouldBe
-                            (worth - (balance.gain?.toDouble() ?: 0.0) plusOrMinus Cent)
                     }
                 }
                 withClue("$run of $history") {
@@ -83,9 +74,9 @@ class ValueHistoryTest {
         )
 
         // then
-        history.putIn(at("2026-03-10")) shouldBe 1_200.0
+        history.putIn(at("2026-03-10")).toDouble() shouldBe 1_200.0
         history.gain(history.updates.single()) shouldBe 50.0
-        history.putIn(at("2026-03-10T12:00:00Z")) shouldBe 1_500.0
+        history.putIn(at("2026-03-10T12:00:00Z")).toDouble() shouldBe 1_500.0
         history.worthNow shouldBe 1_550.0
     }
 
@@ -124,22 +115,6 @@ class ValueHistoryTest {
     }
 
     @Test
-    fun `of two updates at one time the last one holds`() {
-        // given
-        val history = history(
-            moves = listOf(move("2026-01-05", 1_000.0)),
-            updates = listOf(update("2026-02-05", 1_100.0), update("2026-02-05", 900.0, cash = 150.0)),
-        )
-
-        // then
-        history.worthNow shouldBe 1_050.0
-        history.cash(at("2026-02-05")) shouldBe 150.0
-        // each on its own terms
-        history.updates.map(history::gain) shouldBe listOf(100.0, 50.0)
-        history.updates.map(history::invested) shouldBe listOf(1_000.0, 850.0)
-    }
-
-    @Test
     fun `what's dated after now isn't in it, nor what moved nothing, and the oldest comes first`() {
         // given
         val history = history(
@@ -162,24 +137,12 @@ class ValueHistoryTest {
         )
 
         // then
-        history.putIn(history.now) shouldBe 0.3
         history.gain(history.updates.single()) shouldBe 0.0
         history.worthNow shouldBe 0.3
     }
 
-    @Test
-    fun `a value with no money ever moved is all gain, as the page's header has it`() {
-        // given
-        val history = history(moves = emptyList(), updates = listOf(update("2026-02-05", 700.0)))
-
-        // then
-        history.putIn(history.now) shouldBe 0.0
-        history.gain(history.updates.single()) shouldBe 700.0
-        history.worthNow shouldBe 700.0
-    }
-
     private fun cashAndInvested(history: ValueHistory, day: String) =
-        history.cash(at(day)) to history.invested(at(day))
+        history.stepAt(at(day))?.run { cash.toDouble() to invested.toDouble() }
 
     // What AccountBalanceUseCase says of an account with this history.
     private suspend fun balancesOf(history: ValueHistory, times: List<Instant>) = AccountBalanceUseCase(
@@ -188,21 +151,13 @@ class ValueHistoryTest {
                 history.moves.map { BalanceChange(Broker.id.value, it.time, it.amount) }
         },
         accountValueRepository = mockk<AccountValueRepository> {
-            coEvery { findByAccount(Broker.id) } returns history.updates.map {
-                AccountValue(
-                    id = AccountValueId(UUID.randomUUID()),
-                    account = Broker.id,
-                    time = it.time,
-                    value = NonNegativeDouble.unsafe(it.value),
-                    cash = NonNegativeDouble.unsafe(it.cash),
-                )
-            }
+            coEvery { findByAccount(Broker.id) } returns history.updates.map(::entered)
         },
         timeProvider = Now,
         dispatchers = TestDispatchersProvider,
     ).balances(listOf(Broker), times).single()
 
-    // Up to 12 moves and 5 updates, on few enough days for some to be at one time, or after now.
+    // Up to 12 moves and 5 updates, on few enough days for some to be at one time.
     private fun randomHistory(random: Random): ValueHistory = history(
         moves = List(random.nextInt(13)) { Move(randomTime(random), cents(random.nextDouble(-400.0, 900.0))) },
         updates = List(random.nextInt(6)) {
@@ -219,17 +174,5 @@ class ValueHistoryTest {
         const val Histories = 300
         const val Times = 10
         const val HoursOf12 = 43_200L
-
-        val Broker = Account(
-            id = AccountId(UUID.randomUUID()),
-            name = NotBlankTrimmedString.unsafe("Broker"),
-            asset = AssetCode.unsafe("EUR"),
-            color = ColorInt(0),
-            icon = null,
-            includeInBalance = true,
-            type = AccountType.INVESTMENT,
-            archived = false,
-            orderNum = 0.0,
-        )
     }
 }

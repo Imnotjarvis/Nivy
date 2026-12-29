@@ -72,7 +72,7 @@ internal fun largestFirst(investments: List<InvestmentWorth>): List<InvestmentWo
 
 /**
  * An investment's value over its last [months], and its [balance] against the money put in: null with
- * fewer than two months to draw a line between, as its page then has no chart either.
+ * fewer than two months to draw a line between.
  */
 internal fun accountValueShown(balance: AccountBalanceDetails, months: List<MonthValue>): AccountValueShown? {
     val gain = balance.gain

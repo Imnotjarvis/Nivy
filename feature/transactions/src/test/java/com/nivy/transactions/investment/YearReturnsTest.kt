@@ -8,11 +8,9 @@ import com.nivy.transactions.investment.HistorySample.clock
 import com.nivy.transactions.investment.HistorySample.history
 import com.nivy.transactions.investment.HistorySample.move
 import com.nivy.transactions.investment.HistorySample.update
-import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
-import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import java.time.LocalDate
 
@@ -31,95 +29,61 @@ class YearReturnsTest {
             ),
         )
 
-        years.map { it.first to it.last } shouldBe listOf(2026 to 2026, 2025 to 2025, 2024 to 2024, 2023 to 2023)
+        years.named() shouldBe listOf(2026 to 2026, 2025 to 2025, 2024 to 2024, 2023 to 2023)
         years.map { it.gained } shouldBe listOf(150.0, -90.0, 110.0, 80.0)
         returned(years, 0.0590352, -0.0419758, 0.0773049, 0.08)
         years.map { it.running } shouldBe listOf(true, false, false, false)
-        years.forEach {
-            it.yearly shouldBe false
-            it.upTo.shouldBeNull()
-            it.missing.shouldBeEmpty()
-        }
+        years.none { it.yearly || it.upTo != null } shouldBe true
     }
 
     @Test
     fun `a year without an update near its end goes with the next, as a return a year`() {
-        val years = years(
-            moves = FourYears,
-            updates = listOf(
-                update("2023-12-28", 1_080.0),
-                // neither is in December 2024 or in January
-                update("2024-11-30", 1_700.0),
-                update("2025-02-01", 1_720.0),
-                update("2025-12-28", 2_300.0),
-                update("2026-11-20", 2_750.0),
-            ),
+        // given: neither of the two in between is in December 2024 or in January
+        val updates = listOf(
+            update("2023-12-28", 1_080.0),
+            update("2024-11-30", 1_700.0),
+            update("2025-02-01", 1_720.0),
+            update("2025-12-28", 2_300.0),
+            update("2026-11-20", 2_750.0),
         )
 
-        years.map { Triple(it.first, it.last, it.missing) } shouldBe listOf(
-            Triple(2026, 2026, emptyList()),
-            Triple(2024, 2025, listOf(2024)),
-            Triple(2023, 2023, emptyList()),
-        )
+        // then
+        val years = years(FourYears, updates)
+        years.named() shouldBe listOf(2026 to 2026, 2024 to 2025, 2023 to 2023)
+        years.map { it.yearly } shouldBe listOf(false, true, false)
         years[1].gained shouldBe 20.0
-        years[1].yearly shouldBe true
         returned(years, 0.0590352, 0.0057830, 0.08)
-    }
-
-    @Test
-    fun `valued long after the first transfers, the years until then are one`() {
-        val years = years(
-            moves = FourYears,
-            updates = listOf(update("2025-12-28", 2_300.0), update("2026-11-20", 2_750.0)),
-        )
-
-        years.map { Triple(it.first, it.last, it.missing) } shouldBe
-            listOf(Triple(2026, 2026, emptyList()), Triple(2023, 2025, listOf(2023, 2024)))
-        years[1].gained shouldBe 100.0
-        returned(years, 0.0590352, 0.0234502)
-        years[1].yearly shouldBe true
+        // and so do two of them, from the first money in
+        years(FourYears, updates.takeLast(2)).named() shouldBe listOf(2026 to 2026, 2023 to 2025)
     }
 
     @Test
     fun `years together that come to less than one have the return of all of it`() {
         // given: in since September, and still on May 15
-        val years = years(
+        val year = years(
             moves = listOf(move("2025-09-01", 1_000.0)),
             updates = listOf(update("2025-10-01", 1_010.0), update("2026-05-15", 1_060.0)),
             clock = clock("2026-06-15T12:00"),
-        )
+        ).single()
 
-        years.single().run {
-            first to last shouldBe (2025 to 2026)
-            missing shouldBe listOf(2025)
-            running shouldBe true
-            yearly shouldBe false
-            gained shouldBe 60.0
-            returned shouldBe (0.06 plusOrMinus Tiny)
-        }
+        year shouldBe YearReturn(2025, 2026, running = true, upTo = null, 60.0, year.returned, yearly = false)
+        returned(listOf(year), 0.06)
     }
 
     @Test
     fun `a finished year without a later update says up to when, and this one isn't there`() {
-        val years = years(
-            moves = listOf(move("2024-02-01", 1_000.0)),
-            updates = listOf(update("2024-12-20", 1_050.0), update("2025-06-14", 1_155.0)),
-        )
+        val moves = listOf(move("2024-02-01", 1_000.0))
+        val last = update("2025-06-14", 1_155.0)
 
-        years.map { it.first to it.last } shouldBe listOf(2025 to 2025, 2024 to 2024)
+        val years = years(moves, listOf(update("2024-12-20", 1_050.0), last))
+        years.named() shouldBe listOf(2025 to 2025, 2024 to 2024)
         years.map { it.upTo } shouldBe listOf(LocalDate.of(2025, 6, 14), null)
-        years.map { it.running } shouldBe listOf(false, false)
+        years.none { it.running } shouldBe true
         returned(years, 0.1, 0.05)
 
         // also after a year it goes with, which has nothing near its end
-        years(
-            moves = listOf(move("2024-02-01", 1_000.0)),
-            updates = listOf(update("2024-03-20", 1_050.0), update("2025-06-14", 1_155.0)),
-        ).single().run {
-            first to last shouldBe (2024 to 2025)
-            missing shouldBe listOf(2024)
-            upTo shouldBe LocalDate.of(2025, 6, 14)
-        }
+        years(moves, listOf(update("2024-03-20", 1_050.0), last)).map { Triple(it.first, it.last, it.upTo) } shouldBe
+            listOf(Triple(2024, 2025, LocalDate.of(2025, 6, 14)))
     }
 
     @Test
@@ -132,11 +96,11 @@ class YearReturnsTest {
             clock = clock("2026-01-10T12:00"),
         ).filter { it.first == 2024 }.map { it.last to it.gained }
 
-        // then: January 3 is nearer than December 28, and December 31 than January 1 in the evening
+        // then
         gainedIn2024("2024-12-28", "2025-01-03") shouldBe listOf(2024 to 20.0)
         gainedIn2024("2024-12-28", "2025-01-05") shouldBe listOf(2024 to 10.0)
-        gainedIn2024("2024-12-31", "2025-01-01T20:00:00Z") shouldBe listOf(2024 to 10.0)
-        gainedIn2024("2025-01-01", "2025-01-02", "2025-01-03") shouldBe listOf(2024 to 10.0)
+        // of two at one time, the last
+        gainedIn2024("2024-12-28", "2024-12-28") shouldBe listOf(2024 to 20.0)
         // the first and the last day it can be, and those next to them
         gainedIn2024("2024-12-01T00:00:00Z") shouldBe listOf(2024 to 10.0)
         gainedIn2024("2024-11-30T23:59:59Z") shouldBe listOf(2025 to 500.0)
@@ -147,48 +111,53 @@ class YearReturnsTest {
     @Test
     fun `years are the phone's time zone's`() {
         // given: the evening of November 30 in New York, December 1 in UTC
-        val newYork = clock("2026-01-10T12:00", "America/New_York")
-        val moves = listOf(move("2024-02-01", 1_000.0))
-        val updates = listOf(update("2024-12-01T03:00:00Z", 1_010.0), update("2025-12-31", 1_050.0))
+        fun yearsIn(zone: String) = years(
+            moves = listOf(move("2024-02-01", 1_000.0)),
+            updates = listOf(update("2024-12-01T03:00:00Z", 1_010.0), update("2025-12-31", 1_050.0)),
+            clock = clock("2026-01-10T12:00", zone),
+        ).named()
 
         // then
-        years(moves, updates, newYork).map { it.first to it.last } shouldBe listOf(2024 to 2025)
-        years(moves, updates, clock("2026-01-10T12:00")).map { it.first to it.last } shouldBe
-            listOf(2025 to 2025, 2024 to 2024)
+        yearsIn("America/New_York") shouldBe listOf(2024 to 2025)
+        yearsIn("UTC") shouldBe listOf(2025 to 2025, 2024 to 2024)
     }
 
     @Test
     fun `this year runs to its last day, and starts with its first update`() {
         // given
-        val moves = listOf(move("2025-02-01", 1_000.0))
-        val updates = listOf(update("2025-12-28", 1_050.0), update("2026-12-28", 1_100.0))
-        fun running(local: String, all: List<ValueUpdate> = updates) =
-            years(moves, all, clock(local)).map { it.last to it.running }
+        fun running(local: String, vararg inJanuary: ValueUpdate) = years(
+            moves = listOf(move("2025-02-01", 1_000.0)),
+            updates = listOf(update("2025-12-28", 1_050.0), update("2026-12-28", 1_100.0)) + inJanuary,
+            clock = clock(local),
+        ).map { it.last to it.running }
 
         // then: late in December it's still running, and in January finished, with nothing yet in the new one
         running("2026-12-29T12:00") shouldBe listOf(2026 to true, 2025 to false)
         running("2027-01-02T12:00") shouldBe listOf(2026 to false, 2025 to false)
         // an update in January ends the year before, where it's nearer, and starts this one
-        running("2027-01-02T12:00", updates + update("2027-01-02", 1_120.0)) shouldBe
-            listOf(2026 to false, 2025 to false)
-        running("2027-02-20T12:00", updates + update("2027-01-02", 1_120.0) + update("2027-02-20", 1_130.0)) shouldBe
+        val first = update("2027-01-02", 1_120.0)
+        running("2027-01-02T12:00", first) shouldBe listOf(2026 to false, 2025 to false)
+        running("2027-02-20T12:00", first, update("2027-02-20", 1_130.0)) shouldBe
             listOf(2027 to true, 2026 to false, 2025 to false)
     }
 
     @Test
-    fun `an account valued before any money moved starts there, with nothing to say of a year at its end`() {
-        val years = years(
+    fun `an account that starts near a year's end has nothing to say of that year`() {
+        // given: valued before any money moved
+        val valued = years(
             moves = listOf(move("2025-06-01", 600.0)),
-            updates = listOf(
-                update("2024-12-20", 5_000.0),
-                update("2025-12-20", 5_600.0),
-                update("2026-11-20", 6_160.0),
-            ),
+            updates = listOf(update("2024-12-20", 5_000.0), update("2025-12-20", 5_600.0)),
+        )
+        // and an hour after it
+        val putIn = years(
+            moves = listOf(move("2024-12-28T09:00:00Z", 1_000.0)),
+            updates = listOf(update("2024-12-28", 1_000.0), update("2025-12-28", 1_080.0)),
         )
 
-        years.map { it.first to it.last } shouldBe listOf(2026 to 2026, 2025 to 2025)
-        years.map { it.gained } shouldBe listOf(560.0, 0.0)
-        returned(years, 0.1, 0.0)
+        // then
+        (valued + putIn).named() shouldBe listOf(2025 to 2025, 2025 to 2025)
+        (valued + putIn).map { it.gained } shouldBe listOf(0.0, 80.0)
+        returned(valued + putIn, 0.0, 0.08)
     }
 
     @Test
@@ -201,27 +170,28 @@ class YearReturnsTest {
 
         years.map { it.gained } shouldBe listOf(0.0, 100.0, -1_000.0)
         years[0].returned.shouldBeNull()
-        // 1.1 to the power of 365 days over the 182 it was in
-        years[1].returned shouldBe (0.2106338 plusOrMinus Tiny)
-        years[2].returned shouldBe -1.0
+        returned(years.drop(1), 0.1, -1.0)
     }
 
     @Test
-    fun `the bars are on one scale with zero in it`() {
-        fun bars(vararg returns: Double?) = returns.map {
-            YearReturn(2025, 2025, persistentListOf(), running = false, upTo = null, gained = 0.0, it, yearly = false)
-        }.bars()
+    fun `all of it sold early in a year returned what it did until then`() {
+        // given: 1,000 at the end of 2024, sold for 1,030 on January 20, which wait as cash
+        val years = years(
+            moves = listOf(move("2024-01-10", 1_000.0)),
+            updates = listOf(
+                update("2024-12-31", 1_000.0),
+                update("2025-01-20", 0.0, cash = 1_030.0),
+                update("2025-12-28", 0.0, cash = 1_030.0),
+            ),
+        )
 
-        bars(0.3, -0.1, null, 0.1) shouldBe
-            listOf(ReturnBar(0.25f, 1f), ReturnBar(0f, 0.25f), null, ReturnBar(0.25f, 0.5f))
-        bars(0.2, 0.1) shouldBe listOf(ReturnBar(0f, 1f), ReturnBar(0f, 0.5f))
-        bars(-0.2, -0.1) shouldBe listOf(ReturnBar(0f, 1f), ReturnBar(0.5f, 1f))
-        bars(0.0, 0.0) shouldBe listOf(ReturnBar(0f, 0f), ReturnBar(0f, 0f))
-        bars(null, null) shouldBe listOf(null, null)
+        returned(years, 0.03, 0.0)
     }
 
     private fun years(moves: List<Move>, updates: List<ValueUpdate>, clock: FixedTimeProvider = Now) =
         history(moves, updates, clock).yearReturns(StandardTimeConverter(clock))
+
+    private fun List<YearReturn>.named() = map { it.first to it.last }
 
     private fun returned(years: List<YearReturn>, vararg rates: Double) {
         years.size shouldBe rates.size

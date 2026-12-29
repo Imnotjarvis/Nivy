@@ -1,7 +1,6 @@
 package com.nivy.transactions.investment
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import com.nivy.base.model.AccountType
 import com.nivy.data.model.AccountValue
 import com.nivy.data.model.AccountValueId
@@ -9,14 +8,17 @@ import com.nivy.data.model.primitive.NonNegativeDouble
 import com.nivy.design.system.colors.Palette
 import com.nivy.transactions.InvestmentData
 import com.nivy.transactions.PageSample
+import com.nivy.transactions.ValueEntry
 import com.nivy.transactions.investment.HistorySample.Now
 import com.nivy.transactions.investment.HistorySample.Utc
 import com.nivy.transactions.investment.HistorySample.history
 import com.nivy.transactions.investment.HistorySample.move
 import com.nivy.transactions.investment.HistorySample.period
+import com.nivy.transactions.investment.HistorySample.times
 import com.nivy.transactions.investment.HistorySample.update
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.ui.previewAccount
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.time.YearMonth
@@ -63,10 +65,7 @@ internal object GraphSample {
     )
 
     /** The same ten times over: 113,000 in the end. */
-    val LargeLosing = history(
-        moves = Losing.moves.map { it.copy(amount = it.amount * 10) },
-        updates = Losing.updates.map { it.copy(value = it.value * 10) },
-    )
+    val LargeLosing = Losing.times(10)
 
     /** The same, a part of whose money waits to be invested. */
     val WithCash = history(
@@ -100,33 +99,41 @@ internal object GraphSample {
     /** Before anything was put in. */
     val TooEarly = ValueRange.Own(period("2024-05-06", "2024-06-19"))
 
-    private val Broker = previewAccount("Broker", color = Palette.Purple1, currency = "EUR", id = UUID(0, 40))
+    val Broker = previewAccount("Broker", color = Palette.Purple1, currency = "EUR", id = UUID(0, 40))
         .copy(type = AccountType.INVESTMENT)
 
-    /** The page of the account that gained, with its last three updates, in a month without transactions. */
-    val GainingPage = PageSample.State.copy(
+    /** The page of the account that gained, updated near the end of 2025 too, in a month without transactions. */
+    val GainingPage = pageOf(history(Saved, Gaining.updates + update("2025-12-30", 8_960.0)))
+
+    /** The page of an [account], as its view model reads one. */
+    fun pageOf(account: ValueHistory) = PageSample.State.copy(
         account = Broker,
         accounts = persistentListOf(Broker),
-        balance = Gaining.worthNow,
+        balance = account.worthNow,
         history = persistentListOf(),
         periodChart = null,
         investment = InvestmentData(
-            invested = Gaining.invested(Gaining.now),
-            gain = Gaining.gain(Gaining.updates.last()),
+            invested = account.steps.last().invested.toDouble(),
+            gain = account.gain(account.updates.last()),
             cash = null,
-            transfersIn = Gaining.moves.size,
-            values = Gaining.entriesOf(Gaining.updates.map(::entered)).takeLast(3).asReversed().toImmutableList(),
-            history = Gaining,
-            yearly = Gaining.yearlyReturn(Utc),
+            transfersIn = account.moves.size,
+            values = account.entries(),
+            history = account,
+            yearly = account.yearlyReturn(Utc),
+            years = account.yearReturns(Utc),
         ),
     )
 
-    private fun entered(update: ValueUpdate) = AccountValue(
-        id = AccountValueId(UUID(1, update.time.epochSecond)),
+    /** What the page lists of an account's updates, the latest first. */
+    fun ValueHistory.entries(): ImmutableList<ValueEntry> =
+        entriesOf(updates.map(::entered)).asReversed().toImmutableList()
+
+    fun entered(update: ValueUpdate) = AccountValue(
+        id = AccountValueId(UUID(update.value.toBits(), update.time.epochSecond)),
         account = Broker.id,
         time = update.time,
         value = NonNegativeDouble.unsafe(update.value),
-        cash = null,
+        cash = update.cash.takeIf { it > 0 }?.let(NonNegativeDouble::unsafe),
     )
 
     private fun month(after: Long) = YearMonth.of(2021, 12).plusMonths(after)
@@ -138,12 +145,7 @@ internal fun ValueHistory.over(range: ValueRange): RangeShown =
 
 /** The panel of an [account] over a [range], with one of its updates [held], or none. */
 @Composable
-internal fun SampleGraph(
-    account: ValueHistory,
-    range: ValueRange,
-    modifier: Modifier = Modifier,
-    held: Int? = null,
-) {
+internal fun SampleGraph(account: ValueHistory, range: ValueRange, held: Int? = null) {
     ValueGraphPanel(
         shown = account.over(range),
         whole = account.graph(account.updates.first().time, account.now, Euro),
@@ -152,7 +154,6 @@ internal fun SampleGraph(
         onHold = {},
         onPick = {},
         onPickDates = {},
-        modifier = modifier,
     )
 }
 

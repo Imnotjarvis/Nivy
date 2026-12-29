@@ -14,7 +14,7 @@ import kotlin.math.abs
 @Immutable
 internal data class GraphPoint(val time: Instant, val amount: Double)
 
-/** A part of the value's line, from one of its [points] to the next, [dotted] where no update came for long. */
+/** The value's line from an update to the next, or to now, through its [points]: [dotted] where that's long. */
 @Immutable
 internal data class ValueRun(val points: ImmutableList<GraphPoint>, val dotted: Boolean)
 
@@ -22,30 +22,21 @@ internal data class ValueRun(val points: ImmutableList<GraphPoint>, val dotted: 
 @Immutable
 internal data class TimeSpan(val from: Instant, val to: Instant)
 
-/**
- * An update in the graph, the one at [index] of the history's: all the account was worth at [time], and its [gain]
- * then on the money [invested].
- */
+/** An update in the graph: all the account was worth at [time], and its [gain] then on the money [invested]. */
 @Immutable
-internal data class GraphUpdate(
-    val index: Int,
-    val time: Instant,
-    val total: Double,
-    val gain: Double,
-    val invested: Double,
-)
+internal data class GraphUpdate(val time: Instant, val total: Double, val gain: Double, val invested: Double)
 
 /**
  * What the graph draws of an account's value [from] a time [to] another, each amount by its time ([place]).
  *
- * @property value the value's line, whose parts go on from one another. It goes straight from one update to the next,
- * but for a step where a tenth or more of what the account was worth moved in or out, and never below zero there. After
- * the last update, all that moves is a step, up to the balance now.
+ * @property value the value's line, a part from each update on: straight to the next, but for a step where a tenth or
+ * more of what the account was worth moved in or out, and never below zero; and from the last, a step for all that
+ * moved, up to the balance now.
  * @property invested the corners of the line of the money invested, a step at a time.
  * @property putIn the same of all the money put in, with the cash that isn't invested; null without any to show.
- * @property losses when it was worth less than the money put in, the gain going evenly from an update's to the next's:
- * the rest of the graph is a gain. The lines alone don't tell: a step of the money invested can go over the straight
- * line of the value where nothing was lost. One too small to show isn't there.
+ * @property losses when it was worth less than the money put in, by an amount that shows, the gain going evenly from
+ * an update's to the next's. The lines alone don't tell: where nothing was lost, a step of the money invested can
+ * still go over the straight line of the value.
  * @property gains whether it was worth more than the money put in at some time in it, by an amount that shows.
  * @property updates the updates in it, the oldest first.
  * @property endsNow whether it goes on to now, and its line to the balance.
@@ -62,9 +53,6 @@ internal data class ValueGraph(
     val updates: ImmutableList<GraphUpdate>,
     val endsNow: Boolean,
 ) {
-    /** Whether any of it is a loss, to draw it and say so in its legend, as [gains] does of a gain. */
-    val loses: Boolean get() = losses.isNotEmpty()
-
     /** Whether any of its line is dotted, to say why. */
     val dotted: Boolean get() = value.any { it.dotted }
 
@@ -90,30 +78,21 @@ internal fun ValueHistory.graph(from: Instant, to: Instant, currency: NivyCurren
     },
     losses = losses(from, to, currency),
     gains = gainLine().within(from, to).any { it.amount > 0 && !it.amount.showsAsZero(currency) },
-    updates = updates.withIndex().filter { it.value.time in from..to }.map { (index, update) ->
-        GraphUpdate(index, update.time, update.total, gain = gain(update), invested = invested(update))
-    }.toImmutableList(),
+    updates = updates.filter { it.time in from..to }
+        .map { GraphUpdate(it.time, it.total, gain = gain(it), invested = invested(it)) }.toImmutableList(),
     endsNow = to == now,
 )
 
-// The value's line: from each update to the next, and from the last to now, those alike in one.
+// The value's line: from each update to the next, and from the last to now.
 private fun ValueHistory.valueRuns(from: Instant, to: Instant): ImmutableList<ValueRun> {
-    val parts = updates.indices.map { index ->
+    val runs = updates.indices.map { index ->
         val next = updates.getOrNull(index + 1)
         val points = if (next != null) between(updates[index], next) else sinceLast()
         val dotted = Duration.between(updates[index].time, next?.time ?: now) > LongWithoutUpdate
         ValueRun(points.within(from, to), dotted)
     }.filter { it.points.isNotEmpty() }
     // A single point is the start or the end of the part beside it, but in a graph of a single moment.
-    val lines = parts.filter { it.points.size > 1 }.ifEmpty { parts.takeLast(1) }
-    return lines.fold(emptyList<ValueRun>()) { runs, part ->
-        val last = runs.lastOrNull()
-        if (last?.dotted == part.dotted) {
-            runs.dropLast(1) + last.copy(points = (last.points + part.points).withoutRepeats())
-        } else {
-            runs + part
-        }
-    }.toImmutableList()
+    return runs.filter { it.points.size > 1 }.ifEmpty { runs.takeLast(1) }.toImmutableList()
 }
 
 // From an update to the next: straight, with the steps of what moved in or out at once.
@@ -151,12 +130,13 @@ private fun ValueHistory.movesIn(after: Instant, upTo: Instant): List<Move> =
     moves.subList(moves.countBy(after, Move::time), moves.countBy(upTo, Move::time))
 
 // Where more was taken out than the straight line had come to, it stays at zero until it's above it again.
-private fun List<GraphPoint>.notBelowZero(): List<GraphPoint> {
-    if (none { it.amount < 0 }) return this
-    return zipWithNext { one, next ->
-        listOfNotNull(crossing(one, next)?.let { GraphPoint(it, 0.0) }, next.copy(amount = maxOf(next.amount, 0.0)))
-    }.flatten().let { listOf(first()) + it }
-}
+private fun List<GraphPoint>.notBelowZero(): List<GraphPoint> =
+    withZeros().map { it.copy(amount = maxOf(it.amount, 0.0)) }
+
+// This line with a point wherever it goes through zero.
+private fun List<GraphPoint>.withZeros(): List<GraphPoint> = take(1) + zipWithNext { one, next ->
+    listOfNotNull(crossing(one, next)?.let { GraphPoint(it, 0.0) }, next)
+}.flatten()
 
 // When the line from a point to the next goes through zero, unless they're both on one side of it or at one time.
 private fun crossing(one: GraphPoint, next: GraphPoint): Instant? {
@@ -193,53 +173,25 @@ private fun ValueHistory.corners(
     amount: (HistoryStep) -> Double,
 ): ImmutableList<GraphPoint> {
     // Of the steps at one time, what they come to.
-    val stands = steps.zipWithNext { step, next -> step.takeIf { it.time < next.time } }.filterNotNull() + steps.last()
-    var level = amount(stands.last { it.time <= from })
-    return buildList {
-        add(GraphPoint(from, level))
-        stands.filter { it.time > from && it.time <= to }.forEach { step ->
-            if (amount(step) != level) {
-                add(GraphPoint(step.time, level))
-                level = amount(step)
-                add(GraphPoint(step.time, level))
-            }
-        }
-        add(GraphPoint(to, level))
-    }.withoutRepeats()
+    val stands = steps.groupBy { it.time }.map { (time, steps) -> GraphPoint(time, amount(steps.last())) }
+    val levels = stands.filterIndexed { index, stand -> index == 0 || stand.amount != stands[index - 1].amount }
+    val corners = levels.zipWithNext { level, next -> listOf(next.copy(amount = level.amount), next) }.flatten()
+    return (levels.take(1) + corners + levels.last().copy(time = now)).within(from, to)
 }
 
 // The gain, going evenly from one update's to the next's, and staying at the last one's.
 private fun ValueHistory.gainLine(): List<GraphPoint> =
     updates.map { GraphPoint(it.time, gain(it)) } + GraphPoint(now, gain(updates.last()))
 
-// When the gain is below zero.
-private fun ValueHistory.losses(from: Instant, to: Instant, currency: NivyCurrency?): ImmutableList<TimeSpan> =
-    gainLine()
-        .zipWithNext { one, next -> lossBetween(one, next, from, to) }
-        .filterNotNull()
-        .fold(emptyList<Loss>()) { all, loss ->
-            val last = all.lastOrNull()
-            if (last != null && last.to == loss.from) {
-                all.dropLast(1) + Loss(last.from, loss.to, minOf(last.least, loss.least))
-            } else {
-                all + loss
-            }
-        }
-        .filterNot { it.least.showsAsZero(currency) }
-        .map { TimeSpan(it.from, it.to) }
-        .toImmutableList()
-
-/** A loss [from] a time [to] another, [least] being the lowest the gain gets. */
-private class Loss(val from: Instant, val to: Instant, val least: Double)
-
-private fun lossBetween(one: GraphPoint, next: GraphPoint, from: Instant, to: Instant): Loss? {
-    if (one.amount >= 0 && next.amount >= 0) return null
-    val zero = crossing(one, next)
-    val start = maxOf(if (one.amount < 0) one.time else zero ?: next.time, from)
-    val end = minOf(if (next.amount < 0) next.time else zero ?: one.time, to)
-    if (start >= end) return null
-    val line = listOf(one, next)
-    return Loss(start, end, minOf(line.pointAt(start).amount, line.pointAt(end).amount))
+// When the gain is below zero, by an amount that shows: from the zero before it, or the graph's start, to the next.
+private fun ValueHistory.losses(from: Instant, to: Instant, currency: NivyCurrency?): ImmutableList<TimeSpan> {
+    val line = gainLine().withZeros().within(from, to)
+    val starts = line.indices.filter { line[it].amount < 0 && (it == 0 || line[it - 1].amount >= 0) }
+    return starts.mapNotNull { start ->
+        val loss = line.drop(start).takeWhile { it.amount < 0 }
+        TimeSpan(line[maxOf(start - 1, 0)].time, line[minOf(start + loss.size, line.lastIndex)].time)
+            .takeIf { it.from < it.to && loss.any { point -> !point.amount.showsAsZero(currency) } }
+    }.toImmutableList()
 }
 
 /** How far a [time] is on the way [from] a time [to] a later one: 0 at the first, 1 at the second. */

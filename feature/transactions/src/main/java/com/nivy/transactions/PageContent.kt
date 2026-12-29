@@ -36,6 +36,9 @@ internal class OpenPage(val screen: TransactionsScreen, period: TimePeriod) {
     var valueRange by mutableStateOf<ValueRange>(ValueRange.All)
     var valuePeriod by mutableStateOf<TimePeriod?>(null)
 
+    /** Whether all of an investment's values are listed, once asked for. */
+    var allValuesShown by mutableStateOf(false)
+
     /** The account's dialog, until it's closed or what's in it is saved, and whether a save of it runs. */
     var accountModalData by mutableStateOf<AccountModalData?>(null)
     var savingAccount by mutableStateOf(false)

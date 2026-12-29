@@ -2,33 +2,31 @@ package com.nivy.transactions
 
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
+import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.StandardTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.AccountValue
 import com.nivy.data.model.AccountValueId
-import com.nivy.data.model.PositiveValue
-import com.nivy.data.model.TransactionId
-import com.nivy.data.model.TransactionMetadata
-import com.nivy.data.model.Transfer
+import com.nivy.data.model.Transaction
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NonNegativeDouble
 import com.nivy.data.model.primitive.NotBlankTrimmedString
-import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountValueRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.account.AccountTransactionsUseCase
 import com.nivy.transactions.insights.LentSample
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.ui.previewTransaction
 import io.kotest.matchers.doubles.plusOrMinus
-import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.mockk
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
@@ -215,8 +213,8 @@ class AccountInvestmentDataTest {
         history.worthNow shouldBe balance.balance.toDouble()
         history.worthNow shouldBe 1_240.0
         history.gain(history.updates.last()) shouldBe page.gain
-        history.cash(history.now) shouldBe page.cash
-        history.invested(history.now) shouldBe page.invested
+        history.stepAt(history.now)?.run { cash.toDouble() to invested.toDouble() } shouldBe
+            (page.cash to page.invested)
         page.invested shouldBe 900.0
         page.transfersIn shouldBe 2
         page.values shouldBe listOf(
@@ -231,24 +229,11 @@ class AccountInvestmentDataTest {
         moved = mapOf(at("2025-05-01") to 1_000.0)
         values = listOf(value(1_020.0, "2025-06-10"), value(1_100.0, "2026-11-01"))
 
-        // when
-        val page = page()
-
         // then: 10% in 549 days, as 6.55% a year
-        page.yearly shouldBe (0.0654635 plusOrMinus 1e-6)
-        page.years.single().run {
-            first to last shouldBe (2025 to 2026)
-            running shouldBe true
-            yearly shouldBe true
-            returned shouldBe page.yearly
-            gained shouldBe 100.0
+        page().run {
+            yearly shouldBe (0.0654635 plusOrMinus 1e-6)
+            years.map { it.first to it.last } shouldBe listOf(2025 to 2026)
         }
-
-        // given: only since this year
-        values = values.take(1)
-
-        // then
-        page().yearly.shouldBeNull()
     }
 
     @Test
@@ -257,13 +242,8 @@ class AccountInvestmentDataTest {
         moved = mapOf(at("2024-06-10") to 5_000.0)
 
         // then
-        page().run {
-            history.shouldBeNull()
-            yearly.shouldBeNull()
-            years shouldBe emptyList()
-            values shouldBe emptyList()
-            invested shouldBe 5_000.0
-        }
+        page() shouldBe
+            InvestmentData(invested = 5_000.0, gain = null, cash = null, transfersIn = 1, values = persistentListOf())
     }
 
     // 5,000 put in in June, 1,000 more in August and in October, and a value entered at the end of each month.
@@ -303,27 +283,9 @@ class AccountInvestmentDataTest {
         MonthValue(YearMonth.of(2026, month), value = value, invested = invested)
 
     // Into Broker from another account, or out of it below zero.
-    private fun transfer(time: Instant, amount: Double): Transfer {
-        val value = PositiveValue(PositiveDouble.unsafe(abs(amount)), Broker.asset)
-        val (from, to) = if (amount > 0) Bank to Broker.id else Broker.id to Bank
-        return Transfer(
-            id = TransactionId(UUID.randomUUID()),
-            title = null,
-            description = null,
-            category = null,
-            time = time,
-            settled = true,
-            metadata = TransactionMetadata(
-                recurringRuleId = null,
-                paidForDateTime = null,
-                loanRecordId = null,
-                purchaseDateTime = null,
-            ),
-            fromAccount = from,
-            fromValue = value,
-            toAccount = to,
-            toValue = value,
-        )
+    private fun transfer(time: Instant, amount: Double): Transaction {
+        val (from, to) = if (amount > 0) PageSample.Bank to Broker else Broker to PageSample.Bank
+        return previewTransaction(TransactionType.TRANSFER, from, abs(amount), time, toAccount = to)
     }
 
     private fun value(amount: Double, day: String, cash: Double? = null) = AccountValue(
@@ -342,7 +304,6 @@ class AccountInvestmentDataTest {
         const val October = 10
         const val November = 11
 
-        val Bank = AccountId(UUID.randomUUID())
         val Broker = Account(
             id = AccountId(UUID.randomUUID()),
             name = NotBlankTrimmedString.unsafe("Broker"),

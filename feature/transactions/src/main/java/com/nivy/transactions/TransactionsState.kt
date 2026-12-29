@@ -61,6 +61,8 @@ data class TransactionsState(
     val valueRange: ValueRange = ValueRange.All,
     val valuePeriod: TimePeriod? = null,
     val valuesExpanded: Boolean = true,
+    // Whether its list has every value entered, not the latest alone.
+    val allValuesShown: Boolean = false,
     // The period's money in and out added up, under its switcher; null while nothing moved in it.
     val periodChart: PeriodChart? = null,
     val periodChartExpanded: Boolean = true,
