@@ -79,6 +79,29 @@ class NivyRoomDatabaseMigrationTest {
     }
 
     @Test
+    fun migrate146to147_APaymentReadBeforeSaysNeitherCreditNorDebit() {
+        val insert = "INSERT INTO payment_notifications (id, packageName, postTime, keyMark, outcome, card"
+        helper.createDatabase(TestDb, 146).apply {
+            execSQL("$insert) VALUES ('${UUID.randomUUID()}', 'com.example.bank', 1, 7, 'Added', '1501')")
+            close()
+        }
+
+        val newDb = helper.runMigrationsAndValidate(TestDb, 147, true)
+
+        newDb.execSQL(
+            "$insert, isCredit) VALUES ('${UUID.randomUUID()}', 'com.example.bank', 2, 8, 'Added', '1501', 1)"
+        )
+        newDb.query("SELECT card, isCredit FROM payment_notifications ORDER BY postTime").use {
+            it.moveToFirst()
+            it.getString(0) shouldBe "1501"
+            it.isNull(1) shouldBe true
+            it.moveToNext()
+            it.getInt(1) shouldBe 1
+        }
+        newDb.close()
+    }
+
+    @Test
     fun migrate144to145_ThePlansHavePlannedUpToTheLatestOfTheirPayments() {
         val rent = UUID.randomUUID().toString()
         val passport = UUID.randomUUID().toString()

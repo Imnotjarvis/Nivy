@@ -1,7 +1,7 @@
 # The database
 
 Nivy keeps everything in one Room database, `ivywallet.db`, defined by `NivyRoomDatabase`
-(`shared/data/core/src/main/java/com/nivy/data/db/`). It's at version 146. Versions up to 130 come
+(`shared/data/core/src/main/java/com/nivy/data/db/`). It's at version 147. Versions up to 130 come
 from Ivy Wallet; Nivy's own start at 131. It's opened with a write-ahead log on every phone, so that
 it can be read while a transaction is open.
 
@@ -44,8 +44,9 @@ only the payment is kept.
   kept for 30 days (`KeptNotifications.deleteOld`, as Nivy opens too) and is never in a backup. A
   transaction deleted since leaves its row, which then reads as undone. Another notification of a
   payment already read has a row too (`SamePayment`, `about` that one): it's never listed, and its
-  own repeats are known by it. `guessedAccount` is the account a payment was put on while nobody had
-  said what its app or card pays from: once someone does, it moves from there.
+  own repeats are known by it. `isCredit` is whether the card was said to be a credit card or a debit
+  one, and `guessedAccount` is the account a payment was put on while nobody had said what its app or
+  card pays from: once someone does, it moves from there.
 - `payment_sources` holds the apps chosen and the cards seen in their notifications, each with the
   account it pays from, or that account's credit card. An app starts with the account used most, and is
   `guessed` until a person gives it one. It's in backups. A deleted credit card leaves it on the account

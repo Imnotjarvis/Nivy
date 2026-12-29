@@ -35,6 +35,8 @@ data class PaymentNotificationEntity(
     val merchant: String?,
     // The card's last four digits.
     val card: String?,
+    // Whether it was said to be a credit card, or a debit one: "with BBVA Credit". Null when it was neither.
+    val isCredit: Boolean? = null,
     // The transaction it added, which may be deleted since, or the one entered by hand or planned that
     // it's the same payment as.
     val transactionId: UUID?,
