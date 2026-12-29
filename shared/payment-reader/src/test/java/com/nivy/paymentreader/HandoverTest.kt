@@ -19,6 +19,7 @@ class HandoverTest {
         merchant = "AMAZON",
         card = "1501",
         counterpart = Counted(4710, "EUR"),
+        isCredit = true,
     )
     private val payment = Handed.Payment("test.bank", time, keyMark = -7, textMark = 65_535, money = money)
     private val notAdded = Handed.NotAdded("test.bank", time, keyMark = 7, why = NotPayment.Declined)
@@ -30,7 +31,8 @@ class HandoverTest {
             money = Reading.Money(way = null, cents = 1, currency = "EUR", merchant = null, card = null),
         )
         assertSoftly {
-            listOf(payment, leastSaid, notAdded).forEach { handed ->
+            val debit = payment.copy(money = money.copy(isCredit = false))
+            listOf(payment, debit, leastSaid, notAdded).forEach { handed ->
                 bundle().apply { putHanded(handed) }.handed() shouldBe handed
             }
         }
@@ -57,6 +59,7 @@ class HandoverTest {
         "currency" to null, "currency" to "", "currency" to "eur", "currency" to "EURO", "currency" to "€",
         "shop" to "", "shop" to "a".repeat(61), "shop" to "BAR\nROMA", "shop" to "BAR\rROMA", "shop" to 1L,
         "card" to "", "card" to "150", "card" to "15011", "card" to "15O1", "card" to 1501L,
+        "credit" to -1, "credit" to 2, "credit" to "1", "credit" to "BBVA Credit",
         "otherCents" to null, "otherCents" to 0L, "otherCents" to "4710",
         "otherCurrency" to null, "otherCurrency" to "euro", "otherCurrency" to 1L,
     )
@@ -76,7 +79,7 @@ class HandoverTest {
 
         values.keys.toList().shouldContainExactly(
             "app", "time", "keyMark", "textMark",
-            "cents", "currency", "way", "shop", "card", "otherCents", "otherCurrency",
+            "cents", "currency", "way", "shop", "card", "credit", "otherCents", "otherCurrency",
         )
     }
 

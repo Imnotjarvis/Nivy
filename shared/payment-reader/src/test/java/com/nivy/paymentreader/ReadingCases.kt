@@ -53,4 +53,5 @@ internal fun money(
     merchant: String?,
     currency: String = "EUR",
     card: String? = null,
-) = Reading.Money(way = way, cents = cents, currency = currency, merchant = merchant, card = card)
+    isCredit: Boolean? = null,
+) = Reading.Money(way = way, cents = cents, currency = currency, merchant = merchant, card = card, isCredit = isCredit)

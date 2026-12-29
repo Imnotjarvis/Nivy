@@ -84,6 +84,7 @@ private fun Bundle.putMoney(money: Reading.Money) {
     money.way?.let { putString(WayKey, it.name) }
     money.merchant?.let { putString(ShopKey, it) }
     money.card?.let { putString(CardKey, it) }
+    money.isCredit?.let { putInt(CreditKey, if (it) 1 else 0) }
     money.counterpart?.let {
         putLong(OtherCentsKey, it.cents)
         putString(OtherCurrencyKey, it.currency)
@@ -96,6 +97,7 @@ private fun Bundle.money(): Reading.Money? {
     // Not the same as left out: a way that isn't one, a part that isn't a text, half a counterpart.
     val broken = way == null && containsKey(WayKey) ||
         Optional.any { containsKey(it) && getString(it) == null } ||
+        containsKey(CreditKey) && getInt(CreditKey, -1) !in 0..1 ||
         containsKey(OtherCentsKey) != containsKey(OtherCurrencyKey)
     if (currency == null || broken) return null
     return Reading.Money(
@@ -105,6 +107,7 @@ private fun Bundle.money(): Reading.Money? {
         merchant = getString(ShopKey),
         card = getString(CardKey),
         counterpart = getString(OtherCurrencyKey)?.let { Counted(getLong(OtherCentsKey), it) },
+        isCredit = if (containsKey(CreditKey)) getInt(CreditKey, -1) == 1 else null,
     )
 }
 
@@ -118,6 +121,7 @@ private const val CentsKey = "cents"
 private const val CurrencyKey = "currency"
 private const val ShopKey = "shop"
 private const val CardKey = "card"
+private const val CreditKey = "credit"
 private const val OtherCentsKey = "otherCents"
 private const val OtherCurrencyKey = "otherCurrency"
 private val Optional = listOf(ShopKey, CardKey, OtherCurrencyKey)

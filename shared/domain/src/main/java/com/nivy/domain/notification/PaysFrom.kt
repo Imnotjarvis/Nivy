@@ -1,5 +1,6 @@
 package com.nivy.domain.notification
 
+import com.nivy.base.model.AccountType
 import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeProvider
@@ -55,19 +56,25 @@ class PaysFromUseCase @Inject constructor(
         val said = sources.surestOf(told) ?: return null
         val from = find(AccountId(said.source.accountId), said.source.creditCardId?.let(::CreditCardId))
         return when {
-            from != null -> from.copy(guessed = said.by.guessed, ofWallet = said.by.ofWallet)
+            from != null -> from.copy(
+                creditCard = from.creditCardAs(said.isCredit),
+                guessed = said.by.guessed,
+                ofWallet = said.by.ofWallet,
+            )
+
             // The account of the bank that told of the card is gone.
             said.by == Says.CardsBank -> find(sources.asGiven, told)
             else -> null
         }
     }
 
-    /**
-     * What a payment can have been put on by what these apps [told] so far: another one can have told which bank
-     * its card is of only since.
-     */
-    internal suspend fun findPut(sources: Sources, told: List<ToldBy>): List<PaysFrom> =
-        listOfNotNull(find(sources, told), find(sources.asGiven, told))
+    // The credit card it's paid with, once the card was called one, or a debit one: the one it had, else the
+    // account's only one. A credit card account has nothing else to pay with.
+    private suspend fun PaysFrom.creditCardAs(isCredit: Boolean?): CreditCard? = when (isCredit) {
+        true -> creditCard ?: creditCardRepository.findAll().singleOrNull { it.account == account.id }
+        false -> creditCard.takeIf { account.type == AccountType.CREDIT_CARD }
+        null -> creditCard
+    }
 
     /** The [account] and its [creditCard] as they are now, or null when the account is gone. */
     suspend fun find(account: AccountId, creditCard: CreditCardId?): PaysFrom? =

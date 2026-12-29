@@ -30,7 +30,8 @@ sealed interface Reading {
      * Money that moved: [cents] of [currency], an ISO code or the symbol shown when it's ambiguous,
      * like "$"; [way] is null when nothing says which way it went, or that it did. [merchant] is the shop or the
      * person, null then too unless a purchase there can still be to come, [card] the card's last four digits. A
-     * payment abroad can come with what the bank makes of it, [counterpart]: "50 $ (47,10 €)".
+     * payment abroad can come with what the bank makes of it, [counterpart]: "50 $ (47,10 €)". [isCredit] is
+     * whether a wallet calls the card a credit card, or a debit one: null when it says neither.
      */
     data class Money(
         val way: MoneyWay?,
@@ -39,6 +40,7 @@ sealed interface Reading {
         val merchant: String?,
         val card: String?,
         val counterpart: Counted? = null,
+        val isCredit: Boolean? = null,
     ) : Reading {
         /** The same payment as an account in [account], an ISO code, counts it, when it says so. */
         fun inCurrency(account: String): Money = when {
@@ -151,7 +153,23 @@ object PaymentNotificationReader {
             merchant = merchant,
             card = card,
             counterpart = counterpart(all, amount),
+            isCredit = cardName(notification.packageName, title, all, amount)?.let(::isCredit),
         )
+    }
+
+    // What a wallet calls the card, which is the name its owner gave it: "24,61 € con BBVA Credit ••1501".
+    private fun cardName(app: String, title: String, all: String, amount: Amount): String? = when (app) {
+        GoogleWallet -> all.drop(amount.end).substringBefore('\n')
+            .let { line -> PaidWith.find(line)?.let { line.drop(it.range.first) } }
+        SamsungWallet -> title
+        else -> null
+    }
+
+    // Whether a card of this [name] is a credit card, or a debit one. A bank's own name can have the word.
+    private fun isCredit(name: String): Boolean? {
+        val card = BankOfCredit.replace(name, " ")
+        val credit = CreditWord.containsMatchIn(card)
+        return credit.takeIf { it != DebitWord.containsMatchIn(card) && !PaysWithAnother.containsMatchIn(name) }
     }
 
     // Without an amount, only what's about a payment is told: "Login failed" and "You've received a
@@ -281,11 +299,16 @@ object PaymentNotificationReader {
     private fun isTotal(all: String, amount: Amount, money: Reading.Money): Boolean {
         val sentence = sentenceAround(all, amount)
         val own = all.substring(sentence)
+        val before = all.substring(sentence.first, amount.start)
         val spent = SpentWord.containsMatchIn(own)
         return when {
             spent && SetAgainst.matchesAt(all, amount.end) -> true
-            money.way !in MaybeSpent || money.card != null || own.names(money.merchant) -> false
-            !spent && money.merchant != null -> false
+            money.way !in MaybeSpent || own.names(money.merchant) -> false
+            !spent && (money.merchant != null || money.card != null) -> false
+            // What was spent with one card in a month: "In November you spent €230 with your card ending in 1501".
+            money.card != null ->
+                money.merchant == null && (WholeMonth.containsMatchIn(before) || Compared.containsMatchIn(own))
+
             WholeMonth.containsMatchIn(own) -> true
             Compared.containsMatchIn(withoutTotals(all, amount, money.merchant)) -> true
             all.take(sentence.last + 1).names(money.merchant) || PaidBy.containsMatchIn(own) -> false

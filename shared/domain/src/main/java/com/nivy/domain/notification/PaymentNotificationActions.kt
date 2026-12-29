@@ -139,7 +139,7 @@ class PaymentNotificationActions @Inject constructor(
             )
         }
         val transaction = transactions.add(value, shop, row.postTime, from, income)
-        saveAdded(row.copy(guessedAccount = from.guess), transaction.id)
+        saveAdded(row.putOn(from), transaction.id)
         return AddResult.Added
     }
 
@@ -162,7 +162,7 @@ class PaymentNotificationActions @Inject constructor(
             val listed = if (kept.outcome == Outcome.SamePayment) listedFor(kept) else kept
             val automatic = listed?.transaction?.takeIf { it.id != transactionId }
             automatic?.let { transactionRepository.deleteById(it.id) }
-            listed?.let { saveAdded(it.row.withAmountOf(transactionId).copy(guessedAccount = null), transactionId) }
+            listed?.let { saveAdded(it.row.withAmountOf(transactionId).putOn(null), transactionId) }
             automatic != null
         }
         if (deleted != null) tell(transactionsChanged = deleted)
@@ -236,15 +236,14 @@ class PaymentNotificationActions @Inject constructor(
     private suspend fun payFrom(source: PaymentSourceEntity): Boolean {
         val kept = keptNotifications.findAll()
         val rows = kept.map { it.row }
-        val before = Sources(repository.findSources(), rows)
         repository.saveSource(source)
         val now = Sources(repository.findSources(), rows)
         return kept.filter { it.row.guessedAccount != null }.count { payment ->
             val told = rows.toldOf(payment.row.id).map { it.toldBy }
             val from = if (now.isOneOf(told, source)) paysFromUseCase.find(now, told) else null
-            val moves = from != null && !payment.isPaidFrom(from) &&
-                payment.isWhereItWasPut(paysFromUseCase.findPut(before, told)) && transactions.move(payment, from)
-            if (moves) repository.save(payment.row.copy(guessedAccount = from.account.id.value))
+            val moves = from != null && !payment.isPaidFrom(from) && payment.isWhereItWasPut &&
+                transactions.move(payment, from)
+            if (moves) repository.save(payment.row.putOn(from.copy(guessed = true)))
             moves
         } > 0
     }
