@@ -112,7 +112,9 @@ class PaymentNotificationActions @Inject constructor(
     }
 
     private suspend fun add(row: PaymentNotificationEntity): AddResult {
-        val from = paysFromUseCase.find(repository.findSources(), row.packageName, row.card)
+        val kept = repository.findSince(Instant.EPOCH)
+        val sources = Sources(repository.findSources(), kept)
+        val from = paysFromUseCase.find(sources, kept.toldOf(row.id).map { it.toldBy })
         val account = from?.account ?: editorStartsOn()
         val asset = account?.asset ?: currencyRepository.getBaseCurrency()
         val money = row.money()
@@ -137,7 +139,7 @@ class PaymentNotificationActions @Inject constructor(
             )
         }
         val transaction = transactions.add(value, shop, row.postTime, from, income)
-        saveAdded(row.copy(guessedAccount = from.account.id.value.takeIf { from.guessed }), transaction.id)
+        saveAdded(row.copy(guessedAccount = from.guess), transaction.id)
         return AddResult.Added
     }
 
@@ -178,9 +180,6 @@ class PaymentNotificationActions @Inject constructor(
         )
         knownShops.learnFrom(row.id, row.wrongMatch())
     }
-
-    // The transaction entered by hand it was taken for, wrongly, as a person adds it after all.
-    private fun PaymentNotificationEntity.wrongMatch(): UUID? = transactionId.takeIf { why == Why.AddedByHand.name }
 
     // The amount the person gave to one that came without, or in another currency: the other app's
     // notification of the same payment is known by it, or by the one it came with.
@@ -232,29 +231,26 @@ class PaymentNotificationActions @Inject constructor(
         tell(transactionsChanged = moved)
     }
 
-    // Saves the [source], and moves to what it pays from the payments it tells of that are still where a
-    // guess put them. True when any moved. A later change of mind moves them again: they stay guesses.
+    // Saves the [source], and moves the payments it says something of that are still where a guess put them to
+    // what they're paid from now. True when any moved. A later change of mind moves them again: they stay guesses.
     private suspend fun payFrom(source: PaymentSourceEntity): Boolean {
-        repository.saveSource(source)
-        val sources = repository.findSources()
-        val from = paysFromUseCase.find(source, guessed = false) ?: return false
         val kept = keptNotifications.findAll()
-        return kept.filter { it.transaction != null && source == sources.sourceOf(it, kept) }
-            .filter { transactions.move(it, from) }
-            .onEach { repository.save(it.row.copy(guessedAccount = source.accountId)) }
-            .isNotEmpty()
+        val rows = kept.map { it.row }
+        val before = Sources(repository.findSources(), rows)
+        repository.saveSource(source)
+        val now = Sources(repository.findSources(), rows)
+        return kept.filter { it.row.guessedAccount != null }.count { payment ->
+            val told = rows.toldOf(payment.row.id).map { it.toldBy }
+            val from = if (now.isOneOf(told, source)) paysFromUseCase.find(now, told) else null
+            val moves = from != null && !payment.isPaidFrom(from) &&
+                payment.isWhereItWasPut(paysFromUseCase.findPut(before, told)) && transactions.move(payment, from)
+            if (moves) repository.save(payment.row.copy(guessedAccount = from.account.id.value))
+            moves
+        } > 0
     }
 
-    // What says where the [payment] is paid from: its own app or card, or the other app's that told of it
-    // too, whichever a person has given an account; else its own guess.
-    private fun List<PaymentSourceEntity>.sourceOf(
-        payment: KeptNotification,
-        kept: List<KeptNotification>,
-    ): PaymentSourceEntity? {
-        val copies = kept.filter { it.outcome == Outcome.SamePayment && it.row.about == payment.row.id }
-        return (listOf(payment) + copies).firstNotNullOfOrNull { knownSource(it.row.packageName, it.row.card) }
-            ?: sourceOf(payment.row.packageName, payment.row.card)
-    }
+    private fun Sources.isOneOf(told: List<ToldBy>, source: PaymentSourceEntity): Boolean =
+        allOf(told).any { it.source == source }
 
     /**
      * Reads the payments of [apps] alone, by package name, each with its name. Those chosen before keep

@@ -82,8 +82,7 @@ class KnownShops @Inject constructor(
      * one doesn't. [wrongMatch] as in [titleOf].
      */
     suspend fun learnFrom(id: UUID, wrongMatch: UUID? = null) {
-        val told = repository.findSince(Instant.EPOCH)
-            .filter { it.id == id || it.outcome == Outcome.SamePayment.name && it.about == id }
+        val told = repository.findSince(Instant.EPOCH).toldOf(id)
         val listed = told.find { it.outcome == Outcome.Added.name || it.why == Why.AddedByHand.name }
         val payment = listed?.transactionId?.let { transactionRepository.findById(TransactionId(it)) } ?: return
         told.mapNotNull { it.merchant }.map { payment.asShop(it) }.distinct().forEach { shop ->

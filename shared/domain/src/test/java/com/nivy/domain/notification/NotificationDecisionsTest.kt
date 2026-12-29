@@ -264,6 +264,8 @@ class NotificationDecisionsTest {
         decide(posted(wallet), bank, from = card) shouldBe notAdded(Why.LikelyRepeat, about = bank)
         // Both are known only once a person has said.
         decide(posted(wallet), bank, from = card.copy(guessed = true)) shouldBe same(bank)
+        // Nor is a wallet's own account, as its cards can be any bank's.
+        decide(posted(wallet), bank, from = card.copy(ofWallet = true)) shouldBe same(bank)
         decide(posted(wallet), bank.copy(account = null), from = card) shouldBe same(bank)
         decide(posted(wallet), bank) shouldBe same(bank)
         // Nor does it take the place of one that wasn't added.

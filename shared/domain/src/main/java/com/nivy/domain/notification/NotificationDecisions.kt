@@ -66,8 +66,9 @@ enum class Why(val canBeAdded: Boolean = true) {
 
 /**
  * A notification read before, and what became of it. [account] is what its app or its card pays from, or
- * null while that's a guess. [about] is the one it repeats, or, when it's the [Outcome.SamePayment], the
- * one that's listed for that payment.
+ * null while that isn't certain. [about] is the one it repeats, or, when it's the [Outcome.SamePayment], the
+ * one that's listed for that payment. [matchedOn] is the account of the transaction entered by hand, or planned,
+ * that it was taken for.
  */
 data class Earlier(
     val id: UUID,
@@ -80,6 +81,7 @@ data class Earlier(
     val outcome: Outcome,
     val why: Why?,
     val about: UUID?,
+    val matchedOn: AccountId? = null,
 )
 
 /** A [transaction] that didn't come from a notification and is the same payment as one: [why] it isn't added. */
@@ -151,10 +153,12 @@ object NotificationDecisions {
     // A payment that no other notification brought to Nivy.
     private fun decideNew(posted: Handed.Payment, from: PaysFrom?, seen: Seen, inNivy: InNivy?): Decision {
         val repeated = seen.repeated
+        // An unclear one was spent when the other app's was, that isn't the one by hand it was taken for.
+        val way = posted.money.way ?: seen.takenForAnother?.money?.way
         val why = when {
             inNivy != null && posted.money.way in MaybeSpent -> inNivy.why
             repeated != null -> Why.LikelyRepeat
-            posted.money.way != MoneyWay.Spent -> notSpent(posted.money.way)
+            way != MoneyWay.Spent -> notSpent(way)
             from == null -> Why.NoAccount
             posted.money.currency != from.account.asset.code -> Why.OtherCurrency
             else -> null
@@ -181,6 +185,8 @@ object NotificationDecisions {
     ) {
         private val near = earlier.filter { it.distanceTo(posted) <= Window }
 
+        private val certain = from?.takeIf { it.isCertain }?.account?.id
+
         // What the notification said last, when it can be of this payment: some apps use one for all of theirs.
         private val before = near.filter { it.isFrom(posted) }.minByOrNull { it.distanceTo(posted) }
             ?.takeIf { it.isAsMuchAs(posted) && !namesAnotherShop(it) }
@@ -199,13 +205,18 @@ object NotificationDecisions {
         private val copies = others.filterNot(::canBeAnother)
 
         /** The payment as another app told of it, that's in Nivy. */
-        val booked = copies.firstOrNull { it.isInNivy() }
+        val booked = copies.firstOrNull { it.isInNivy() && !isTakenForAnother(it) }
 
         /** The payment as another app told of it, taken back. */
         val undone = copies.firstOrNull { it.outcome == Outcome.Undone }
 
         /** The payment as another app told of it, that wasn't added either. */
-        val copyNotAdded = copies.firstOrNull { it.outcome == Outcome.NotAdded && !it.isInNivy() }
+        val copyNotAdded = copies.firstOrNull {
+            it.outcome == Outcome.NotAdded && (!it.isInNivy() || isTakenForAnother(it))
+        }
+
+        /** That one, when it was taken for a payment by hand, or planned, on another account than this is paid from. */
+        val takenForAnother = copyNotAdded?.takeIf(::isTakenForAnother)
 
         /** The one it can be again, or not. */
         val repeated = near.filter { it.id !in open && it.saysTheSame(posted) }.minByOrNull { it.distanceTo(posted) }
@@ -251,11 +262,13 @@ object NotificationDecisions {
         private fun canBeAnother(payment: Earlier): Boolean = isPaidFromAnother(payment) ||
             toldOf(payment).none { it.isMinutesFrom(posted) || it.canBeAtShopOf(posted) }
 
-        // A guess can be any account.
-        private fun isPaidFromAnother(payment: Earlier): Boolean {
-            val known = from?.takeUnless { it.guessed }?.account?.id
-            return known != null && toldOf(payment).any { it.account != null && it.account != known }
-        }
+        // What isn't certain can be any account.
+        private fun isPaidFromAnother(payment: Earlier): Boolean =
+            certain != null && toldOf(payment).any { it.account != null && it.account != certain }
+
+        // Whether the [payment] was taken for one by hand, or planned, on another account than this is paid from.
+        private fun isTakenForAnother(payment: Earlier): Boolean =
+            certain != null && payment.matchedOn != null && payment.matchedOn != certain
     }
 
     private fun notSpent(way: MoneyWay?): Why = when (way) {

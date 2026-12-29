@@ -59,9 +59,14 @@ class CapturePaymentNotificationUseCase @Inject constructor(
         // All of it in one database transaction: an account, or everything, can be deleted meanwhile.
         val kept = oneAtATime.run {
             databaseTransaction.run {
-                val sources = repository.findSources()
-                val chosen = sources.any { it.kind == PaymentSourceEntity.App && it.id == handed.app }
-                if (chosen && appPreferences.paymentsFromNotifications.first()) read(handed, sources) else null
+                val earlier = keptNotifications.findAll()
+                val sources = Sources(repository.findSources(), earlier.map { it.row })
+                val app = sources.app(handed.app)
+                if (app != null && appPreferences.paymentsFromNotifications.first()) {
+                    read(handed, app, sources, earlier)
+                } else {
+                    null
+                }
             }
         } ?: return null
         keptNotifications.deleteOld()
@@ -73,11 +78,15 @@ class CapturePaymentNotificationUseCase @Inject constructor(
     // What came of keeping it: whether a transaction was added or [changed], and the payment to tell of.
     private data class Kept(val payment: PaymentAdded? = null, val changed: Boolean = payment != null)
 
-    private suspend fun read(handed: Handed, sources: List<PaymentSourceEntity>): Kept? {
+    private suspend fun read(
+        handed: Handed,
+        app: PaymentSourceEntity,
+        sources: Sources,
+        earlier: List<KeptNotification>,
+    ): Kept? {
         // It can stay in the shade for longer than what became of it is kept: it would be added again.
         if (handed.time < keptNotifications.oldest) return null
-        val earlier = keptNotifications.findAll()
-        val new = newRow(handed, appName = sources.nameOf(handed.app))
+        val new = newRow(handed, appName = app.name)
         return when (handed) {
             is Handed.NotAdded -> readNotAdded(handed, new, earlier.map { it.asEarlier(sources) })
             is Handed.Payment -> readPayment(handed, new, sources, earlier)
@@ -98,32 +107,49 @@ class CapturePaymentNotificationUseCase @Inject constructor(
     private suspend fun readPayment(
         handed: Handed.Payment,
         new: PaymentNotificationEntity,
-        sources: List<PaymentSourceEntity>,
+        sources: Sources,
         earlier: List<KeptNotification>,
     ): Kept? {
-        val from = paysFromUseCase.find(sources, handed.app, handed.money.card)
-        // As its account counts it: "50 $ (47,10 €)" is 47.10 EUR for one in euros.
-        val posted =
-            if (from == null) handed else handed.copy(money = handed.money.inCurrency(from.account.asset.code))
-        val decision = NotificationDecisions.decide(
-            posted = posted,
-            from = from,
-            earlier = earlier.map { it.asEarlier(sources) },
-            inNivy = from?.let { inNivy(posted, it, earlier) },
-        )
-        if (decision !is Decision.Keep) return null
+        val from = handed.paidFrom(sources)
+        val posted = handed.countedBy(from)
+        val before = earlier.map { it.asEarlier(sources) }
+        val byItself = NotificationDecisions.decide(posted, from, before, from?.let { inNivy(posted, it, earlier) })
+        if (byItself !is Decision.Keep) return null
+        // Those that it takes the place of told of it too. One by hand is then looked for on the account they all say.
+        val told = earlier.map { it.row }.filter { it.id in byItself.replaces || it.isAbout(byItself.replaces) }
+            .takeIf { byItself.outcome == Outcome.Added || byItself.matches != null }.orEmpty()
+        val together = handed.paidFrom(sources, told.map { it.toldBy })?.takeIf { handed.isCountedBy(it) } ?: from
+        val counted = handed.countedBy(together)
+        val decision = together.takeIf { byItself.matches != null }
+            ?.let { NotificationDecisions.decide(posted, from, before, inNivy(counted, it, earlier)) as? Decision.Keep }
+            ?: byItself
         // What it says of the one that's listed for the same payment.
         val first = earlier.find { decision.outcome == Outcome.SamePayment && it.row.id == decision.about }
-        val completed = first != null && complete(first, posted.money.merchant, from, sources)
-        val added = keep(posted, new, from, decision, earlier)
+        val completed = first != null && complete(first, posted, sources, earlier)
+        val added = keep(counted, new, together, decision, earlier)
         return if (completed) Kept(tellAgain(first.row.id), changed = true) else Kept(added)
     }
 
+    // What it's paid from, as it says and those that [told] of it before. What only the bank of its card said is
+    // left out when that's an account in another currency: the bank tells what it makes of it there.
+    private suspend fun Handed.Payment.paidFrom(sources: Sources, told: List<ToldBy> = emptyList()): PaysFrom? {
+        val all = told + ToldBy(app, money.card)
+        return paysFromUseCase.find(sources, all)?.takeIf { isCountedBy(it) }
+            ?: paysFromUseCase.find(sources.asGiven, all)
+    }
+
+    // As its account counts it: "50 $ (47,10 €)" is 47.10 EUR for one in euros.
+    private fun Handed.Payment.countedBy(from: PaysFrom?): Handed.Payment =
+        if (from == null) this else copy(money = money.inCurrency(from.account.asset.code))
+
+    private fun Handed.Payment.isCountedBy(from: PaysFrom): Boolean =
+        countedBy(from).money.currency == from.account.asset.code
+
     // The same payment entered by hand or planned, unless it was matched with another notification. While
-    // the account is a guess, it can be on any of them.
+    // the account isn't certain, it can be on any of them.
     private suspend fun inNivy(posted: Handed.Payment, from: PaysFrom, earlier: List<KeptNotification>): InNivy? {
         if (posted.money.currency != from.account.asset.code) return null
-        val accounts = if (from.guessed) accountRepository.findAll() else listOf(from.account)
+        val accounts = if (from.isCertain) listOf(from.account) else accountRepository.findAll()
         return paymentInNivyUseCase.find(
             accounts = accounts.filter { it.asset == from.account.asset }.map { it.id },
             cents = posted.money.cents,
@@ -139,11 +165,13 @@ class CapturePaymentNotificationUseCase @Inject constructor(
         decision: Decision.Keep,
         earlier: List<KeptNotification>,
     ): PaymentAdded? {
+        val replaced = earlier.map { it.row }.filter { it.id in decision.replaces }
         // One it takes the place of can have named the shop, where this one doesn't.
-        val shop = posted.money.merchant
-            ?: earlier.filter { it.row.id in decision.replaces }.firstNotNullOfOrNull { it.row.merchant }
+        val shop = posted.money.merchant ?: replaced.firstNotNullOfOrNull { it.merchant }
         val money = posted.money.copy(merchant = shop)
-        val added = from?.takeIf { decision.outcome == Outcome.Added }?.let { add(new.id, money, posted.time, it) }
+        val wrongMatch = replaced.firstNotNullOfOrNull { it.wrongMatch() }
+        val added = from?.takeIf { decision.outcome == Outcome.Added }
+            ?.let { add(new.id, money, posted.time, it, wrongMatch) }
         repository.save(
             new.copy(
                 textMark = posted.textMark,
@@ -158,41 +186,57 @@ class CapturePaymentNotificationUseCase @Inject constructor(
                 card = money.card,
                 transactionId = (added?.transactionId ?: decision.matches)?.value,
                 about = decision.about,
-                guessedAccount = from?.takeIf { added != null && it.guessed }?.account?.id?.value,
+                guessedAccount = from?.guess.takeIf { added != null },
             )
         )
         // What was the same payment as one replaced is the same as this one.
         val listed = decision.about.takeIf { decision.outcome == Outcome.SamePayment }
-        earlier.filter { it.row.id in decision.replaces || it.isAbout(decision.replaces) }.forEach {
-            repository.save(it.row.copy(outcome = Outcome.SamePayment.name, why = null, about = listed ?: new.id))
+        (replaced + earlier.map { it.row }.filter { it.isAbout(decision.replaces) }).forEach {
+            val same = it.copy(
+                outcome = Outcome.SamePayment.name,
+                why = null,
+                about = listed ?: new.id,
+                transactionId = null,
+            )
+            repository.save(same)
         }
-        knownShops.learnFrom(listed ?: new.id)
+        knownShops.learnFrom(listed ?: new.id, wrongMatch)
         return added
     }
 
-    private suspend fun add(id: UUID, money: Reading.Money, time: Instant, from: PaysFrom): PaymentAdded {
+    private suspend fun add(
+        id: UUID,
+        money: Reading.Money,
+        time: Instant,
+        from: PaysFrom,
+        wrongMatch: UUID?,
+    ): PaymentAdded {
         val value = PositiveValue(PositiveDouble.unsafe(money.cents.fromCents()), from.account.asset)
-        val shop = money.merchant?.let { knownShops.titleOf(it) }
+        val shop = money.merchant?.let { knownShops.titleOf(it, wrongMatch) }
         val transaction = transactions.add(value, shop, time, from, income = false)
         return PaymentAdded(id, transaction.id, value, money.merchant, from.name)
     }
 
-    // The second app can say what the [first] didn't know: the [shop], and, where that guessed it, what
-    // the payment is paid [from]. It takes both, unless a person has changed them by then. True when its
+    // Another app can say what those that told of the [first]'s payment before didn't know: the shop, and what
+    // it's paid from. The payment takes both, unless a person has changed them by then. True when its
     // transaction changed.
     private suspend fun complete(
         first: KeptNotification,
-        shop: String?,
-        from: PaysFrom?,
-        sources: List<PaymentSourceEntity>,
+        posted: Handed.Payment,
+        sources: Sources,
+        earlier: List<KeptNotification>,
     ): Boolean {
-        val isGuess = sources.knownSource(first.row.packageName, first.row.card) == null
-        val moved = isGuess && from != null && !from.guessed && transactions.move(first, from)
+        val shop = posted.money.merchant
         val named = first.row.merchant == null && shop != null
+        val told = earlier.map { it.row }.toldOf(first.row.id).map { it.toldBy }
+        val from = paysFromUseCase.find(sources, told + ToldBy(posted.app, posted.money.card))
+            ?.takeIf { first.isWhereItWasPut(paysFromUseCase.findPut(sources, told)) }
+        val isThere = from != null && first.isPaidFrom(from)
+        val moved = from != null && !isThere && transactions.move(first, from)
         repository.save(
             first.row.copy(
                 merchant = if (named) shop else first.row.merchant,
-                guessedAccount = first.row.guessedAccount.takeUnless { moved },
+                guessedAccount = if (isThere || moved) from.guess else first.row.guessedAccount,
             )
         )
         val title = if (shop == null) null else knownShops.titleOnceNamed(first, shop)
@@ -208,11 +252,8 @@ class CapturePaymentNotificationUseCase @Inject constructor(
         }
     }
 
-    private fun KeptNotification.isAbout(replaced: Set<UUID>) =
-        outcome == Outcome.SamePayment && row.about in replaced
-
-    private fun List<PaymentSourceEntity>.nameOf(app: String): String? =
-        find { it.kind == PaymentSourceEntity.App && it.id == app }?.name
+    private fun PaymentNotificationEntity.isAbout(replaced: Set<UUID>) =
+        outcome == Outcome.SamePayment.name && about in replaced
 
     private fun newRow(handed: Handed, appName: String?) = PaymentNotificationEntity(
         id = UUID.randomUUID(),

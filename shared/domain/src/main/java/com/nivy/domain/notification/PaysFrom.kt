@@ -3,7 +3,6 @@ package com.nivy.domain.notification
 import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeProvider
-import com.nivy.data.db.entity.PaymentSourceEntity
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.CreditCard
@@ -16,33 +15,31 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.creditcard.defaultCreditCard
 import kotlinx.coroutines.withContext
 import java.time.Duration
+import java.util.UUID
 import javax.inject.Inject
 
 /**
  * What a payment is paid from: an [account], or that account's [creditCard]. It's [guessed] while nobody
- * has said what the app, or the card in a wallet, pays from.
+ * has said what the app, or the card in a wallet, pays from. [ofWallet] is the account given to a wallet,
+ * whose cards can be any bank's: its payments start there, until the bank tells of them too.
  */
-data class PaysFrom(val account: Account, val creditCard: CreditCard?, val guessed: Boolean) {
+data class PaysFrom(
+    val account: Account,
+    val creditCard: CreditCard?,
+    val guessed: Boolean,
+    val ofWallet: Boolean = false,
+) {
     /** What it's called: by the credit card's name when it's paid with one. */
     val name: String get() = (creditCard?.name ?: account.name).value
+
+    /** Whether it can't be paid from another account. */
+    val isCertain: Boolean get() = !guessed && !ofWallet
+
+    /** The account a payment is put on, while that's a guess. */
+    val guess: UUID? get() = account.id.value.takeIf { guessed }
 }
 
-/** What says where a payment that [app] told of is paid from: its [card], once it has an account, else the app. */
-internal fun List<PaymentSourceEntity>.sourceOf(app: String, card: String?): PaymentSourceEntity? {
-    val chosen = find { it.kind == PaymentSourceEntity.App && it.id == app }
-    val its = card?.let { digits -> find { it.kind == PaymentSourceEntity.Card && it.id == digits } }
-    return if (chosen == null) null else its ?: chosen
-}
-
-/** The same, or null while it's a guess. */
-internal fun List<PaymentSourceEntity>.knownSource(app: String, card: String?): PaymentSourceEntity? =
-    sourceOf(app, card)?.takeUnless { it.isGuess(card) }
-
-// A wallet's cards are any bank's, and a bank's own are its account's.
-private fun PaymentSourceEntity.isGuess(card: String?) =
-    guessed || kind == PaymentSourceEntity.App && card != null && isWallet(id)
-
-/** Finds what the payments of an app, or of a card in its notifications, are paid from. */
+/** Finds what payments are paid from, by the apps that told of them and the cards those showed. */
 class PaysFromUseCase @Inject constructor(
     private val accountRepository: AccountRepository,
     private val creditCardRepository: CreditCardRepository,
@@ -51,15 +48,26 @@ class PaysFromUseCase @Inject constructor(
     private val dispatchers: DispatchersProvider,
 ) {
     /**
-     * What a payment that [app] told of, with [card]'s last digits, is paid from, as the [sources] say.
-     * Null when the app isn't one of them, or its account is gone.
+     * What a payment that these apps [told] of is paid from, as the [sources] say. Null when no app is one of
+     * them, or its account is gone.
      */
-    suspend fun find(sources: List<PaymentSourceEntity>, app: String, card: String?): PaysFrom? =
-        sources.sourceOf(app, card)?.let { find(it, guessed = it.isGuess(card)) }
+    internal suspend fun find(sources: Sources, told: List<ToldBy>): PaysFrom? {
+        val said = sources.surestOf(told) ?: return null
+        val from = find(AccountId(said.source.accountId), said.source.creditCardId?.let(::CreditCardId))
+        return when {
+            from != null -> from.copy(guessed = said.by.guessed, ofWallet = said.by.ofWallet)
+            // The account of the bank that told of the card is gone.
+            said.by == Says.CardsBank -> find(sources.asGiven, told)
+            else -> null
+        }
+    }
 
-    /** The [source]'s account and credit card as they are now, or null when the account is gone. */
-    suspend fun find(source: PaymentSourceEntity, guessed: Boolean): PaysFrom? =
-        find(AccountId(source.accountId), source.creditCardId?.let(::CreditCardId))?.copy(guessed = guessed)
+    /**
+     * What a payment can have been put on by what these apps [told] so far: another one can have told which bank
+     * its card is of only since.
+     */
+    internal suspend fun findPut(sources: Sources, told: List<ToldBy>): List<PaysFrom> =
+        listOfNotNull(find(sources, told), find(sources.asGiven, told))
 
     /** The [account] and its [creditCard] as they are now, or null when the account is gone. */
     suspend fun find(account: AccountId, creditCard: CreditCardId?): PaysFrom? =

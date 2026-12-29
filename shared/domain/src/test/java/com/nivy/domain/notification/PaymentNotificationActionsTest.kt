@@ -528,6 +528,92 @@ class PaymentNotificationActionsTest {
     }
 
     @Test
+    fun `a credit card given to a wallet takes its guessed payments that the bank told of too`() = runTest {
+        // given: both still on the account they started with
+        val intesa = numbers.account("Intesa")
+        val card = payments.creditCard(intesa, "Visa Gold", chargeDay = 15)
+        payments.chosen(Wallet, intesa, guessed = true)
+        payments.chosen(IntesaApp, intesa, guessed = true)
+        payments.capture(Wallet, "4,20 € con Visa", title = "Bar Roma")
+        payments.capture(IntesaApp, "Hai pagato 4,20 € presso BAR ROMA", at = Noon.plusSeconds(5))
+
+        // when
+        actions.setAppAccount(IntesaApp, intesa.id, creditCard = null)
+        actions.setAppAccount(Wallet, intesa.id, card)
+
+        // then
+        payments.transactions().single().metadata.creditCard shouldBe card
+    }
+
+    @Test
+    fun `money received moves from a guessed account with a credit card to the one its app is given`() = runTest {
+        // given
+        val intesa = numbers.account("Intesa")
+        val amex = numbers.account("Amex")
+        val card = payments.creditCard(amex, "Amex Gold", chargeDay = 15)
+        payments.chosen(IntesaApp, amex, creditCard = card, guessed = true)
+        payments.capture(IntesaApp, "Hai ricevuto 57,00 € da Mario Rossi")
+        actions.add(payments.list.load().notAdded.single().id)
+
+        // when
+        actions.setAppAccount(IntesaApp, intesa.id, creditCard = null)
+
+        // then
+        payments.transactions().single().getFromAccount() shouldBe intesa.id
+    }
+
+    @Test
+    fun `an app's account, once confirmed, leaves the credit card that a person gave a payment`() = runTest {
+        // given
+        val intesa = numbers.account("Intesa")
+        val card = payments.creditCard(intesa, "Visa Gold", chargeDay = 15)
+        payments.chosen(IntesaApp, intesa, guessed = true)
+        payments.capture(IntesaApp, "Hai pagato 4,20 € presso BAR ROMA")
+        numbers.transactionDao.save(numbers.transactionDao.findAll().single().copy(creditCardId = card.value))
+
+        // when
+        actions.setAppAccount(IntesaApp, intesa.id, creditCard = null)
+
+        // then
+        payments.transactions().single().metadata.creditCard shouldBe card
+    }
+
+    @Test
+    fun `another account given to a wallet is for the next payments`() = runTest {
+        // given
+        val intesa = numbers.account("Intesa")
+        val revolut = numbers.account("Revolut")
+        payments.chosen(Wallet, intesa)
+        payments.capture(Wallet, "4,20 € con Mastercard", title = "Bar Roma")
+
+        // when
+        actions.setAppAccount(Wallet, revolut.id, creditCard = null)
+        payments.capture(Wallet, "9,00 € con Mastercard", title = "Conad")
+
+        // then
+        payments.transactions().associate { it.title?.value to it.getFromAccount() } shouldBe
+            mapOf("Bar Roma" to intesa.id, "Conad" to revolut.id)
+    }
+
+    @Test
+    fun `a wallet's payment that the bank told of too is added again on the bank's account`() = runTest {
+        // given
+        val revolut = numbers.account("Revolut")
+        payments.chosen(Wallet, numbers.account("Intesa"))
+        payments.chosen(RevolutApp, revolut)
+        payments.capture(Wallet, "4,20 € con Mastercard", title = "Bar Roma")
+        payments.capture(RevolutApp, "Hai pagato 4,20 € presso BAR ROMA", at = Noon.plusSeconds(5))
+        val id = payments.list.load().added.single().id
+        actions.undo(id)
+
+        // when
+        actions.add(id)
+
+        // then
+        payments.transactions().single().getFromAccount() shouldBe revolut.id
+    }
+
+    @Test
     fun `an app's account is given to the next payments`() = runTest {
         // given
         val revolut = numbers.account("Revolut")
