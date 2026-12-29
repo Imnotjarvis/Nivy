@@ -11,6 +11,12 @@ import com.nivy.data.repository.AccountValueRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.account.AccountTransactionsUseCase
 import com.nivy.domain.usecase.account.invested
+import com.nivy.transactions.investment.Move
+import com.nivy.transactions.investment.entriesOf
+import com.nivy.transactions.investment.toUpdate
+import com.nivy.transactions.investment.valueHistory
+import com.nivy.transactions.investment.yearReturns
+import com.nivy.transactions.investment.yearlyReturn
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.period
@@ -18,12 +24,13 @@ import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.monthOf
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.Serializable
 import java.time.YearMonth
 import javax.inject.Inject
 
-/** An investment account's money in, gain, values and value chart, as its page shows them. */
+/** An investment account's money in, gain, values and history, as its page shows them, and its value chart. */
 class AccountInvestmentData @Inject constructor(
     private val periodState: PeriodState,
     private val accountTransactionsUseCase: AccountTransactionsUseCase,
@@ -39,20 +46,22 @@ class AccountInvestmentData @Inject constructor(
         gain: Double?,
         cash: Double?,
     ): InvestmentData {
+        val now = timeProvider.utcNow()
         val transactions = accountTransactionsUseCase.transactions(
             accountId = account.id.value,
-            range = ClosedTimeRange.allTimeNivy(timeProvider)
+            range = ClosedTimeRange.to(now),
         )
-        val values = accountValueRepository.findByAccount(account.id).reversed().map { value ->
-            ValueEntry(
-                value = value,
-                invested = transactions.filter { it.time <= value.time }
-                    .sumOf { AccountValueFunctions.balance(it, account.id.value) }
-                    .toDouble() - (value.cash?.value ?: 0.0),
-            )
-        }
+        val values = accountValueRepository.findByAccount(account.id)
+        val history = valueHistory(
+            updates = values.map(AccountValue::toUpdate),
+            moves = transactions.map {
+                Move(it.time, AccountValueFunctions.balance(it, account.id.value).toDouble())
+            },
+            now = now,
+        )
+        val valued = history.takeIf { it.updates.isNotEmpty() }
         return InvestmentData(
-            chart = valueChart(account, values.lastOrNull()?.value, periodState.startDayOfMonth)
+            chart = valueChart(account, values.firstOrNull(), periodState.startDayOfMonth)
                 .map { ValuePoint(Month.fromMonthValue(it.month.monthValue), it.value, it.invested) }
                 .toImmutableList(),
             invested = invested(balance, gain, cash),
@@ -61,7 +70,10 @@ class AccountInvestmentData @Inject constructor(
             transfersIn = transactions.count {
                 it is Transfer && it.toAccount == account.id && it.fromAccount != account.id
             },
-            values = values.toImmutableList(),
+            values = history.entriesOf(values).asReversed().toImmutableList(),
+            history = valued,
+            yearly = valued?.yearlyReturn(timeConverter),
+            years = valued?.yearReturns(timeConverter) ?: persistentListOf(),
         )
     }
 

@@ -5,6 +5,8 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.AccountValue
 import com.nivy.data.model.Category
 import com.nivy.data.model.Transaction
+import com.nivy.transactions.investment.ValueHistory
+import com.nivy.transactions.investment.YearReturn
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.data.TransactionHistoryItem
@@ -12,6 +14,7 @@ import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import java.time.Instant
 
 @Immutable
 data class TransactionsState(
@@ -69,6 +72,10 @@ data class TransactionsState(
  * @property values the values entered, the latest first.
  * @property chart the value and the money invested at the end of each of the last months, from the
  * one of the first value; the current month's now.
+ * @property history the values entered and the money moved in and out, by when, which its graph draws; null
+ * before a value was entered.
+ * @property yearly what the money invested returned a year, 0.1 for 10%; null until the account is a year old.
+ * @property years its return by year, the latest first.
  */
 @Immutable
 data class InvestmentData(
@@ -78,6 +85,9 @@ data class InvestmentData(
     val transfersIn: Int,
     val values: ImmutableList<ValueEntry>,
     val chart: ImmutableList<ValuePoint> = persistentListOf(),
+    val history: ValueHistory? = null,
+    val yearly: Double? = null,
+    val years: ImmutableList<YearReturn> = persistentListOf(),
 )
 
 /** A [month]'s value and the money invested at its end. */
@@ -88,9 +98,18 @@ data class ValuePoint(
     val invested: Double,
 )
 
-/** A [value] entered, with the money invested by then: put in, less the value's cash. */
+/**
+ * A [value] entered, and what changed [since] the one before it, null for the first.
+ *
+ * @property invested the money invested by then: put in, less the value's cash.
+ * @property moved the money that moved in since the one before, less what moved out.
+ * @property change how much more the gain is than at the one before, less below zero; the first's whole gain.
+ */
 @Immutable
 data class ValueEntry(
     val value: AccountValue,
     val invested: Double,
+    val since: Instant?,
+    val moved: Double,
+    val change: Double,
 )

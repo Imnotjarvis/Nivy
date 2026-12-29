@@ -8,17 +8,25 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.AccountValue
 import com.nivy.data.model.AccountValueId
+import com.nivy.data.model.PositiveValue
+import com.nivy.data.model.TransactionId
+import com.nivy.data.model.TransactionMetadata
+import com.nivy.data.model.Transfer
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NonNegativeDouble
 import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountValueRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.account.AccountTransactionsUseCase
 import com.nivy.transactions.insights.LentSample
 import com.nivy.wallet.PeriodState
-import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import io.kotest.matchers.doubles.plusOrMinus
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -28,10 +36,11 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.YearMonth
 import java.util.UUID
+import kotlin.math.abs
 
 /**
- * The value chart of Broker, an investment account in EUR, on November 24, 2026, at noon: its page's, and
- * the same asked for on its own.
+ * Broker, an investment account in EUR, on November 24, 2026, at noon: its value month by month, as answers draw it,
+ * and what its page shows.
  */
 class AccountInvestmentDataTest {
 
@@ -42,7 +51,6 @@ class AccountInvestmentDataTest {
     private var values = listOf<AccountValue>()
 
     private val clock = FixedTimeProvider(LocalDateTime.of(2026, 11, 24, 12, 0))
-    private val periodState = PeriodState(clock)
     private val transactionRepository = mockk<TransactionRepository> {
         coEvery { balance(any(), any(), any()) } answers {
             val dated = secondArg<Instant>()..thirdArg<Instant>()
@@ -52,29 +60,33 @@ class AccountInvestmentDataTest {
     private val accountValueRepository = mockk<AccountValueRepository> {
         coEvery { findByAccount(Broker.id) } answers { values }
     }
+    private val accountBalanceUseCase = AccountBalanceUseCase(
+        transactionRepository,
+        accountValueRepository,
+        clock,
+        TestDispatchersProvider,
+    )
     private val investmentData = AccountInvestmentData(
-        periodState = periodState,
+        periodState = PeriodState(clock),
         accountTransactionsUseCase = mockk<AccountTransactionsUseCase> {
-            coEvery { transactions(any(), any()) } returns emptyList()
+            coEvery { transactions(any(), any()) } answers {
+                val range = secondArg<ClosedTimeRange>()
+                moved.filterKeys { it in range.from..range.to }.map { (time, amount) -> transfer(time, amount) }
+            }
         },
-        accountBalanceUseCase = AccountBalanceUseCase(
-            transactionRepository,
-            accountValueRepository,
-            clock,
-            TestDispatchersProvider,
-        ),
+        accountBalanceUseCase = accountBalanceUseCase,
         accountValueRepository = accountValueRepository,
         timeProvider = clock,
         timeConverter = StandardTimeConverter(clock),
     )
 
     @Test
-    fun `the page's chart has each month's end, from the first value's month to now`() = runTest {
+    fun `it has each month's end, from the first value's month to now`() = runTest {
         // given
         valuedSinceJune()
 
         // then
-        pageChart() shouldBe listOf(
+        months() shouldBe listOf(
             point(June, value = 5_000.0, invested = 5_000.0),
             point(July, value = 5_240.0, invested = 5_000.0),
             point(August, value = 6_180.0, invested = 6_000.0),
@@ -91,7 +103,7 @@ class AccountInvestmentDataTest {
         values = listOf(value(1_100.0, "2026-09-20"))
 
         // then
-        pageChart() shouldBe listOf(
+        months() shouldBe listOf(
             point(September, value = 1_100.0, invested = 1_000.0),
             point(October, value = 1_300.0, invested = 1_200.0),
             point(November, value = 1_300.0, invested = 1_200.0),
@@ -105,7 +117,7 @@ class AccountInvestmentDataTest {
         values = listOf(value(330.0, "2026-10-10", cash = 700.0))
 
         // then
-        pageChart() shouldBe listOf(
+        months() shouldBe listOf(
             point(October, value = 1_030.0, invested = 300.0),
             point(November, value = 1_030.0, invested = 300.0),
         )
@@ -118,7 +130,7 @@ class AccountInvestmentDataTest {
         values = listOf(value(1_050.0, "2026-09-20", cash = 0.0))
 
         // then
-        pageChart() shouldBe listOf(
+        months() shouldBe listOf(
             point(September, value = 1_050.0, invested = 1_000.0),
             point(October, value = 1_150.0, invested = 1_100.0),
             point(November, value = 1_250.0, invested = 1_200.0),
@@ -128,14 +140,18 @@ class AccountInvestmentDataTest {
     @Test
     fun `months starting on the 25th end on the 24th`() = runTest {
         // given: valued on the last day of the month that starts in August, and once in each of the next two
-        periodState.setStartDayOfMonth(25)
         valuedSinceSeptember()
 
         // then
-        pageChart() shouldBe listOf(
+        months(startDayOfMonth = 25) shouldBe listOf(
             point(August, value = 1_050.0, invested = 1_000.0),
             point(September, value = 1_100.0, invested = 1_000.0),
             point(October, value = 1_200.0, invested = 1_000.0),
+        )
+        months(startDayOfMonth = 1) shouldBe listOf(
+            point(September, value = 1_050.0, invested = 1_000.0),
+            point(October, value = 1_100.0, invested = 1_000.0),
+            point(November, value = 1_200.0, invested = 1_000.0),
         )
     }
 
@@ -146,7 +162,7 @@ class AccountInvestmentDataTest {
         values = listOf(value(1_010.0, "2025-03-10"))
 
         // when
-        val chart = pageChart()
+        val chart = months()
 
         // then
         chart.map { it.month.monthValue } shouldBe listOf(12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
@@ -159,12 +175,11 @@ class AccountInvestmentDataTest {
         moved = mapOf(at("2026-06-10") to 5_000.0)
 
         // then
-        pageChart() shouldBe emptyList()
-        investmentData.valueChart(Broker, startDayOfMonth = 1) shouldBe emptyList()
+        months() shouldBe emptyList()
     }
 
     @Test
-    fun `asked for on its own, the chart is the page's, its months with their years`() = runTest {
+    fun `its months have their years`() = runTest {
         // given
         valuedSinceJune()
 
@@ -182,21 +197,75 @@ class AccountInvestmentDataTest {
     }
 
     @Test
-    fun `asked for on its own, its months start on the day given, whatever the page's`() = runTest {
-        // given
-        valuedSinceSeptember()
+    fun `what the page shows adds up to its balance, gain and cash, and to each value's`() = runTest {
+        // given: 1,000 in, 300 of it cash at first; 200 more in October and 50 out in November, not valued since
+        moved = mapOf(
+            at("2025-03-01") to 1_000.0,
+            at("2026-10-10") to 200.0,
+            at("2026-11-10") to -50.0,
+            // dated after now
+            at("2026-12-10") to 400.0,
+        )
+        values = listOf(value(720.0, "2025-03-10", cash = 300.0), value(990.0, "2026-10-01", cash = 100.0))
+
+        // when
+        val page = page()
 
         // then
-        investmentData.valueChart(Broker, startDayOfMonth = 25) shouldBe listOf(
-            MonthValue(YearMonth.of(2026, 8), value = 1_050.0, invested = 1_000.0),
-            MonthValue(YearMonth.of(2026, 9), value = 1_100.0, invested = 1_000.0),
-            MonthValue(YearMonth.of(2026, 10), value = 1_200.0, invested = 1_000.0),
+        val history = page.history.shouldNotBeNull()
+        val balance = accountBalanceUseCase.balance(Broker)
+        history.worthNow shouldBe balance.balance.toDouble()
+        history.worthNow shouldBe 1_240.0
+        history.gain(history.updates.last()) shouldBe page.gain
+        history.cash(history.now) shouldBe page.cash
+        history.invested(history.now) shouldBe page.invested
+        page.invested shouldBe 900.0
+        page.transfersIn shouldBe 2
+        page.values shouldBe listOf(
+            ValueEntry(values[1], invested = 900.0, since = at("2025-03-10"), moved = 0.0, change = 70.0),
+            ValueEntry(values[0], invested = 700.0, since = null, moved = 0.0, change = 20.0),
         )
-        pageChart() shouldBe listOf(
-            point(September, value = 1_050.0, invested = 1_000.0),
-            point(October, value = 1_100.0, invested = 1_000.0),
-            point(November, value = 1_200.0, invested = 1_000.0),
-        )
+    }
+
+    @Test
+    fun `an account a year old has a return a year, and its years`() = runTest {
+        // given: 1,000 in for a year and a half, with nothing told near the end of 2025
+        moved = mapOf(at("2025-05-01") to 1_000.0)
+        values = listOf(value(1_020.0, "2025-06-10"), value(1_100.0, "2026-11-01"))
+
+        // when
+        val page = page()
+
+        // then: 10% in 549 days, as 6.55% a year
+        page.yearly shouldBe (0.0654635 plusOrMinus 1e-6)
+        page.years.single().run {
+            first to last shouldBe (2025 to 2026)
+            running shouldBe true
+            yearly shouldBe true
+            returned shouldBe page.yearly
+            gained shouldBe 100.0
+        }
+
+        // given: only since this year
+        values = values.take(1)
+
+        // then
+        page().yearly.shouldBeNull()
+    }
+
+    @Test
+    fun `without a value there's no history, nor any return`() = runTest {
+        // given
+        moved = mapOf(at("2024-06-10") to 5_000.0)
+
+        // then
+        page().run {
+            history.shouldBeNull()
+            yearly.shouldBeNull()
+            years shouldBe emptyList()
+            values shouldBe emptyList()
+            invested shouldBe 5_000.0
+        }
     }
 
     // 5,000 put in in June, 1,000 more in August and in October, and a value entered at the end of each month.
@@ -218,15 +287,46 @@ class AccountInvestmentDataTest {
         values = listOf(value(1_050.0, "2026-09-24"), value(1_100.0, "2026-10-20"), value(1_200.0, "2026-11-02"))
     }
 
-    private suspend fun pageChart(): List<ValuePoint> = investmentData.investmentData(
-        account = Broker,
-        balance = 7_820.0,
-        gain = 820.0,
-        cash = null,
-    ).chart
+    private suspend fun months(startDayOfMonth: Int = 1): List<MonthValue> =
+        investmentData.valueChart(Broker, startDayOfMonth)
+
+    // As the page asks for it, with the balance in its header.
+    private suspend fun page(): InvestmentData {
+        val balance = accountBalanceUseCase.balance(Broker)
+        return investmentData.investmentData(
+            account = Broker,
+            balance = balance.balance.toDouble(),
+            gain = balance.gain?.toDouble(),
+            cash = balance.cash?.toDouble(),
+        )
+    }
 
     private fun point(month: Int, value: Double, invested: Double) =
-        ValuePoint(Month.fromMonthValue(month), value = value, invested = invested)
+        MonthValue(YearMonth.of(2026, month), value = value, invested = invested)
+
+    // Into Broker from another account, or out of it below zero.
+    private fun transfer(time: Instant, amount: Double): Transfer {
+        val value = PositiveValue(PositiveDouble.unsafe(abs(amount)), Broker.asset)
+        val (from, to) = if (amount > 0) Bank to Broker.id else Broker.id to Bank
+        return Transfer(
+            id = TransactionId(UUID.randomUUID()),
+            title = null,
+            description = null,
+            category = null,
+            time = time,
+            settled = true,
+            metadata = TransactionMetadata(
+                recurringRuleId = null,
+                paidForDateTime = null,
+                loanRecordId = null,
+                purchaseDateTime = null,
+            ),
+            fromAccount = from,
+            fromValue = value,
+            toAccount = to,
+            toValue = value,
+        )
+    }
 
     private fun value(amount: Double, day: String, cash: Double? = null) = AccountValue(
         id = AccountValueId(UUID.randomUUID()),
@@ -244,6 +344,7 @@ class AccountInvestmentDataTest {
         const val October = 10
         const val November = 11
 
+        val Bank = AccountId(UUID.randomUUID())
         val Broker = Account(
             id = AccountId(UUID.randomUUID()),
             name = NotBlankTrimmedString.unsafe("Broker"),
