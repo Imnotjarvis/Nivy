@@ -1,6 +1,10 @@
 package com.nivy.simulator.item
 
 import androidx.compose.runtime.Immutable
+import arrow.core.Either
+import arrow.core.raise.either
+import arrow.core.raise.ensure
+import arrow.core.raise.ensureNotNull
 import arrow.core.raise.nullable
 import com.nivy.data.model.SimulationItem
 import com.nivy.data.model.SimulationItemId
@@ -15,6 +19,9 @@ import java.time.YearMonth
 
 /** The kinds of item the sheet adds: an amount once, an amount that repeats, or a financing. */
 enum class ItemType { Once, Repeating, Financing }
+
+/** Why a financing's monthly payment, once typed, makes no rate: the first of these that's so. */
+enum class NoRate { NoPrice, NothingToBorrow, NoPayment, PaymentTooLow, PaymentTooHigh }
 
 /**
  * What the add and edit sheet holds, before it's added or saved. Every kind's fields are kept, so
@@ -48,9 +55,20 @@ data class ItemDraft(
     /** What's borrowed: the price less the down payment. */
     val borrowed: Double get() = price - downPayment
 
-    /** The rate typed, or the one the payment typed works out to; null when it pays nothing back. */
+    /** The rate typed, or the one the payment typed works out to; null when there's none. */
     val workedRate: Double?
-        get() = if (payment == null) rate else nominalRate(borrowed, payments, payment, finalPayment)
+        get() = if (payment == null) rate else rateOf(payment).getOrNull()
+
+    /** The rate a monthly [payment] works out to, or why there's none. */
+    fun rateOf(payment: Double): Either<NoRate, Double> = either {
+        ensure(price > 0) { NoRate.NoPrice }
+        ensure(borrowed > 0) { NoRate.NothingToBorrow }
+        ensure(payment > 0) { NoRate.NoPayment }
+        ensureNotNull(nominalRate(borrowed, payments, payment, finalPayment)) {
+            val paidBack = payment * payments + finalPayment
+            if (paidBack < borrowed) NoRate.PaymentTooLow else NoRate.PaymentTooHigh
+        }
+    }
 
     /**
      * What the sheet adds, as the database keeps it, or null while something is missing or wrong:

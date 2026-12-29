@@ -545,8 +545,7 @@ class EditTransactionViewModel @Inject constructor(
         val valid = transactionSaving.validTransaction(
             scope = viewModelScope,
             transactionType = transactionType,
-            account = accounts.account,
-            toAccount = accounts.toAccount,
+            accounts = accounts,
             amount = amount,
             customExchangeRateState = rateCard.state,
         )

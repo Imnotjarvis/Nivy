@@ -79,7 +79,7 @@ class UndoMessagePaparazziTest(
         Undoable.Skipped(List(3) { payment("Phone bill", 25.0) }),
         Undoable.Skipped(listOf(payment("Home insurance with the theft and water damage cover", 1_250.0))),
         Undoable.AddedAutomatically(listOf(payment("Salary", 2_400.0, type = TransactionType.INCOME))),
-        Undoable.QuickAdded(payment(title = null, 2.2)),
+        Undoable.Added(payment(title = null, 2.2)),
     )
 
     @Test

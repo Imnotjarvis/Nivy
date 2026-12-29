@@ -63,8 +63,8 @@ fun BoxWithConstraintsScope.UndoMessage(
 @Composable
 @ReadOnlyComposable
 private fun Undoable.text(categories: List<Category>): String = when (this) {
-    is Undoable.QuickAdded -> stringResource(
-        R.string.quick_add_added,
+    is Undoable.Added -> stringResource(
+        R.string.undo_added,
         transaction.nameOrType(categories),
         transaction.amount(),
     )

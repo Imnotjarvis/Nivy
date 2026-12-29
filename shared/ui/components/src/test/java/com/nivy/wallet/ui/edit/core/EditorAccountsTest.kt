@@ -7,6 +7,7 @@ import com.nivy.data.model.Account
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CreditCardRepository
 import com.nivy.domain.usecase.account.ShownBalancesUseCase
+import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCreditCard
@@ -92,6 +93,29 @@ class EditorAccountsTest {
         // then
         accounts.account shouldBe archived.first()
         toChoose() shouldBe archived
+    }
+
+    @Test
+    fun `a transfer is refused without an account to go to, or to its own, and nothing else is`() {
+        // given
+        accounts.show(all, account = bank.id, toAccount = null, creditCard = null)
+
+        // then
+        accounts.refusal(TransactionType.TRANSFER) shouldBe R.string.msg_select_account_to_transfer
+        accounts.refusal(TransactionType.EXPENSE) shouldBe null
+
+        // when: its own, archived since
+        accounts.toAccount = bank.copy(archived = true)
+
+        // then
+        accounts.refusal(TransactionType.TRANSFER) shouldBe
+            R.string.msg_source_account_destination_account_same_for_transfer
+
+        // when
+        accounts.toAccount = cash
+
+        // then
+        accounts.refusal(TransactionType.TRANSFER) shouldBe null
     }
 
     @Test

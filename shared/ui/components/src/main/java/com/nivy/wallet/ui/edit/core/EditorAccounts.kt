@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.edit.core
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -16,6 +17,7 @@ import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CreditCardRepository
 import com.nivy.domain.usecase.account.ShownBalancesUseCase
 import com.nivy.domain.usecase.creditcard.defaultCreditCard
+import com.nivy.ui.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -78,6 +80,15 @@ open class EditorAccounts(
         val card = creditCards.find { it.id.value == creditCard && it.account == from.id }
             ?: defaultCreditCard(creditCards, from, type)
         show(all, from.id, pickable.find { it.id.value == toAccount }?.id, card?.id)
+    }
+
+    /** Why an item of [type] can't be saved on them, or null: a transfer goes to an account other than its own. */
+    @StringRes
+    fun refusal(type: TransactionType): Int? = when {
+        type != TransactionType.TRANSFER -> null
+        toAccount == null -> R.string.msg_select_account_to_transfer
+        toAccount?.id == account?.id -> R.string.msg_source_account_destination_account_same_for_transfer
+        else -> null
     }
 
     /** Reads the accounts and their cards again, once there's a new one. */

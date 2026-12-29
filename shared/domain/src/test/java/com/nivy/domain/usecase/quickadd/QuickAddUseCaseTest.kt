@@ -190,7 +190,7 @@ class QuickAddUseCaseTest {
         // given
         val added = useCase.add(Metro)!!
         val offer = undoOffers.current.value!!
-        offer.done shouldBe Undoable.QuickAdded(added)
+        offer.done shouldBe Undoable.Added(added)
 
         // when
         undoOffers.accept(offer)

@@ -76,8 +76,9 @@ data class Financing(
 /**
  * The nominal yearly rate (the TAN) at which [payments] monthly payments of [payment], its cost
  * apart, and a [finalPayment] a month after the last pay back [borrowed]; null when they don't,
- * even at 0%. Payments rounded to the cent, as offers state them, count as paying back, and one that's
- * the loan's at 0%, to the cent, has a rate of 0, not the tiny one the search would end on.
+ * even at 0%, or pay back more than any rate asks. Payments rounded to the cent, as offers state them,
+ * count as paying back, and one that's the loan's at 0%, to the cent, has a rate of 0, not the tiny one
+ * the search would end on.
  */
 fun nominalRate(borrowed: Double, payments: Int, payment: Double, finalPayment: Double = 0.0): Double? {
     fun payingBack(monthly: Double) = levelPayment(borrowed, payments, monthly, finalPayment)

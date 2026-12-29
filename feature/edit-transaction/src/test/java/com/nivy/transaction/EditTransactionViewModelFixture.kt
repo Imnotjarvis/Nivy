@@ -33,6 +33,7 @@ import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.TagRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.mapper.TransactionMapper
+import com.nivy.domain.UndoOffers
 import com.nivy.domain.UserWrites
 import com.nivy.domain.features.Features
 import com.nivy.domain.notification.PaymentNotificationActions
@@ -106,6 +107,7 @@ abstract class EditTransactionViewModelFixture {
         coEvery { addedAs(any(), any(), any()) } coAnswers { thirdArg<suspend () -> Unit>()() }
     }
     protected val deleteWithUndo = mockk<DeleteWithUndoUseCase>(relaxUnitFun = true)
+    protected val undoOffers = UndoOffers(mockk(relaxUnitFun = true))
     protected val tagRepository = mockk<TagRepository>(relaxUnitFun = true) {
         coEvery { findAll() } returns emptyList()
         coEvery { findByAssociatedId(any<AssociationId>()) } returns emptyList()
@@ -166,6 +168,7 @@ abstract class EditTransactionViewModelFixture {
                 timeProvider = FixedTime,
                 dispatchers = TestDispatchersProvider,
                 databaseTransaction = databaseTransaction,
+                undoOffers = undoOffers,
             ),
             deleteWithUndo = deleteWithUndo,
             nav = nav,

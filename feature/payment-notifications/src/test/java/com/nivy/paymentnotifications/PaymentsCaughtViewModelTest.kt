@@ -166,7 +166,7 @@ class PaymentsCaughtViewModelTest {
         }
         verify(exactly = 1) { haptics.ended(saved = true) }
         val offer = undoOffers.current.value.shouldNotBeNull()
-        offer.done shouldBe Undoable.QuickAdded(transaction)
+        offer.done shouldBe Undoable.Added(transaction)
 
         // when
         page({ viewModel.viewModelScope.launch { undoOffers.accept(offer) } }) {}
@@ -284,7 +284,7 @@ class PaymentsCaughtViewModelTest {
         // then
         coVerify(exactly = 1) { actions.add(id) }
         verify(exactly = 1) { haptics.ended(saved = true) }
-        undoOffers.current.value?.done shouldBe Undoable.QuickAdded(transaction)
+        undoOffers.current.value?.done shouldBe Undoable.Added(transaction)
     }
 
     private fun post(event: DataWriteEvent) {

@@ -1,5 +1,6 @@
 package com.nivy.simulator.item
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,6 +43,7 @@ import com.nivy.simulator.MonthsPerYear
 import com.nivy.simulator.SimulatorEvent
 import com.nivy.simulator.ratePercent
 import com.nivy.ui.R
+import com.nivy.wallet.ui.component.NameAndValue
 import com.nivy.wallet.ui.component.monthName
 import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.component.pressureName
@@ -250,8 +252,10 @@ private fun FinancingFields(
             ) { open(Field.Payment) }
             FieldRow(
                 label = stringResource(R.string.simulator_interest_rate),
-                value = draft.workedRate?.let { stringResource(R.string.simulator_tan, ratePercent(it)) }
-                    ?: stringResource(R.string.simulator_pays_nothing_back),
+                value = draft.rateOf(payment).fold(
+                    ifLeft = { stringResource(it.words) },
+                    ifRight = { stringResource(R.string.simulator_tan, ratePercent(it)) },
+                ),
                 worked = true,
             )
         }
@@ -306,6 +310,16 @@ private fun FinancingFields(
         ) { open(Field.FinalPayment) }
     }
 }
+
+@get:StringRes
+private val NoRate.words: Int
+    get() = when (this) {
+        NoRate.NoPrice -> R.string.simulator_no_price
+        NoRate.NothingToBorrow -> R.string.simulator_nothing_to_borrow
+        NoRate.NoPayment -> R.string.simulator_no_payment
+        NoRate.PaymentTooLow -> R.string.simulator_payment_too_low
+        NoRate.PaymentTooHigh -> R.string.simulator_payment_too_high
+    }
 
 // What the item would do: a one-off's month, a repeating amount's month by month and its busiest
 // month, a financing's payment, its final payment if any, and what it costs. While amounts are hidden,
@@ -510,7 +524,8 @@ private fun Fields(content: @Composable ColumnScope.() -> Unit) {
     )
 }
 
-// A field: its label over a note, and its value, which a tap changes; one [worked] out is grey.
+// A field: its label, its value at the end, which a tap changes, or under it where the label has no room beside
+// it, and a note under both; one [worked] out is grey.
 @Composable
 private fun FieldRow(
     label: String,
@@ -521,28 +536,31 @@ private fun FieldRow(
     onClick: (() -> Unit)? = null,
 ) {
     if (!first) Spacer(Modifier.height(4.dp))
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .thenIf(onClick != null) { clickable { onClick?.invoke() } }
             .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.Top,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-            )
-            if (note != null) Text(text = note, style = MaterialTheme.typography.labelSmall.copy(color = Gray))
-        }
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = if (worked) Gray else MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold,
-            ),
+        NameAndValue(
+            name = {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                )
+            },
+            value = {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = if (worked) Gray else MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                )
+            },
+            wholeValue = true,
         )
+        if (note != null) Text(text = note, style = MaterialTheme.typography.labelSmall.copy(color = Gray))
     }
 }
