@@ -153,10 +153,12 @@ object NotificationDecisions {
     // A payment that no other notification brought to Nivy.
     private fun decideNew(posted: Handed.Payment, from: PaysFrom?, seen: Seen, inNivy: InNivy?): Decision {
         val repeated = seen.repeated
+        // An unclear one was spent when the other app's was, that isn't the one by hand it was taken for.
+        val way = posted.money.way ?: seen.takenForAnother?.money?.way
         val why = when {
             inNivy != null && posted.money.way in MaybeSpent -> inNivy.why
             repeated != null -> Why.LikelyRepeat
-            posted.money.way != MoneyWay.Spent -> notSpent(posted.money.way)
+            way != MoneyWay.Spent -> notSpent(way)
             from == null -> Why.NoAccount
             posted.money.currency != from.account.asset.code -> Why.OtherCurrency
             else -> null
@@ -212,6 +214,9 @@ object NotificationDecisions {
         val copyNotAdded = copies.firstOrNull {
             it.outcome == Outcome.NotAdded && (!it.isInNivy() || isTakenForAnother(it))
         }
+
+        /** That one, when it was taken for a payment by hand, or planned, on another account than this is paid from. */
+        val takenForAnother = copyNotAdded?.takeIf(::isTakenForAnother)
 
         /** The one it can be again, or not. */
         val repeated = near.filter { it.id !in open && it.saysTheSame(posted) }.minByOrNull { it.distanceTo(posted) }

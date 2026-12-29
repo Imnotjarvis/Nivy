@@ -268,6 +268,37 @@ class WalletPaymentsPaidFromTest {
         }
 
     @Test
+    fun `nor when the bank's words are unclear, whichever tells first`() = runTest {
+        // given
+        val intesa = numbers.account("Intesa")
+        val cash = numbers.account("Cash")
+        payments.chosen(Wallet, intesa)
+        payments.chosen(IntesaApp, intesa)
+        numbers.expense(cash, 5.0, on = Noon.minusSeconds(600))
+        numbers.expense(cash, 9.0, on = Noon.minusSeconds(600))
+
+        // when
+        payments.capture(IntesaApp, "Movimento carta di 5,00 €")
+        payments.capture(Wallet, "5,00 € con Visa", title = "CONAD", at = Noon.plusSeconds(5))
+        payments.capture(Wallet, "9,00 € con Visa", title = "BAR ROMA", at = Noon.plusSeconds(60))
+        payments.capture(IntesaApp, "Movimento carta di 9,00 €", at = Noon.plusSeconds(65))
+
+        // then
+        paidFrom().filterKeys { it != null } shouldBe
+            mapOf("CONAD" to (intesa.id to null), "BAR ROMA" to (intesa.id to null))
+        payments.list.load().notAdded.shouldBeEmpty()
+
+        // when: one by hand on the bank's account is the same payment
+        numbers.expense(intesa, 7.0, on = Noon)
+        payments.capture(IntesaApp, "Movimento carta di 7,00 €", at = Noon.plusSeconds(120))
+        payments.capture(Wallet, "7,00 € con Visa", title = "EDICOLA", at = Noon.plusSeconds(125))
+
+        // then
+        added().size shouldBe 5
+        payments.list.load().notAdded.single().why shouldBe Why.AddedByHand
+    }
+
+    @Test
     fun `the bank's own notification leaves a payment that a person put on a credit card, or on another account`() =
         runTest {
             // given: a wallet with an account of its own, and no card shown

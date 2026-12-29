@@ -112,21 +112,21 @@ class CapturePaymentNotificationUseCase @Inject constructor(
     ): Kept? {
         val from = handed.paidFrom(sources)
         val posted = handed.countedBy(from)
-        val decision = NotificationDecisions.decide(
-            posted = posted,
-            from = from,
-            earlier = earlier.map { it.asEarlier(sources) },
-            inNivy = from?.let { inNivy(posted, it, earlier) },
-        )
-        if (decision !is Decision.Keep) return null
+        val before = earlier.map { it.asEarlier(sources) }
+        val byItself = NotificationDecisions.decide(posted, from, before, from?.let { inNivy(posted, it, earlier) })
+        if (byItself !is Decision.Keep) return null
+        // Those that it takes the place of told of it too. One by hand is then looked for on the account they all say.
+        val told = earlier.map { it.row }.filter { it.id in byItself.replaces || it.isAbout(byItself.replaces) }
+            .takeIf { byItself.outcome == Outcome.Added || byItself.matches != null }.orEmpty()
+        val together = handed.paidFrom(sources, told.map { it.toldBy })?.takeIf { handed.isCountedBy(it) } ?: from
+        val counted = handed.countedBy(together)
+        val decision = together.takeIf { byItself.matches != null }
+            ?.let { NotificationDecisions.decide(posted, from, before, inNivy(counted, it, earlier)) as? Decision.Keep }
+            ?: byItself
         // What it says of the one that's listed for the same payment.
         val first = earlier.find { decision.outcome == Outcome.SamePayment && it.row.id == decision.about }
         val completed = first != null && complete(first, posted, sources, earlier)
-        // Those that an added one takes the place of told of it too.
-        val told = earlier.map { it.row }.filter { it.id in decision.replaces || it.isAbout(decision.replaces) }
-            .takeIf { decision.outcome == Outcome.Added }.orEmpty()
-        val together = handed.paidFrom(sources, told.map { it.toldBy })?.takeIf { handed.isCountedBy(it) } ?: from
-        val added = keep(handed.countedBy(together), new, together, decision, earlier)
+        val added = keep(counted, new, together, decision, earlier)
         return if (completed) Kept(tellAgain(first.row.id), changed = true) else Kept(added)
     }
 
