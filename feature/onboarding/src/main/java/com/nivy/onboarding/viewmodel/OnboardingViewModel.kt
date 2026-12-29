@@ -14,7 +14,6 @@ import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
-import com.nivy.data.model.MissingRate
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
@@ -47,6 +46,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -251,19 +251,21 @@ class OnboardingViewModel @Inject constructor(
         changingTo = chosen
         // What a restored wallet holds in its own currency, as its budgets, is converted, or there's no rate
         // for it.
-        var missingRate: MissingRate? = null
         val change = viewModelScope.async {
             save {
-                missingRate = baseCurrencyAmountsUseCase.changeBaseCurrency(
+                val missingRate = baseCurrencyAmountsUseCase.changeBaseCurrency(
                     to = AssetCode.unsafe(chosen.code),
                     following = followingBase,
                 )
+                // Stopped while it's saved, the change is saved whole, and this isn't said again.
+                withContext(NonCancellable) {
+                    missingRate?.let { toaster.show(R.string.msg_amounts_not_converted, it.from.code, it.to.code) }
+                }
             }
         }
         currencyChange = change
         val saved = change.await()
         if (!saved) return
-        missingRate?.let { toaster.show(R.string.msg_amounts_not_converted, it.from.code, it.to.code) }
         currency = chosen
         if (restoredFromImport) {
             finish()
