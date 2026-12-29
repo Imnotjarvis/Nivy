@@ -31,6 +31,15 @@ fun Modifier.blockTouches() = pointerInput(Unit) {
     }
 }
 
+// Keeps the touches before [time], on the clock they're timed by (uptimeMillis), from what it's on.
+fun Modifier.blockTouchesBefore(time: Long) = pointerInput(time) {
+    awaitPointerEventScope {
+        while (true) {
+            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { if (it.uptimeMillis < time) it.consume() }
+        }
+    }
+}
+
 /**
  * A card's outline drawn behind its content, so a colored header covers it and it frames only
  * the rest of the card. Goes right after the card's clip to [shape], which cuts the outer half of

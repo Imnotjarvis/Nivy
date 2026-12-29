@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.theme.modal
 
+import android.os.SystemClock
 import com.nivy.design.system.colors.deleteRed
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Spacer
@@ -16,9 +17,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.nivy.design.utils.blockTouchesBefore
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyNameTextField
 import androidx.compose.material3.MaterialTheme
+
+// How long a question takes no touches as it opens: more than between two quick taps.
+private const val UnreadMillis = 500L
 
 @Composable
 fun BoxWithConstraintsScope.DeleteModal(
@@ -37,9 +42,11 @@ fun BoxWithConstraintsScope.DeleteModal(
     val shownDescription = dialogData(description, visible)
     val shownButtonText = dialogData(buttonText, visible)
     val shownIcon = dialogData(iconStart, visible)
+    // Its button can come where the one that opened it was: a second tap there would answer it unread.
+    val unreadUntil = remember(dialogOpening(visible)) { SystemClock.uptimeMillis() + UnreadMillis }
 
     NivyModal(
-        modifier = modifier,
+        modifier = modifier.blockTouchesBefore(unreadUntil),
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
