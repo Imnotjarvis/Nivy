@@ -546,6 +546,23 @@ class PaymentNotificationActionsTest {
     }
 
     @Test
+    fun `money received moves from a guessed account with a credit card to the one its app is given`() = runTest {
+        // given
+        val intesa = numbers.account("Intesa")
+        val amex = numbers.account("Amex")
+        val card = payments.creditCard(amex, "Amex Gold", chargeDay = 15)
+        payments.chosen(IntesaApp, amex, creditCard = card, guessed = true)
+        payments.capture(IntesaApp, "Hai ricevuto 57,00 € da Mario Rossi")
+        actions.add(payments.list.load().notAdded.single().id)
+
+        // when
+        actions.setAppAccount(IntesaApp, intesa.id, creditCard = null)
+
+        // then
+        payments.transactions().single().getFromAccount() shouldBe intesa.id
+    }
+
+    @Test
     fun `an app's account, once confirmed, leaves the credit card that a person gave a payment`() = runTest {
         // given
         val intesa = numbers.account("Intesa")

@@ -165,11 +165,13 @@ class CapturePaymentNotificationUseCase @Inject constructor(
         decision: Decision.Keep,
         earlier: List<KeptNotification>,
     ): PaymentAdded? {
+        val replaced = earlier.map { it.row }.filter { it.id in decision.replaces }
         // One it takes the place of can have named the shop, where this one doesn't.
-        val shop = posted.money.merchant
-            ?: earlier.filter { it.row.id in decision.replaces }.firstNotNullOfOrNull { it.row.merchant }
+        val shop = posted.money.merchant ?: replaced.firstNotNullOfOrNull { it.merchant }
         val money = posted.money.copy(merchant = shop)
-        val added = from?.takeIf { decision.outcome == Outcome.Added }?.let { add(new.id, money, posted.time, it) }
+        val wrongMatch = replaced.firstNotNullOfOrNull { it.wrongMatch() }
+        val added = from?.takeIf { decision.outcome == Outcome.Added }
+            ?.let { add(new.id, money, posted.time, it, wrongMatch) }
         repository.save(
             new.copy(
                 textMark = posted.textMark,
@@ -189,7 +191,7 @@ class CapturePaymentNotificationUseCase @Inject constructor(
         )
         // What was the same payment as one replaced is the same as this one.
         val listed = decision.about.takeIf { decision.outcome == Outcome.SamePayment }
-        earlier.map { it.row }.filter { it.id in decision.replaces || it.isAbout(decision.replaces) }.forEach {
+        (replaced + earlier.map { it.row }.filter { it.isAbout(decision.replaces) }).forEach {
             val same = it.copy(
                 outcome = Outcome.SamePayment.name,
                 why = null,
@@ -198,13 +200,19 @@ class CapturePaymentNotificationUseCase @Inject constructor(
             )
             repository.save(same)
         }
-        knownShops.learnFrom(listed ?: new.id)
+        knownShops.learnFrom(listed ?: new.id, wrongMatch)
         return added
     }
 
-    private suspend fun add(id: UUID, money: Reading.Money, time: Instant, from: PaysFrom): PaymentAdded {
+    private suspend fun add(
+        id: UUID,
+        money: Reading.Money,
+        time: Instant,
+        from: PaysFrom,
+        wrongMatch: UUID?,
+    ): PaymentAdded {
         val value = PositiveValue(PositiveDouble.unsafe(money.cents.fromCents()), from.account.asset)
-        val shop = money.merchant?.let { knownShops.titleOf(it) }
+        val shop = money.merchant?.let { knownShops.titleOf(it, wrongMatch) }
         val transaction = transactions.add(value, shop, time, from, income = false)
         return PaymentAdded(id, transaction.id, value, money.merchant, from.name)
     }

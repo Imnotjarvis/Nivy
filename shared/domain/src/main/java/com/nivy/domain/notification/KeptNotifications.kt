@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteException
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.entity.PaymentNotificationEntity
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
 import com.nivy.data.model.getFromAccount
@@ -40,9 +41,9 @@ data class KeptNotification(
         return here.any(::isPaidFrom) || here.isEmpty() && row.guessedAccount != null
     }
 
-    /** Whether its transaction is on [from]'s account, and on its credit card. */
-    fun isPaidFrom(from: PaysFrom): Boolean =
-        transaction?.getFromAccount() == from.account.id && transaction.metadata.creditCard == from.creditCard?.id
+    /** Whether its transaction is on [from]'s account, and on its credit card, which money received never is. */
+    fun isPaidFrom(from: PaysFrom): Boolean = transaction?.getFromAccount() == from.account.id &&
+        (transaction is Income || transaction.metadata.creditCard == from.creditCard?.id)
 }
 
 /** The notifications kept, each as it is now: one whose transaction was deleted since is undone. */
@@ -97,6 +98,9 @@ class KeptNotifications @Inject constructor(
 /** Those that told of the payment that [id] is listed for: it first, then the other apps' of the same one. */
 internal fun List<PaymentNotificationEntity>.toldOf(id: UUID): List<PaymentNotificationEntity> =
     filter { it.id == id } + filter { it.outcome == Outcome.SamePayment.name && it.about == id }
+
+/** The transaction entered by hand that it was taken for: wrongly, once it's added after all. */
+internal fun PaymentNotificationEntity.wrongMatch(): UUID? = transactionId.takeIf { why == Why.AddedByHand.name }
 
 /** What the rules for payments told of twice look at, paid from what the [sources] say now. */
 internal fun KeptNotification.asEarlier(sources: Sources) = Earlier(

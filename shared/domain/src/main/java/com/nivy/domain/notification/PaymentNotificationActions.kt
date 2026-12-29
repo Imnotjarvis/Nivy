@@ -181,9 +181,6 @@ class PaymentNotificationActions @Inject constructor(
         knownShops.learnFrom(row.id, row.wrongMatch())
     }
 
-    // The transaction entered by hand it was taken for, wrongly, as a person adds it after all.
-    private fun PaymentNotificationEntity.wrongMatch(): UUID? = transactionId.takeIf { why == Why.AddedByHand.name }
-
     // The amount the person gave to one that came without, or in another currency: the other app's
     // notification of the same payment is known by it, or by the one it came with.
     private suspend fun PaymentNotificationEntity.withAmountOf(id: TransactionId): PaymentNotificationEntity {

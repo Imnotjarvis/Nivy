@@ -246,6 +246,7 @@ class WalletPaymentsPaidFromTest {
             payments.chosen(Wallet, intesa)
             payments.chosen(IntesaApp, intesa)
             val byHand = numbers.expense(cash, 5.0, on = Noon.minusSeconds(600))
+            numbers.transactionDao.save(numbers.transactionDao.findAll().single().copy(title = "Coffee"))
             payments.capture(Wallet, "5,00 € con Visa", title = "CONAD")
             payments.kept().single().why shouldBe Why.AddedByHand.name
 
