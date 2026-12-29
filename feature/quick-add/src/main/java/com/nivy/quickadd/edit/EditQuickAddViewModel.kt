@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import arrow.core.raise.either
-import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Account
@@ -180,6 +179,11 @@ class EditQuickAddViewModel @Inject constructor(
     // The button saves and closes; [changed] saves too, and stays open.
     private fun save(closeScreen: Boolean) {
         val quickAdd = quickAdd() ?: return
+        accounts.refusal(type)?.let { why ->
+            // Only the button says why: what's changed until then waits for the other account.
+            if (closeScreen) viewModelScope.launch { userWrites.refuse(why) }
+            return
+        }
         // A double tap would save twice and go back twice.
         if (closeScreen && closingSave?.isActive == true) return
         val job = viewModelScope.launch {
@@ -197,20 +201,16 @@ class EditQuickAddViewModel @Inject constructor(
     private var closingSave: Job? = null
     private val saveMutex = Mutex()
 
-    /** The quick add the form describes, or null while it's incomplete. */
+    /**
+     * The quick add the form describes, or null while it's incomplete, but for the account a transfer goes to:
+     * [save] says when that's missing.
+     */
     private fun quickAdd(): QuickAdd? = either {
-        val account = ensureNotNull(accounts.account) { "No account" }.id
-        val toAccount = if (type == TransactionType.TRANSFER) {
-            ensureNotNull(accounts.toAccount) { "No account to transfer to" }.id
-                .also { ensure(it != account) { "A transfer to the account it leaves" } }
-        } else {
-            null
-        }
         QuickAdd(
             id = ensureNotNull(id) { "No quick add" },
             type = type,
-            account = account,
-            toAccount = toAccount,
+            account = ensureNotNull(accounts.account) { "No account" }.id,
+            toAccount = accounts.toAccount?.id.takeIf { type == TransactionType.TRANSFER },
             // None: it's entered each time.
             amount = PositiveDouble.from(amount).getOrNull(),
             category = category?.id,
