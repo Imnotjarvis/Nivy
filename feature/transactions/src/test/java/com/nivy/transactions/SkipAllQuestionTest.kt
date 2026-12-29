@@ -21,6 +21,7 @@ class SkipAllQuestionTest : PageTapTest() {
         tapThrough(
             {
                 words shouldContain "Confirm skipping all"
+                words shouldContain "Are you sure you want to skip the overdue payment listed?"
                 words shouldNotContain "Delete"
                 tap("Skip all")()
             },

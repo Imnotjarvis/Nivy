@@ -59,6 +59,19 @@ internal object SearchSample {
         )
     }
 
+    // Another plan's, missed since the start of the month.
+    private val missedCleanings = listOf(16, 9, 2).map { day ->
+        previewTransaction(
+            type = TransactionType.EXPENSE,
+            account = bank,
+            amount = 45.0,
+            time = at(LocalDate.of(2026, 11, day)),
+            settled = false,
+            title = "Cleaning",
+            id = UUID(4, day.toLong()),
+        )
+    }
+
     private val dinners = listOf(
         LocalDate.of(2026, 11, 14) to 24.5,
         LocalDate.of(2026, 11, 1) to 31.8,
@@ -80,13 +93,21 @@ internal object SearchSample {
     }
 
     val Salary = state(query = "Salary", paid = paidSalaries, upcoming = plannedSalaries)
-    val Restaurant = state(query = "Pizzeria", paid = dinners, upcoming = emptyList())
+    val Restaurant = state(query = "Pizzeria", paid = dinners)
 
-    private fun state(query: String, paid: List<Transaction>, upcoming: List<Transaction>) = SearchState(
+    /** Three payments missed, in Overdue, which is open. */
+    val Cleaning = state(query = "Cleaning", overdue = missedCleanings)
+
+    private fun state(
+        query: String,
+        paid: List<Transaction> = emptyList(),
+        upcoming: List<Transaction> = emptyList(),
+        overdue: List<Transaction> = emptyList(),
+    ) = SearchState(
         searchQuery = query,
         transactions = history(paid).toImmutableList(),
         upcoming = DueSection(trns = upcoming.toImmutableList(), expanded = false, stats = totals(upcoming)),
-        overdue = DueSection(trns = persistentListOf(), expanded = false, stats = IncomeExpensePair.zero()),
+        overdue = DueSection(trns = overdue.toImmutableList(), expanded = true, stats = totals(overdue)),
         income = totals(paid).income.toDouble(),
         expenses = totals(paid).expense.toDouble(),
         baseCurrency = "EUR",

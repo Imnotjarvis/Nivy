@@ -8,11 +8,15 @@ import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCategory
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 
 /** What an account's or a category's page asks before deleting it. */
 class DeleteQuestionTest : PageTapTest() {
+    private val sent = mutableListOf<TransactionsEvent>()
+
     @Test
     fun `it says which budgets are deleted too, the ones of that category alone`() {
         // when
@@ -25,8 +29,9 @@ class DeleteQuestionTest : PageTapTest() {
         )
 
         // then
+        words shouldContain "Delete Pets?"
         words shouldContain """
-            Note: Deleting this category will remove it permanently.
+            Its transactions, planned payments and quick adds stay, without a category. This can't be undone.
 
             The budget "Pets" counts nothing else, so it's deleted too.
 
@@ -40,13 +45,31 @@ class DeleteQuestionTest : PageTapTest() {
         ask(PageSample.State.copy(account = previewAccount("Bank", GreenDark)))
 
         // then
-        words shouldContain "Note: Deleting this account will permanently remove all related transactions."
+        words shouldContain "Delete Bank?"
+        words shouldContain "Its transactions, planned payments, quick adds and credit cards are deleted too. Past " +
+            "transfers with your other accounts stay there, as expenses and income. This can't be undone."
     }
 
-    private fun ask(state: TransactionsState) = tapThrough({}) {
+    @Test
+    fun `its button says Continue, not Delete, and only asks for the name`() {
+        // when
+        ask(
+            PageSample.State.copy(account = previewAccount("Bank", GreenDark)),
+            {
+                words shouldNotContain "Delete"
+                tap("Continue")()
+            },
+        )
+
+        // then
+        words shouldContain "Type \"Bank\" to delete your account"
+        sent shouldBe emptyList()
+    }
+
+    private fun ask(state: TransactionsState, vararg steps: () -> Unit = arrayOf({})) = tapThrough(*steps) {
         NivyPreview {
             BoxWithConstraints {
-                DeleteModals(TransactionsScreen(), state.copy(deleteModalVisible = true), onEvent = {})
+                DeleteModals(TransactionsScreen(), state.copy(deleteModalVisible = true), onEvent = { sent += it })
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.theme.modal
 
+import android.os.SystemClock
 import com.nivy.design.system.colors.deleteRed
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Spacer
@@ -16,9 +17,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.nivy.design.utils.blockTouchesBefore
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyNameTextField
 import androidx.compose.material3.MaterialTheme
+
+// How long a question takes no touches as it opens: more than between two quick taps.
+private const val UnreadMillis = 500L
 
 @Composable
 fun BoxWithConstraintsScope.DeleteModal(
@@ -28,20 +33,26 @@ fun BoxWithConstraintsScope.DeleteModal(
     dismiss: () -> Unit,
     modifier: Modifier = Modifier,
     buttonText: String = stringResource(R.string.delete),
-    iconStart: Int = R.drawable.ic_delete,
+    // None where it only leads to a second question.
+    iconStart: Int? = R.drawable.ic_delete,
     onDelete: () -> Unit,
 ) {
-    // Deleting clears what the text names: the dialog keeps its words while it fades out.
+    // Deleting clears what the dialog names: it keeps its words and its button while it fades out.
+    val shownTitle = dialogData(title, visible)
     val shownDescription = dialogData(description, visible)
+    val shownButtonText = dialogData(buttonText, visible)
+    val shownIcon = dialogData(iconStart, visible)
+    // Its button can come where the one that opened it was: a second tap there would answer it unread.
+    val unreadUntil = remember(dialogOpening(visible)) { SystemClock.uptimeMillis() + UnreadMillis }
 
     NivyModal(
-        modifier = modifier,
+        modifier = modifier.blockTouchesBefore(unreadUntil),
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
             ModalNegativeButton(
-                text = buttonText,
-                iconStart = iconStart
+                text = shownButtonText,
+                iconStart = shownIcon
             ) {
                 onDelete()
             }
@@ -49,7 +60,7 @@ fun BoxWithConstraintsScope.DeleteModal(
     ) {
         Spacer(Modifier.height(32.dp))
 
-        ModalTitle(text = title, color = deleteRed())
+        ModalTitle(text = shownTitle, color = deleteRed())
 
         Spacer(Modifier.height(24.dp))
 

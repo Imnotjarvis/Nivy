@@ -18,6 +18,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +41,7 @@ import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.flowKind
 import com.nivy.wallet.utils.plusSign
 import com.nivy.wallet.ui.edit.core.SwitchChip
+import com.nivy.wallet.ui.component.transaction.SkipAllModal
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
@@ -77,6 +82,7 @@ internal fun BoxWithConstraintsScope.UI(
     val context = LocalContext.current
 
     val listState = rememberScrollPositionListState(key = "reports")
+    var skipAllModalVisible by remember { mutableStateOf(false) }
 
     if (state.loading) {
         Box(
@@ -153,6 +159,7 @@ internal fun BoxWithConstraintsScope.UI(
                 reportTransactions(
                     state = state,
                     onEventHandler = onEventHandler,
+                    onSkipAll = { skipAllModalVisible = true },
                     emptyStateTitle = emptyStateTitle,
                     emptyStateText = emptyStateText
                 )
@@ -202,6 +209,13 @@ internal fun BoxWithConstraintsScope.UI(
         onTagSearch = {
             onEventHandler.invoke(ReportScreenEvent.OnTagSearch(data = it))
         }
+    )
+
+    SkipAllModal(
+        visible = skipAllModalVisible,
+        overdue = state.overdueTransactions,
+        dismiss = { skipAllModalVisible = false },
+        onSkip = { onEventHandler.invoke(ReportScreenEvent.SkipTransactions(transactions = it)) },
     )
 }
 
@@ -351,6 +365,7 @@ private fun moved(amount: Double): Boolean = amount >= HalfCent
 private fun LazyListScope.reportTransactions(
     state: ReportScreenState,
     onEventHandler: (ReportScreenEvent) -> Unit,
+    onSkipAll: () -> Unit,
     emptyStateTitle: String,
     emptyStateText: String
 ) {
@@ -398,9 +413,7 @@ private fun LazyListScope.reportTransactions(
         onSkipTransaction = {
             onEventHandler.invoke(ReportScreenEvent.SkipTransaction(transaction = it))
         },
-        onSkipAllTransactions = {
-            onEventHandler.invoke(ReportScreenEvent.SkipTransactions(transactions = it))
-        }
+        onSkipAllTransactions = { onSkipAll() }
     )
 }
 

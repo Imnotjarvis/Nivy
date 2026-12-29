@@ -106,7 +106,7 @@ fun ModalAdd(
 @Composable
 fun ModalNegativeButton(
     text: String,
-    @DrawableRes iconStart: Int,
+    @DrawableRes iconStart: Int?,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {

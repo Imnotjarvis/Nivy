@@ -1,7 +1,7 @@
 package com.nivy.search
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import com.google.testing.junit.testparameterinjector.TestParameter
@@ -42,7 +42,7 @@ class SearchEmptyPaparazziTest(
                 theme = if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT,
                 timeProvider = SearchSample.November18,
             ) {
-                Box(Modifier.background(MaterialTheme.colorScheme.background)) {
+                BoxWithConstraints(Modifier.background(MaterialTheme.colorScheme.background)) {
                     SearchUi(uiState = state, focusSearch = false, onEvent = {})
                 }
             }

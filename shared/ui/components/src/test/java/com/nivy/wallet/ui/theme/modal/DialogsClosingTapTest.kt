@@ -230,6 +230,16 @@ class DialogsClosingTapTest : PageTapTest() {
     }
 
     @Test
+    fun `the question before a delete keeps its words and its button, though its page cleared what it names`() {
+        // when
+        on({ Question() }, tap("Continue"))
+
+        // then
+        lastOf("Delete Bank?") shouldContainAll listOf("Its transactions are deleted too", "Continue")
+        read.flatten() shouldNotContain "Delete ?"
+    }
+
+    @Test
     fun `the dialog that asks for a name to delete opens again without it`() {
         // when
         on({ DeleteByName() }, type("Bank", field = 0), closeSheet(), openAgain)
@@ -283,6 +293,18 @@ class DialogsClosingTapTest : PageTapTest() {
         description = description,
         onDescriptionChanged = { description = it },
         dismiss = close,
+    )
+
+    // Its page has nothing to name once it's closed.
+    @Composable
+    private fun BoxWithConstraintsScope.Question() = DeleteModal(
+        title = if (open) "Delete Bank?" else "Delete ?",
+        description = if (open) "Its transactions are deleted too" else "",
+        buttonText = if (open) "Continue" else "Delete",
+        iconStart = null,
+        visible = open,
+        dismiss = close,
+        onDelete = close,
     )
 
     @Composable

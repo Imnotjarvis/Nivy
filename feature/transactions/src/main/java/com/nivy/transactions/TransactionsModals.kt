@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.ui.R
+import com.nivy.wallet.ui.component.transaction.SkipAllModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.DeleteConfirmationModal
 import com.nivy.wallet.ui.theme.modal.DeleteModal
@@ -59,12 +60,11 @@ internal fun BoxWithConstraintsScope.DeleteModals(
     onEvent: (TransactionsEvent) -> Unit,
 ) {
     val account = state.account
-    val overdue = state.overdue
     var typeTheNameVisible by remember { mutableStateOf(false) }
 
     DeleteModal(
         visible = state.deleteModalVisible,
-        title = stringResource(R.string.confirm_deletion),
+        title = stringResource(R.string.delete_question, (account?.name ?: state.category?.name)?.value.orEmpty()),
         description = listOf(
             if (account != null) {
                 stringResource(R.string.account_confirm_deletion_description)
@@ -72,6 +72,8 @@ internal fun BoxWithConstraintsScope.DeleteModals(
                 stringResource(R.string.category_confirm_deletion_description)
             }
         ).plus(state.budgetsDeletedToo.map { stringResource(R.string.budget_deleted_too, it) }).joinToString("\n\n"),
+        buttonText = stringResource(R.string.continue_label),
+        iconStart = null,
         dismiss = { onEvent(TransactionsEvent.OnDeleteModalVisible(false)) },
     ) {
         typeTheNameVisible = true
@@ -102,15 +104,10 @@ internal fun BoxWithConstraintsScope.DeleteModals(
         onEvent(TransactionsEvent.OnDeleteModalVisible(false))
     }
 
-    DeleteModal(
+    SkipAllModal(
         visible = state.skipAllModalVisible,
-        title = stringResource(R.string.confirm_skip_all),
-        description = stringResource(R.string.confirm_skip_all_description),
-        buttonText = stringResource(R.string.skip_all),
-        iconStart = R.drawable.ic_agreed,
+        overdue = state.overdue,
         dismiss = { onEvent(TransactionsEvent.SetSkipAllModalVisible(false)) },
-    ) {
-        onEvent(TransactionsEvent.SkipTransactions(overdue))
-        onEvent(TransactionsEvent.SetSkipAllModalVisible(false))
-    }
+        onSkip = { onEvent(TransactionsEvent.SkipTransactions(it)) },
+    )
 }

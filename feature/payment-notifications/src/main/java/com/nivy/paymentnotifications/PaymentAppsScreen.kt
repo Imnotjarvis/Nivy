@@ -77,7 +77,7 @@ internal fun BoxWithConstraintsScope.PaymentAppsUI(state: PaymentAppsState, onEv
 @ReadOnlyComposable
 private fun AppsPage.action(): String = when {
     changing -> stringResource(R.string.save)
-    chosen.isEmpty() -> stringResource(R.string.payments_continue)
+    chosen.isEmpty() -> stringResource(R.string.continue_label)
     else -> pluralStringResource(R.plurals.payments_continue_with, chosen.size, chosen.size)
 }
 
