@@ -4,12 +4,12 @@ import androidx.compose.runtime.Immutable
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountValue
 import com.nivy.data.model.Category
-import com.nivy.data.model.CreditCard
 import com.nivy.data.model.Transaction
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
+import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -24,8 +24,6 @@ data class TransactionsState(
     val categories: ImmutableList<Category>,
     val accounts: ImmutableList<Account>,
     val account: Account?,
-    // The account's credit cards, which its dialog edits.
-    val creditCards: ImmutableList<CreditCard>,
     val category: Category?,
     val balance: Double,
     val balanceBaseCurrency: Double?,
@@ -45,6 +43,9 @@ data class TransactionsState(
     val enableDeletionButton: Boolean,
     val skipAllModalVisible: Boolean,
     val deleteModalVisible: Boolean,
+    // The account's dialog, open on it; null while it's closed.
+    val accountModalData: AccountModalData? = null,
+    val savingAccount: Boolean = false,
     // The names of the budgets of this account or category alone: they're deleted with it.
     val budgetsDeletedToo: ImmutableList<String> = persistentListOf(),
     val choosePeriodModal: ChoosePeriodModalData?,

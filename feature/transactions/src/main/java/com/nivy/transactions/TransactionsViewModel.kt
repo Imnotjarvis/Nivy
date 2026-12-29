@@ -1,6 +1,7 @@
 package com.nivy.transactions
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
@@ -24,6 +25,7 @@ import com.nivy.data.repository.AccountValueRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.CurrencyRepository
+import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
@@ -32,6 +34,7 @@ import com.nivy.domain.usecase.account.AccountIncomeExpenseUseCase
 import com.nivy.domain.usecase.account.AccountTransactionsUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.navigation.Navigation
@@ -48,6 +51,7 @@ import com.nivy.wallet.domain.logic.CategoryCreator
 import com.nivy.wallet.domain.logic.pay
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
+import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -82,6 +86,8 @@ class TransactionsViewModel @Inject constructor(
     private val exchangeUseCase: ExchangeUseCase,
     private val creditCardRepository: CreditCardRepository,
     private val accountValueRepository: AccountValueRepository,
+    private val transactionRepository: TransactionRepository,
+    private val loanTransactionsUseCase: LoanTransactionsUseCase,
     private val deleteWithUndo: DeleteWithUndoUseCase,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
@@ -108,7 +114,15 @@ class TransactionsViewModel @Inject constructor(
 
     /** The state of [screen]'s page, which isn't whole before all of it is read for the first time. */
     @Composable
-    fun uiState(screen: TransactionsScreen): TransactionsState = stateOf(pageOf(screen))
+    fun uiState(screen: TransactionsScreen): TransactionsState {
+        val page = pageOf(screen)
+        // What's typed in the account's dialog goes with the page, as while the app is locked, or as the phone is
+        // turned: the dialog goes too, rather than come back as it opened.
+        DisposableEffect(page) {
+            onDispose { page?.accountModalData = null }
+        }
+        return stateOf(page)
+    }
 
     @Composable
     override fun uiState(): TransactionsState = stateOf(pages.value.lastOrNull())
@@ -126,7 +140,6 @@ class TransactionsViewModel @Inject constructor(
             categories = content.categories,
             accounts = content.accounts,
             account = content.account,
-            creditCards = content.creditCards,
             category = content.category,
             balance = content.balance,
             balanceBaseCurrency = content.balanceBaseCurrency,
@@ -146,6 +159,8 @@ class TransactionsViewModel @Inject constructor(
             enableDeletionButton = enableDeletionButton.value,
             skipAllModalVisible = skipAllModalVisible.value,
             deleteModalVisible = deleteModalVisible.value,
+            accountModalData = page?.accountModalData,
+            savingAccount = page?.savingAccount == true,
             budgetsDeletedToo = budgetsDeletedToo.value,
             choosePeriodModal = choosePeriodModal.value,
             showAccountColorsInTransactions =
@@ -167,6 +182,8 @@ class TransactionsViewModel @Inject constructor(
             is TransactionsEvent.Delete -> delete(event.screen)
             is TransactionsEvent.EditAccount -> editAccount(event.account, event.newBalance, event.creditCards)
             is TransactionsEvent.EditCategory -> editCategory(event.updatedCategory)
+            is TransactionsEvent.OnEditAccountClick -> openAccountDialog(event.adjustBalance)
+            is TransactionsEvent.OnDismissAccountModal -> pages.value.lastOrNull()?.accountModalData = null
             is TransactionsEvent.NextMonth -> changeMonth(months = 1L)
             is TransactionsEvent.PayOrGet -> payOrGet(event.transaction)
             is TransactionsEvent.PreviousMonth -> changeMonth(months = -1L)
@@ -394,13 +411,45 @@ class TransactionsViewModel @Inject constructor(
         }
     }
 
+    private fun openAccountDialog(adjustBalance: Boolean) {
+        val page = pages.value.lastOrNull() ?: return
+        val content = page.content
+        val account = content.account ?: return
+        viewModelScope.launch {
+            page.accountModalData = AccountModalData(
+                account = account,
+                creditCards = content.creditCards,
+                baseCurrency = content.currency,
+                balance = content.balance,
+                adjustBalanceMode = adjustBalance,
+                autoFocusKeyboard = false,
+                asksCurrencyChange = content.balance != 0.0 || transactionRepository.hasTransactions(account.id),
+                loanCurrencies = loanTransactionsUseCase.loanCurrencies(account.id).map { it.code }.toSet(),
+            )
+        }
+    }
+
+    // The dialog closes once its account is saved: refused or not written, it stays open as typed. A second tap
+    // on Save, while the first one's save runs or as it closes the dialog, does nothing.
     private fun editAccount(
         account: Account,
         newBalance: Double?,
         creditCards: List<CreditCard>?,
     ) {
+        val page = pages.value.lastOrNull() ?: return
+        val dialog = page.accountModalData?.id
+        if (dialog == null || page.savingAccount) return
+        page.savingAccount = true
         viewModelScope.launch {
-            accountCreator.editAccount(account, newBalance, creditCards) { reload() }
+            try {
+                accountCreator.editAccount(account, newBalance, creditCards) {
+                    // Closed meanwhile, with another open since, it's not that one that closes.
+                    if (page.accountModalData?.id == dialog) page.accountModalData = null
+                    reload()
+                }
+            } finally {
+                page.savingAccount = false
+            }
         }
     }
 

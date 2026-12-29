@@ -51,6 +51,7 @@ import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.model.CreateAccountData
+import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -301,6 +302,9 @@ class OnboardingCurrencyTest {
         listOf(cash, suggestedBank, cash.copy(name = "Travel"))
             .forEach { viewModel.onEvent(OnboardingEvent.CreateAccount(it)) }
         val bank = accounts.findAll().single { it.name.value == "Bank" }
+        viewModel.onEvent(
+            OnboardingEvent.OnAccountModalData(AccountModalData(account = bank, baseCurrency = "USD", balance = 0.0))
+        )
         viewModel.onEvent(
             OnboardingEvent.EditAccount(bank.copy(name = NotBlankTrimmedString.unsafe("Checking")), newBalance = 0.0)
         )

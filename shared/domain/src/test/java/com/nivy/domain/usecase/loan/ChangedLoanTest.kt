@@ -150,6 +150,28 @@ class ChangedLoanTest {
     }
 
     @Test
+    fun `an account's loan payments are in what they're made in, or their loan is, on the other account`() = runTest {
+        // given: a loan of the bank's, paid from it, from one in dollars and from none, in euros then
+        home.rate("USD", perEuro = 1.25)
+        home.rate("GBP", perEuro = 0.5)
+        val bank = home.account("Bank")
+        val loan = loan(LoanType.BORROW, 1_000.0, bank)
+        record(loan, 100.0, bank)
+        useCase.loanCurrencies(bank.id) shouldBe emptySet()
+        record(loan, 50.0, home.account("Dollars", currency = "USD"))
+        record(loan, 40.0, account = null)
+
+        // and: another account's, in pounds, paid from the bank
+        val pounds = home.account("Pounds", currency = "GBP")
+        record(loan(LoanType.LEND, 500.0, pounds), 10.0, bank)
+
+        // when, then
+        useCase.loanCurrencies(bank.id) shouldBe setOf(Dollars, AssetCode.unsafe("EUR"), AssetCode.unsafe("GBP"))
+        useCase.loanCurrencies(pounds.id) shouldBe setOf(AssetCode.unsafe("EUR"))
+        useCase.loanCurrencies(home.account("Savings").id) shouldBe emptySet()
+    }
+
+    @Test
     fun `an account saved in the currency it has keeps the rates its loans' payments were made at`() = runTest {
         // given: 200 dollars paid back at 1.25
         home.rate("USD", perEuro = 1.25)

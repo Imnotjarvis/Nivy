@@ -64,6 +64,10 @@ import androidx.compose.runtime.LaunchedEffect
 /**
  * @property creditCards the account's credit cards, edited with it; null where the dialog doesn't
  * show them.
+ * @property asksCurrencyChange whether another currency asks first: the account has amounts, which keep
+ * their numbers in it.
+ * @property loanCurrencies the currencies of the payments its loans have from other accounts, and of the
+ * loans on others its own payments go to: a payment counts at a rate where they aren't the account's.
  */
 data class AccountModalData(
     val account: Account?,
@@ -72,9 +76,15 @@ data class AccountModalData(
     val creditCards: List<CreditCard>? = emptyList(),
     val adjustBalanceMode: Boolean = false,
     val autoFocusKeyboard: Boolean = true,
+    val asksCurrencyChange: Boolean = false,
+    val loanCurrencies: Set<String> = emptySet(),
     val id: UUID = UUID.randomUUID()
 )
 
+/**
+ * An account's dialog, for a new one or to edit it. While its page is [saving] what's in it, Save does nothing:
+ * it doesn't ask again what was just answered.
+ */
 // The dialog's fields share its state; split up, each piece would take most of it as parameters.
 @Suppress("LongMethod")
 @Composable
@@ -83,6 +93,7 @@ fun BoxWithConstraintsScope.AccountModal(
     onCreateAccount: (CreateAccountData) -> Unit,
     onEditAccount: (Account, balance: Double, creditCards: List<CreditCard>?) -> Unit,
     modifier: Modifier = Modifier,
+    saving: Boolean = false,
     dismiss: () -> Unit,
 ) {
     // Closing clears the data: the dialog keeps showing the last while it fades out.
@@ -111,12 +122,38 @@ fun BoxWithConstraintsScope.AccountModal(
     }
     // A new account's cards are given its id once it's created.
     val accountId = remember(shown) { account?.id ?: AccountId(UUID.randomUUID()) }
-    var creditCardModalData: CreditCardModalData? by remember(shown) { mutableStateOf(null) }
 
-    var amountModalVisible by remember { mutableStateOf(false) }
-    var currencyModalVisible by remember { mutableStateOf(false) }
-    var chooseIconModalVisible by remember(shown) {
+    // What's open over the dialog goes with it: a save can end, and close it, under one.
+    var creditCardModalData: CreditCardModalData? by remember(modal?.id) { mutableStateOf(null) }
+    var amountModalVisible by remember(modal?.id) { mutableStateOf(false) }
+    var currencyModalVisible by remember(modal?.id) { mutableStateOf(false) }
+    var chooseIconModalVisible by remember(modal?.id) {
         mutableStateOf(false)
+    }
+    var currencyQuestionVisible by remember(modal?.id) { mutableStateOf(false) }
+
+    val saveTyped = {
+        save(
+            account = account,
+            nameTextFieldValue = nameTextFieldValue,
+            currency = currencyCode,
+            color = color,
+            icon = icon,
+            amount = amount,
+            includeInBalance = includeInBalance,
+            typeSettings = typeSettings,
+
+            onCreateAccount = onCreateAccount,
+            onEditAccount = onEditAccount,
+            dismiss = dismiss
+        )
+    }
+    val saveOrAsk = {
+        when {
+            saving -> Unit
+            shown?.asksCurrencyChange == true && currencyCode != account?.asset?.code -> currencyQuestionVisible = true
+            else -> saveTyped()
+        }
     }
 
     NivyModal(
@@ -126,26 +163,12 @@ fun BoxWithConstraintsScope.AccountModal(
         primaryAction = {
             ModalAddSave(
                 item = shown?.account,
-                enabled = nameTextFieldValue.text.isNotNullOrBlank()
-            ) {
-                save(
-                    account = account,
-                    nameTextFieldValue = nameTextFieldValue,
-                    currency = currencyCode,
-                    color = color,
-                    icon = icon,
-                    amount = amount,
-                    includeInBalance = includeInBalance,
-                    typeSettings = typeSettings,
-
-                    onCreateAccount = onCreateAccount,
-                    onEditAccount = onEditAccount,
-                    dismiss = dismiss
-                )
-            }
+                enabled = nameTextFieldValue.text.isNotNullOrBlank(),
+                onClick = saveOrAsk,
+            )
         }
     ) {
-        LaunchedEffect(Unit) {
+        LaunchedEffect(shown?.id) {
             if (shown?.adjustBalanceMode == true) {
                 amountModalVisible = true
             }
@@ -201,11 +224,21 @@ fun BoxWithConstraintsScope.AccountModal(
 
             CreditCardsSection(
                 cards = cards,
-                onCardClick = {
-                    creditCardModalData = CreditCardModalData(card = it, account = accountId, currency = currencyCode)
+                onCardClick = { card ->
+                    creditCardModalData = CreditCardModalData(
+                        card = card,
+                        account = accountId,
+                        currency = currencyCode,
+                        saved = shown?.creditCards.orEmpty().any { it.id == card.id },
+                    )
                 },
                 onAddCard = {
-                    creditCardModalData = CreditCardModalData(card = null, account = accountId, currency = currencyCode)
+                    creditCardModalData = CreditCardModalData(
+                        card = null,
+                        account = accountId,
+                        currency = currencyCode,
+                        saved = false,
+                    )
                 },
             )
         }
@@ -268,22 +301,7 @@ fun BoxWithConstraintsScope.AccountModal(
     ) { newAmount ->
         amount = newAmount
 
-        if (shown?.adjustBalanceMode == true) {
-            save(
-                account = account,
-                nameTextFieldValue = nameTextFieldValue,
-                currency = currencyCode,
-                color = color,
-                icon = icon,
-                amount = newAmount,
-                includeInBalance = includeInBalance,
-                typeSettings = typeSettings,
-
-                onCreateAccount = onCreateAccount,
-                onEditAccount = onEditAccount,
-                dismiss = dismiss
-            )
-        }
+        if (shown?.adjustBalanceMode == true) saveOrAsk()
     }
 
     CurrencyModal(
@@ -309,8 +327,20 @@ fun BoxWithConstraintsScope.AccountModal(
     ) {
         icon = it
     }
+
+    AccountCurrencyQuestion(
+        modal = shown,
+        currency = currencyCode,
+        visible = currencyQuestionVisible,
+        dismiss = { currencyQuestionVisible = false },
+    ) {
+        currencyQuestionVisible = false
+        saveTyped()
+    }
 }
 
+// A new account's dialog closes at once. The page closes an edited one's, once it's saved: refused or not
+// written, it stays open as typed.
 private fun save(
     account: Account?,
     nameTextFieldValue: TextFieldValue,
@@ -356,9 +386,8 @@ private fun save(
                 creditCards = typeSettings.creditCards.orEmpty(),
             )
         )
+        dismiss()
     }
-
-    dismiss()
 }
 
 /** The type fields of the dialog, and the account's credit cards: null where it doesn't show them. */

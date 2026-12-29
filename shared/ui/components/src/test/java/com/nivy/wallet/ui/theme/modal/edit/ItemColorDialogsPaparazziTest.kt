@@ -26,7 +26,8 @@ import java.util.UUID
 /**
  * The account and category dialogs, where their colors are picked: on a ring of hues round the
  * icon, with a tone and a code, or in minimal colors on a ring of greys. The account's green shows
- * as its grey there; the category's grey, picked in minimal colors, as itself.
+ * as its grey there; the category's grey, picked in minimal colors, as itself. And the question before
+ * the account's currency changes, over its dialog.
  */
 @RunWith(TestParameterInjector::class)
 class ItemColorDialogsPaparazziTest(
@@ -49,6 +50,30 @@ class ItemColorDialogsPaparazziTest(
             onCreateAccount = {},
             onEditAccount = { _, _, _ -> },
             dismiss = {},
+        )
+    }
+
+    // The dialog is in dollars by then: here it opens in them.
+    @Test
+    fun `snapshot the question before an account changes currency`() = shot {
+        val dialog = AccountModalData(
+            account = Savings,
+            baseCurrency = "EUR",
+            balance = 1_240.5,
+            autoFocusKeyboard = false,
+        )
+        AccountModal(
+            modal = dialog.copy(account = Savings.copy(asset = AssetCode.unsafe("USD"))),
+            onCreateAccount = {},
+            onEditAccount = { _, _, _ -> },
+            dismiss = {},
+        )
+        AccountCurrencyQuestion(
+            modal = dialog.copy(loanCurrencies = setOf("EUR")),
+            currency = "USD",
+            visible = true,
+            dismiss = {},
+            onConfirm = {},
         )
     }
 

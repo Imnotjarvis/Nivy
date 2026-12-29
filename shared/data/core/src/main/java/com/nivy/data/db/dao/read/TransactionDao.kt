@@ -48,6 +48,10 @@ interface TransactionDao {
     @Query("SELECT EXISTS(SELECT 1 FROM transactions)")
     suspend fun hasTransactions(): Boolean
 
+    // An account's: also planned, and transfers going to it.
+    @Query("SELECT EXISTS(SELECT 1 FROM transactions WHERE accountId = :accountId OR toAccountId = :accountId)")
+    suspend fun hasTransactionsOf(accountId: UUID): Boolean
+
     // When the first paid transaction was made: a planned one has no date until it's paid.
     @Query("SELECT MIN(dateTime) FROM transactions")
     suspend fun findFirstDateTime(): Instant?

@@ -1,6 +1,7 @@
 package com.nivy.onboarding.viewmodel
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -10,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.nivy.base.Toaster
 import com.nivy.base.model.Theme
 import com.nivy.base.threading.DispatchersProvider
+import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
 import com.nivy.data.model.primitive.AssetCode
@@ -38,6 +40,7 @@ import com.nivy.wallet.domain.logic.CategoryCreator
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateCategoryData
 import com.nivy.wallet.domain.logic.notification.TransactionReminderScheduler
+import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -83,6 +86,8 @@ class OnboardingViewModel @Inject constructor(
     private var currency by mutableStateOf(NivyCurrency.getDefault())
     private var accounts by mutableStateOf<ImmutableList<AccountBalance>>(persistentListOf())
     private var accountSuggestions by mutableStateOf<ImmutableList<CreateAccountData>>(persistentListOf())
+    private var accountModalData by mutableStateOf<AccountModalData?>(null)
+    private var savingAccount: Job? = null
     private var categories by mutableStateOf<ImmutableList<Category>>(persistentListOf())
     private var categorySuggestions by mutableStateOf<ImmutableList<CreateCategoryData>>(persistentListOf())
 
@@ -100,13 +105,22 @@ class OnboardingViewModel @Inject constructor(
     private var changingTo: NivyCurrency? = null
 
     @Composable
-    override fun uiState() = OnboardingDetailState(
-        currency = currency,
-        accounts = accounts,
-        accountSuggestions = accountSuggestions,
-        categories = categories,
-        categorySuggestions = categorySuggestions,
-    )
+    override fun uiState(): OnboardingDetailState {
+        // What's typed in the account's dialog goes with the page, as when the phone is turned: the dialog goes
+        // too, rather than come back as it opened.
+        DisposableEffect(Unit) {
+            onDispose { accountModalData = null }
+        }
+
+        return OnboardingDetailState(
+            currency = currency,
+            accounts = accounts,
+            accountSuggestions = accountSuggestions,
+            accountModalData = accountModalData,
+            categories = categories,
+            categorySuggestions = categorySuggestions,
+        )
+    }
 
     fun start(isSystemDarkMode: Boolean) {
         systemDarkMode = isSystemDarkMode
@@ -174,12 +188,9 @@ class OnboardingViewModel @Inject constructor(
                 OnboardingEvent.StartImport -> nav.navigateTo(ImportScreen(launchedFromOnboarding = true))
                 OnboardingEvent.StartFresh -> _state.value = OnboardingState.CURRENCY
                 is OnboardingEvent.SetBaseCurrency -> setBaseCurrency(event.baseCurrency)
+                is OnboardingEvent.OnAccountModalData -> accountModalData = event.data
                 is OnboardingEvent.CreateAccount -> createAccount(event.data)
-                is OnboardingEvent.EditAccount ->
-                    accountCreator.editAccount(event.account, event.newBalance, creditCards = null) {
-                        followingBase -= event.account.id
-                        loadAccounts()
-                    }
+                is OnboardingEvent.EditAccount -> editAccount(event.account, event.newBalance)
                 OnboardingEvent.OnAddAccountsDone -> showCategories()
                 OnboardingEvent.OnAddAccountsSkip -> skipAccounts()
                 is OnboardingEvent.CreateCategory -> categoryCreator.createCategory(event.data) { loadCategories() }
@@ -257,6 +268,21 @@ class OnboardingViewModel @Inject constructor(
             loadAccounts()
             // One of the suggestions, tapped: nobody chose its currency.
             if (data in accountSuggestions) followingBase += accounts.map { it.account.id } - before
+        }
+    }
+
+    // The dialog closes once its account is saved: not written, it stays open as typed. A second tap on Save,
+    // while the first one's save runs or as it closes the dialog, does nothing.
+    private fun editAccount(account: Account, newBalance: Double) {
+        val dialog = accountModalData?.id
+        if (dialog == null || savingAccount?.isActive == true) return
+        savingAccount = viewModelScope.launch {
+            accountCreator.editAccount(account, newBalance, creditCards = null) {
+                // Closed meanwhile, with another open since, it's not that one that closes.
+                if (accountModalData?.id == dialog) accountModalData = null
+                followingBase -= account.id
+                loadAccounts()
+            }
         }
     }
 

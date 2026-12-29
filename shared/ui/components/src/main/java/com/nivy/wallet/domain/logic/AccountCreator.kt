@@ -82,7 +82,7 @@ class AccountCreator @Inject constructor(
 
     /** Runs [save] in the background, then [onRefreshUI]; a failure is shown instead. */
     private suspend fun saving(onRefreshUI: suspend () -> Unit, save: suspend () -> Unit) {
-        // The dialog has closed: without the message, the account would seem saved.
+        // A new account's dialog has closed: without the message, the account would seem saved.
         val saved = try {
             userWrites.save(R.string.msg_account_not_saved) {
                 withContext(dispatchers.io) { save() }

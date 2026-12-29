@@ -270,6 +270,8 @@ class PageOpeningTest {
         exchangeUseCase = mockk(),
         creditCardRepository = mockk<CreditCardRepository> { coEvery { findByAccount(any()) } returns emptyList() },
         accountValueRepository = mockk(),
+        transactionRepository = mockk(),
+        loanTransactionsUseCase = mockk(),
         deleteWithUndo = mockk(),
         timeProvider = PageSample.Today24,
         timeConverter = TestTimeConverter(),

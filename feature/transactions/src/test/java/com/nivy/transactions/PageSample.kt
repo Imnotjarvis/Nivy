@@ -55,7 +55,6 @@ internal object PageSample {
         categories = persistentListOf(),
         accounts = persistentListOf(Bank),
         account = Bank,
-        creditCards = persistentListOf(),
         category = null,
         balance = 2_419.5,
         balanceBaseCurrency = null,
@@ -99,6 +98,7 @@ internal fun BoxWithConstraintsScope.SamplePage(
     state: TransactionsState,
     withoutPeriod: Boolean = false,
     transactions: List<Transaction> = emptyList(),
+    onEvent: (TransactionsEvent) -> Unit = {},
 ) {
     UI(
         screen = TransactionsScreen(
@@ -108,6 +108,6 @@ internal fun BoxWithConstraintsScope.SamplePage(
             withoutPeriod = withoutPeriod,
         ),
         state = state,
-        onEvent = {},
+        onEvent = onEvent,
     )
 }

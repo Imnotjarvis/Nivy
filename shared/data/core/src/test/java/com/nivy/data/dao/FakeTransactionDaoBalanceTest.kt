@@ -9,6 +9,7 @@ import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import java.util.UUID
 
 /** FakeTransactionDao's copy of the balance passes [BalanceCases], as the database's query does. */
 class FakeTransactionDaoBalanceTest {
@@ -34,5 +35,18 @@ class FakeTransactionDaoBalanceTest {
 
         // then
         dao.findFirstDateTime() shouldBe BalanceCases.firstPaid
+    }
+
+    @Test
+    fun `an account has transactions with one planned from it, or a transfer to it`() = runTest {
+        // given
+        val dao = FakeTransactionDao().apply { saveMany(BalanceCases.transactions) }
+        val planned = FakeTransactionDao().apply { saveMany(BalanceCases.transactions.filter { it.dateTime == null }) }
+
+        // then
+        dao.hasTransactionsOf(BalanceCases.Card.id) shouldBe true
+        dao.hasTransactionsOf(UUID.randomUUID()) shouldBe false
+        planned.hasTransactionsOf(BalanceCases.Bank.id) shouldBe true
+        planned.hasTransactionsOf(BalanceCases.Card.id) shouldBe false
     }
 }

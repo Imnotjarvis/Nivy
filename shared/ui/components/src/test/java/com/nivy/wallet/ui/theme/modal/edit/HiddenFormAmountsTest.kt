@@ -89,6 +89,20 @@ class HiddenFormAmountsTest : HiddenAmountsTest() {
         )
     }
 
+    @Test
+    fun `the question before an account's currency changes hides its balance as its dialog does`() {
+        listOf(2_500.0 to "****", -2_500.0 to "-****").forEach { (balance, hidden) ->
+            // when
+            amountsLeftOn(hiding = setOf(AmountGroup.BALANCES)) {
+                Dialog { CurrencyQuestion(balance) }
+            } shouldBe emptySet()
+
+            // then
+            words shouldContain
+                "The amounts in Bank keep their numbers, so $hidden\u00A0EUR becomes $hidden\u00A0USD."
+        }
+    }
+
     private fun typed(vararg keys: String, dialog: @Composable BoxWithConstraintsScope.() -> Unit) =
         tapThrough(tapNamed("Hidden"), *keys.map(::tap).toTypedArray(), tap("Enter")) { Dialog(dialog) }
 
@@ -107,8 +121,17 @@ class HiddenFormAmountsTest : HiddenAmountsTest() {
     )
 
     @Composable
+    private fun BoxWithConstraintsScope.CurrencyQuestion(balance: Double) = AccountCurrencyQuestion(
+        modal = AccountModalData(account = Bank, baseCurrency = "EUR", balance = balance, id = Id),
+        currency = "USD",
+        visible = true,
+        dismiss = {},
+        onConfirm = {},
+    )
+
+    @Composable
     private fun BoxWithConstraintsScope.CardDialog() = CreditCardModal(
-        modal = CreditCardModalData(card = Card, account = Bank.id, currency = "EUR", id = Id),
+        modal = CreditCardModalData(card = Card, account = Bank.id, currency = "EUR", saved = true, id = Id),
         onSave = {},
         onDelete = {},
         dismiss = {},

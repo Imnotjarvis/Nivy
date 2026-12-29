@@ -100,9 +100,7 @@ internal fun BoxWithConstraintsScope.UI(
     // Taken out of the state, so that the actions below change only when what they use does.
     val account = shown.account
     val category = shown.category
-    val creditCards = shown.creditCards
     val currency = shown.currency
-    val balance = shown.balance
     val investment = shown.investment
     val pickedColor = account?.let { accountColor(it.color.value) }
         ?: category?.let { categoryColor(it.color.value) } ?: Gray
@@ -110,7 +108,6 @@ internal fun BoxWithConstraintsScope.UI(
     val itemColor = pickedColor.headerTintOver(MaterialTheme.colorScheme.surface)
 
     var categoryModalData: CategoryModalData? by remember { mutableStateOf(null) }
-    var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
     var valueModalData: AccountValueModalData? by remember { mutableStateOf(null) }
     // An investment account's value is entered, rather than adjusted by a transaction.
     val updateValue: (() -> Unit)? = account?.takeIf { investment != null }?.let { investmentAccount ->
@@ -118,16 +115,7 @@ internal fun BoxWithConstraintsScope.UI(
             valueModalData = AccountValueModalData(value = null, account = investmentAccount.id, currency = currency)
         }
     }
-    val editAccount = { adjustBalance: Boolean ->
-        accountModalData = AccountModalData(
-            account = account,
-            creditCards = creditCards,
-            baseCurrency = currency,
-            balance = balance,
-            adjustBalanceMode = adjustBalance,
-            autoFocusKeyboard = false,
-        )
-    }
+    val editAccount = { adjustBalance: Boolean -> onEvent(TransactionsEvent.OnEditAccountClick(adjustBalance)) }
 
     var chartFolding by remember { mutableStateOf(false) }
     val rowsMotion = rowsMotion(month, folding = chartFolding)
@@ -319,15 +307,14 @@ internal fun BoxWithConstraintsScope.UI(
     )
 
     AccountModal(
-        modal = accountModalData,
+        modal = state.accountModalData,
         onCreateAccount = { },
         onEditAccount = { edited, newBalance, cards ->
-            val balanceToSave = accountModalData?.balanceToSave(edited, newBalance)
+            val balanceToSave = state.accountModalData?.balanceToSave(edited, newBalance)
             onEvent(TransactionsEvent.EditAccount(edited, balanceToSave, cards))
         },
-        dismiss = {
-            accountModalData = null
-        }
+        saving = state.savingAccount,
+        dismiss = { onEvent(TransactionsEvent.OnDismissAccountModal) },
     )
 
     ChoosePeriodModal(
@@ -348,7 +335,7 @@ internal fun BoxWithConstraintsScope.UI(
 }
 
 /**
- * The [balance] to give the [edited] account as the dialog closes; null when it's the one it opened with,
+ * The [balance] to give the [edited] account as the dialog is saved; null when it's the one it opened with,
  * for it to stay what it is: the page may not have been read again when it opened. An account of another type
  * keeps the balance that was shown: only an investment account's is its last value.
  */
