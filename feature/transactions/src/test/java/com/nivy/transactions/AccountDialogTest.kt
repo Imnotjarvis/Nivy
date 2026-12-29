@@ -191,6 +191,7 @@ class AccountDialogTest {
         viewModel.runTest(events = listOf(save)) {
             // then
             accountModalData shouldBe dialog
+            savingAccount shouldBe false
         }
 
         // given
@@ -215,10 +216,14 @@ class AccountDialogTest {
         }
 
         // when: closed with × meanwhile, and opened again
-        viewModel.runTest(events = listOf(open, save, save, OnDismissAccountModal, open, save)) {}
+        viewModel.runTest(events = listOf(open, save, save, OnDismissAccountModal, open, save)) {
+            // then
+            savingAccount shouldBe true
+        }
         runComposeTest(present = { viewModel.uiState() }, actions = { saved.complete(Unit) }) {
             // then
             accountModalData?.account shouldBe Abroad
+            savingAccount shouldBe false
         }
         coVerify(exactly = 1) { accountCreator.editAccount(any(), any(), any(), any()) }
 

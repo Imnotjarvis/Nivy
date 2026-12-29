@@ -313,6 +313,7 @@ internal fun BoxWithConstraintsScope.UI(
             val balanceToSave = state.accountModalData?.balanceToSave(edited, newBalance)
             onEvent(TransactionsEvent.EditAccount(edited, balanceToSave, cards))
         },
+        saving = state.savingAccount,
         dismiss = { onEvent(TransactionsEvent.OnDismissAccountModal) },
     )
 

@@ -81,6 +81,10 @@ data class AccountModalData(
     val id: UUID = UUID.randomUUID()
 )
 
+/**
+ * An account's dialog, for a new one or to edit it. While its page is [saving] what's in it, Save does nothing:
+ * it doesn't ask again what was just answered.
+ */
 // The dialog's fields share its state; split up, each piece would take most of it as parameters.
 @Suppress("LongMethod")
 @Composable
@@ -89,6 +93,7 @@ fun BoxWithConstraintsScope.AccountModal(
     onCreateAccount: (CreateAccountData) -> Unit,
     onEditAccount: (Account, balance: Double, creditCards: List<CreditCard>?) -> Unit,
     modifier: Modifier = Modifier,
+    saving: Boolean = false,
     dismiss: () -> Unit,
 ) {
     // Closing clears the data: the dialog keeps showing the last while it fades out.
@@ -144,10 +149,10 @@ fun BoxWithConstraintsScope.AccountModal(
         )
     }
     val saveOrAsk = {
-        if (shown?.asksCurrencyChange == true && currencyCode != account?.asset?.code) {
-            currencyQuestionVisible = true
-        } else {
-            saveTyped()
+        when {
+            saving -> Unit
+            shown?.asksCurrencyChange == true && currencyCode != account?.asset?.code -> currencyQuestionVisible = true
+            else -> saveTyped()
         }
     }
 

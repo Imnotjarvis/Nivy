@@ -160,6 +160,7 @@ class TransactionsViewModel @Inject constructor(
             skipAllModalVisible = skipAllModalVisible.value,
             deleteModalVisible = deleteModalVisible.value,
             accountModalData = page?.accountModalData,
+            savingAccount = page?.savingAccount == true,
             budgetsDeletedToo = budgetsDeletedToo.value,
             choosePeriodModal = choosePeriodModal.value,
             showAccountColorsInTransactions =
@@ -437,12 +438,17 @@ class TransactionsViewModel @Inject constructor(
     ) {
         val page = pages.value.lastOrNull() ?: return
         val dialog = page.accountModalData?.id
-        if (dialog == null || page.saving?.isActive == true) return
-        page.saving = viewModelScope.launch {
-            accountCreator.editAccount(account, newBalance, creditCards) {
-                // Closed meanwhile, with another open since, it's not that one that closes.
-                if (page.accountModalData?.id == dialog) page.accountModalData = null
-                reload()
+        if (dialog == null || page.savingAccount) return
+        page.savingAccount = true
+        viewModelScope.launch {
+            try {
+                accountCreator.editAccount(account, newBalance, creditCards) {
+                    // Closed meanwhile, with another open since, it's not that one that closes.
+                    if (page.accountModalData?.id == dialog) page.accountModalData = null
+                    reload()
+                }
+            } finally {
+                page.savingAccount = false
             }
         }
     }

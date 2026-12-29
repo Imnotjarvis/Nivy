@@ -45,6 +45,7 @@ data class TransactionsState(
     val deleteModalVisible: Boolean,
     // The account's dialog, open on it; null while it's closed.
     val accountModalData: AccountModalData? = null,
+    val savingAccount: Boolean = false,
     // The names of the budgets of this account or category alone: they're deleted with it.
     val budgetsDeletedToo: ImmutableList<String> = persistentListOf(),
     val choosePeriodModal: ChoosePeriodModalData?,

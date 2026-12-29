@@ -2,6 +2,9 @@ package com.nivy.wallet.ui.theme.modal.edit
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.nivy.design.system.colors.Palette
 import com.nivy.ui.testing.PageTapTest
@@ -31,6 +34,8 @@ class AccountCurrencyQuestionTest : PageTapTest() {
 
     /** The currency and the balance of each account saved. */
     private val saved = mutableListOf<Pair<String, Double>>()
+
+    private var saving by mutableStateOf(false)
 
     private val back = TestBack()
     private val toDollars = pick("USD", "us dollar", from = "EUR")
@@ -145,6 +150,30 @@ class AccountCurrencyQuestionTest : PageTapTest() {
         read.none { Question in it } shouldBe true
     }
 
+    @Test
+    fun `Save asks nothing while the account is being saved, and asks again once that was refused`() {
+        // given
+        val savedOnce = arrayOf(*toDollars, tap("Save"), tap("Change currency"), { saving = true })
+
+        // when
+        on(*savedOnce, tap("Save"))
+
+        // then
+        words shouldNotContain Question
+        words shouldContainAll listOf("Edit account", "1,240.50 USD")
+        saved shouldBe listOf("USD" to 1_240.5)
+
+        // given
+        saving = false
+
+        // when
+        on(*savedOnce, tap("Save"), { saving = false }, tap("Save"))
+
+        // then
+        words shouldContain Question
+        saved shouldBe listOf("USD" to 1_240.5, "USD" to 1_240.5)
+    }
+
     // What the question says, under its title.
     private fun question(): String = words[words.lastIndexOf(Question) + 1]
 
@@ -163,6 +192,7 @@ class AccountCurrencyQuestionTest : PageTapTest() {
                     modal = dialog,
                     onCreateAccount = {},
                     onEditAccount = { account, balance, _ -> saved += account.asset.code to balance },
+                    saving = saving,
                     dismiss = {},
                 )
             }

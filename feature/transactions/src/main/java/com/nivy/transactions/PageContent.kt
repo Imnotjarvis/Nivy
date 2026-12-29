@@ -31,9 +31,9 @@ internal class OpenPage(val screen: TransactionsScreen, period: TimePeriod) {
     var content by mutableStateOf(PageContent())
     var reading: Job? = null
 
-    /** The account's dialog, until it's closed or what's in it is [saving] and saved. */
+    /** The account's dialog, until it's closed or what's in it is saved, and whether a save of it runs. */
     var accountModalData by mutableStateOf<AccountModalData?>(null)
-    var saving: Job? = null
+    var savingAccount by mutableStateOf(false)
 }
 
 /**
