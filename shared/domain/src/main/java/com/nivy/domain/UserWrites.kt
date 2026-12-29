@@ -42,9 +42,9 @@ class UserWrites @Inject constructor(
     suspend fun save(@StringRes failed: Int, byButton: Boolean = true, write: suspend () -> Unit): Boolean =
         run(failed, write).also { if (byButton) haptics.ended(saved = it) }
 
-    /** Shows [why] a button's save is refused, with the phone's two clicks. */
-    suspend fun refuse(@StringRes why: Int) {
+    /** Shows [why] a button's save is refused, a text with its [args], with the phone's two clicks. */
+    suspend fun refuse(@StringRes why: Int, vararg args: Any) {
         haptics.ended(saved = false)
-        toaster.show(why)
+        toaster.show(why, *args)
     }
 }

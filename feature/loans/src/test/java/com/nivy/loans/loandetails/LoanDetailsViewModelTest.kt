@@ -247,7 +247,7 @@ class LoanDetailsViewModelTest {
     fun `a record in another currency with no exchange rate isn't saved, and the page says why`() {
         // given
         coEvery { loanTransactionsUseCase.convertedAmount(any(), any(), any(), any()) } throws
-            NoLoanExchangeRate(AssetCode.unsafe("USD"), Eur)
+            NoLoanExchangeRate(listOf(Usd))
         val newPayment = CreateLoanRecordData(
             note = null,
             amount = 100.0,
@@ -261,7 +261,7 @@ class LoanDetailsViewModelTest {
 
         // then
         coVerify(exactly = 0) { loanTransactionsUseCase.saveRecord(any(), any(), any()) }
-        coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate, "USD") }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
     }
 
@@ -269,7 +269,7 @@ class LoanDetailsViewModelTest {
     fun `when a record can't be converted, the page says why and shows the loan as it was`() {
         // given
         coEvery { loanTransactionsUseCase.saveLoan(any(), any(), any()) } throws
-            NoLoanExchangeRate(AssetCode.unsafe("USD"), Eur)
+            NoLoanExchangeRate(listOf(Usd))
         val moved = loan.copy(account = dollars.id)
 
         // when
@@ -279,7 +279,7 @@ class LoanDetailsViewModelTest {
             // then
             waitModalVisible shouldBe false
         }
-        coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate, "USD") }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
         // Loaded once, when the page opened.
         coVerify(exactly = 1) { loanRepository.findRecordsByLoanId(loan.id) }

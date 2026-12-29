@@ -161,8 +161,9 @@ One that looks smaller than those around it gives way to another drawing, as
   Interest records stay out of the loan's total.
 - **A loan's account given another currency:** what its payments count for is worked out again at the
   rate, in the account's own database transaction (`LoanTransactionsUseCase.saveAccount`); with none
-  to be had the account stays as it was, and a message says why. A loan's own transaction can be made
-  a transfer: it then stays one, and the loan stays borrowed or lent.
+  to be had the account stays as it was, and a message names the currency to add a rate for, never the
+  main one, which needs none (`NoLoanExchangeRate.sayWhy`). A loan's own transaction can be made a
+  transfer: it then stays one, and the loan stays borrowed or lent.
 - **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many
   times, as Balance's month and Trends draw, `AccountBalanceUseCase.balances` adds up what moved
   them, read once (`TransactionDao.balanceChanges`): both queries count by the same SQL, and their

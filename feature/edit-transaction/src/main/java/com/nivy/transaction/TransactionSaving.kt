@@ -19,6 +19,7 @@ import com.nivy.domain.usecase.loan.NoLoanExchangeRate
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.CustomExchangeRateState
+import com.nivy.wallet.domain.logic.sayWhy
 import com.nivy.wallet.ui.edit.core.EditorAccounts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -71,8 +72,8 @@ class TransactionSaving @Inject constructor(
             withContext(dispatchers.io) { save() }
         } catch (e: CancellationException) {
             throw e
-        } catch (ignored: NoLoanExchangeRate) {
-            toaster.show(R.string.msg_no_loan_exchange_rate)
+        } catch (e: NoLoanExchangeRate) {
+            e.sayWhy(toaster::show)
             return false
         } catch (e: Exception) {
             Timber.e(e)

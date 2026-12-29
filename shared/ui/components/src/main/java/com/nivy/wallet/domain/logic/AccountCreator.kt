@@ -87,8 +87,8 @@ class AccountCreator @Inject constructor(
             userWrites.save(R.string.msg_account_not_saved) {
                 withContext(dispatchers.io) { save() }
             }
-        } catch (ignored: NoLoanExchangeRate) {
-            userWrites.refuse(R.string.msg_no_loan_exchange_rate)
+        } catch (e: NoLoanExchangeRate) {
+            e.sayWhy(userWrites::refuse)
             false
         }
         if (saved) onRefreshUI()

@@ -434,7 +434,14 @@ class LoanTransactionsUseCase @Inject constructor(
     /** Never one for one: amounts in different currencies aren't added up without a rate. */
     private suspend fun convert(amount: PositiveDouble, from: AssetCode, to: AssetCode): PositiveDouble =
         exchangeUseCase.convert(PositiveValue(amount = amount, asset = from), to = to)
-            .getOrNull()?.amount ?: throw NoLoanExchangeRate(from, to)
+            .getOrNull()?.amount ?: throw noRate(from, to)
+
+    // Never of the main currency, which needs no rate and can't be given one. With none missing any more, as
+    // once a download has just brought them, it's of those that were tried.
+    private suspend fun noRate(from: AssetCode, to: AssetCode): NoLoanExchangeRate {
+        val others = listOf(from, to) - currencyRepository.getBaseCurrency()
+        return NoLoanExchangeRate(others.filterNot { exchangeUseCase.hasRate(it) }.ifEmpty { others })
+    }
 
     private companion object {
         // Blue2, the fifth color of the free color picker.
@@ -442,6 +449,9 @@ class LoanTransactionsUseCase @Inject constructor(
     }
 }
 
-/** A loan record's amount can't be in the loan's currency: there's no exchange rate between them. */
-class NoLoanExchangeRate(from: AssetCode, to: AssetCode) :
-    IllegalStateException("No exchange rate from ${from.code} to ${to.code}")
+/**
+ * A loan record's amount can't be in the loan's currency: there's no exchange rate for those [missing], one of
+ * the two or both.
+ */
+class NoLoanExchangeRate(val missing: List<AssetCode>) :
+    IllegalStateException("No exchange rate for ${missing.joinToString { it.code }}")

@@ -1399,7 +1399,9 @@
     <string name="active_balance">Active balance</string>
     <string name="msg_select_account_to_transfer">Select the transfer destination</string>
     <string name="msg_enter_exchange_rate">Enter the exchange rate for this transfer</string>
-    <string name="msg_no_loan_exchange_rate">There\'s no exchange rate to the loan\'s currency. Add one in Exchange rates, then try again.</string>
+    <!-- A loan, a payment or their account not saved: "%1$s" and "%2$s" are the currencies without a rate -->
+    <string name="msg_no_loan_exchange_rate">No rate for %1$s: add it in Exchange rates, then try again</string>
+    <string name="msg_no_loan_exchange_rates">No rates for %1$s and %2$s: add them in Exchange rates, then try again</string>
     <string name="msg_export_failed">Couldn\'t save the file</string>
     <string name="msg_export_app_closed">Android closed Nivy, so the file wasn\'t saved: start again</string>
     <string name="msg_weekly_backup_not_saved">Couldn\'t save a backup to that folder, so the weekly one stays off</string>

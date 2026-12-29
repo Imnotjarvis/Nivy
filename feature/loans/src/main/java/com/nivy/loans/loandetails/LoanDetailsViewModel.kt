@@ -44,6 +44,7 @@ import com.nivy.ui.R
 import com.nivy.ui.time.impl.DateTimePicker
 import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.model.CreateAccountData
+import com.nivy.wallet.domain.logic.sayWhy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -273,8 +274,8 @@ class LoanDetailsViewModel @Inject constructor(
                 userWrites.save(R.string.msg_change_not_saved) {
                     loanTransactionsUseCase.saveLoan(loan, oldAccount, createTransaction = createLoanTransaction)
                 }
-            } catch (ignored: NoLoanExchangeRate) {
-                userWrites.refuse(R.string.msg_no_loan_exchange_rate)
+            } catch (e: NoLoanExchangeRate) {
+                e.sayWhy(userWrites::refuse)
                 false
             }
             if (saved) load()
@@ -314,8 +315,8 @@ class LoanDetailsViewModel @Inject constructor(
                         record = record,
                     )
                 )
-            } catch (ignored: NoLoanExchangeRate) {
-                userWrites.refuse(R.string.msg_no_loan_exchange_rate)
+            } catch (e: NoLoanExchangeRate) {
+                e.sayWhy(userWrites::refuse)
                 return@launch
             }
             val saved = userWrites.save(R.string.msg_change_not_saved) {
@@ -341,8 +342,8 @@ class LoanDetailsViewModel @Inject constructor(
                         recalculate = editLoanRecordData.reCalculateLoanAmount,
                     )
                 )
-            } catch (ignored: NoLoanExchangeRate) {
-                userWrites.refuse(R.string.msg_no_loan_exchange_rate)
+            } catch (e: NoLoanExchangeRate) {
+                e.sayWhy(userWrites::refuse)
                 return@launch
             }
             val saved = userWrites.save(R.string.msg_change_not_saved) {
