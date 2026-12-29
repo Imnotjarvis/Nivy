@@ -5,7 +5,6 @@ import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.DatabaseTransaction
-import com.nivy.data.model.Account
 import com.nivy.data.model.TransactionId
 import com.nivy.data.model.copy
 import com.nivy.data.model.primitive.PositiveDouble
@@ -20,6 +19,7 @@ import com.nivy.domain.usecase.loan.NoLoanExchangeRate
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.CustomExchangeRateState
+import com.nivy.wallet.ui.edit.core.EditorAccounts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -45,49 +45,18 @@ class TransactionSaving @Inject constructor(
     fun validTransaction(
         scope: CoroutineScope,
         transactionType: TransactionType,
-        account: Account?,
-        toAccount: Account?,
+        accounts: EditorAccounts,
         amount: Double,
         customExchangeRateState: CustomExchangeRateState,
     ): Boolean {
-        if (hasChosenSameSourceAndDestinationAccountToTransfer(transactionType, account, toAccount)) {
-            scope.launch {
-                toaster.show(R.string.msg_source_account_destination_account_same_for_transfer)
-            }
-            return false
-        }
-        if (hasNotChosenAccountToTransfer(transactionType, toAccount)) {
-            scope.launch {
-                toaster.show(R.string.msg_select_account_to_transfer)
-            }
-            return false
-        }
-
-        if (amount <= 0.0) {
-            return false
-        }
-        if (transactionType == TransactionType.TRANSFER && customExchangeRateState.showCard &&
-            customExchangeRateState.exchangeRate == null
-        ) {
-            scope.launch {
-                toaster.show(R.string.msg_enter_exchange_rate)
-            }
-            return false
-        }
-
-        return true
-    }
-
-    private fun hasNotChosenAccountToTransfer(transactionType: TransactionType, toAccount: Account?): Boolean {
-        return transactionType == TransactionType.TRANSFER && toAccount == null
-    }
-
-    private fun hasChosenSameSourceAndDestinationAccountToTransfer(
-        transactionType: TransactionType,
-        account: Account?,
-        toAccount: Account?,
-    ): Boolean {
-        return transactionType == TransactionType.TRANSFER && toAccount == account
+        val rateMissing = transactionType == TransactionType.TRANSFER &&
+            customExchangeRateState.showCard && customExchangeRateState.exchangeRate == null
+        val hasAmount = amount > 0.0
+        // Nothing is said of a missing amount.
+        val why = accounts.refusal(transactionType)
+            ?: R.string.msg_enter_exchange_rate.takeIf { hasAmount && rateMissing }
+        if (why != null) scope.launch { toaster.show(why) }
+        return why == null && hasAmount
     }
 
     /**

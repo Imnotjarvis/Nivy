@@ -1,11 +1,13 @@
 package com.nivy.transaction
 
 import androidx.compose.ui.graphics.Color
+import arrow.core.None
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.CreditCard
 import com.nivy.data.model.Transaction
+import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.domain.logic.model.CreateAccountData
@@ -123,6 +125,43 @@ class EditTransactionAccountsTest : EditTransactionViewModelFixture() {
             accountChoices.last().balance shouldBe 500.0
             account shouldBe wallet
         }
+    }
+
+    @Test
+    fun `a transfer to its own account isn't saved, though it's archived since, and says why`() {
+        // given
+        viewModel.start(newTransaction(TransactionType.TRANSFER, bank))
+
+        // when
+        viewModel.onEvent(EditTransactionViewEvent.OnToAccountChanged(bank.copy(archived = true)))
+        viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(100.0))
+        viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
+
+        // then
+        coVerify { toaster.show(R.string.msg_source_account_destination_account_same_for_transfer) }
+        coVerify(exactly = 0) { transactionRepo.save(any()) }
+    }
+
+    @Test
+    fun `a transfer without a rate isn't saved, and asks for one once it has an amount`() {
+        // given
+        coEvery { exchangeUseCase.convert(any(), any()) } returns None
+        viewModel.start(newTransaction(TransactionType.TRANSFER, bank))
+        viewModel.onEvent(EditTransactionViewEvent.OnToAccountChanged(dollars))
+
+        // when
+        viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
+
+        // then
+        coVerify(exactly = 0) { toaster.show(R.string.msg_enter_exchange_rate) }
+
+        // when
+        viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(100.0))
+        viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
+
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_enter_exchange_rate) }
+        coVerify(exactly = 0) { transactionRepo.save(any()) }
     }
 
     @Test
