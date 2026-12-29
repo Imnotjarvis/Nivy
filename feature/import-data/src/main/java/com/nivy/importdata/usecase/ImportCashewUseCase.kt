@@ -10,6 +10,7 @@ import com.nivy.data.DataWriteEvent
 import com.nivy.data.backup.ImportResult
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.file.FileSystem
+import com.nivy.data.model.MissingRate
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
@@ -101,10 +102,10 @@ internal class ImportCashewUseCase @Inject constructor(
                 onProgress(Progress.READ)
                 val wallet = nivyWallet(data)
                 val plan = planCashewImport(data, wallet)
-                val converted = writeIn(wallet.baseCurrency, plan, onProgress)
+                val missingRate = writeIn(wallet.baseCurrency, plan, onProgress)
                 onProgress(1.0)
                 CashewImportResult(
-                    result = plan.result().copy(ratesMissing = !converted),
+                    result = plan.result().copy(missingRate = missingRate),
                     plannedPayments = plan.plannedPayments.size,
                     loans = plan.loans.size,
                     budgets = plan.budgets.size,
@@ -165,12 +166,12 @@ internal class ImportCashewUseCase @Inject constructor(
 
     /**
      * Writes the [plan] with [base] as the base currency. What the wallet has in another one is converted, as
-     * when it's changed in Settings: false when there's no rate for it.
+     * when it's changed in Settings: returns the rate for that when there's none to be had.
      */
-    private suspend fun writeIn(base: AssetCode, plan: CashewPlan, onProgress: suspend (Double) -> Unit): Boolean =
+    private suspend fun writeIn(base: AssetCode, plan: CashewPlan, onProgress: suspend (Double) -> Unit): MissingRate? =
         if (base == currencyRepository.getBaseCurrency()) {
             write(plan, onProgress)
-            true
+            null
         } else {
             baseCurrencyAmounts.changeWithImport(to = base) { write(plan, onProgress) }
         }

@@ -373,6 +373,9 @@
     <string name="reports">Reports</string>
     <string name="loans">Loans</string>
     <string name="set_currency">Set currency</string>
+    <!-- What Back asks there at the first start, once something was imported -->
+    <string name="delete_import_question">Delete what you imported?</string>
+    <string name="delete_import_description">Going back deletes everything you\'ve added so far, but not the file.</string>
     <string name="no_transactions">No transactions</string>
     <string name="no_transactions_description">Add one with the + button</string>
     <string name="no_loans">No loans</string>
@@ -803,12 +806,20 @@
     <string name="import_data">Import data</string>
     <string name="lock_app">Lock app</string>
     <string name="lock_app_description">Asks for your fingerprint, face or screen lock</string>
+    <!-- On a phone without a screen lock, in place of lock_app_description, over the row that opens the phone's page to
+         set one -->
+    <string name="lock_app_no_screen_lock">Your phone has no screen lock, so Nivy doesn\'t ask</string>
+    <string name="set_screen_lock">Set a screen lock</string>
     <string name="lock_after_leaving">Lock after leaving</string>
     <string name="lock_delay_immediately">Immediately</string>
     <string name="lock_delay_one_minute">1 minute</string>
     <string name="lock_delay_five_minutes">5 minutes</string>
     <string name="daily_reminder">Daily reminder</string>
     <string name="daily_reminder_description">At %1$s on days without a transaction</string>
+    <!-- While the phone's settings, or an answer to Android, keep it from showing, in place of
+         daily_reminder_description, over the row that asks or opens the phone's page -->
+    <string name="daily_reminder_blocked">Android blocks Nivy\'s reminder, so it won\'t come</string>
+    <string name="allow_notifications">Allow notifications</string>
     <!-- Also what the eye beside Home's balance reads as while amounts show, and show_amounts while they're hidden -->
     <string name="hide_amounts">Hide amounts</string>
     <string name="hide_amounts_description">Everywhere in the app and in the widget. The eye beside Home\'s balance does the same</string>
@@ -1424,6 +1435,10 @@
     <string name="csv_file_not_read">Couldn\'t read the file as CSV</string>
     <string name="msg_rate_not_saved">Couldn\'t save the rate</string>
     <string name="msg_rate_not_removed">Couldn\'t remove the rate</string>
+    <!-- The main currency, "%1$s" until now, is "%2$s", with no rate for what's in it: after an import, only for what
+         was there before, as what came in is in the new one already -->
+    <string name="msg_amounts_not_converted">No rate from %1$s to %2$s, so budgets, salary and loans weren\'t converted</string>
+    <string name="msg_earlier_amounts_not_converted">No rate from %1$s to %2$s, so your earlier amounts weren\'t converted</string>
     <string name="msg_exchange_rates_not_downloaded">Couldn\'t download the exchange rates</string>
     <string name="msg_source_account_destination_account_same_for_transfer">Select a different destination account for the transfer</string>
     <string name="tags">Tags</string>

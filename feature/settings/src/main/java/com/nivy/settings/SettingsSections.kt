@@ -3,12 +3,14 @@ package com.nivy.settings
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -181,8 +183,9 @@ internal fun AddingTransactionsSection(state: SettingsState, onEvent: (SettingsE
 
 /**
  * The lock, and whether amounts are hidden and which. "Lock after leaving" is there while Lock app is
- * on: once the settings are [loaded][SettingsState.loaded], switching Lock app opens and closes it in
- * place, the rows under it following; before, as they're read, it's drawn at once.
+ * on, or "Set a screen lock" on a phone without one: once the settings are [loaded][SettingsState.loaded],
+ * switching Lock app opens and closes it in place, the rows under it following; before, as they're read,
+ * it's drawn at once.
  */
 @Composable
 internal fun PrivacySection(
@@ -191,25 +194,39 @@ internal fun PrivacySection(
     onChooseLockDelay: () -> Unit,
     onChooseAmountsToHide: () -> Unit,
 ) {
+    val rootScreen = rootScreen()
+    val asksNothing = state.lockApp && !state.hasScreenLock
     Column {
         PanelSectionTitle(stringResource(R.string.privacy))
         SettingSwitchRow(
             icon = R.drawable.ic_fingerprint,
             name = stringResource(R.string.lock_app),
-            description = stringResource(R.string.lock_app_description),
+            description = stringResource(
+                if (asksNothing) R.string.lock_app_no_screen_lock else R.string.lock_app_description
+            ),
+            failed = asksNothing,
             on = state.lockApp,
             piece = First,
             onChange = { onEvent(SettingsEvent.SetLockApp(it)) },
         )
         key(if (state.loaded) null else state.lockApp) {
             AnimatedVisibility(visible = state.lockApp, enter = openInPlace(), exit = closeInPlace()) {
-                SettingRow(
-                    icon = R.drawable.ic_hourglass,
-                    name = stringResource(R.string.lock_after_leaving),
-                    value = state.lockDelay.label(),
-                    piece = PanelPiece.Middle,
-                    onClick = onChooseLockDelay,
-                )
+                if (state.hasScreenLock) {
+                    SettingRow(
+                        icon = R.drawable.ic_hourglass,
+                        name = stringResource(R.string.lock_after_leaving),
+                        value = state.lockDelay.label(),
+                        piece = PanelPiece.Middle,
+                        onClick = onChooseLockDelay,
+                    )
+                } else {
+                    SettingRow(
+                        icon = R.drawable.ic_key,
+                        name = stringResource(R.string.set_screen_lock),
+                        piece = PanelPiece.Middle,
+                        onClick = { onEvent(SettingsEvent.OpenScreenLock(rootScreen)) },
+                    )
+                }
             }
         }
         SettingSwitchRow(
@@ -278,20 +295,41 @@ internal fun InsightsSection(
     }
 }
 
-/** The daily reminder, and when it comes, in the phone's 12 or 24 hours. */
+/**
+ * The daily reminder, and when it comes, in the phone's 12 or 24 hours. While it's on and Android blocks it,
+ * "Allow notifications" is under it, opening and closing as Privacy's row under Lock app does.
+ */
 @Composable
 internal fun NotificationsSection(state: SettingsState, onEvent: (SettingsEvent) -> Unit) {
     val time = with(LocalTimeFormatter.current) { TransactionReminderScheduler.ReminderTime.format() }
+    val rootScreen = rootScreen()
+    val blocked = state.showNotifications && !state.showsReminder
+    val allowing = remember(if (state.loaded) null else blocked) { MutableTransitionState(blocked) }
+    allowing.targetState = blocked
     Column {
         PanelSectionTitle(stringResource(R.string.notifications))
         SettingSwitchRow(
             icon = R.drawable.ic_bell,
             name = stringResource(R.string.daily_reminder),
-            description = stringResource(R.string.daily_reminder_description, time),
+            description = if (blocked) {
+                stringResource(R.string.daily_reminder_blocked)
+            } else {
+                stringResource(R.string.daily_reminder_description, time)
+            },
+            failed = blocked,
             on = state.showNotifications,
-            piece = PanelPiece.Alone,
-            onChange = { onEvent(SettingsEvent.SetShowNotifications(it)) },
+            // As the row under it closes, the two are still one panel.
+            piece = if (allowing.currentState || allowing.targetState) First else PanelPiece.Alone,
+            onChange = { onEvent(SettingsEvent.SetShowNotifications(it, rootScreen)) },
         )
+        AnimatedVisibility(visibleState = allowing, enter = openInPlace(), exit = closeInPlace()) {
+            SettingRow(
+                icon = R.drawable.ic_key,
+                name = stringResource(R.string.allow_notifications),
+                piece = Last,
+                onClick = { onEvent(SettingsEvent.AllowReminder(rootScreen)) },
+            )
+        }
     }
 }
 

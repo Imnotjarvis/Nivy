@@ -14,7 +14,15 @@ import javax.inject.Inject
 private const val LightOnMs = 1000
 private const val LightOffMs = 200
 
-private const val ReminderChannel = "transaction_reminder"
+/** The channel of the daily reminder: there once the first one is shown. */
+const val ReminderChannel = "transaction_reminder"
+
+/**
+ * Whether Android shows the notifications on [channel]: it needs the permission, and the channel left on. One
+ * that isn't there yet comes on.
+ */
+fun NotificationManager.shows(channel: String): Boolean = areNotificationsEnabled() &&
+    getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE
 
 /** The daily reminder's notification, on a channel of its own. */
 class NotificationService @Inject constructor(

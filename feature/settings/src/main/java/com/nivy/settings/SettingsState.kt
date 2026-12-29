@@ -38,6 +38,10 @@ data class SettingsState(
     val lastBackupAt: Instant? = null,
     // Null where the phone can't have it, before Android 11: Settings leaves it out then.
     val paymentsFromNotifications: PaymentsFromNotifications? = null,
+    // Whether the phone has a screen lock: without one, Lock app doesn't ask.
+    val hasScreenLock: Boolean = true,
+    // Whether Android shows the daily reminder: without that it doesn't come, though it's on.
+    val showsReminder: Boolean = true,
 )
 
 /** What Insights' key was charged this month, as far as Settings knows. */

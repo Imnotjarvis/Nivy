@@ -4,6 +4,7 @@ import com.nivy.data.backup.BaseCurrencyOnRestore
 import com.nivy.data.backup.NivyCompleteData
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.MissingRate
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
@@ -48,7 +49,7 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
 
     /**
      * Makes [to] the base currency. A rate the phone doesn't have, as after restoring a backup, is
-     * downloaded first. False when there's none to be had, so that the amounts kept their numbers.
+     * downloaded first. Returns it when there's none to be had, so that the amounts kept their numbers.
      *
      * The accounts [following] are those nobody chose the currency of: made in the base currency,
      * they take the new one, and their transactions keep their amounts.
@@ -56,7 +57,7 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
     suspend fun changeBaseCurrency(
         to: AssetCode,
         following: Set<AccountId> = emptySet(),
-    ): Boolean = change(to) { rate ->
+    ): MissingRate? = change(to) { rate ->
         if (following.isNotEmpty()) {
             val accounts = accountRepository.findAll().filter { it.id in following }
             accountRepository.saveMany(accounts.map { it.copy(asset = to) })
@@ -65,12 +66,12 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
     }
 
     /** [changeBaseCurrency], together with what an [import] saves, which is in [to] already. */
-    suspend fun changeWithImport(to: AssetCode, import: suspend () -> Unit): Boolean = change(to) { rate ->
+    suspend fun changeWithImport(to: AssetCode, import: suspend () -> Unit): MissingRate? = change(to) { rate ->
         import()
         appPreferences.setBaseCurrency(to.code, rate)
     }
 
-    override suspend fun changeTo(backup: NivyCompleteData, restore: suspend (rate: Double) -> Unit): Boolean =
+    override suspend fun changeTo(backup: NivyCompleteData, restore: suspend (rate: Double) -> Unit): MissingRate? =
         change(
             to = backup.settings.firstOrNull()?.let { AssetCode.from(it.currency).getOrNull() },
             replaced = backup,
@@ -80,18 +81,18 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
     /**
      * Converts what's in the base currency to [to], if it's another, and runs [save] in the same database
      * transaction, with the rate: 1 without one, or with nothing to convert. What's [replaced] by a backup asks
-     * for no rate. False when there's no rate to be had.
+     * for no rate. Returns the rate when there's none to be had.
      */
     private suspend fun change(
         to: AssetCode?,
         replaced: NivyCompleteData = NivyCompleteData(),
         save: suspend (rate: Double) -> Unit,
-    ): Boolean = oneChange.withLock {
+    ): MissingRate? = oneChange.withLock {
         // Before the switch: the stored rates are relative to the old base currency.
         val from = currencyRepository.getBaseCurrency()
         if (to == null || to == from) {
             save(1.0)
-            return@withLock true
+            return@withLock null
         }
         val rate = if (hasAmounts(from, replaced)) exchangeRate(from, to) else 1.0
         // Stopped while it's saved, it's saved whole: the settings' file, which has the currency, isn't the
@@ -108,7 +109,7 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
                 }
             }
         }
-        rate != null
+        if (rate == null) MissingRate(from, to) else null
     }
 
     private suspend fun convertAmounts(to: AssetCode, rate: Double) {

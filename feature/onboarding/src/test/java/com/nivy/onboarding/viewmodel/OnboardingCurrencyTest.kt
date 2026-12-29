@@ -53,6 +53,7 @@ import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import io.kotest.matchers.shouldBe
+import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -64,6 +65,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -126,8 +128,12 @@ class OnboardingCurrencyTest {
         }
     }
 
+    private var saving = CompletableDeferred(Unit)
     private val inPlace = object : DatabaseTransaction(mockk(), mockk()) {
-        override suspend fun <R> run(block: suspend () -> R): R = block()
+        override suspend fun <R> run(block: suspend () -> R): R {
+            saving.await()
+            return block()
+        }
     }
 
     private val starterData = StarterData(
@@ -198,11 +204,11 @@ class OnboardingCurrencyTest {
         preferences.baseCurrency() shouldBe "USD"
         inBaseCurrency() shouldBe listOf(1_000.0, 2_000.0, 6_000.0, 600.0)
         accountDao.findAll().map { it.currency } shouldBe listOf("EUR")
-        coVerify(exactly = 0) { toaster.show(any<Int>()) }
+        coVerify { toaster wasNot Called }
     }
 
     @Test
-    fun `with no rates to be had what a restored wallet holds keeps its numbers, and it's told`() = runTest {
+    fun `with no rates to be had what a restored wallet holds keeps its numbers, and is told of`() = runTest {
         // given
         restoreInEuros()
         download = "No connection".left()
@@ -213,7 +219,7 @@ class OnboardingCurrencyTest {
         // then
         preferences.baseCurrency() shouldBe "USD"
         inBaseCurrency() shouldBe listOf(500.0, 1_000.0, 3_000.0, 300.0)
-        coVerify(exactly = 1) { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_amounts_not_converted, "EUR", "USD") }
         preferences.isOnboardingCompleted() shouldBe true
     }
 
@@ -228,7 +234,7 @@ class OnboardingCurrencyTest {
 
         // then
         inBaseCurrency() shouldBe listOf(500.0, 1_000.0, 3_000.0, 300.0)
-        coVerify(exactly = 0) { toaster.show(any<Int>()) }
+        coVerify { toaster wasNot Called }
     }
 
     @Test
@@ -254,7 +260,65 @@ class OnboardingCurrencyTest {
         preferences.baseCurrency() shouldBe "CHF"
         inBaseCurrency() shouldBe listOf(250.0, 500.0, 1_500.0, 150.0)
         preferences.isOnboardingCompleted() shouldBe true
-        coVerify(exactly = 0) { toaster.show(any<Int>()) }
+        coVerify { toaster wasNot Called }
+    }
+
+    @Test
+    fun `back while the rates download leaves the wallet in its own currency, whenever they come`() = runTest {
+        // given
+        restoreInEuros()
+        downloaded = CompletableDeferred()
+        choose("USD")
+
+        // when
+        viewModel.onBack()
+        downloaded.complete(Unit)
+
+        // then: nothing ends onboarding under the question
+        viewModel.state.value shouldBe OnboardingState.CURRENCY
+        preferences.isOnboardingCompleted() shouldBe false
+        preferences.baseCurrency() shouldBe "EUR"
+        inBaseCurrency() shouldBe listOf(500.0, 1_000.0, 3_000.0, 300.0)
+
+        // when: the import is kept, and the currency chosen again
+        viewModel.onEvent(OnboardingEvent.KeepImport)
+        choose("USD")
+
+        // then
+        preferences.baseCurrency() shouldBe "USD"
+        inBaseCurrency() shouldBe listOf(1_000.0, 2_000.0, 6_000.0, 600.0)
+        preferences.isOnboardingCompleted() shouldBe true
+    }
+
+    @Test
+    fun `back while a currency with no rate is saved still tells that the amounts weren't converted`() = runTest {
+        // given: a message that goes to the main thread to show, as the real one does
+        var told = 0
+        coEvery { toaster.show(R.string.msg_amounts_not_converted, "EUR", "USD") } coAnswers {
+            withContext(TestDispatchersProvider.main) { told++ }
+        }
+        restoreInEuros()
+        download = "No connection".left()
+        saving = CompletableDeferred()
+        choose("USD")
+
+        // when
+        viewModel.onBack()
+        saving.complete(Unit)
+
+        // then
+        preferences.baseCurrency() shouldBe "USD"
+        inBaseCurrency() shouldBe listOf(500.0, 1_000.0, 3_000.0, 300.0)
+        preferences.isOnboardingCompleted() shouldBe false
+        told shouldBe 1
+
+        // when: the import is kept, and the currency chosen again
+        viewModel.onEvent(OnboardingEvent.KeepImport)
+        choose("USD")
+
+        // then: it's the wallet's already
+        preferences.isOnboardingCompleted() shouldBe true
+        told shouldBe 1
     }
 
     @Test

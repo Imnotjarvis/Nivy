@@ -20,6 +20,7 @@ import com.nivy.data.backup.BackupDataUseCase
 import com.nivy.data.backup.BackupSettings
 import com.nivy.data.backup.WeeklyBackup
 import com.nivy.data.insights.InsightsSettings
+import com.nivy.data.model.MissingRate
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
@@ -67,7 +68,7 @@ import java.time.LocalDateTime
 class SettingsViewModelTest {
 
     private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase> {
-        coEvery { changeBaseCurrency(any()) } returns true
+        coEvery { changeBaseCurrency(any()) } returns null
     }
 
     // Whether amounts are hidden, as the settings keep it.
@@ -90,6 +91,12 @@ class SettingsViewModelTest {
     private val paymentReader = mockk<PaymentReader> {
         every { available } returns true
         every { allowed() } returns true
+    }
+
+    // A phone with a screen lock, that shows the daily reminder.
+    private val phoneSettings = mockk<PhoneSettings>(relaxUnitFun = true) {
+        every { hasScreenLock() } returns true
+        every { showsReminder() } returns true
     }
     private val syncExchangeRates = mockk<SyncExchangeRatesUseCase> {
         coEvery { sync(any()) } returns Unit.right()
@@ -182,6 +189,7 @@ class SettingsViewModelTest {
             openRouter = mockk(),
             dispatchers = TestDispatchersProvider,
             paymentReader = paymentReader,
+            phoneSettings = phoneSettings,
             context = context,
         )
     }
@@ -264,12 +272,78 @@ class SettingsViewModelTest {
     }
 
     // What the row says after [steps].
-    private fun payments(vararg steps: () -> Unit): PaymentsFromNotifications? {
-        var said: PaymentsFromNotifications? = null
-        runComposeTest({ viewModel.uiState() }, actions = { steps.forEach { it() } }) {
-            said = paymentsFromNotifications
+    private fun payments(vararg steps: () -> Unit) = after(*steps) { paymentsFromNotifications }
+
+    // What Settings [shows] after [steps].
+    private fun <T> after(vararg steps: () -> Unit, shows: SettingsState.() -> T): T {
+        var shown: SettingsState? = null
+        runComposeTest({ viewModel.uiState() }, actions = { steps.forEach { it() } }) { shown = this }
+        return checkNotNull(shown).shows()
+    }
+
+    @Test
+    fun `whether the phone has a screen lock is read again each time Settings is at the front`() {
+        // given
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+        every { phoneSettings.hasScreenLock() } returns false
+
+        // then
+        after { hasScreenLock } shouldBe false
+
+        // when it's set on the phone's page
+        val rootScreen = mockk<RootScreen>()
+        val set = {
+            viewModel.onEvent(SettingsEvent.OpenScreenLock(rootScreen))
+            every { phoneSettings.hasScreenLock() } returns true
+            viewModel.onShown()
         }
-        return said
+
+        // then
+        after(set) { hasScreenLock } shouldBe true
+        verify(exactly = 1) { phoneSettings.openScreenLock(from = rootScreen) }
+    }
+
+    @Test
+    fun `whether Android shows the daily reminder is read again once Settings is back from its answer`() {
+        // given
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+        every { phoneSettings.showsReminder() } returns false
+
+        // then
+        after { showsReminder } shouldBe false
+
+        // when it's allowed
+        val rootScreen = mockk<RootScreen>()
+        val allow = {
+            viewModel.onEvent(SettingsEvent.AllowReminder(rootScreen))
+            every { phoneSettings.showsReminder() } returns true
+            viewModel.onShown()
+        }
+
+        // then
+        after(allow) { showsReminder } shouldBe true
+        verify(exactly = 1) { phoneSettings.allowReminder(from = rootScreen) }
+    }
+
+    @Test
+    fun `turned on while Android blocks it, the daily reminder asks to be allowed, and only then`() {
+        // given
+        val rootScreen = mockk<RootScreen>()
+
+        // when it's turned on where Android shows it, and off where it's blocked
+        viewModel.onEvent(SettingsEvent.SetShowNotifications(true, rootScreen))
+        every { phoneSettings.showsReminder() } returns false
+        viewModel.onEvent(SettingsEvent.SetShowNotifications(false, rootScreen))
+
+        // then
+        verify(exactly = 0) { phoneSettings.allowReminder(any()) }
+
+        // when
+        viewModel.onEvent(SettingsEvent.SetShowNotifications(true, rootScreen))
+
+        // then
+        verify(exactly = 1) { phoneSettings.allowReminder(from = rootScreen) }
+        coVerify(exactly = 2) { appPreferences.setShowNotifications(true) }
     }
 
     @Test
@@ -499,13 +573,24 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `amounts with no rate to convert them at are reported, though the new currency's rates came`() {
-        coEvery { baseCurrencyAmounts.changeBaseCurrency(Usd) } returns false
+    fun `amounts with no rate to convert them at are reported with both currencies, and nothing else is`() {
+        // given
+        coEvery { baseCurrencyAmounts.changeBaseCurrency(Usd) } returns MissingRate(from = AssetCode.EUR, to = Usd)
 
+        // when
         viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
 
-        coVerify { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_amounts_not_converted, "EUR", "USD") }
         coVerify(exactly = 1) { syncExchangeRates.sync(Usd) }
+
+        // when the new currency's rates can't be downloaded either
+        coEvery { syncExchangeRates.sync(Usd) } returns "No connection".left()
+        viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
+
+        // then
+        coVerify(exactly = 2) { toaster.show(R.string.msg_amounts_not_converted, "EUR", "USD") }
+        coVerify(exactly = 0) { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
     }
 
     @Test

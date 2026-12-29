@@ -10,6 +10,7 @@ import com.ivy.widget.balance.WalletBalanceWidgetReceiver
 import com.nivy.domain.AppStarter
 import com.nivy.paymentreader.Handover
 import com.nivy.ui.R
+import com.nivy.wallet.android.notification.shows
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -51,9 +52,7 @@ class AndroidPaymentsOnPhone @Inject constructor(
 
     override val ownApp: String get() = context.packageName
 
-    // The channel isn't there until the first one is shown.
-    override fun showsNotifications(): Boolean = manager.areNotificationsEnabled() &&
-        manager.getNotificationChannel(Channel)?.importance != NotificationManager.IMPORTANCE_NONE
+    override fun showsNotifications(): Boolean = manager.shows(Channel)
 
     // Each is under its payment's id, so that several stay side by side.
     override fun show(id: UUID, title: String, text: String) = post(

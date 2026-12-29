@@ -89,7 +89,9 @@ class ImportViewModel @Inject internal constructor(
                     )
                 }
                 importStep = ImportStep.RESULT
-                if (importResult?.ratesMissing == true) toaster.show(R.string.msg_exchange_rates_not_downloaded)
+                importResult?.missingRate?.let {
+                    toaster.show(R.string.msg_earlier_amounts_not_converted, it.from.code, it.to.code)
+                }
             }
         }
     }

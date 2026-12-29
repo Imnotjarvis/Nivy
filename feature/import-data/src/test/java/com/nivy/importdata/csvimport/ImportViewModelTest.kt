@@ -6,6 +6,8 @@ import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
 import com.nivy.data.backup.BackupDataUseCase
 import com.nivy.data.backup.ImportResult
+import com.nivy.data.model.MissingRate
+import com.nivy.data.model.primitive.AssetCode
 import com.nivy.domain.RootScreen
 import com.nivy.importdata.cashew.LeftOut
 import com.nivy.importdata.usecase.CashewImportResult
@@ -15,6 +17,7 @@ import com.nivy.navigation.Navigation
 import com.nivy.onboarding.viewmodel.OnboardingViewModel
 import com.nivy.ui.R
 import io.kotest.matchers.shouldBe
+import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -85,29 +88,31 @@ class ImportViewModelTest {
 
         viewModel.importStep shouldBe ImportStep.RESULT
         viewModel.importResult shouldBe restored
-        coVerify(exactly = 0) { toaster.show(any<Int>()) }
+        coVerify { toaster wasNot Called }
     }
 
     @Test
-    fun `an import with no rate for the wallet's own amounts says so, as Settings does, beside its result`() {
+    fun `an import with no rate for the wallet's own amounts says so beside its result`() {
         // given
-        coEvery { backupDataUseCase.importBackupFile(backup, any()) } returns restored.copy(ratesMissing = true)
+        val eurosToDollars = MissingRate(from = AssetCode.EUR, to = AssetCode.USD)
+        coEvery { backupDataUseCase.importBackupFile(backup, any()) } returns
+            restored.copy(missingRate = eurosToDollars)
         coEvery { importCashew.import(backup, any()) } returns
-            fromCashew.copy(result = restored.copy(ratesMissing = true))
+            fromCashew.copy(result = restored.copy(missingRate = eurosToDollars))
 
         // when
         viewModel.uploadFile(screen)
 
         // then
         viewModel.importStep shouldBe ImportStep.RESULT
-        coVerify(exactly = 1) { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
+        coVerify(exactly = 1) { toaster.show(R.string.msg_earlier_amounts_not_converted, "EUR", "USD") }
 
         // when
         viewModel.chooseCashew()
         viewModel.uploadFile(screen)
 
         // then
-        coVerify(exactly = 2) { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
+        coVerify(exactly = 2) { toaster.show(R.string.msg_earlier_amounts_not_converted, "EUR", "USD") }
     }
 
     @Test

@@ -41,6 +41,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -66,7 +67,7 @@ class OnboardingViewModelTest {
     }
     private val deleteAllData = mockk<DeleteAllDataUseCase>(relaxed = true)
     private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase> {
-        coEvery { changeBaseCurrency(any(), any()) } returns true
+        coEvery { changeBaseCurrency(any(), any()) } returns null
     }
 
     private val toaster = mockk<Toaster>(relaxed = true)
@@ -174,7 +175,7 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun `back from the currency of a restored wallet discards it and starts over`() {
+    fun `back from the currency of a restored wallet asks, then deletes it and starts over`() {
         // given
         viewModel.start(isSystemDarkMode = false)
         viewModel.importFinished(success = true)
@@ -182,6 +183,13 @@ class OnboardingViewModelTest {
 
         // when
         viewModel.onBack()
+
+        // then
+        step shouldBe OnboardingState.CURRENCY
+        coVerify(exactly = 0) { deleteAllData() }
+
+        // when
+        viewModel.onEvent(OnboardingEvent.DeleteImport)
 
         // then: deleted with everything else, the settings of a new install are saved again
         coVerifyOrder {
@@ -261,8 +269,11 @@ class OnboardingViewModelTest {
     @Test
     fun `the currency tapped again while its rates download is changed once, and then onboarding ends`() {
         // given
-        val downloaded = CompletableDeferred<Boolean>()
-        coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } coAnswers { downloaded.await() }
+        val downloaded = CompletableDeferred<Unit>()
+        coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } coAnswers {
+            downloaded.await()
+            null
+        }
         viewModel.importFinished(success = true)
 
         // when
@@ -272,7 +283,7 @@ class OnboardingViewModelTest {
         step shouldBe OnboardingState.CURRENCY
 
         // when
-        downloaded.complete(true)
+        downloaded.complete(Unit)
 
         // then
         coVerify(exactly = 1) { baseCurrencyAmounts.changeBaseCurrency(any(), any()) }
@@ -280,13 +291,12 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun `back while the rates download stops the change, and discards the restored wallet`() {
+    fun `back while the rates download stops the change as it asks, and deletes the restored wallet only then`() {
         // given
         var stopped = false
         coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } coAnswers {
             suspendCancellableCoroutine { it.invokeOnCancellation { stopped = true } }
         }
-        coEvery { deleteAllData() } answers { stopped shouldBe true }
         viewModel.importFinished(success = true)
         viewModel.onEvent(OnboardingEvent.SetBaseCurrency(Usd))
 
@@ -294,9 +304,67 @@ class OnboardingViewModelTest {
         viewModel.onBack()
 
         // then
+        stopped shouldBe true
+        step shouldBe OnboardingState.CURRENCY
+        coVerify(exactly = 0) { deleteAllData() }
+
+        // when
+        viewModel.onEvent(OnboardingEvent.DeleteImport)
+
+        // then
         step shouldBe OnboardingState.WELCOME
         coVerify(exactly = 1) { deleteAllData() }
         coVerify(exactly = 0) { appPreferences.setOnboardingCompleted(any()) }
+    }
+
+    @Test
+    fun `a currency chosen while the restored wallet is deleted changes nothing, and doesn't end onboarding`() {
+        // given
+        val deleted = CompletableDeferred<Unit>()
+        coEvery { deleteAllData() } coAnswers { deleted.await() }
+        viewModel.importFinished(success = true)
+        viewModel.onBack()
+        viewModel.onEvent(OnboardingEvent.DeleteImport)
+
+        // when
+        viewModel.onEvent(OnboardingEvent.SetBaseCurrency(Usd))
+        deleted.complete(Unit)
+
+        // then
+        step shouldBe OnboardingState.WELCOME
+        coVerify(exactly = 0) { baseCurrencyAmounts.changeBaseCurrency(any(), any()) }
+        coVerify(exactly = 0) { appPreferences.setOnboardingCompleted(any()) }
+
+        // when
+        viewModel.onEvent(OnboardingEvent.SetBaseCurrency(Usd))
+
+        // then: a new wallet's
+        step shouldBe OnboardingState.ACCOUNTS
+    }
+
+    @Test
+    fun `an import kept is still there, and its currency can be chosen again`() {
+        // given: back asked while the rates downloaded
+        coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } coAnswers { awaitCancellation() }
+        viewModel.importFinished(success = true)
+        viewModel.onEvent(OnboardingEvent.SetBaseCurrency(Usd))
+        viewModel.onBack()
+
+        // when: the question is closed, and its button tapped as it goes
+        viewModel.onEvent(OnboardingEvent.KeepImport)
+        viewModel.onEvent(OnboardingEvent.DeleteImport)
+
+        // then
+        step shouldBe OnboardingState.CURRENCY
+        coVerify(exactly = 0) { deleteAllData() }
+
+        // when
+        coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } returns null
+        viewModel.onEvent(OnboardingEvent.SetBaseCurrency(Usd))
+
+        // then
+        coVerify(exactly = 1) { appPreferences.setOnboardingCompleted(true) }
+        verify(exactly = 1) { nav.navigateTo(MainScreen) }
     }
 
     @Test
@@ -456,7 +524,7 @@ class OnboardingViewModelTest {
         step shouldBe OnboardingState.CURRENCY
 
         // when
-        coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } returns true
+        coEvery { baseCurrencyAmounts.changeBaseCurrency(any(), any()) } returns null
         viewModel.onEvent(OnboardingEvent.SetBaseCurrency(Usd))
 
         // then
@@ -523,18 +591,27 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun `a restored wallet the phone can't discard says so, and stays`() {
+    fun `a restored wallet the phone can't delete says so, and stays`() {
         // given
         coEvery { deleteAllData() } throws SQLiteFullException("database or disk is full")
         viewModel.importFinished(success = true)
 
         // when
         viewModel.onBack()
+        viewModel.onEvent(OnboardingEvent.DeleteImport)
 
         // then
         saysNotSaved(times = 1)
         step shouldBe OnboardingState.CURRENCY
         verify(exactly = 0) { nav.navigateTo(OnboardingScreen) }
+
+        // when: asked again
+        coEvery { deleteAllData() } returns Unit
+        viewModel.onBack()
+        viewModel.onEvent(OnboardingEvent.DeleteImport)
+
+        // then
+        step shouldBe OnboardingState.WELCOME
     }
 
     private fun saysNotSaved(times: Int) = coVerify(exactly = times) { toaster.show(R.string.msg_change_not_saved) }

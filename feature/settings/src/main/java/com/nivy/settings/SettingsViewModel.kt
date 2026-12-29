@@ -21,6 +21,7 @@ import com.nivy.data.backup.BackupDataUseCase
 import com.nivy.data.backup.BackupSettings
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.OpenRouterDataSource
+import com.nivy.data.model.MissingRate
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
@@ -82,6 +83,7 @@ class SettingsViewModel @Inject constructor(
     private val openRouter: OpenRouterDataSource,
     private val dispatchers: DispatchersProvider,
     private val paymentReader: PaymentReader,
+    private val phoneSettings: PhoneSettings,
     @ApplicationContext
     private val context: Context,
 ) : ComposeViewModel<SettingsState, SettingsEvent>() {
@@ -95,6 +97,8 @@ class SettingsViewModel @Inject constructor(
     private val startDateOfMonth = mutableIntStateOf(1)
     private val progressState = mutableStateOf(false)
     private val notificationsAllowed = mutableStateOf(false)
+    private val hasScreenLock = mutableStateOf(true)
+    private val showsReminder = mutableStateOf(true)
 
     // What Insights' key was charged this month, as last told, and the asking for it.
     private val insightsSpent = mutableStateOf<InsightsSpent>(InsightsSpent.Asked)
@@ -136,6 +140,8 @@ class SettingsViewModel @Inject constructor(
             weeklyBackup = backupSettings.weekly.collectAsState(initial = null).value,
             lastBackupAt = backupSettings.lastBackupAt.collectAsState(initial = null).value,
             paymentsFromNotifications = paymentsFromNotifications(),
+            hasScreenLock = hasScreenLock.value,
+            showsReminder = showsReminder.value,
         )
     }
 
@@ -150,9 +156,11 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** Settings opens, or is at the front again: Android's page may have changed what Nivy can read. */
+    /** Settings opens, or is at the front again: the phone's own pages may have changed what Nivy can do. */
     fun onShown() {
         notificationsAllowed.value = paymentReader.allowed()
+        hasScreenLock.value = phoneSettings.hasScreenLock()
+        showsReminder.value = phoneSettings.showsReminder()
     }
 
     // The flag [this] is kept as.
@@ -217,8 +225,10 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetWeeklyBackup -> setWeeklyBackup(event.on, event.rootScreen)
             is SettingsEvent.SetTheme -> setTheme(event.theme)
             is SettingsEvent.SetLockApp -> setLockApp(event.lockApp)
+            is SettingsEvent.OpenScreenLock -> phoneSettings.openScreenLock(from = event.rootScreen)
             is SettingsEvent.SetLockDelay -> setLockDelay(event.delay)
-            is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications)
+            is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications, event.rootScreen)
+            is SettingsEvent.AllowReminder -> phoneSettings.allowReminder(from = event.rootScreen)
 
             // Saved; the root view model hides or shows the amounts, and the balance widget is drawn again.
             is SettingsEvent.SetHideAmounts -> save { appPreferences.setHideAmounts(event.hide) }
@@ -310,13 +320,18 @@ class SettingsViewModel @Inject constructor(
 
         viewModelScope.launch {
             val switched = withContext(dispatchers.io) {
-                var converted = true
+                var missingRate: MissingRate? = null
                 val saved = userWrites.save(R.string.msg_change_not_saved) {
-                    converted = baseCurrencyAmountsUseCase.changeBaseCurrency(to = currency)
+                    missingRate = baseCurrencyAmountsUseCase.changeBaseCurrency(to = currency)
                 }
                 if (saved) {
                     val downloaded = syncExchangeRatesUseCase.sync(currency).isRight()
-                    if (!converted || !downloaded) toaster.show(R.string.msg_exchange_rates_not_downloaded)
+                    val missing = missingRate
+                    if (missing != null) {
+                        toaster.show(R.string.msg_amounts_not_converted, missing.from.code, missing.to.code)
+                    } else if (!downloaded) {
+                        toaster.show(R.string.msg_exchange_rates_not_downloaded)
+                    }
                 }
                 saved
             }
@@ -417,7 +432,8 @@ class SettingsViewModel @Inject constructor(
         save(readAgain = ::initializeLockApp) { appPreferences.setAppLockDelay(delay) }
     }
 
-    private fun setShowNotifications(notificationsShow: Boolean) {
+    private fun setShowNotifications(notificationsShow: Boolean, rootScreen: RootScreen) {
+        if (notificationsShow && !phoneSettings.showsReminder()) phoneSettings.allowReminder(from = rootScreen)
         showNotifications.value = notificationsShow
         save(readAgain = ::initializeShowNotifications) { appPreferences.setShowNotifications(notificationsShow) }
     }
