@@ -16,11 +16,13 @@ import com.nivy.transactions.insights.LentSample
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.assertions.withClue
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -49,10 +51,10 @@ class HiddenHintsTest {
             NextDaysPanel(LentSample.BelowToday, held = null, onHold = {}, open = true, onOpenChange = {})
         }
         val red = expenseRed(Color.White)
-        val shown = count(red, hiding = null, panel)
+        val shown = count(red, hiding = null, content = panel)
 
         shown shouldBeGreaterThan 0
-        eachSome { hiding -> count(red, hiding, panel) shouldBe 0 }
+        eachSome { hiding -> count(red, hiding, content = panel) shouldBe 0 }
         // The amounts in red are asterisks then.
         count(red, AmountGroup.All) { DayStrip(daysAhead(LentSample.BelowToday)) } shouldBe
             count(red, hiding = null) { DayStrip(daysAhead(LentSample.BelowToday)) }
@@ -64,13 +66,34 @@ class HiddenHintsTest {
             ValueLines(
                 values = LentSample.BrokerMonths.map { it.value },
                 invested = LentSample.BrokerMonths.map { it.invested },
+                months = {},
             )
         }
-        val shown = count(Gray, hiding = null, lines)
+        val shown = count(Gray, hiding = null, OnTheLines, lines)
 
         shown shouldBeGreaterThan 0
-        count(Gray, AmountGroup.All, lines) shouldBe shown
-        eachSome { hiding -> count(Gray, hiding, lines) shouldBe 0 }
+        count(Gray, AmountGroup.All, OnTheLines, lines) shouldBe shown
+        eachSome { hiding -> count(Gray, hiding, content = lines) shouldBe 0 }
+
+        // Beside them are the names of the amounts they're at, hidden with the rest.
+        count(Gray, hiding = null, BesideThem, lines) shouldBeGreaterThan 0
+        count(Gray, AmountGroup.All, BesideThem, lines) shouldBe 0
+    }
+
+    @Test
+    fun `an investment's value is drawn the same 400 higher, but where the lines it's over may be seen`() {
+        // given
+        fun chart(higher: Double, hiding: Set<AmountGroup>?): List<Int> {
+            val points = LentSample.BrokerMonths.map {
+                ValuePoint(Month.fromMonthValue(it.month.monthValue), it.value + higher, it.invested + higher)
+            }
+            draw(hiding) { ValueChart(points.toImmutableList()) }
+            return pixels()
+        }
+
+        // then: beside a balance that shows, the round amounts would tell the others
+        eachSome { hiding -> (chart(higher = 0.0, hiding) == chart(higher = 400.0, hiding)) shouldBe true }
+        (chart(higher = 0.0, hiding = null) == chart(higher = 400.0, hiding = null)) shouldBe false
     }
 
     @Test
@@ -86,9 +109,9 @@ class HiddenHintsTest {
             )
         }
 
-        count(green, setOf(INCOME), chart) shouldBe 0
+        count(green, setOf(INCOME), content = chart) shouldBe 0
         listOf(null, AmountGroup.All, setOf(BALANCES), setOf(SPENDING), setOf(INCOME, SPENDING)).forEach { hiding ->
-            withClue(hiding) { count(green, hiding, chart) shouldBeGreaterThan 0 }
+            withClue(hiding) { count(green, hiding, content = chart) shouldBeGreaterThan 0 }
         }
     }
 
@@ -120,10 +143,18 @@ class HiddenHintsTest {
             withClue(hiding) { check(hiding) }
         }
 
-    // How many pixels of [color] the [content] has with these amounts hidden, none of them without any.
-    private fun count(color: Color, hiding: Set<AmountGroup>?, content: @Composable () -> Unit): Int {
+    // How many pixels of [color] the [content] has with these amounts hidden, none of them without any: in all
+    // of the frame, or in the part [across] it.
+    private fun count(
+        color: Color,
+        hiding: Set<AmountGroup>?,
+        across: ClosedFloatingPointRange<Float> = 0f..1f,
+        content: @Composable () -> Unit,
+    ): Int {
         draw(hiding) { Column { content() } }
-        return pixels().count { colorDistance(it, color.toArgb()) < Same }
+        return pixels().withIndex().count { (index, pixel) ->
+            (index % frame.width).toFloat() / frame.width in across && colorDistance(pixel, color.toArgb()) < Same
+        }
     }
 
     private fun draw(hiding: Set<AmountGroup>?, content: @Composable BoxWithConstraintsScope.() -> Unit) {
@@ -136,5 +167,9 @@ class HiddenHintsTest {
 
     private companion object {
         const val Same = 30
+
+        // Where the value's lines are in a frame, and the names on their right, "8,000" the longest.
+        val OnTheLines = 0f..0.85f
+        val BesideThem = 0.9f..1f
     }
 }

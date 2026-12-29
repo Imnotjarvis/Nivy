@@ -42,12 +42,18 @@ private fun NamesOrInitials(names: List<Pair<Float, String>>, selected: Int, mod
 }
 
 /**
- * The [labels] under a chart, each at its place across it: every one or, where they don't all have room,
- * a [gap] between them, as in large text or over many years, every other one, or fewer ([withRoom]).
+ * The [labels] under a chart, each at its place across it, the [selected] one, if any, marked: every one or,
+ * where they don't all have room, a [gap] between them, as in large text or over many years, every other one,
+ * or fewer ([withRoom]), never without the [selected] one.
  */
 @Composable
-fun LabelsWithRoom(labels: List<Pair<Float, String>>, modifier: Modifier = Modifier, gap: TextUnit = LabelsGap) {
-    BoxWithConstraints(modifier) { LabelsWithin(constraints.maxWidth, labels, gap) }
+fun LabelsWithRoom(
+    labels: List<Pair<Float, String>>,
+    modifier: Modifier = Modifier,
+    gap: TextUnit = LabelsGap,
+    selected: Int? = null,
+) {
+    BoxWithConstraints(modifier) { LabelsWithin(constraints.maxWidth, labels, gap, selected) }
 }
 
 // Those of [labels] with room in a chart [width] wide, the [selected] one, if any, marked, and never left out.

@@ -15,7 +15,7 @@ value class AccountValueId(override val value: UUID) : UniqueId
  *
  * @property value what the account's investments were worth.
  * @property cash the money in the account that wasn't invested, which gains or loses nothing; null
- * when not entered, as for a pension fund, where all the money put in is invested.
+ * when not entered, as for a pension fund, where all the money put in is invested. A 0 says the same.
  */
 data class AccountValue(
     override val id: AccountValueId,

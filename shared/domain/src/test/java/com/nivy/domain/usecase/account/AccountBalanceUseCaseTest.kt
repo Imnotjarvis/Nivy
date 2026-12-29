@@ -103,6 +103,21 @@ class AccountBalanceUseCaseTest {
     }
 
     @Test
+    fun `money moved in after a value with a cash of 0 is invested`() = runTest {
+        // given
+        transactions(transferIn(1_000.0, day = 1), transferIn(100.0, day = 10))
+        values(value(1_050.0, day = 5, cash = 0.0))
+
+        // when
+        val output = balance(Investment)
+
+        // then
+        output.balance.toDouble() shouldBe 1_150.0
+        output.gain?.toDouble() shouldBe 50.0
+        output.cash shouldBe null
+    }
+
+    @Test
     fun `money taken out beyond the cash comes from the investments`() = runTest {
         // given
         transactions(transferIn(1_000.0, day = 1), transferOut(900.0, day = 10))
