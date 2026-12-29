@@ -1,5 +1,6 @@
 package com.nivy.search
 
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,13 +20,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.ui.SearchInput
+import com.nivy.wallet.ui.component.transaction.SkipAllModal
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.wallet.ui.theme.components.PageHeaderTop
 import com.nivy.wallet.utils.AmountKind
+import com.nivy.design.utils.hideKeyboard
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.search.usecase.hasInName
@@ -41,7 +45,7 @@ import com.nivy.wallet.ui.component.IncomeExpensesCards
 import kotlinx.collections.immutable.toImmutableList
 
 @Composable
-fun SearchScreen() {
+fun BoxWithConstraintsScope.SearchScreen() {
     val viewModel: SearchViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
 
@@ -52,11 +56,14 @@ fun SearchScreen() {
 }
 
 @Composable
-internal fun SearchUi(
+internal fun BoxWithConstraintsScope.SearchUi(
     uiState: SearchState,
     focusSearch: Boolean = true,
     onEvent: (SearchEvent) -> Unit
 ) {
+    val view = LocalView.current
+    var skipAllModalVisible by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -122,7 +129,11 @@ internal fun SearchUi(
                     history = uiState.transactions,
                     onPayOrGet = { onEvent(SearchEvent.PayOrGet(it)) },
                     onSkipTransaction = { onEvent(SearchEvent.Skip(listOf(it))) },
-                    onSkipAllTransactions = { onEvent(SearchEvent.Skip(it)) },
+                    onSkipAllTransactions = {
+                        // The keyboard would push the question up over the results it's about.
+                        hideKeyboard(view)
+                        skipAllModalVisible = true
+                    },
                     emptyStateTitle = emptyStateTitle,
                     emptyStateText = emptyStateText,
                     shouldShowAccountSpecificColorInTransactions = uiState.shouldShowAccountSpecificColorInTransactions,
@@ -131,6 +142,13 @@ internal fun SearchUi(
             }
         }
     }
+
+    SkipAllModal(
+        visible = skipAllModalVisible,
+        overdue = uiState.overdue.trns,
+        dismiss = { skipAllModalVisible = false },
+        onSkip = { onEvent(SearchEvent.Skip(it)) },
+    )
 }
 
 private val SearchState.foundAny: Boolean

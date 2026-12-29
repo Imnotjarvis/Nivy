@@ -19,6 +19,7 @@ class HomeSkipAllTest : PageTapTest() {
             tap("Skip all"),
             {
                 words shouldContain "Confirm skipping all"
+                words shouldContain "Are you sure you want to skip the 2 overdue payments listed?"
                 words shouldNotContain "Delete"
                 sent shouldBe emptyList()
                 // The question's, over the page's.

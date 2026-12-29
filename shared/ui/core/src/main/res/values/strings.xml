@@ -1386,7 +1386,10 @@
     <string name="sort_by">Sort by</string>
     <string name="skip_all">Skip all</string>
     <string name="confirm_skip_all">Confirm skipping all</string>
-    <string name="confirm_skip_all_description">Are you sure you want to skip all overdue planned payments?</string>
+    <plurals name="confirm_skip_all_description">
+        <item quantity="one">Are you sure you want to skip the overdue payment listed?</item>
+        <item quantity="other">Are you sure you want to skip the %d overdue payments listed?</item>
+    </plurals>
     <string name="active_balance">Active balance</string>
     <string name="msg_select_account_to_transfer">Select the transfer destination</string>
     <string name="msg_enter_exchange_rate">Enter the exchange rate for this transfer</string>

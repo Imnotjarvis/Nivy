@@ -30,6 +30,7 @@ import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.home.customerjourney.CustomerJourney
 import com.nivy.wallet.ui.component.transaction.RowsMotion
+import com.nivy.wallet.ui.component.transaction.SkipAllModal
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.navigation.SearchScreen
 import com.nivy.navigation.navigation
@@ -39,7 +40,6 @@ import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
-import com.nivy.wallet.ui.theme.modal.DeleteModal
 
 @Composable
 fun BoxWithConstraintsScope.HomeTab(modifier: Modifier = Modifier) {
@@ -135,19 +135,12 @@ internal fun BoxWithConstraintsScope.HomeUi(
         onPeriodSelected = { onEvent(HomeEvent.SetPeriod(it)) }
     )
 
-    DeleteModal(
+    SkipAllModal(
         visible = skipAllModalVisible,
-        title = stringResource(R.string.confirm_skip_all),
-        description = stringResource(R.string.confirm_skip_all_description),
-        buttonText = stringResource(R.string.skip_all),
-        iconStart = R.drawable.ic_agreed,
-        dismiss = {
-            skipAllModalVisible = false
-        }
-    ) {
-        onEvent(HomeEvent.SkipAllPlanned(uiState.overdue.trns))
-        skipAllModalVisible = false
-    }
+        overdue = uiState.overdue.trns,
+        dismiss = { skipAllModalVisible = false },
+        onSkip = { onEvent(HomeEvent.SkipAllPlanned(it)) },
+    )
 }
 
 @Composable

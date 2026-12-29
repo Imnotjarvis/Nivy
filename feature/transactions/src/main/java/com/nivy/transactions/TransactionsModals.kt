@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.ui.R
+import com.nivy.wallet.ui.component.transaction.SkipAllModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.DeleteConfirmationModal
 import com.nivy.wallet.ui.theme.modal.DeleteModal
@@ -59,7 +60,6 @@ internal fun BoxWithConstraintsScope.DeleteModals(
     onEvent: (TransactionsEvent) -> Unit,
 ) {
     val account = state.account
-    val overdue = state.overdue
     var typeTheNameVisible by remember { mutableStateOf(false) }
 
     DeleteModal(
@@ -104,15 +104,10 @@ internal fun BoxWithConstraintsScope.DeleteModals(
         onEvent(TransactionsEvent.OnDeleteModalVisible(false))
     }
 
-    DeleteModal(
+    SkipAllModal(
         visible = state.skipAllModalVisible,
-        title = stringResource(R.string.confirm_skip_all),
-        description = stringResource(R.string.confirm_skip_all_description),
-        buttonText = stringResource(R.string.skip_all),
-        iconStart = R.drawable.ic_agreed,
+        overdue = state.overdue,
         dismiss = { onEvent(TransactionsEvent.SetSkipAllModalVisible(false)) },
-    ) {
-        onEvent(TransactionsEvent.SkipTransactions(overdue))
-        onEvent(TransactionsEvent.SetSkipAllModalVisible(false))
-    }
+        onSkip = { onEvent(TransactionsEvent.SkipTransactions(it)) },
+    )
 }
