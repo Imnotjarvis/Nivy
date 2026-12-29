@@ -49,6 +49,8 @@ class EditTransactionRefusedAccountTest : EditTransactionViewModelFixture() {
         }
         coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate, "USD") }
         coVerify(exactly = 0) { transactionRepo.save(any()) }
+        // Nor does the next new transaction start on it.
+        coVerify(exactly = 0) { appPreferences.setLastSelectedAccountId(any()) }
 
         // when
         viewModel.runTest(events = listOf(EditTransactionViewEvent.OnTitleChanged("Dinner"))) {}
@@ -114,5 +116,7 @@ class EditTransactionRefusedAccountTest : EditTransactionViewModelFixture() {
         // then
         viewModel.runTest { account shouldBe bank }
         saved() shouldBe payment.copy(account = bank.id)
+        coVerify(exactly = 1) { appPreferences.setLastSelectedAccountId(any()) }
+        coVerify(exactly = 1) { appPreferences.setLastSelectedAccountId(bank.id.value.toString()) }
     }
 }

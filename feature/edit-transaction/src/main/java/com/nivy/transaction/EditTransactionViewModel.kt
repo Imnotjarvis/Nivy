@@ -18,6 +18,7 @@ import com.nivy.data.model.CategoryId
 import com.nivy.data.model.CreditCard
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
+import com.nivy.data.model.getFromAccount
 import com.nivy.data.model.pickable
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
@@ -347,8 +348,8 @@ class EditTransactionViewModel @Inject constructor(
             updateCustomExchangeRateState()
             updateCurrency()
 
-            // A new transaction starts on the account used last.
-            appPreferences.setLastSelectedAccountId(newAccount.id.value.toString())
+            // A new transaction starts on the account used last. In a saved one, that's noted once it's saved.
+            if (!editMode) appPreferences.setLastSelectedAccountId(newAccount.id.value.toString())
 
             saveIfEditMode()
 
@@ -573,8 +574,8 @@ class EditTransactionViewModel @Inject constructor(
 
     private suspend fun saveInternal(closeScreen: Boolean, byButton: Boolean) {
         var asSaved = stored
-        var refused: UUID? = null
-        val saved = transactionSaving.trySaving(onNoRate = { refused?.let { goBackFrom(it) } }) {
+        var account: UUID? = null
+        val saved = transactionSaving.trySaving(onNoRate = { account?.let { goBackFrom(it) } }) {
             // First: what's changed while it waits for the rate is saved too.
             val arrives = received()
             loadedTransaction = loadedTransaction().copy(
@@ -599,7 +600,7 @@ class EditTransactionViewModel @Inject constructor(
             )
 
             val draft = loadedTransaction()
-            refused = draft.accountId
+            account = draft.accountId
             val afterSave = suspend {
                 tags.onSaved(draft.id)
                 // In the same database transaction: what changes it after that is another's.
@@ -610,7 +611,11 @@ class EditTransactionViewModel @Inject constructor(
             }
         }
 
-        if (saved) stored = asSaved
+        if (saved) {
+            val before = stored?.getFromAccount()?.value
+            if (before != null && before != account) appPreferences.setLastSelectedAccountId(account.toString())
+            stored = asSaved
+        }
         if (byButton) saveHaptics.ended(saved)
         when {
             !saved -> Unit

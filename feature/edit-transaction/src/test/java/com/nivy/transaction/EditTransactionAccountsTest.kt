@@ -1,5 +1,6 @@
 package com.nivy.transaction
 
+import android.database.sqlite.SQLiteFullException
 import androidx.compose.ui.graphics.Color
 import arrow.core.None
 import com.nivy.base.model.TransactionType
@@ -176,6 +177,26 @@ class EditTransactionAccountsTest : EditTransactionViewModelFixture() {
             currency shouldBe "USD"
         }
         coVerify(exactly = 1) { appPreferences.setLastSelectedAccountId(dollars.id.value.toString()) }
+    }
+
+    @Test
+    fun `the account a saved transaction moves to is remembered too, once it's saved`() {
+        // given: the phone can't write it at first
+        coEvery { transactionRepo.save(any()) } throws SQLiteFullException()
+        open(lunch())
+
+        // when
+        viewModel.onEvent(EditTransactionViewEvent.OnPayWithChanged(bank, creditCard = null))
+
+        // then
+        coVerify(exactly = 0) { appPreferences.setLastSelectedAccountId(any()) }
+
+        // when
+        coEvery { transactionRepo.save(any()) } returns Unit
+        viewModel.onEvent(EditTransactionViewEvent.OnTitleChanged("Dinner"))
+
+        // then
+        coVerify(exactly = 1) { appPreferences.setLastSelectedAccountId(bank.id.value.toString()) }
     }
 
     @Test
