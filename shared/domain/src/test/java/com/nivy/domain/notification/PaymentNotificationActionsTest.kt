@@ -528,6 +528,40 @@ class PaymentNotificationActionsTest {
     }
 
     @Test
+    fun `a credit card given to a wallet takes its guessed payments that the bank told of too`() = runTest {
+        // given: both still on the account they started with
+        val intesa = numbers.account("Intesa")
+        val card = payments.creditCard(intesa, "Visa Gold", chargeDay = 15)
+        payments.chosen(Wallet, intesa, guessed = true)
+        payments.chosen(IntesaApp, intesa, guessed = true)
+        payments.capture(Wallet, "4,20 € con Visa", title = "Bar Roma")
+        payments.capture(IntesaApp, "Hai pagato 4,20 € presso BAR ROMA", at = Noon.plusSeconds(5))
+
+        // when
+        actions.setAppAccount(IntesaApp, intesa.id, creditCard = null)
+        actions.setAppAccount(Wallet, intesa.id, card)
+
+        // then
+        payments.transactions().single().metadata.creditCard shouldBe card
+    }
+
+    @Test
+    fun `an app's account, once confirmed, leaves the credit card that a person gave a payment`() = runTest {
+        // given
+        val intesa = numbers.account("Intesa")
+        val card = payments.creditCard(intesa, "Visa Gold", chargeDay = 15)
+        payments.chosen(IntesaApp, intesa, guessed = true)
+        payments.capture(IntesaApp, "Hai pagato 4,20 € presso BAR ROMA")
+        numbers.transactionDao.save(numbers.transactionDao.findAll().single().copy(creditCardId = card.value))
+
+        // when
+        actions.setAppAccount(IntesaApp, intesa.id, creditCard = null)
+
+        // then
+        payments.transactions().single().metadata.creditCard shouldBe card
+    }
+
+    @Test
     fun `another account given to a wallet is for the next payments`() = runTest {
         // given
         val intesa = numbers.account("Intesa")

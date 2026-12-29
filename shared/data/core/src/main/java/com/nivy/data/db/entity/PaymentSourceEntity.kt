@@ -32,8 +32,7 @@ data class PaymentSourceEntity(
     @SerialName("creditCardId")
     @Serializable(with = KSerializerUUID::class)
     val creditCardId: UUID? = null,
-    // Whether nobody has said yet that it pays from that account: it's the one an app starts with, or that
-    // of the bank that told of the card's last payment too.
+    // Whether nobody has said yet that it pays from that account: it's the one an app starts with.
     @SerialName("guessed")
     val guessed: Boolean = false,
 ) {

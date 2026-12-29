@@ -112,8 +112,9 @@ class PaymentNotificationActions @Inject constructor(
     }
 
     private suspend fun add(row: PaymentNotificationEntity): AddResult {
-        val told = repository.findSince(keptNotifications.oldest).toldOf(row.id).map { it.toldBy }
-        val from = paysFromUseCase.find(repository.findSources(), told)
+        val kept = repository.findSince(Instant.EPOCH)
+        val sources = Sources(repository.findSources(), kept)
+        val from = paysFromUseCase.find(sources, kept.toldOf(row.id).map { it.toldBy })
         val account = from?.account ?: editorStartsOn()
         val asset = account?.asset ?: currencyRepository.getBaseCurrency()
         val money = row.money()
@@ -138,7 +139,7 @@ class PaymentNotificationActions @Inject constructor(
             )
         }
         val transaction = transactions.add(value, shop, row.postTime, from, income)
-        saveAdded(row.copy(guessedAccount = from.account.id.value.takeIf { from.guessed }), transaction.id)
+        saveAdded(row.copy(guessedAccount = from.guess), transaction.id)
         return AddResult.Added
     }
 
@@ -233,21 +234,26 @@ class PaymentNotificationActions @Inject constructor(
         tell(transactionsChanged = moved)
     }
 
-    // Saves the [source], and moves to what it pays from the payments it tells of that are still where a
-    // guess put them. True when any moved. A later change of mind moves them again: they stay guesses.
+    // Saves the [source], and moves the payments it says something of that are still where a guess put them to
+    // what they're paid from now. True when any moved. A later change of mind moves them again: they stay guesses.
     private suspend fun payFrom(source: PaymentSourceEntity): Boolean {
-        repository.saveSource(source)
-        val sources = repository.findSources()
         val kept = keptNotifications.findAll()
         val rows = kept.map { it.row }
-        return kept.filter { it.isOnItsGuess }
-            .associateWith { payment -> rows.toldOf(payment.row.id).map { it.toldBy } }
-            .filterValues { told -> sources.sourceOf(told)?.isOf(source) == true }
-            .mapNotNull { (payment, told) -> paysFromUseCase.find(sources, told)?.let { payment to it } }
-            .filter { (payment, from) -> transactions.move(payment, from) }
-            .onEach { (payment) -> repository.save(payment.row.copy(guessedAccount = source.accountId)) }
-            .isNotEmpty()
+        val before = Sources(repository.findSources(), rows)
+        repository.saveSource(source)
+        val now = Sources(repository.findSources(), rows)
+        return kept.filter { it.row.guessedAccount != null }.count { payment ->
+            val told = rows.toldOf(payment.row.id).map { it.toldBy }
+            val from = if (now.isOneOf(told, source)) paysFromUseCase.find(now, told) else null
+            val moves = from != null && !payment.isPaidFrom(from) &&
+                payment.isWhereItWasPut(paysFromUseCase.findPut(before, told)) && transactions.move(payment, from)
+            if (moves) repository.save(payment.row.copy(guessedAccount = from.account.id.value))
+            moves
+        } > 0
     }
+
+    private fun Sources.isOneOf(told: List<ToldBy>, source: PaymentSourceEntity): Boolean =
+        allOf(told).any { it.source == source }
 
     /**
      * Reads the payments of [apps] alone, by package name, each with its name. Those chosen before keep

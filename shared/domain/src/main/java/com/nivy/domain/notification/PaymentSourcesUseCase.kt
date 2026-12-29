@@ -1,5 +1,6 @@
 package com.nivy.domain.notification
 
+import com.nivy.data.db.entity.PaymentNotificationEntity
 import com.nivy.data.db.entity.PaymentSourceEntity
 import com.nivy.data.repository.PaymentNotificationRepository
 import javax.inject.Inject
@@ -23,19 +24,21 @@ class PaymentSourcesUseCase @Inject constructor(
 ) {
     /**
      * The chosen apps by name, but a wallet whose cards were seen as those cards, each with what it pays
-     * from, or the wallet's while nobody has said.
+     * from: while nobody has said, what the bank that told of its last payment does, else the wallet.
      */
     suspend fun load(): List<PaymentSource> {
-        val sources = repository.findSources()
-        val apps = sources.filter { it.kind == PaymentSourceEntity.App }.sortedBy { it.appName().lowercase() }
-        val cards = cards(sources, apps)
+        val given = repository.findSources()
+        val kept = repository.findSince(keptNotifications.oldest)
+        val sources = Sources(given, kept)
+        val apps = given.filter { it.kind == PaymentSourceEntity.App }.sortedBy { it.appName().lowercase() }
+        val cards = cards(given, apps, kept)
         return apps.flatMap { app ->
             cards[app.id].orEmpty().ifEmpty { listOf(null) }.map { card ->
                 PaymentSource(
                     packageName = app.id,
                     name = app.appName(),
                     card = card,
-                    paidFrom = paysFromUseCase.find(sources, app.id, card),
+                    paidFrom = paysFromUseCase.find(sources, listOf(ToldBy(app.id, card))),
                 )
             }
         }
@@ -43,13 +46,13 @@ class PaymentSourcesUseCase @Inject constructor(
 
     // Each wallet's cards: those in its notifications, and those given an account before. Two wallets can
     // have the same card, which is listed once.
-    private suspend fun cards(
+    private fun cards(
         sources: List<PaymentSourceEntity>,
         apps: List<PaymentSourceEntity>,
+        kept: List<PaymentNotificationEntity>,
     ): Map<String, List<String>> {
         val wallets = apps.filter { isWallet(it.id) }
-        val seen = repository.findSince(keptNotifications.oldest)
-            .filter { row -> wallets.any { it.id == row.packageName } }
+        val seen = kept.filter { row -> wallets.any { it.id == row.packageName } }
             .mapNotNull { row -> row.card?.let { it to row.packageName } }
         // No longer seen, it's in the wallet it was in, or in the first when that one isn't chosen now.
         val given = sources.filter { it.kind == PaymentSourceEntity.Card }.mapNotNull { card ->

@@ -4,8 +4,6 @@ import com.nivy.base.model.TransactionType
 import com.nivy.data.DataWriteEvent
 import com.nivy.data.db.entity.PaymentSourceEntity
 import com.nivy.data.db.entity.TransactionEntity
-import com.nivy.data.model.AccountId
-import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.domain.notification.PaymentsFixture.Companion.IntesaApp
@@ -288,190 +286,6 @@ class CapturePaymentNotificationUseCaseTest {
         }
 
     @Test
-    fun `the bank says what a wallet's payment is paid from, whichever tells first and whatever the wallet has`() =
-        runTest {
-            // given: a wallet that shows no card, on the account of one of its two banks
-            val intesa = numbers.account("Intesa")
-            val revolut = numbers.account("Revolut")
-            val card = payments.creditCard(intesa, "Visa Gold", chargeDay = 15)
-            payments.chosen(Wallet, revolut)
-            payments.chosen(RevolutApp, revolut)
-            payments.chosen(IntesaApp, intesa, creditCard = card)
-
-            // when
-            payments.capture(Wallet, "12,50 € con Visa", title = "CONAD")
-            added().single().account shouldBe revolut.id
-            val told = payments.capture(IntesaApp, "Hai pagato 12,50 € presso CONAD", at = Noon.plusSeconds(5))
-            payments.capture(IntesaApp, "Hai pagato 4,20 € presso BAR ROMA", at = Noon.plusSeconds(60))
-            payments.capture(Wallet, "4,20 € con Visa", title = "BAR ROMA", at = Noon.plusSeconds(65))
-            payments.capture(Wallet, "9,00 € con Mastercard", title = "EDICOLA", at = Noon.plusSeconds(120))
-            payments.capture(RevolutApp, "Hai pagato 9,00 € presso EDICOLA", at = Noon.plusSeconds(125))
-
-            // then
-            told?.paidFrom shouldBe "Visa Gold"
-            paidFrom() shouldBe mapOf(
-                "CONAD" to (intesa.id to card),
-                "BAR ROMA" to (intesa.id to card),
-                "EDICOLA" to (revolut.id to null),
-            )
-            added().single { it.title?.value == "CONAD" }.time shouldBe Instant.parse("2026-12-15T12:00:00Z")
-            payments.list.load().notAdded.shouldBeEmpty()
-            payments.kept().mapNotNull { it.guessedAccount }.shouldBeEmpty()
-        }
-
-    @Test
-    fun `a wallet on a credit card of the bank's account has its payments there on that card, and no others`() =
-        runTest {
-            // given: the bank's own app is on the account
-            val intesa = numbers.account("Intesa")
-            val revolut = numbers.account("Revolut")
-            val card = payments.creditCard(intesa, "Visa Gold", chargeDay = 15)
-            payments.chosen(Wallet, intesa, creditCard = card)
-            payments.chosen(RevolutApp, revolut)
-            payments.chosen(IntesaApp, intesa)
-
-            // when
-            payments.capture(Wallet, "12,50 € con Visa", title = "CONAD")
-            payments.capture(IntesaApp, "Hai pagato 12,50 € presso CONAD", at = Noon.plusSeconds(5))
-            payments.capture(IntesaApp, "Hai pagato 4,20 € presso BAR ROMA", at = Noon.plusSeconds(60))
-            payments.capture(Wallet, "4,20 € con Visa", title = "BAR ROMA", at = Noon.plusSeconds(65))
-            payments.capture(Wallet, "9,00 € con Mastercard", title = "EDICOLA", at = Noon.plusSeconds(120))
-            payments.capture(RevolutApp, "Hai pagato 9,00 € presso EDICOLA", at = Noon.plusSeconds(125))
-            payments.capture(IntesaApp, "Hai pagato 30,00 € presso ENEL", at = Noon.plusSeconds(180))
-
-            // then
-            paidFrom() shouldBe mapOf(
-                "CONAD" to (intesa.id to card),
-                "BAR ROMA" to (intesa.id to card),
-                "EDICOLA" to (revolut.id to null),
-                "ENEL" to (intesa.id to null),
-            )
-        }
-
-    @Test
-    fun `a wallet's card that a person gave a credit card, or the account, is paid with that`() = runTest {
-        // given
-        val intesa = numbers.account("Intesa")
-        val card = payments.creditCard(intesa, "Visa Gold", chargeDay = 15)
-        payments.chosen(Wallet, intesa, creditCard = card)
-        payments.chosen(IntesaApp, intesa)
-        payments.actions.setCardAccount("1501", intesa.id, card)
-        payments.actions.setCardAccount("7733", intesa.id, creditCard = null)
-
-        // when
-        payments.capture(IntesaApp, "Hai pagato 12,50 € presso CONAD")
-        val told = payments.capture(Wallet, "12,50 € con Visa ••1501", title = "CONAD", at = Noon.plusSeconds(5))
-        payments.capture(Wallet, "4,20 € con Visa ••1501", title = "BAR ROMA", at = Noon.plusSeconds(60))
-        payments.capture(IntesaApp, "Hai pagato 4,20 € presso BAR ROMA", at = Noon.plusSeconds(65))
-        payments.capture(IntesaApp, "Hai pagato 9,00 € presso EDICOLA", at = Noon.plusSeconds(120))
-        payments.capture(Wallet, "9,00 € con Maestro ••7733", title = "EDICOLA", at = Noon.plusSeconds(125))
-
-        // then
-        told?.paidFrom shouldBe "Visa Gold"
-        paidFrom() shouldBe mapOf(
-            "CONAD" to (intesa.id to card),
-            "BAR ROMA" to (intesa.id to card),
-            "EDICOLA" to (intesa.id to null),
-        )
-        payments.sources.findAll().filter { it.kind == PaymentSourceEntity.Card }
-            .associate { it.id to (it.creditCardId to it.guessed) } shouldBe
-            mapOf("1501" to (card.value to false), "7733" to (null to false))
-    }
-
-    @Test
-    fun `a wallet's card starts on the account of the bank that told of it, until the bank says another`() = runTest {
-        // given
-        val intesa = numbers.account("Intesa")
-        val revolut = numbers.account("Revolut")
-        val n26 = numbers.account("N26")
-        payments.chosen(Wallet, intesa)
-        payments.chosen(IntesaApp, intesa)
-        payments.chosen(RevolutApp, revolut, creditCard = payments.creditCard(revolut, "Visa Gold", chargeDay = 15))
-
-        // when: whichever told first
-        payments.capture(Wallet, "12,50 € con Mastercard ••7733", title = "CONAD")
-        payments.capture(RevolutApp, "Hai pagato 12,50 € presso CONAD", at = Noon.plusSeconds(5))
-        payments.capture(IntesaApp, "Hai pagato 4,20 € con la carta *1501 presso BAR ROMA", at = Noon.plusSeconds(60))
-        payments.capture(Wallet, "4,20 € con Visa ••1501", title = "BAR ROMA", at = Noon.plusSeconds(65))
-        payments.now += Duration.ofDays(1)
-        val told = payments.capture(Wallet, "3,00 € con Mastercard ••7733", title = "EDICOLA")
-
-        // then
-        told?.paidFrom shouldBe "Visa Gold"
-        payments.kept().first().guessedAccount shouldBe revolut.id.value
-        payments.paymentSources.load().filter { it.packageName == Wallet }
-            .map { Triple(it.card, it.paidFrom?.name, it.paidFrom?.guessed) } shouldBe
-            listOf(Triple("1501", "Intesa", true), Triple("7733", "Visa Gold", true))
-
-        // when: the bank's app is given another account
-        payments.actions.setAppAccount(RevolutApp, n26.id, creditCard = null)
-        payments.capture(RevolutApp, "Hai pagato 3,00 € presso EDICOLA", at = payments.now.plusSeconds(5))
-        payments.capture(Wallet, "8,00 € con Mastercard ••7733", title = "FARMACIA", at = payments.now.plusSeconds(60))
-
-        // then
-        paidFrom().filterKeys { it == "EDICOLA" || it == "FARMACIA" }.values.toSet() shouldBe setOf(n26.id to null)
-
-        // when: that account is deleted
-        numbers.accounts.deleteById(n26.id)
-        payments.capture(Wallet, "7,00 € con Mastercard ••7733", title = "TABACCHI", at = payments.now.plusSeconds(120))
-
-        // then
-        paidFrom()["TABACCHI"] shouldBe (intesa.id to null)
-    }
-
-    @Test
-    fun `the bank's own notification leaves a payment that a person put on a credit card, or on another account`() =
-        runTest {
-            // given: a wallet with an account of its own, and no card shown
-            val intesa = numbers.account("Intesa")
-            val card = payments.creditCard(intesa, "Visa Gold", chargeDay = 15)
-            val revolut = numbers.account("Revolut")
-            val cash = numbers.account("Cash")
-            payments.chosen(Wallet, intesa)
-            payments.chosen(IntesaApp, intesa)
-            payments.chosen(RevolutApp, revolut)
-            payments.capture(Wallet, "4,20 € con Visa", title = "BAR ROMA")
-            payments.capture(Wallet, "9,00 € con Visa", title = "CONAD")
-            numbers.transactionDao.findAll().forEach {
-                numbers.transactionDao.save(
-                    if (it.title == "CONAD") it.copy(accountId = cash.id.value) else it.copy(creditCardId = card.value)
-                )
-            }
-
-            // when
-            payments.capture(IntesaApp, "Hai pagato 4,20 € presso BAR ROMA", at = Noon.plusSeconds(5))
-            payments.capture(RevolutApp, "Hai pagato 9,00 € presso CONAD", at = Noon.plusSeconds(9))
-
-            // then
-            paidFrom() shouldBe mapOf("BAR ROMA" to (intesa.id to card), "CONAD" to (cash.id to null))
-        }
-
-    @Test
-    fun `a bank's app not given an account yet still says more than a wallet that was`() = runTest {
-        // given
-        val intesa = numbers.account("Intesa")
-        val revolut = numbers.account("Revolut")
-        val n26 = numbers.account("N26")
-        payments.chosen(Wallet, intesa)
-        payments.chosen(RevolutApp, revolut, guessed = true)
-
-        // when
-        payments.capture(Wallet, "12,50 € con Visa", title = "CONAD")
-        payments.capture(RevolutApp, "Hai pagato 12,50 € presso CONAD", at = Noon.plusSeconds(5))
-        payments.capture(RevolutApp, "Hai pagato 4,20 € presso BAR ROMA", at = Noon.plusSeconds(60))
-        payments.capture(Wallet, "4,20 € con Visa", title = "BAR ROMA", at = Noon.plusSeconds(65))
-
-        // then
-        added().map { it.account } shouldBe listOf(revolut.id, revolut.id)
-
-        // when
-        payments.actions.setAppAccount(RevolutApp, n26.id, creditCard = null)
-
-        // then
-        added().map { it.account } shouldBe listOf(n26.id, n26.id)
-    }
-
-    @Test
     fun `all data deleted just before a payment is saved leaves nothing of it`() = runTest {
         // given
         val intesa = numbers.account("Intesa")
@@ -636,20 +450,6 @@ class CapturePaymentNotificationUseCaseTest {
 
         // then
         payments.kept().map { it.why } shouldBe listOf(Why.AddedByHand.name, Why.AddedByHand.name)
-    }
-
-    @Test
-    fun `a payment by hand is found on any account when only a wallet told of it`() = runTest {
-        // given
-        val revolut = numbers.account("Revolut")
-        payments.chosen(Wallet, numbers.account("Intesa"))
-        numbers.expense(revolut, 4.2, on = Noon.minusSeconds(60))
-
-        // when
-        payments.capture(Wallet, "4,20 € con Mastercard", title = "Bar Roma")
-
-        // then
-        payments.kept().single().why shouldBe Why.AddedByHand.name
     }
 
     @Test
@@ -881,9 +681,6 @@ class CapturePaymentNotificationUseCaseTest {
     private suspend fun added(): List<Expense> = payments.transactions().filterIsInstance<Expense>()
         // Not those that only teach a shop's category.
         .filter { it.time.isAfter(Instant.parse("2026-01-01T00:00:00Z")) }
-
-    private suspend fun paidFrom(): Map<String?, Pair<AccountId, CreditCardId?>> =
-        added().associate { it.title?.value to (it.account to it.metadata.creditCard) }
 
     private fun paidPlan(account: UUID, amount: Double, paid: Instant, due: Instant = paid) = TransactionEntity(
         accountId = account,

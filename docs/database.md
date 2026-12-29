@@ -48,8 +48,7 @@ only the payment is kept.
   said what its app or card pays from: once someone does, it moves from there.
 - `payment_sources` holds the apps chosen and the cards seen in their notifications, each with the
   account it pays from, or that account's credit card. An app starts with the account used most, and is
-  `guessed` until a person gives it one; so is a wallet's card, on the account of the bank that told
-  of its last payment too. It's in backups. A deleted credit card leaves it on the account
+  `guessed` until a person gives it one. It's in backups. A deleted credit card leaves it on the account
   (`WriteCreditCardDao`). A deleted account leaves it too, but for its credit card: the app stays
   chosen, and its page asks for another account.
 - `known_shops` has a row for each name that notifications give a shop, or a person, with the

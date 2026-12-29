@@ -3,7 +3,6 @@ package com.nivy.domain.notification
 import android.database.sqlite.SQLiteException
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.entity.PaymentNotificationEntity
-import com.nivy.data.db.entity.PaymentSourceEntity
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
@@ -19,25 +18,26 @@ import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
 
-/** One kept, with what became of it by now, and the [transaction] it added while that's still there. */
+/**
+ * One kept, with what became of it by now, and the [transaction] it added while that's still there. [matchedOn]
+ * is the account of the one that was entered by hand or planned, when it's the same as that.
+ */
 data class KeptNotification(
     val row: PaymentNotificationEntity,
     val outcome: Outcome,
     val why: Why?,
     val transaction: Transaction?,
+    val matchedOn: AccountId?,
 ) {
-    /** Whether its transaction is still on the account that was guessed for it. */
-    val isOnItsGuess: Boolean
-        get() = row.guessedAccount != null && transaction?.getFromAccount()?.value == row.guessedAccount
-
     /**
-     * Whether its transaction is still where it was put, and no person has moved it: on the account guessed for
-     * it, or on what it's paid from as those that told of it said until now, [before].
+     * Whether its transaction is still where it was put, which no person has changed since: on the account guessed
+     * for it, or on one of those that what told of it [said].
      */
-    fun isWhereItWasPut(before: PaysFrom?): Boolean {
-        val put = row.guessedAccount ?: before?.account?.id?.value
-        val now = transaction?.takeIf { it.getFromAccount().value == put } ?: return false
-        return now.getFromAccount() != before?.account?.id || now.metadata.creditCard == before.creditCard?.id
+    fun isWhereItWasPut(said: List<PaysFrom>): Boolean {
+        val account = transaction?.getFromAccount() ?: return false
+        if (row.guessedAccount != null && row.guessedAccount != account.value) return false
+        val here = said.filter { it.account.id == account }
+        return here.any(::isPaidFrom) || here.isEmpty() && row.guessedAccount != null
     }
 
     /** Whether its transaction is on [from]'s account, and on its credit card. */
@@ -73,18 +73,18 @@ class KeptNotifications @Inject constructor(
     }
 
     private suspend fun List<PaymentNotificationEntity>.asTheyAreNow(): List<KeptNotification> {
-        val added = filter { it.outcome == Outcome.Added.name }.mapNotNull { row ->
-            row.transactionId?.let { row.id to TransactionId(it) }
-        }.toMap()
-        val transactions = transactionRepository.findByIds(added.values.toList()).associateBy { it.id }
+        val transactions = transactionRepository.findByIds(mapNotNull { it.transactionId }.map(::TransactionId))
+            .associateBy { it.id.value }
         return map { row ->
-            val transaction = added[row.id]?.let(transactions::get)
             val outcome = Outcome.entries.find { it.name == row.outcome } ?: Outcome.NotAdded
+            val its = row.transactionId?.let(transactions::get)
+            val transaction = its.takeIf { outcome == Outcome.Added }
             KeptNotification(
                 row = row,
                 outcome = if (outcome == Outcome.Added && transaction == null) Outcome.Undone else outcome,
                 why = Why.entries.find { it.name == row.why },
                 transaction = transaction,
+                matchedOn = its?.getFromAccount().takeIf { outcome == Outcome.NotAdded },
             )
         }
     }
@@ -98,20 +98,20 @@ class KeptNotifications @Inject constructor(
 internal fun List<PaymentNotificationEntity>.toldOf(id: UUID): List<PaymentNotificationEntity> =
     filter { it.id == id } + filter { it.outcome == Outcome.SamePayment.name && it.about == id }
 
-internal val PaymentNotificationEntity.toldBy: ToldBy get() = ToldBy(packageName, card)
-
 /** What the rules for payments told of twice look at, paid from what the [sources] say now. */
-internal fun KeptNotification.asEarlier(sources: List<PaymentSourceEntity>) = Earlier(
+internal fun KeptNotification.asEarlier(sources: Sources) = Earlier(
     id = row.id,
     app = row.packageName,
     time = row.postTime,
     keyMark = row.keyMark,
     textMark = row.textMark,
     money = row.money(),
-    account = sources.certainSourceOf(row.toldBy)?.let { AccountId(it.accountId) },
+    account = sources.asGiven.surestOf(listOf(row.toldBy))?.takeIf { it.by >= Says.Bank }
+        ?.let { AccountId(it.source.accountId) },
     outcome = outcome,
     why = why,
     about = row.about,
+    matchedOn = matchedOn,
 )
 
 /** The money it told of, or null without an amount. */
