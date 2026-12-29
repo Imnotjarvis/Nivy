@@ -941,7 +941,8 @@ One that looks smaller than those around it gives way to another drawing, as
   there and keeps none, nor does its transaction's date move, until a day is picked. A loan or a
   payment saved with an account in another currency than it had asks first, here and in the
   transaction editor (`LoanAccountQuestion`): the amount keeps its number, and what counts at today's
-  rate is said. A new one doesn't ask. A delete names what it deletes, and a wait has no close button.
+  rate is said. Closed, it puts back the account there was, with its currency. A new one doesn't ask. A
+  delete names what it deletes, and a wait has no close button.
 - **Search:** it finds a transaction by its title, its note, its amount, and the name of its
   category, its account, either account of a transfer or one of its tags, with or without the #. An
   amount is found by the digits typed, however its thousands and decimals are set apart: "24" finds

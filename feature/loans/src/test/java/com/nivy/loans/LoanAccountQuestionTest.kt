@@ -1,5 +1,6 @@
 package com.nivy.loans
 
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,10 +18,12 @@ import com.nivy.loans.loandetails.LoanRecordModalData
 import com.nivy.loans.model.CreateLoanRecordData
 import com.nivy.loans.model.EditLoanRecordData
 import com.nivy.ui.testing.PageTapTest
+import com.nivy.ui.testing.TestBack
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.previewAccount
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf
@@ -30,14 +33,17 @@ import java.util.UUID
 
 /**
  * The question before a loan, or a payment of one, moves to an account in another currency: when it's asked,
- * and what it says changes.
+ * what it says changes, and that the dialog is back as it was once it's closed.
  */
 class LoanAccountQuestionTest : PageTapTest() {
     private var payment by mutableStateOf<LoanRecordModalData?>(null)
     private var loan by mutableStateOf<LoanModalData?>(null)
 
-    /** The accounts of what the sheets saved. */
+    /** The accounts of what the sheets saved, and for each payment edited, whether at today's rate. */
     private val saved = mutableListOf<Account?>()
+    private val atTodaysRate = mutableListOf<Boolean>()
+
+    private val back = TestBack()
 
     @Test
     fun `a payment moved to another currency than the loan's counts toward it at today's rate`() {
@@ -167,6 +173,81 @@ class LoanAccountQuestionTest : PageTapTest() {
         words shouldNotContain Question
     }
 
+    @Test
+    fun `closed, a payment is back on its account, in its currency and at today's rate as ticked before`() {
+        // given: it's in dollars, on a loan in euros, so it can be counted at today's rate
+        listOf(closeSheet(), tapOutside(), back::letGo).forEach { close ->
+            listOf(true, false).forEach { ticked ->
+                payment = edit(LoanSamples.CarInDollars, LoanSamples.Dollars)
+                val tick = if (ticked) arrayOf(tap(TodaysRate)) else emptyArray()
+
+                // when
+                on(
+                    { Payment() },
+                    *tick, tap("Bank"), tap("200.00 EUR"), *keys("75"), tap("Enter"), type("At the bank", field = 0),
+                    tap("Save"), close,
+                )
+
+                // then: what else was typed stays
+                words shouldNotContain Question
+                words shouldContainAll listOf("75.00 USD", "Also add it to Dollars's transactions", TodaysRate)
+                words shouldContain "At the bank"
+                saved.shouldBeEmpty()
+
+                // when
+                on({ Payment() }, *tick, tap("Bank"), tap("Save"), close, tap("Save"))
+
+                // then
+                saved shouldBe listOf(LoanSamples.Dollars)
+                atTodaysRate shouldBe listOf(ticked)
+                saved.clear()
+                atTodaysRate.clear()
+            }
+        }
+    }
+
+    @Test
+    fun `closed, a loan is back on the account it was on before, in its currency`() {
+        listOf(closeSheet(), tapOutside(), back::letGo).forEach { close ->
+            // given
+            loan = edit(LoanSamples.Car, LoanSamples.Bank)
+
+            // when: another one in euros was picked first
+            on({ Loan() }, tap("Cash"), tap("Dollars"), type("Van", field = 0), tap("Save"), close)
+
+            // then
+            words shouldNotContain Question
+            words shouldContainAll listOf("12,000.00 EUR", "Van", "Also add it to Cash's transactions")
+            saved.shouldBeEmpty()
+
+            // when
+            on({ Loan() }, tap("Cash"), tap("Dollars"), tap("Save"), close, tap("Save"))
+
+            // then
+            saved shouldBe listOf(Cash)
+            saved.clear()
+        }
+    }
+
+    @Test
+    fun `closed, one that had no account has none again`() {
+        // given
+        payment = edit(LoanSamples.CarPayment, account = null)
+        loan = edit(LoanSamples.Car, account = null)
+
+        // when
+        on({ Payment() }, tap("Dollars"), tap("Save"), closeSheet())
+
+        // then
+        words shouldContainAll listOf("400.00 EUR", "Also add it to the account's transactions")
+
+        // when
+        on({ Loan() }, tap("Dollars"), tap("Save"), closeSheet())
+
+        // then
+        words shouldContainAll listOf("12,000.00 EUR", "Also add it to the account's transactions")
+    }
+
     // What the question says, under its title.
     private fun question(): String = words[words.lastIndexOf(Question) + 1]
 
@@ -191,7 +272,10 @@ class LoanAccountQuestionTest : PageTapTest() {
         onSetDate = {},
         onSetTime = {},
         onCreate = { created: CreateLoanRecordData -> saved += created.account },
-        onEdit = { edited: EditLoanRecordData -> saved += Accounts.find { it.id == edited.newLoanRecord.account } },
+        onEdit = { edited: EditLoanRecordData ->
+            saved += Accounts.find { it.id == edited.newLoanRecord.account }
+            atTodaysRate += edited.reCalculateLoanAmount
+        },
         onDelete = {},
         dismiss = {},
         accounts = Accounts,
@@ -213,12 +297,16 @@ class LoanAccountQuestionTest : PageTapTest() {
         tapThrough(*steps) {
             NivyPreview(timeProvider = LoanSamples.FixedTime) {
                 // The keypad asks the app for a setting of its own, which a preview doesn't have.
-                CompositionLocalProvider(LocalInspectionMode provides true) { sheet() }
+                CompositionLocalProvider(
+                    LocalInspectionMode provides true,
+                    LocalOnBackPressedDispatcherOwner provides back,
+                ) { sheet() }
             }
         }
 
     private companion object {
         const val Question = "Change the account?"
+        const val TodaysRate = "Update the amount using today's exchange rates"
 
         val Cash = previewAccount("Cash", color = Palette.Orange, icon = "cash", currency = "EUR", id = UUID(0, 12))
         val Accounts = persistentListOf(LoanSamples.Bank, LoanSamples.Dollars, Cash)

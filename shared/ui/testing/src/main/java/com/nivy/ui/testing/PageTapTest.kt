@@ -113,9 +113,10 @@ abstract class PageTapTest {
     protected fun holdNamed(name: String): () -> Unit = { named(name).hold() }
 
     /** Taps the × of the sheet that's open. */
-    protected fun closeSheet(): () -> Unit = {
-        nodes().last { it.config.getOrNull(SemanticsProperties.TestTag) == "modal_close_button" }.tap()
-    }
+    protected fun closeSheet(): () -> Unit = { tagged("modal_close_button").tap() }
+
+    /** Taps the page beside the sheet that's open. */
+    protected fun tapOutside(): () -> Unit = { tagged("modal_outside_blur").tap() }
 
     /** Types [text] in a [field], counted from 0 at the page's top, a sheet's after the page's. */
     protected fun type(text: String, field: Int): () -> Unit = {
@@ -144,6 +145,9 @@ abstract class PageTapTest {
     private fun SemanticsNode.hold() {
         checkNotNull(config[SemanticsActions.OnLongClick].action)()
     }
+
+    private fun tagged(tag: String): SemanticsNode =
+        nodes().last { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
 
     private fun named(name: String): SemanticsNode =
         nodes().last { name in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }

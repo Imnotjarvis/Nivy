@@ -142,6 +142,10 @@ fun BoxWithConstraintsScope.LoanModal(
     var selectedAcc by remember(shown?.id) {
         mutableStateOf(shown?.selectedAccount)
     }
+    // The last picked in the loan's own currency: the one it's back on when the question about another is closed.
+    var accountBefore by remember(shown?.id) {
+        mutableStateOf(shown?.selectedAccount)
+    }
 
     var createLoanTrans by remember(shown?.id) {
         mutableStateOf(shown?.createLoanTransaction ?: false)
@@ -262,6 +266,7 @@ fun BoxWithConstraintsScope.LoanModal(
             onSelectedAccountChanged = {
                 selectedAcc = it
                 currencyCode = it.asset.code
+                if (currencyCode == shown?.baseCurrency) accountBefore = it
             },
             onAddNewAccount = {
                 accountModalData = AccountModalData(
@@ -373,7 +378,8 @@ fun BoxWithConstraintsScope.LoanModal(
             )
         },
         dismiss = {
-            selectedAcc = shown?.selectedAccount ?: selectedAcc
+            selectedAcc = accountBefore
+            currencyCode = shown?.baseCurrency.orEmpty()
             accountChangeModal = false
         }
     ) {

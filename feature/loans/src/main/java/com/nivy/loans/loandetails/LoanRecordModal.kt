@@ -115,6 +115,9 @@ fun BoxWithConstraintsScope.LoanRecordModal(
     var reCalculateVisible by remember(shown?.id) {
         mutableStateOf(shown?.loanAccountCurrencyCode != null && shown.loanAccountCurrencyCode != shown.baseCurrency)
     }
+    var before by remember(shown?.id) {
+        mutableStateOf<BeforeAnotherCurrency?>(null)
+    }
     var loanRecordType by remember(shown?.id) {
         mutableStateOf(shown?.loanRecord?.type ?: LoanRecordType.DECREASE)
     }
@@ -246,6 +249,10 @@ fun BoxWithConstraintsScope.LoanRecordModal(
             accounts = accounts,
             selectedAccount = selectedAcc,
             onSelectedAccountChanged = {
+                if (currencyCode == shown?.baseCurrency) {
+                    before = BeforeAnotherCurrency(selectedAcc, reCalculateVisible, reCalculate)
+                }
+
                 currencyCode = it.asset.code
 
                 reCalculateVisible =
@@ -347,7 +354,12 @@ fun BoxWithConstraintsScope.LoanRecordModal(
             )
         },
         dismiss = {
-            selectedAcc = shown?.selectedAccount ?: selectedAcc
+            before?.let {
+                selectedAcc = it.account
+                currencyCode = shown?.baseCurrency.orEmpty()
+                reCalculateVisible = it.reCalculateVisible
+                reCalculate = it.reCalculate
+            }
             accountChangeConformationModal = false
         }
     ) {
@@ -370,6 +382,16 @@ fun BoxWithConstraintsScope.LoanRecordModal(
         accountChangeConformationModal = false
     }
 }
+
+/**
+ * What an account in another currency changes in a payment's dialog as it's picked, as it was then: it's put back
+ * when the question about it is closed.
+ */
+private data class BeforeAnotherCurrency(
+    val account: Account?,
+    val reCalculateVisible: Boolean,
+    val reCalculate: Boolean,
+)
 
 private fun save(
     loanRecord: LoanRecord?,
