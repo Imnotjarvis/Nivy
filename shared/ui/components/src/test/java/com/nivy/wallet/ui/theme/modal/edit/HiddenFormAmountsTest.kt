@@ -108,7 +108,7 @@ class HiddenFormAmountsTest : HiddenAmountsTest() {
 
     @Composable
     private fun BoxWithConstraintsScope.CardDialog() = CreditCardModal(
-        modal = CreditCardModalData(card = Card, account = Bank.id, currency = "EUR", id = Id),
+        modal = CreditCardModalData(card = Card, account = Bank.id, currency = "EUR", saved = true, id = Id),
         onSave = {},
         onDelete = {},
         dismiss = {},

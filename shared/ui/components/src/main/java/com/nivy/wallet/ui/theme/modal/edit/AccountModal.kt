@@ -201,11 +201,21 @@ fun BoxWithConstraintsScope.AccountModal(
 
             CreditCardsSection(
                 cards = cards,
-                onCardClick = {
-                    creditCardModalData = CreditCardModalData(card = it, account = accountId, currency = currencyCode)
+                onCardClick = { card ->
+                    creditCardModalData = CreditCardModalData(
+                        card = card,
+                        account = accountId,
+                        currency = currencyCode,
+                        saved = shown?.creditCards.orEmpty().any { it.id == card.id },
+                    )
                 },
                 onAddCard = {
-                    creditCardModalData = CreditCardModalData(card = null, account = accountId, currency = currencyCode)
+                    creditCardModalData = CreditCardModalData(
+                        card = null,
+                        account = accountId,
+                        currency = currencyCode,
+                        saved = false,
+                    )
                 },
             )
         }

@@ -609,10 +609,10 @@ One that looks smaller than those around it gives way to another drawing, as
   second tap, before the page shows the first one's change, does nothing: what the use case takes
   away is read again first. An editor that saves as it changes deletes once its saves are done, and
   saves nothing after. What takes away much at once asks first (`DeleteModal`), and its button says
-  which it does: Skip all, which can be undone too, or Delete, for an account, a category, a loan
-  with its payments, a tag, or all the data, which can't. Skip all asks the same wherever it is, and
-  says how many it skips (`SkipAllModal`). A first question that only leads to a second, as an
-  account's, a category's or all the data's, says Continue, without a bin. A question that deletes
+  which it does: Skip all, which can be undone too, or Delete, for an account, a category, a credit
+  card, a loan with its payments, a tag, or all the data, which can't. Skip all asks the same wherever
+  it is, and says how many it skips (`SkipAllModal`). A first question that only leads to a second, as
+  an account's, a category's or all the data's, says Continue, without a bin. A question that deletes
   nothing, as before a loan's account changes its currency, is a `QuestionModal`: the same, with its
   title in the text's color and its button, which says what it does, in the accent. In its first half
   second a question takes no touches, as a second tap on what opened it could land on its button.
@@ -922,6 +922,10 @@ One that looks smaller than those around it gives way to another drawing, as
   earlier" and "A month later" move its charge ("Charged Dec 5"), the sheet staying open. An income
   isn't paid with a card and a transfer doesn't go to one, so theirs list none. "Add account" comes
   last.
+- **Accounts and cards:** an account's credit cards are added, changed and deleted in its dialog, and
+  saved with it: × leaves the account and its cards as they were. The bin of a saved card asks first,
+  and says that what was bought with it stays, and that it goes once the account is saved. One added in
+  the same dialog goes at once, as nothing was bought with it.
 - **Loans:** the list has "+ Add loan" at its foot, as Categories has its own. Under its title, "You
   owe" and "You're owed" tiles (`TotalsTiles`) say what's left of the open loans borrowed and lent,
   in the base currency, each counting its loans; a side with none open is left out. The open loans

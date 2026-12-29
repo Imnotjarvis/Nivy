@@ -994,6 +994,7 @@
     <string name="new_credit_card">New credit card</string>
     <string name="edit_credit_card">Edit credit card</string>
     <string name="credit_card_name">Card name</string>
+    <string name="credit_card_confirm_deletion_description">What you bought with it stays, paid from the account on the day it\'s charged. The card goes once you save the account.</string>
     <string name="charged_on_day">Charged on day\u00A0%1$s</string>
     <string name="archive_account">Archive (hide from lists)</string>
     <string name="archived">Archived</string>

@@ -22,6 +22,7 @@ import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.modal.ChooseStartDateOfMonthModal
+import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.ModalDelete
 import com.nivy.wallet.ui.theme.modal.ModalNameInput
@@ -34,16 +35,20 @@ import java.util.UUID
 
 /**
  * The credit card a [CreditCardModal] edits, of [account]: a new one when [card] is null. Its
- * limit is in the account's [currency].
+ * limit is in the account's [currency]. One that's not yet [saved] with its account has paid for nothing.
  */
 data class CreditCardModalData(
     val card: CreditCard?,
     val account: AccountId,
     val currency: String,
+    val saved: Boolean,
     val id: UUID = UUID.randomUUID(),
 )
 
-/** A credit card's name, statement closing day, charge day and limit; an existing one deletes too. */
+/**
+ * A credit card's name, statement closing day, charge day and limit; an existing one deletes too, and one that's
+ * saved asks first.
+ */
 @Composable
 fun BoxWithConstraintsScope.CreditCardModal(
     modal: CreditCardModalData?,
@@ -66,6 +71,7 @@ fun BoxWithConstraintsScope.CreditCardModal(
     var chargeDayModalVisible by remember(shown) { mutableStateOf(false) }
     var closingDayModalVisible by remember(shown) { mutableStateOf(false) }
     var creditLimitModalVisible by remember(shown) { mutableStateOf(false) }
+    var deleteModalVisible by remember(modal) { mutableStateOf(false) }
 
     NivyModal(
         modifier = modifier,
@@ -102,8 +108,12 @@ fun BoxWithConstraintsScope.CreditCardModal(
                 Spacer(Modifier.weight(1f))
 
                 ModalDelete(testTag = "credit_card_delete") {
-                    onDelete(card)
-                    dismiss()
+                    if (shown.saved) {
+                        deleteModalVisible = true
+                    } else {
+                        onDelete(card)
+                        dismiss()
+                    }
                 }
 
                 Spacer(Modifier.width(24.dp))
@@ -183,6 +193,16 @@ fun BoxWithConstraintsScope.CreditCardModal(
         dismiss = { creditLimitModalVisible = false }
     ) {
         creditLimit = it.takeIf { limit -> limit > 0 }
+    }
+
+    DeleteModal(
+        title = stringResource(R.string.delete_question, card?.name?.value.orEmpty()),
+        description = stringResource(R.string.credit_card_confirm_deletion_description),
+        visible = deleteModalVisible,
+        dismiss = { deleteModalVisible = false },
+    ) {
+        card?.let(onDelete)
+        dismiss()
     }
 }
 
