@@ -61,9 +61,15 @@ data class ValueHistory(
     internal fun stepAt(at: Instant): HistoryStep? = steps.getOrNull(steps.countBy(at, HistoryStep::time) - 1)
 }
 
-/** How an account stands after a move or an update at [time]: the money [putIn] by then, and what of it is [cash]. */
-internal class HistoryStep(val time: Instant, val putIn: BigDecimal, val cash: BigDecimal, val isUpdate: Boolean) {
+/**
+ * How an account stands after a move at [time], or an update of what its investments are worth to [value]: the money
+ * [putIn] by then, and what of it is [cash].
+ */
+internal class HistoryStep(val time: Instant, val putIn: BigDecimal, val cash: BigDecimal, val value: BigDecimal?) {
     val invested: BigDecimal get() = putIn - cash
+
+    /** Whether it's an update that finds something invested. */
+    val hasValue: Boolean get() = value != null && value.signum() > 0
 }
 
 /**
@@ -119,13 +125,13 @@ private fun historySteps(updates: List<ValueUpdate>, moves: List<Move>): List<Hi
         fun addMove(move: Move) {
             putIn += move.amount.toBigDecimal()
             val left = if (cashThen.signum() > 0) cashThen + putIn - putInThen else BigDecimal.ZERO
-            add(HistoryStep(move.time, putIn, cash = left.max(BigDecimal.ZERO), isUpdate = false))
+            add(HistoryStep(move.time, putIn, cash = left.max(BigDecimal.ZERO), value = null))
         }
         updates.forEach { update ->
             while (next < moves.size && moves[next].time <= update.time) addMove(moves[next++])
             putInThen = putIn
             cashThen = update.cash.toBigDecimal()
-            add(HistoryStep(update.time, putIn, cashThen, isUpdate = true))
+            add(HistoryStep(update.time, putIn, cashThen, update.value.toBigDecimal()))
         }
         while (next < moves.size) addMove(moves[next++])
     }

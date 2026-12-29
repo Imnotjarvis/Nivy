@@ -99,8 +99,10 @@ class YearReturnsTest {
         // then
         gainedIn2024("2024-12-28", "2025-01-03") shouldBe listOf(2024 to 20.0)
         gainedIn2024("2024-12-28", "2025-01-05") shouldBe listOf(2024 to 10.0)
-        // of two at one time, the last
+        // of two on one day, or on two as near, the last
         gainedIn2024("2024-12-28", "2024-12-28") shouldBe listOf(2024 to 20.0)
+        gainedIn2024("2025-01-03T08:00:00Z", "2025-01-03T18:00:00Z") shouldBe listOf(2024 to 20.0)
+        gainedIn2024("2024-12-31", "2025-01-01T18:00:00Z") shouldBe listOf(2024 to 20.0)
         // the first and the last day it can be, and those next to them
         gainedIn2024("2024-12-01T00:00:00Z") shouldBe listOf(2024 to 10.0)
         gainedIn2024("2024-11-30T23:59:59Z") shouldBe listOf(2025 to 500.0)
@@ -176,16 +178,48 @@ class YearReturnsTest {
     @Test
     fun `all of it sold early in a year returned what it did until then`() {
         // given: 1,000 at the end of 2024, sold for 1,030 on January 20, which wait as cash
-        val years = years(
+        fun returnedWith(cashInDecember: Double) = years(
             moves = listOf(move("2024-01-10", 1_000.0)),
             updates = listOf(
                 update("2024-12-31", 1_000.0),
                 update("2025-01-20", 0.0, cash = 1_030.0),
-                update("2025-12-28", 0.0, cash = 1_030.0),
+                update("2025-12-28", 0.0, cash = cashInDecember),
             ),
         )
 
-        returned(years, 0.03, 0.0)
+        // then: with the interest on the cash, or a fee
+        returned(returnedWith(cashInDecember = 1_030.0), 0.03, 0.0)
+        returned(returnedWith(cashInDecember = 1_030.5), 0.0305, 0.0)
+        returned(returnedWith(cashInDecember = 1_029.5), 0.0295, 0.0)
+    }
+
+    @Test
+    fun `a year with nothing but cash has no return, only what the cash gained or lost`() {
+        // given: 1,000 waiting as cash since 2024, less a fee and with interest in 2025, and a fee in 2026
+        val years = years(
+            moves = listOf(move("2024-01-10", 1_000.0)),
+            updates = listOf(
+                update("2024-12-31", 0.0, cash = 1_000.0),
+                update("2025-06-30", 0.0, cash = 999.0),
+                update("2025-12-31", 0.0, cash = 1_003.0),
+                update("2026-06-30", 0.0, cash = 1_002.0),
+            ),
+        )
+
+        years.map { it.gained } shouldBe listOf(-1.0, 3.0, 0.0)
+        years.take(2).forEach { it.returned.shouldBeNull() }
+    }
+
+    @Test
+    fun `the months between all of it sold and more put in don't count`() {
+        // given: 1,000 at the end of 2024, sold for 1,030 on January 20, and 1,000 put in on December 1
+        val years = years(
+            moves = listOf(move("2024-01-10", 1_000.0), move("2025-01-20", -1_030.0), move("2025-12-01", 1_000.0)),
+            updates = listOf(update("2024-12-31", 1_000.0), update("2025-01-21", 0.0), update("2025-12-28", 1_005.0)),
+        )
+
+        // then: 35 gained in 47 days
+        returned(years, 0.0356091, 0.0)
     }
 
     private fun years(moves: List<Move>, updates: List<ValueUpdate>, clock: FixedTimeProvider = Now) =

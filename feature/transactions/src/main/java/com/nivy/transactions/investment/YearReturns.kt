@@ -7,7 +7,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
 import java.time.Month
-import kotlin.math.abs
+import java.time.temporal.ChronoUnit
 
 /**
  * What the money invested gained in a year, from [first] to [last]: more than one where no update came near the end of
@@ -64,13 +64,17 @@ internal fun ValueHistory.yearReturns(converter: TimeConverter): ImmutableList<Y
     return rows.asReversed().toImmutableList()
 }
 
-// The update nearest to the midnight that ends a [year], of those in the 31 days on either side of it; of two at one
-// time, the last.
+// The update nearest to the midnight that ends a [year], by the day, of those in the 31 days on either side of it; the
+// last of them on a day, or on two as near.
 private fun ValueHistory.updateNearEndOf(year: Int, converter: TimeConverter): Int? {
     val nextYear = LocalDate.of(year + 1, Month.JANUARY, 1)
-    fun startOf(day: LocalDate) = with(converter) { day.atStartOfDay().toUTC() }
-    return updates.indices.reversed()
-        .filter { updates[it].time >= startOf(nextYear.minusMonths(1)) }
-        .filter { updates[it].time < startOf(nextYear.plusMonths(1)) }
-        .minByOrNull { abs(updates[it].time.secondsTo(startOf(nextYear))) }
+    fun daysAway(update: ValueUpdate): Long {
+        val days = nextYear.until(update.time.localDate(converter), ChronoUnit.DAYS)
+        return if (days < 0) -days else days + 1
+    }
+    return updates.indices.reversed().minByOrNull { daysAway(updates[it]) }
+        ?.takeIf { daysAway(updates[it]) <= DaysInAMonth }
 }
+
+// Of December, and of January.
+private const val DaysInAMonth = 31

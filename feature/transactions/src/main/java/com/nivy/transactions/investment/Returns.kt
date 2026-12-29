@@ -3,6 +3,7 @@ package com.nivy.transactions.investment
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.localDate
 import java.math.BigDecimal
+import java.time.Duration
 import java.time.Instant
 import kotlin.math.abs
 import kotlin.math.pow
@@ -52,8 +53,9 @@ internal class Returned(val rate: Double, val yearly: Boolean)
 
 /**
  * What the money invested returned from one standing to a later one, cash left out; made yearly where it goes
- * [overYears], for a year or more, by its days. While nothing is invested no time counts: money put in at the end of a
- * year returned what it did since then, and all of it sold at its start, what it did until then.
+ * [overYears], for a year or more, by its days. Else no time counts while nothing is invested: money put in at the end
+ * of a year returned what it did since then, and all of it sold at its start, what it did until then. Null when
+ * nothing was invested.
  */
 internal fun ValueHistory.returnBetween(
     from: Standing,
@@ -61,33 +63,60 @@ internal fun ValueHistory.returnBetween(
     converter: TimeConverter,
     overYears: Boolean,
 ): Returned? {
-    val flows = investedBetween(from, to)
-    val start = (if (from.value.signum() > 0) from.time else flows.firstOrNull()?.time) ?: return null
+    val stretches = stretchesBetween(from, to)
+    val flows = stretches.flatMap { it.flows }
+    val start = stretches.firstOrNull { it.since < it.until }?.since ?: return null
     val madeYearly = overYears && to.time.localDate(converter) >= start.localDate(converter).plusYears(1)
-    // A return a year is the same with the time after it was all sold as without.
-    val sold = flows.lastOrNull()?.takeIf { !madeYearly && to.value.signum() == 0 && it.amount < 0 }
-    val end = sold?.time ?: to.time
-    return periodReturn(from.value.toDouble(), flows, to.value.toDouble(), start, end)?.let { rate ->
+
+    // One made yearly goes by all of the time.
+    fun counted(time: Instant) = if (madeYearly) time else start + stretches.investedBy(time)
+    val counting = flows.map { it.copy(time = counted(it.time)) }
+    val end = counted(to.time)
+    return periodReturn(from.value.toDouble(), counting, to.value.toDouble(), start, end)?.let { rate ->
         Returned(if (madeYearly) yearly(rate, start, end) else rate, madeYearly)
     }
 }
 
+/** The money invested, or taken out of the investments, after one standing up to another, the oldest first. */
+internal fun ValueHistory.investedBetween(from: Standing, to: Standing): List<Move> =
+    stretchesBetween(from, to).flatMap { it.flows }
+
 /**
- * The money invested, or taken out of the investments, after one standing up to another, the oldest first: each change
- * of what's invested. Cash that an update finds spent was invested at some time since the update before. It counts from
- * as soon as it was there: from the update only, a year's gain would seem made without it.
+ * From one update to the next: the [flows] into the investments, and out of them, and the time something was invested,
+ * [since] more was put in after one worth 0, and [until] the last was taken out before one worth 0. With nothing put in
+ * after one worth 0, it's no time at all.
  */
-internal fun ValueHistory.investedBetween(from: Standing, to: Standing): List<Move> = buildList {
-    var lastUpdate = from.step
-    for (index in from.step + 1..to.step) {
-        val step = steps[index]
-        val change = step.invested - (steps.getOrNull(index - 1)?.invested ?: BigDecimal.ZERO)
-        if (step.isUpdate && change.signum() > 0) {
-            addAll(spentOver(steps.subList(lastUpdate, index), spent = change))
-        } else if (change.signum() != 0) {
-            add(Move(step.time, change.toDouble()))
-        }
-        if (step.isUpdate) lastUpdate = index
+private class Stretch(val flows: List<Move>, val since: Instant, val until: Instant)
+
+// For how long something was invested, by a [time].
+private fun List<Stretch>.investedBy(time: Instant): Duration = fold(Duration.ZERO) { sum, stretch ->
+    sum + maxOf(Duration.ZERO, Duration.between(stretch.since, minOf(time, stretch.until)))
+}
+
+private fun ValueHistory.stretchesBetween(from: Standing, to: Standing): List<Stretch> {
+    val updates = (from.step + 1..to.step).filter { steps[it].value != null }
+    return (listOf(from.step) + updates).zipWithNext { last, next ->
+        val flows = flowsBetween(last, next)
+        val end = steps[next].time
+        Stretch(
+            flows = flows,
+            since = steps.getOrNull(last)?.takeIf { it.hasValue }?.time
+                ?: flows.firstOrNull { it.amount > 0 }?.time ?: end,
+            until = flows.lastOrNull()?.takeIf { it.amount < 0 && !steps[next].hasValue }?.time ?: end,
+        )
+    }
+}
+
+// Each change of what's invested, from the update at the step [last] to the one at [next]. Cash that an update finds
+// spent was invested at some time since the one before. It counts from as soon as it was there: from the update only, a
+// year's gain would seem made without it. Where the update is worth 0, nothing was bought with it, as with a fee.
+private fun ValueHistory.flowsBetween(last: Int, next: Int): List<Move> = (last + 1..next).flatMap { index ->
+    val step = steps[index]
+    val change = step.invested - (steps.getOrNull(index - 1)?.invested ?: BigDecimal.ZERO)
+    when {
+        change.signum() == 0 -> emptyList()
+        change.signum() > 0 && index == next && step.hasValue -> spentOver(steps.subList(last, next), spent = change)
+        else -> listOf(Move(step.time, change.toDouble()))
     }
 }.sortedBy { it.time }
 
