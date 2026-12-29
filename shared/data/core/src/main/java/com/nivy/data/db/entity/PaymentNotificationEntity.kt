@@ -42,7 +42,11 @@ data class PaymentNotificationEntity(
     val transactionId: UUID?,
     // The notification it repeats, or that told of the same payment first.
     val about: UUID?,
-    // The account Nivy put its transaction on by a guess, as nobody had said what its app or its card
-    // pays from. Once someone does it moves, if it's still there. Null when it was no guess.
+    // What Nivy put its transaction on: the account, and its credit card. It can only move while it's still
+    // there, as a person hasn't changed it. Null without one, and when a person added it in the editor.
+    val accountId: UUID? = null,
+    val creditCardId: UUID? = null,
+    // That account when it was a guess, as nobody had said what its app or its card pays from: once someone
+    // does, it moves. Null when it was no guess.
     val guessedAccount: UUID?,
 )

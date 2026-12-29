@@ -45,8 +45,9 @@ only the payment is kept.
   transaction deleted since leaves its row, which then reads as undone. Another notification of a
   payment already read has a row too (`SamePayment`, `about` that one): it's never listed, and its
   own repeats are known by it. `isCredit` is whether the card was said to be a credit card or a debit
-  one, and `guessedAccount` is the account a payment was put on while nobody had said what its app or
-  card pays from: once someone does, it moves from there.
+  one. `accountId` and `creditCardId` are what Nivy put the payment on, so that one a person moved since
+  is known, and left there; a deleted credit card leaves it on the account. `guessedAccount` is that
+  account while nobody had said what its app or card pays from: once someone does, it moves from there.
 - `payment_sources` holds the apps chosen and the cards seen in their notifications, each with the
   account it pays from, or that account's credit card. An app starts with the account used most, and is
   `guessed` until a person gives it one. It's in backups. A deleted credit card leaves it on the account

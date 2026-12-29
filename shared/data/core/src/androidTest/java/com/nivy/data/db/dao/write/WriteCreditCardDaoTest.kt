@@ -8,6 +8,7 @@ import com.nivy.base.model.TransactionType
 import com.nivy.data.db.NivyRoomDatabase
 import com.nivy.data.db.entity.AccountEntity
 import com.nivy.data.db.entity.CreditCardEntity
+import com.nivy.data.db.entity.PaymentNotificationEntity
 import com.nivy.data.db.entity.PaymentSourceEntity
 import com.nivy.data.db.entity.QuickAddEntity
 import com.nivy.data.db.entity.TransactionEntity
@@ -133,6 +134,24 @@ class WriteCreditCardDaoTest {
     }
 
     @Test
+    fun deletingACardKeepsThePaymentsReadThatWerePutOnItOnTheAccount() = runBlocking {
+        val account = AccountEntity(name = "Bank", currency = "EUR", color = 0)
+        val visa = card(account, "Visa")
+        val amex = card(account, "Amex")
+        val withVisa = paymentRead(visa)
+        val withAmex = paymentRead(amex)
+        db.writeCreditCardDao.saveMany(listOf(visa, amex))
+        listOf(withVisa, withAmex).forEach { db.writePaymentNotificationDao.save(it) }
+
+        db.writeCreditCardDao.deleteById(visa.id)
+
+        assertEquals(
+            setOf(withVisa.copy(creditCardId = null), withAmex),
+            db.paymentNotificationDao.findSince(Instant.EPOCH).toSet()
+        )
+    }
+
+    @Test
     fun deletingAnAccountsCardsLeavesTheAppsThatPaidWithThemWithoutACard() = runBlocking {
         val account = AccountEntity(name = "Bank", currency = "EUR", color = 0)
         val another = AccountEntity(name = "Another bank", currency = "EUR", color = 0)
@@ -151,6 +170,29 @@ class WriteCreditCardDaoTest {
 
     private suspend fun balance(account: AccountEntity, by: Instant): Double =
         db.transactionDao.balance(account.id, Instant.EPOCH, by)
+
+    private fun paymentRead(creditCard: CreditCardEntity) = PaymentNotificationEntity(
+        id = UUID.randomUUID(),
+        packageName = "com.example.bank",
+        appName = "Bank",
+        postTime = Instant.EPOCH,
+        keyMark = 7,
+        textMark = null,
+        outcome = "Added",
+        why = null,
+        way = "Spent",
+        cents = 1250,
+        currency = "EUR",
+        counterpartCents = null,
+        counterpartCurrency = null,
+        merchant = null,
+        card = null,
+        transactionId = UUID.randomUUID(),
+        about = null,
+        accountId = creditCard.accountId,
+        creditCardId = creditCard.id,
+        guessedAccount = null,
+    )
 
     private fun card(account: AccountEntity, name: String) = CreditCardEntity(
         accountId = account.id,
