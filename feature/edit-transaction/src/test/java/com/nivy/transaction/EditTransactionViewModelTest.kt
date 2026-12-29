@@ -13,6 +13,7 @@ import com.nivy.data.model.Transfer
 import com.nivy.data.model.primitive.AssociationId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
+import com.nivy.domain.Undoable
 import com.nivy.domain.usecase.loan.NoLoanExchangeRate
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.ui.R
@@ -20,6 +21,7 @@ import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.ui.edit.core.CardCharge
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -29,6 +31,7 @@ import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -422,6 +425,32 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
 
         coVerify { toaster.show(R.string.msg_transaction_not_saved) }
         verify(exactly = 0) { nav.backOrMain() }
+        undoOffers.current.value shouldBe null
+    }
+
+    @Test
+    fun `a duplicate is told with Undo as the screen closes, which takes the copy away alone`() {
+        // given: a payment still to pay
+        val planned = lunch().copy(settled = false)
+        var told: Undoable? = null
+        every { nav.backOrMain() } answers { told = undoOffers.current.value?.done }
+        open(planned)
+
+        // when
+        viewModel.onEvent(EditTransactionViewEvent.Duplicate)
+
+        // then: the copy is paid now
+        val copy = saved()
+        copy shouldBe planned.copy(id = copy.id, time = FixedTime.utcNow(), settled = true)
+        told shouldBe Undoable.Added(copy)
+
+        // when
+        runBlocking { undoOffers.accept(undoOffers.current.value!!) }
+
+        // then
+        copy.id shouldNotBe planned.id
+        coVerify(exactly = 1) { transactionRepo.deleteById(any()) }
+        coVerify { transactionRepo.deleteById(copy.id) }
     }
 
     @Test

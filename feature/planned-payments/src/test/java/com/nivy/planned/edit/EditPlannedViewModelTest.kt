@@ -1,6 +1,7 @@
 package com.nivy.planned.edit
 
 import com.nivy.base.SaveHaptics
+import com.nivy.base.Toaster
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.IntervalType
 import com.nivy.base.model.TransactionType
@@ -37,6 +38,7 @@ import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.domain.usecase.planned.PlannedPaymentsGenerator
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.Navigation
+import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.ui.theme.modal.PlanSchedule
@@ -118,6 +120,7 @@ class EditPlannedViewModelTest {
         }
     }
     private val nav = mockk<Navigation>(relaxed = true)
+    private val toaster = mockk<Toaster>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
     private val deleteWithUndo = mockk<DeleteWithUndoUseCase>(relaxUnitFun = true)
@@ -150,7 +153,7 @@ class EditPlannedViewModelTest {
             shownBalancesUseCase = mockk<ShownBalancesUseCase> {
                 coEvery { shownBalances(any()) } answers { firstArg<List<Account>>().associate { it.id to 64.0 } }
             },
-            userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
+            userWrites = UserWrites(toaster, saveHaptics),
         )
     }
 
@@ -436,15 +439,29 @@ class EditPlannedViewModelTest {
     }
 
     @Test
-    fun `a transfer is planned to the account it goes to, one other than its own`() {
+    fun `a transfer is planned to the account it goes to, one other than its own, and Save says so`() {
         // given
         newPlan(type = TransactionType.TRANSFER)
         val save = EditPlannedScreenEvent.OnSave
 
-        // when: no account to go to, then its own, then another one
-        viewModel.runTest(events = listOf(monthly, EditPlannedScreenEvent.OnSave)) {}
-        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnToAccountChanged(bank), save)) {}
+        // when: no account to go to
+        viewModel.runTest(events = listOf(monthly, save)) { canSave shouldBe true }
+
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_select_account_to_transfer) }
+
+        // when: its own
+        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnToAccountChanged(bank), save)) {
+            canSave shouldBe true
+        }
+
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_source_account_destination_account_same_for_transfer) }
+        verify(exactly = 2) { saveHaptics.ended(saved = false) }
         saved shouldBe emptyList()
+        verify(exactly = 0) { nav.back() }
+
+        // when: another one
         viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnToAccountChanged(visa), save)) {}
 
         // then
@@ -452,6 +469,41 @@ class EditPlannedViewModelTest {
         rule.type shouldBe TransactionType.TRANSFER
         rule.account shouldBe bank.id
         rule.toAccount shouldBe visa.id
+    }
+
+    @Test
+    fun `a transfer with no account to go to can't be saved without its amount or its schedule either`() {
+        // given
+        newPlan(type = TransactionType.TRANSFER)
+        val noAmount = EditPlannedScreenEvent.OnAmountChanged(0.0)
+
+        // then
+        viewModel.runTest { canSave shouldBe false }
+        viewModel.runTest(events = listOf(monthly, noAmount, EditPlannedScreenEvent.OnSave)) {
+            canSave shouldBe false
+        }
+        verify { toaster wasNot Called }
+    }
+
+    @Test
+    fun `a saved plan turned into a transfer waits for the account it goes to, and only Save says so`() {
+        // given
+        val transfer = EditPlannedScreenEvent.OnSetTransactionType(TransactionType.TRANSFER)
+
+        // when
+        openGym(transfer) {}
+
+        // then
+        verify { toaster wasNot Called }
+        verify { saveHaptics wasNot Called }
+
+        // when
+        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnSave)) { canSave shouldBe true }
+
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_select_account_to_transfer) }
+        saved shouldBe emptyList()
+        verify(exactly = 0) { nav.back() }
     }
 
     @Test

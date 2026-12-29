@@ -38,7 +38,7 @@ class QuickAddUseCase @Inject constructor(
         val transaction = creditCardChargeUseCase.dated(transaction(quickAdd, values))
         transactionRepository.save(transaction)
         dataObserver.post(DataWriteEvent.TransactionsChanged)
-        undoOffers.offer(Undoable.QuickAdded(transaction)) { transactionRepository.deleteById(transaction.id) }
+        undoOffers.offer(Undoable.Added(transaction)) { transactionRepository.deleteById(transaction.id) }
         return transaction
     }
 

@@ -18,6 +18,7 @@ import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.ui.theme.modal.edit.ChooseCategoryModal
 import com.nivy.wallet.ui.theme.modal.edit.DescriptionModal
 import com.nivy.wallet.utils.AppNumberFormat
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
@@ -212,8 +213,68 @@ class DialogsClosingTapTest : PageTapTest() {
         // then
         lastOf("Description") shouldContainAll listOf("Rent", "Add")
         val deleting = read.last { "Description" in it }
-        deleting shouldContain "Rent"
+        deleting shouldContainAll listOf("Rent", "Save")
         deleting shouldNotContain "Add"
+        description shouldBe null
+        open shouldBe false
+    }
+
+    @Test
+    fun `a new description isn't added with only spaces typed, and has nothing to delete`() {
+        // given
+        val nothingToDelete = { shouldThrow<NoSuchElementException>(tapNamed("Delete")) }
+
+        // when
+        on({ Description() }, tap("Add"), type("  ", field = 0), tap("Add"), { nothingToDelete() })
+
+        // then
+        open shouldBe true
+        description shouldBe null
+    }
+
+    @Test
+    fun `a description is saved once it's another than it opened with`() {
+        // given
+        description = "Rent"
+        val stillOpen = { open shouldBe true }
+
+        // when
+        on(
+            { Description() },
+            tap("Save"),
+            type("Rent and bills", field = 0),
+            type("Rent", field = 0),
+            tap("Save"),
+            { stillOpen() },
+            type("Rent and bills", field = 0),
+            tap("Save"),
+        )
+
+        // then
+        description shouldBe "Rent and bills"
+        open shouldBe false
+    }
+
+    @Test
+    fun `a description emptied stays as it was until it's saved, and then there's none`() {
+        // given
+        description = "Rent"
+        val stillThere = { description shouldBe "Rent" }
+
+        // when
+        on(
+            { Description() },
+            type("", field = 0),
+            closeSheet(),
+            { stillThere() },
+            openAgain,
+            type(" ", field = 0),
+            tap("Save"),
+        )
+
+        // then
+        description shouldBe null
+        open shouldBe false
     }
 
     @Test

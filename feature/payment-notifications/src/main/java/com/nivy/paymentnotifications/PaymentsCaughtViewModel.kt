@@ -107,7 +107,7 @@ class PaymentsCaughtViewModel @Inject constructor(
 
     private suspend fun offerUndo(id: UUID) {
         val added = paymentNotificationListUseCase.load().added.find { it.id == id } ?: return
-        undoOffers.offer(Undoable.QuickAdded(added.transaction)) { paymentNotificationActions.undo(id) }
+        undoOffers.offer(Undoable.Added(added.transaction)) { paymentNotificationActions.undo(id) }
     }
 
     /** Opens the editor on what there is of it, unless the person has gone elsewhere meanwhile. */

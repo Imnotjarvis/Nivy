@@ -52,7 +52,6 @@
     <string name="quick_adds">Quick adds</string>
     <string name="new_quick_add">New quick add</string>
     <string name="any_amount">Any amount</string>
-    <string name="quick_add_added">Added %1$s, %2$s</string>
     <string name="planned_automatic">Add automatically</string>
     <!-- A plan that repeats, on its editor's row: "Repeats", how often, and from when until when -->
     <string name="repeats">Repeats</string>
@@ -84,6 +83,8 @@
     <string name="undo_paid">Paid %1$s</string>
     <string name="undo_received">Received %1$s</string>
     <string name="undo_transferred">Transferred %1$s</string>
+    <!-- A transaction by its name, or its type without one, then its amount: "Added Rent, 650.00 EUR" -->
+    <string name="undo_added">Added %1$s, %2$s</string>
     <string name="undo_skipped">Skipped %1$s</string>
     <plurals name="undo_skipped_several">
         <item quantity="one">Skipped %d planned payment</item>
@@ -1293,7 +1294,12 @@
     <string name="simulator_type_payment">Only know the payment? Type it instead</string>
     <string name="simulator_type_rate">Know the rate? Type it instead</string>
     <string name="simulator_tan">%1$s TAN</string>
-    <string name="simulator_pays_nothing_back">Too low to pay it back</string>
+    <!-- In the interest rate's place, why the monthly payment typed makes none -->
+    <string name="simulator_no_price">No price yet</string>
+    <string name="simulator_nothing_to_borrow">Nothing to borrow</string>
+    <string name="simulator_no_payment">No payment yet</string>
+    <string name="simulator_payment_too_low">Payment too low</string>
+    <string name="simulator_payment_too_high">Payment too high</string>
     <string name="simulator_costs_at_start">Costs at the start</string>
     <string name="simulator_costs_at_start_note">Setup and stamp duty</string>
     <string name="simulator_cost_each_payment">Cost of each payment</string>

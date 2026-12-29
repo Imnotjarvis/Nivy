@@ -1,6 +1,7 @@
 package com.nivy.quickadd.edit
 
 import com.nivy.base.SaveHaptics
+import com.nivy.base.Toaster
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Account
@@ -25,6 +26,7 @@ import com.nivy.domain.usecase.category.MostUsedCategoriesUseCase
 import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.navigation.EditQuickAddScreen
 import com.nivy.navigation.Navigation
+import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import io.kotest.matchers.shouldBe
@@ -89,6 +91,7 @@ class EditQuickAddViewModelTest {
     }
     private val deleteWithUndo = mockk<DeleteWithUndoUseCase>(relaxUnitFun = true)
     private val nav = mockk<Navigation>(relaxed = true)
+    private val toaster = mockk<Toaster>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
     // Made once setUp has set the main dispatcher: what it reads on its scope runs on that.
@@ -113,7 +116,7 @@ class EditQuickAddViewModelTest {
                 coEvery { shownBalances(any()) } answers { firstArg<List<Account>>().associate { it.id to 64.0 } }
             },
             nav = nav,
-            userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
+            userWrites = UserWrites(toaster, saveHaptics),
         )
     }
 
@@ -317,17 +320,49 @@ class EditQuickAddViewModelTest {
     }
 
     @Test
-    fun `a transfer goes to an account other than its own`() {
+    fun `a transfer goes to an account other than its own, and Add says so`() {
         // given
         newQuickAdd(type = TransactionType.TRANSFER)
+        val save = EditQuickAddEvent.OnSave
 
-        // then: none to go to, then its own, then another one
-        viewModel.runTest { canSave shouldBe false }
-        viewModel.runTest(events = listOf(EditQuickAddEvent.OnToAccountChanged(bank))) { canSave shouldBe false }
-        viewModel.runTest(events = listOf(EditQuickAddEvent.OnToAccountChanged(savings), EditQuickAddEvent.OnSave)) {
-            canSave shouldBe true
-        }
+        // when: none to go to
+        viewModel.runTest(events = listOf(save)) { canSave shouldBe true }
+
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_select_account_to_transfer) }
+
+        // when: its own
+        viewModel.runTest(events = listOf(EditQuickAddEvent.OnToAccountChanged(bank), save)) { canSave shouldBe true }
+
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_source_account_destination_account_same_for_transfer) }
+        verify(exactly = 2) { saveHaptics.ended(saved = false) }
+        saved shouldBe emptyList()
+        verify(exactly = 0) { nav.back() }
+
+        // when: another one
+        viewModel.runTest(events = listOf(EditQuickAddEvent.OnToAccountChanged(savings), save)) {}
+
+        // then
         saved.single().toAccount shouldBe savings.id
+    }
+
+    @Test
+    fun `a saved one turned into a transfer waits for the account it goes to, and only Save says so`() {
+        // when
+        openCoffee(EditQuickAddEvent.OnTypeChanged(TransactionType.TRANSFER)) {}
+
+        // then
+        verify { toaster wasNot Called }
+        verify { saveHaptics wasNot Called }
+
+        // when
+        viewModel.runTest(events = listOf(EditQuickAddEvent.OnSave)) { canSave shouldBe true }
+
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_select_account_to_transfer) }
+        saved shouldBe emptyList()
+        verify(exactly = 0) { nav.back() }
     }
 
     @Test

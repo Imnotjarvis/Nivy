@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import arrow.core.raise.either
-import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.nivy.base.model.IntervalType
 import com.nivy.base.model.TransactionType
@@ -290,6 +289,11 @@ class EditPlannedViewModel @Inject constructor(
     // The button saves and closes; edit mode saves at each change, and stays open.
     private fun save(closeScreen: Boolean) {
         val rule = rule() ?: return
+        accounts.refusal(transactionType)?.let { why ->
+            // Only the button says why: what's changed until then waits for the other account.
+            if (closeScreen) viewModelScope.launch { userWrites.refuse(why) }
+            return
+        }
         // A double tap would save twice and go back twice.
         if (closeScreen && closingSave?.isActive == true) return
 
@@ -324,21 +328,17 @@ class EditPlannedViewModel @Inject constructor(
     private var closingSave: Job? = null
     private var lastSaved: PlannedPaymentRule? = null
 
-    /** The rule the form describes, or null while it's incomplete. */
+    /**
+     * The rule the form describes, or null while it's incomplete, but for the account a transfer goes to:
+     * [save] says when that's missing.
+     */
     private fun rule(): PlannedPaymentRule? = either {
         val startDate = ensureNotNull(startDate) { "No start date" }
-        val account = ensureNotNull(accounts.account) { "No account" }.id
-        val toAccount = if (transactionType == TransactionType.TRANSFER) {
-            ensureNotNull(accounts.toAccount) { "No account to transfer to" }.id
-                .also { ensure(it != account) { "A transfer to the account it leaves" } }
-        } else {
-            null
-        }
         PlannedPaymentRule(
             id = ensureNotNull(ruleId) { "No rule" },
             type = transactionType,
-            account = account,
-            toAccount = toAccount,
+            account = ensureNotNull(accounts.account) { "No account" }.id,
+            toAccount = accounts.toAccount?.id.takeIf { transactionType == TransactionType.TRANSFER },
             amount = PositiveDouble.from(amount).bind(),
             category = category?.id,
             title = title?.let(NotBlankTrimmedString::from)?.getOrNull(),
