@@ -16,11 +16,13 @@ import com.nivy.transactions.insights.LentSample
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.assertions.withClue
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -76,6 +78,22 @@ class HiddenHintsTest {
         // Beside them are the names of the amounts they're at, hidden with the rest.
         count(Gray, hiding = null, BesideThem, lines) shouldBeGreaterThan 0
         count(Gray, AmountGroup.All, BesideThem, lines) shouldBe 0
+    }
+
+    @Test
+    fun `an investment's value is drawn the same 400 higher, but where the lines it's over may be seen`() {
+        // given
+        fun chart(higher: Double, hiding: Set<AmountGroup>?): List<Int> {
+            val points = LentSample.BrokerMonths.map {
+                ValuePoint(Month.fromMonthValue(it.month.monthValue), it.value + higher, it.invested + higher)
+            }
+            draw(hiding) { ValueChart(points.toImmutableList()) }
+            return pixels()
+        }
+
+        // then: beside a balance that shows, the round amounts would tell the others
+        eachSome { hiding -> (chart(higher = 0.0, hiding) == chart(higher = 400.0, hiding)) shouldBe true }
+        (chart(higher = 0.0, hiding = null) == chart(higher = 400.0, hiding = null)) shouldBe false
     }
 
     @Test

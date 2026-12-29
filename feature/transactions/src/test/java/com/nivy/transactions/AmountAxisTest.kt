@@ -39,6 +39,15 @@ class AmountAxisTest {
     }
 
     @Test
+    fun `two amounts that only differ by what a sum is off by are one`() {
+        val sum = 100.10 + 100.10 + 100.10
+        (sum == 300.30) shouldBe false
+        roundAmounts(least = minOf(sum, 300.30), most = maxOf(sum, 300.30), parts = 4) shouldBe
+            listOf(0.0, 100.0, 200.0, 300.0)
+        roundAmounts(least = 0.0, most = 0.1 + 0.2 - 0.3, parts = 4) shouldBe listOf(0.0)
+    }
+
+    @Test
     fun `whatever the amounts, they're within the lines, and those are no more than asked for`() {
         val amounts = listOf(-2_000_000.0, -999.99, -5.0, -0.01, 0.0, 0.00000003, 0.1, 0.3, 7.0, 99.9, 12_345.67, 3e9)
         for (least in amounts) {
@@ -65,10 +74,13 @@ class AmountAxisTest {
     }
 
     @Test
-    fun `from 100k on they're all shortened, unless two would read the same`() {
+    fun `from 100k on they're all shortened, unless that would round one`() {
         amountNames(listOf(95_000.0, 97_500.0, 100_000.0)) shouldBe listOf("95k", "97.50k", "100k")
         amountNames(listOf(0.0, 1_000_000.0, 2_000_000.0)) shouldBe listOf("0", "1m", "2m")
         amountNames(listOf(1_000_000.0, 1_002_500.0, 1_005_000.0)) shouldBe
             listOf("1,000,000", "1,002,500", "1,005,000")
+        amountNames(listOf(1_000_000.0, 1_025_000.0, 1_050_000.0)) shouldBe
+            listOf("1,000,000", "1,025,000", "1,050,000")
+        amountNames(listOf(100_000.0, 100_025.0, 100_050.0)) shouldBe listOf("100,000", "100,025", "100,050")
     }
 }

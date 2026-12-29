@@ -207,7 +207,7 @@ internal fun showsTile(hasAddButtons: Boolean, count: Int, total: Double): Boole
 
 /**
  * An investment account's tiles: the money invested, with the cash beside it (or the transfers in,
- * when it has none) and a button to transfer more; and the gain on it, or a dash before a
+ * when the last value has none) and a button to transfer more; and the gain on it, or a dash before a
  * value was entered, with a button to enter one, the page's main action. There's no glyph for them,
  * and only their buttons take a tap. Where the gain hides and what tells it with it, so do its return and
  * the color that says whether it's one.

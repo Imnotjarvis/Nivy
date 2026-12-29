@@ -20,9 +20,9 @@ import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.domain.pure.chart.ChartStep
-import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
+import com.nivy.wallet.ui.component.LabelsWithRoom
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.evenly
@@ -63,12 +63,8 @@ internal fun LentAccountValue(shown: AccountValueShown) {
     val names = monthNames(shown.months)
     ChartPanel(title = shown.account, legend = { ValueLegend() }) {
         ValueLines(values = shown.months.map { it.value }, invested = shown.months.map { it.invested }) {
-            // On a narrow phone, or in large text, every other name gives way in turn.
-            AxisLabels(
-                labels = names,
-                selectedIndex = names.lastIndex,
-                optional = (names.lastIndex - 1 downTo 0 step 2).toSet(),
-            )
+            // On a narrow phone, or in large text, every other name gives way in turn, or more.
+            LabelsWithRoom(names, selected = names.lastIndex)
         }
         Spacer(Modifier.height(12.dp))
         worthText(shown)?.let {

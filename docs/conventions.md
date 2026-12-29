@@ -716,6 +716,7 @@ One that looks smaller than those around it gives way to another drawing, as
   minus and the color of what's worked out from several (`hidesSign`). It reads `****`, or is left
   out where nothing else in its place needs it. A line or bars hidden beside others that show, on
   one scale, are left out (`hidesBeside`), and a panel with nothing else to say goes with them.
+  So are the round amounts a chart is over (`AmountAxis`): its last one can show as the balance.
   Insights and the simulator mix everything: they hide all their amounts, and the percentages of
   them, once any is hidden. It keeps a glance or a screenshot from telling them, not someone with
   the phone in hand, who can add up an account's transactions, or take a page's rows from their
@@ -1126,9 +1127,10 @@ One that looks smaller than those around it gives way to another drawing, as
   bar comes into, so that the names read over any bars. So are the round amounts an investment's value
   is drawn over (`AmountAxis`), on the right, next to the latest one: four parts at most, fewer in
   large text, from a line under the least amount, as what it's worth changes little beside what it
-  is. They're whole where they all can be, and shortened together from 100k on. The amounts under Three months ahead are left
-  out as the dates are where they have no room beside each other (`LabelsWithRoom`). When you spend's
-  parts of the day, too few to leave one out, are on two lines instead, every other one lower.
+  is. They're whole where they all can be, and from 100k on shortened together, unless that would
+  round one. The amounts under Three months ahead are left out as the dates are where they have no
+  room beside each other (`LabelsWithRoom`). When you spend's parts of the day, too few to leave one
+  out, are on two lines instead, every other one lower.
 - **Page headers:** every page has the same header (`PageHeader`), so nothing jumps from one to the
   next: its title in 24 sp, centered on a row 48 dp tall, 20 dp below the status bar. A page opened
   from another has the arrow that leaves it at the row's start, where Home has its menu button, and

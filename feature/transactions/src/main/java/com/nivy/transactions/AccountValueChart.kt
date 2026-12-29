@@ -69,8 +69,8 @@ private fun hidesInvested(): Boolean = AmountPrivacy.hidesHint(AmountKind.Mixed)
 
 /**
  * An account's [values] at each month's end, the last one's marked, over the money [invested] then, a dashed
- * step, unless that would tell them ([ValueChart]). Both are on lines at round amounts, named on the right, next
- * to the latest value ([AmountAxis]). The [months] go under them.
+ * step, unless that would tell them ([ValueChart]). Both are over lines at round amounts, named on the right,
+ * next to the latest value ([AmountAxis]). The [months] go under them.
  */
 @Composable
 internal fun ValueLines(
