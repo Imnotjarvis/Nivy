@@ -15,8 +15,8 @@ interface WriteCreditCardDao {
     /**
      * Deletes the card. What was bought with it stays on the date it was charged, as a plain
      * expense, and so does a transfer, which keeps when it was made, as the account it went to has
-     * the money from then; its planned payments, its quick adds and the apps and cards that paid
-     * with it stay, paid from the account.
+     * the money from then; its planned payments, its quick adds, the apps and cards that paid
+     * with it and the payments read from notifications stay, paid from the account.
      */
     @Transaction
     suspend fun deleteById(id: UUID) {
@@ -24,6 +24,7 @@ interface WriteCreditCardDao {
         unlinkPlannedPaymentRules(id)
         unlinkQuickAdds(id)
         unlinkPaymentSources(id)
+        unlinkPaymentNotifications(id)
         deleteCreditCardRow(id)
     }
 
@@ -49,6 +50,9 @@ interface WriteCreditCardDao {
 
     @Query("UPDATE payment_sources SET creditCardId = NULL WHERE creditCardId = :id")
     suspend fun unlinkPaymentSources(id: UUID)
+
+    @Query("UPDATE payment_notifications SET creditCardId = NULL WHERE creditCardId = :id")
+    suspend fun unlinkPaymentNotifications(id: UUID)
 
     @Query("DELETE FROM credit_cards WHERE id = :id")
     suspend fun deleteCreditCardRow(id: UUID)

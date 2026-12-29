@@ -102,8 +102,11 @@ import com.nivy.data.db.migration.Migration135to136_CreditCards
         // 146: the payments read from notifications, without their text, the apps and cards they're paid from,
         // and the shops they're from.
         AutoMigration(from = 145, to = 146),
+        // 147: whether a payment read from a notification was with a credit card or a debit one, and the account
+        // and the credit card Nivy put it on.
+        AutoMigration(from = 146, to = 147),
     ],
-    version = 146,
+    version = 147,
     exportSchema = true
 )
 @TypeConverters(RoomTypeConverters::class)
