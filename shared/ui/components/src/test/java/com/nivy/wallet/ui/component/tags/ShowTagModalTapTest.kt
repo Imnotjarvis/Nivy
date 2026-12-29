@@ -46,8 +46,11 @@ class ShowTagModalTapTest : PageTapTest() {
 
         // then
         deleted shouldBe listOf(Holiday)
-        read.flatten().filter { "delete the following tag" in it }.distinct() shouldBe
-            listOf("Are you sure you want to delete the following tag:\t'Holiday' ?")
+        read.flatten().filter { it.startsWith("Delete #") }.distinct() shouldBe listOf("Delete #Holiday?")
+        lastOf("Delete #Holiday?") shouldContainAll listOf(
+            "It comes off every transaction that has it. This can't be undone.",
+            "Delete",
+        )
     }
 
     @Test

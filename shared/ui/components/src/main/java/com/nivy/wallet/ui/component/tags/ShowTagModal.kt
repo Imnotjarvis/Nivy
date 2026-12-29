@@ -156,8 +156,8 @@ fun BoxWithConstraintsScope.ShowTagModal(
 
     DeleteModal(
         visible = deleteTagModalVisible,
-        title = stringResource(R.string.confirm_deletion),
-        description = "Are you sure you want to delete the following tag:\t'${selectedTag?.name?.value}' ?",
+        title = stringResource(R.string.delete_question, "#${selectedTag?.name?.value.orEmpty()}"),
+        description = stringResource(R.string.tag_confirm_deletion_description),
         dismiss = { deleteTagModalVisible = false }
     ) {
         if (selectedTag != null) {

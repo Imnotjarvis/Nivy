@@ -107,7 +107,7 @@
     <string name="no_quick_adds_description">Add one for what you enter often\nOne tap in the + menu adds it</string>
     <string name="pay">Pay</string>
     <string name="get">Get</string>
-    <!-- What's asked before a delete, by the name of what goes: "Delete Bank?" -->
+    <!-- What's asked before a delete, by the name of what goes: "Delete Bank?", "Delete #holiday?" -->
     <string name="delete_question">Delete %1$s?</string>
     <string name="confirm_deletion">Confirm deletion</string>
     <string name="confirm_account_change">Confirm account change</string>
@@ -1407,6 +1407,7 @@
     <string name="msg_source_account_destination_account_same_for_transfer">Select a different destination account for the transfer</string>
     <string name="tags">Tags</string>
     <string name="search_tags">Search tags</string>
+    <string name="tag_confirm_deletion_description">It comes off every transaction that has it. This can\'t be undone.</string>
     <string name="exchange_rate">Exchange rate</string>
     <string name="exchange_rates">Exchange rates</string>
     <!-- "%1$s" is a currency's code, "What 1 EUR buys": under the Exchange rates page's title, and
