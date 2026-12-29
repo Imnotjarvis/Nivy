@@ -186,6 +186,8 @@ class TransactionsViewModelTest {
             coEvery { findByAccount(any()) } returns emptyList()
         },
         accountValueRepository = mockk(relaxUnitFun = true),
+        transactionRepository = mockk(),
+        loanTransactionsUseCase = mockk(),
         deleteWithUndo = deleteWithUndo,
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),

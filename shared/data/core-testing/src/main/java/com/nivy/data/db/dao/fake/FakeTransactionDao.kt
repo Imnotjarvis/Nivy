@@ -32,6 +32,10 @@ class FakeTransactionDao(
         return findAll().isNotEmpty()
     }
 
+    override suspend fun hasTransactionsOf(accountId: UUID): Boolean {
+        return items.any { it.accountId == accountId || it.toAccountId == accountId }
+    }
+
     override suspend fun findFirstDateTime(): Instant? {
         return items.mapNotNull { it.dateTime }.minOrNull()
     }

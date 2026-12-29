@@ -257,6 +257,11 @@ class TransactionRepository @Inject constructor(
         transactionDao.findFirstDateTime()
     }
 
+    /** Whether [account] has any: planned ones, and transfers from other accounts, too. */
+    suspend fun hasTransactions(account: AccountId): Boolean = withContext(dispatchersProvider.io) {
+        transactionDao.hasTransactionsOf(account.value)
+    }
+
     suspend fun countHappenedTransactions(): Long = withContext(dispatchersProvider.io) {
         transactionDao.countHappenedTransactions()
     }

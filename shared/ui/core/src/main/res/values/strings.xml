@@ -659,6 +659,13 @@
     <string name="account_name">Account name</string>
     <string name="include_account">Include account</string>
     <string name="enter_account_balance">Enter account balance</string>
+    <!-- Before an account's currency changes, with its name and its balance before and after: "The amounts in Bank keep
+         their numbers, so 1,240.50 EUR becomes 1,240.50 USD." With a balance of 0, the new currency, then the old. -->
+    <string name="account_change_currency_question">Change the currency?</string>
+    <string name="account_change_currency">Change currency</string>
+    <string name="account_changes_currency">The amounts in %1$s keep their numbers, so %2$s becomes %3$s.</string>
+    <string name="account_changes_currency_no_balance">The amounts in %1$s keep their numbers, in %2$s instead of %3$s.</string>
+    <string name="account_changes_currency_loan_payments">Loan payments in another currency count at today\'s rate.</string>
     <string name="choose_currency">Select currency</string>
     <string name="backspace">Backspace</string>
     <string name="clear">Clear</string>

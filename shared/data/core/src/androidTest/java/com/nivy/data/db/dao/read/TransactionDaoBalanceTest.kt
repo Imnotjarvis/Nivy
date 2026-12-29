@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.UUID
 
 /** The database's balance passes [BalanceCases], as FakeTransactionDao's copy of it does. */
 @RunWith(AndroidJUnit4::class)
@@ -52,5 +53,16 @@ class TransactionDaoBalanceTest {
     @Test
     fun theFirstPaidTransactionIsTheEarliestWithADate() = runBlocking {
         assertEquals(BalanceCases.firstPaid, db.transactionDao.findFirstDateTime())
+    }
+
+    @Test
+    fun anAccountHasTransactionsWithOnePlannedFromItOrATransferToIt() = runBlocking {
+        assertEquals(true, db.transactionDao.hasTransactionsOf(BalanceCases.Card.id))
+        assertEquals(false, db.transactionDao.hasTransactionsOf(UUID.randomUUID()))
+
+        db.writeTransactionDao.deleteAll()
+        BalanceCases.transactions.filter { it.dateTime == null }.forEach { db.writeTransactionDao.save(it) }
+        assertEquals(true, db.transactionDao.hasTransactionsOf(BalanceCases.Bank.id))
+        assertEquals(false, db.transactionDao.hasTransactionsOf(BalanceCases.Card.id))
     }
 }

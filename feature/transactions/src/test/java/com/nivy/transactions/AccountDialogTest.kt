@@ -8,11 +8,13 @@ import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.CurrencyRepository
+import com.nivy.data.repository.TransactionRepository
 import com.nivy.design.system.colors.Palette
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.account.AccountIncomeExpenseUseCase
 import com.nivy.domain.usecase.account.AccountTransactionsUseCase
+import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.transactions.TransactionsEvent.OnDismissAccountModal
 import com.nivy.transactions.TransactionsEvent.OnEditAccountClick
@@ -45,6 +47,10 @@ class AccountDialogTest {
     private val open = OnEditAccountClick(adjustBalance = false)
     private val save = TransactionsEvent.EditAccount(Abroad, newBalance = null, creditCards = null)
 
+    private var balance = 120
+    private var hasTransactions = false
+    private var loanCurrencies = emptySet<AssetCode>()
+
     private val viewModel = TransactionsViewModel(
         accountRepository = mockk<AccountRepository> {
             coEvery { findById(Abroad.id) } returns Abroad
@@ -76,7 +82,7 @@ class AccountDialogTest {
             coEvery { getBaseCurrency() } returns AssetCode.unsafe("USD")
         },
         accountBalanceUseCase = mockk<AccountBalanceUseCase> {
-            coEvery { balance(any(), any()) } answers { AccountBalanceDetails(firstArg(), BigDecimal(120)) }
+            coEvery { balance(any(), any()) } answers { AccountBalanceDetails(firstArg(), BigDecimal(balance)) }
         },
         accountIncomeExpenseUseCase = AccountIncomeExpenseUseCase(
             accountTransactionsUseCase = mockk(),
@@ -87,20 +93,26 @@ class AccountDialogTest {
             coEvery { findByAccount(Abroad.id) } returns listOf(Visa)
         },
         accountValueRepository = mockk(),
+        transactionRepository = mockk<TransactionRepository> {
+            coEvery { hasTransactions(Abroad.id) } answers { hasTransactions }
+        },
+        loanTransactionsUseCase = mockk<LoanTransactionsUseCase> {
+            coEvery { loanCurrencies(Abroad.id) } answers { loanCurrencies }
+        },
         deleteWithUndo = mockk(),
         timeProvider = PageSample.Today24,
         timeConverter = TestTimeConverter(),
         features = mockk(relaxed = true),
         userWrites = mockk(),
         dispatchers = TestDispatchersProvider,
-        nav = mockk(),
+        nav = mockk(relaxed = true),
     )
 
     @Before
     fun setUp() {
         // start() runs in viewModelScope before runTest() sets its own main dispatcher.
         Dispatchers.setMain(Dispatchers.Unconfined)
-        viewModel.start(TransactionsScreen(accountId = Abroad.id.value))
+        start()
     }
 
     @After
@@ -121,6 +133,7 @@ class AccountDialogTest {
                     creditCards = listOf(Visa),
                     adjustBalanceMode = adjustBalance,
                     autoFocusKeyboard = false,
+                    asksCurrencyChange = true,
                     id = accountModalData!!.id,
                 )
             }
@@ -130,6 +143,40 @@ class AccountDialogTest {
                 // then
                 accountModalData shouldBe null
             }
+        }
+    }
+
+    @Test
+    fun `another currency asks first, but for an account with no transactions and a balance of 0`() {
+        // given: with a balance, then with transactions that come to 0, then with neither
+        listOf(Triple(120, false, true), Triple(0, true, true), Triple(0, false, false))
+            .forEach { (balance, hasTransactions, asks) ->
+                this.balance = balance
+                this.hasTransactions = hasTransactions
+
+                // when
+                runComposeTest(
+                    present = { viewModel.uiState() },
+                    actions = {
+                        start()
+                        viewModel.onEvent(open)
+                    },
+                ) {
+                    // then
+                    accountModalData?.asksCurrencyChange shouldBe asks
+                }
+            }
+    }
+
+    @Test
+    fun `it opens on what the account's loan payments are in on other accounts`() {
+        // given
+        loanCurrencies = setOf(AssetCode.unsafe("EUR"), AssetCode.unsafe("GBP"))
+
+        // when
+        viewModel.runTest(events = listOf(open)) {
+            // then
+            accountModalData?.loanCurrencies shouldBe setOf("EUR", "GBP")
         }
     }
 
@@ -181,6 +228,8 @@ class AccountDialogTest {
         }
         coVerify(exactly = 2) { accountCreator.editAccount(any(), any(), any(), any()) }
     }
+
+    private fun start() = viewModel.start(TransactionsScreen(accountId = Abroad.id.value))
 
     private companion object {
         val Abroad = previewAccount("Savings abroad", color = Palette.Green, currency = "USD")

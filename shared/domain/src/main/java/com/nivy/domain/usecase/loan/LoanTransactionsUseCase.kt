@@ -124,6 +124,18 @@ class LoanTransactionsUseCase @Inject constructor(
     }
 
     /**
+     * The currencies of the payments [account]'s loans have from other accounts, and of the loans on others
+     * its own payments go to: once [account] is in another than one of them, [saveAccount] has payments
+     * count at the rate.
+     */
+    suspend fun loanCurrencies(account: AccountId): Set<AssetCode> =
+        loanRepository.findAll().flatMap { loan ->
+            loanRepository.findRecordsByLoanId(loan.id)
+                .filter { (loan.account == account) != (it.account == account) }
+                .map { currencyOf(if (loan.account == account) it.account else loan.account) }
+        }.toSet()
+
+    /**
      * Creates or updates the loan's transaction when [create] is true and the loan has an
      * account, and deletes it when [create] is false.
      */

@@ -64,6 +64,10 @@ import androidx.compose.runtime.LaunchedEffect
 /**
  * @property creditCards the account's credit cards, edited with it; null where the dialog doesn't
  * show them.
+ * @property asksCurrencyChange whether another currency asks first: the account has amounts, which keep
+ * their numbers in it.
+ * @property loanCurrencies the currencies of the payments its loans have from other accounts, and of the
+ * loans on others its own payments go to: a payment counts at a rate where they aren't the account's.
  */
 data class AccountModalData(
     val account: Account?,
@@ -72,6 +76,8 @@ data class AccountModalData(
     val creditCards: List<CreditCard>? = emptyList(),
     val adjustBalanceMode: Boolean = false,
     val autoFocusKeyboard: Boolean = true,
+    val asksCurrencyChange: Boolean = false,
+    val loanCurrencies: Set<String> = emptySet(),
     val id: UUID = UUID.randomUUID()
 )
 
@@ -119,6 +125,31 @@ fun BoxWithConstraintsScope.AccountModal(
     var chooseIconModalVisible by remember(modal?.id) {
         mutableStateOf(false)
     }
+    var currencyQuestionVisible by remember(modal?.id) { mutableStateOf(false) }
+
+    val saveTyped = {
+        save(
+            account = account,
+            nameTextFieldValue = nameTextFieldValue,
+            currency = currencyCode,
+            color = color,
+            icon = icon,
+            amount = amount,
+            includeInBalance = includeInBalance,
+            typeSettings = typeSettings,
+
+            onCreateAccount = onCreateAccount,
+            onEditAccount = onEditAccount,
+            dismiss = dismiss
+        )
+    }
+    val saveOrAsk = {
+        if (shown?.asksCurrencyChange == true && currencyCode != account?.asset?.code) {
+            currencyQuestionVisible = true
+        } else {
+            saveTyped()
+        }
+    }
 
     NivyModal(
         modifier = modifier,
@@ -127,23 +158,9 @@ fun BoxWithConstraintsScope.AccountModal(
         primaryAction = {
             ModalAddSave(
                 item = shown?.account,
-                enabled = nameTextFieldValue.text.isNotNullOrBlank()
-            ) {
-                save(
-                    account = account,
-                    nameTextFieldValue = nameTextFieldValue,
-                    currency = currencyCode,
-                    color = color,
-                    icon = icon,
-                    amount = amount,
-                    includeInBalance = includeInBalance,
-                    typeSettings = typeSettings,
-
-                    onCreateAccount = onCreateAccount,
-                    onEditAccount = onEditAccount,
-                    dismiss = dismiss
-                )
-            }
+                enabled = nameTextFieldValue.text.isNotNullOrBlank(),
+                onClick = saveOrAsk,
+            )
         }
     ) {
         LaunchedEffect(shown?.id) {
@@ -279,22 +296,7 @@ fun BoxWithConstraintsScope.AccountModal(
     ) { newAmount ->
         amount = newAmount
 
-        if (shown?.adjustBalanceMode == true) {
-            save(
-                account = account,
-                nameTextFieldValue = nameTextFieldValue,
-                currency = currencyCode,
-                color = color,
-                icon = icon,
-                amount = newAmount,
-                includeInBalance = includeInBalance,
-                typeSettings = typeSettings,
-
-                onCreateAccount = onCreateAccount,
-                onEditAccount = onEditAccount,
-                dismiss = dismiss
-            )
-        }
+        if (shown?.adjustBalanceMode == true) saveOrAsk()
     }
 
     CurrencyModal(
@@ -319,6 +321,16 @@ fun BoxWithConstraintsScope.AccountModal(
         dismiss = { chooseIconModalVisible = false }
     ) {
         icon = it
+    }
+
+    AccountCurrencyQuestion(
+        modal = shown,
+        currency = currencyCode,
+        visible = currencyQuestionVisible,
+        dismiss = { currencyQuestionVisible = false },
+    ) {
+        currencyQuestionVisible = false
+        saveTyped()
     }
 }
 

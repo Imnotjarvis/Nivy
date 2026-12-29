@@ -24,6 +24,7 @@ import com.nivy.data.repository.AccountValueRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.CurrencyRepository
+import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
@@ -32,6 +33,7 @@ import com.nivy.domain.usecase.account.AccountIncomeExpenseUseCase
 import com.nivy.domain.usecase.account.AccountTransactionsUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.navigation.Navigation
@@ -83,6 +85,8 @@ class TransactionsViewModel @Inject constructor(
     private val exchangeUseCase: ExchangeUseCase,
     private val creditCardRepository: CreditCardRepository,
     private val accountValueRepository: AccountValueRepository,
+    private val transactionRepository: TransactionRepository,
+    private val loanTransactionsUseCase: LoanTransactionsUseCase,
     private val deleteWithUndo: DeleteWithUndoUseCase,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
@@ -400,14 +404,19 @@ class TransactionsViewModel @Inject constructor(
     private fun openAccountDialog(adjustBalance: Boolean) {
         val page = pages.value.lastOrNull() ?: return
         val content = page.content
-        page.accountModalData = AccountModalData(
-            account = content.account ?: return,
-            creditCards = content.creditCards,
-            baseCurrency = content.currency,
-            balance = content.balance,
-            adjustBalanceMode = adjustBalance,
-            autoFocusKeyboard = false,
-        )
+        val account = content.account ?: return
+        viewModelScope.launch {
+            page.accountModalData = AccountModalData(
+                account = account,
+                creditCards = content.creditCards,
+                baseCurrency = content.currency,
+                balance = content.balance,
+                adjustBalanceMode = adjustBalance,
+                autoFocusKeyboard = false,
+                asksCurrencyChange = content.balance != 0.0 || transactionRepository.hasTransactions(account.id),
+                loanCurrencies = loanTransactionsUseCase.loanCurrencies(account.id).map { it.code }.toSet(),
+            )
+        }
     }
 
     // The dialog closes once its account is saved: refused or not written, it stays open as typed. A second tap

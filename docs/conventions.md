@@ -613,9 +613,10 @@ One that looks smaller than those around it gives way to another drawing, as
   card, a loan with its payments, a tag, or all the data, which can't. Skip all asks the same wherever
   it is, and says how many it skips (`SkipAllModal`). A first question that only leads to a second, as
   an account's, a category's or all the data's, says Continue, without a bin. A question that deletes
-  nothing, as before a loan's account changes its currency, is a `QuestionModal`: the same, with its
-  title in the text's color and its button, which says what it does, in the accent. In its first half
-  second a question takes no touches, as a second tap on what opened it could land on its button.
+  nothing, as before an account's currency changes, or a loan's with its account, is a
+  `QuestionModal`: the same, with its title in the text's color and its button, which says what it
+  does, in the accent. In its first half second a question takes no touches, as a second tap on what
+  opened it could land on its button.
   Clear alone doesn't ask: a chat is no record of money, and it's all back with Undo. An account, a
   category or a loan deleted ends the Undo there was (`UndoOffers.withdraw`): what it would bring back
   may have nothing left to go into.
@@ -927,7 +928,11 @@ One that looks smaller than those around it gives way to another drawing, as
   and says that what was bought with it stays, and that it goes once the account is saved. One added in
   the same dialog goes at once, as nothing was bought with it. An account being edited closes its
   dialog once it's saved: refused, for want of a rate, or not written, it stays open as typed, the
-  message over it. A new one's closes at once.
+  message over it. A new one's closes at once. Saved in another currency, an account asks first
+  (`AccountCurrencyQuestion`), the number keys that save its balance too: its amounts keep their
+  numbers, as the balance the dialog opened with shows, and what's counted at today's rate is said.
+  Closed, it leaves the dialog as it was typed. One with no transactions and a balance of 0 doesn't
+  ask, nor does the first start.
 - **Loans:** the list has "+ Add loan" at its foot, as Categories has its own. Under its title, "You
   owe" and "You're owed" tiles (`TotalsTiles`) say what's left of the open loans borrowed and lent,
   in the base currency, each counting its loans; a side with none open is left out. The open loans
