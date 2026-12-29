@@ -3,6 +3,7 @@ package com.nivy.wallet.ui.theme.modal
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.res.stringResource
 import com.nivy.data.model.Account
 import com.nivy.ui.R
@@ -39,6 +40,7 @@ fun BoxWithConstraintsScope.LoanAccountQuestion(
 )
 
 @Composable
+@ReadOnlyComposable
 private fun whatChanges(change: LoanAccountChange): String {
     val newCurrency = change.account.asset.code
     val text = when {
