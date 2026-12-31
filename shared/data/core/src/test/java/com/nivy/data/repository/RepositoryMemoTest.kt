@@ -5,6 +5,7 @@ import com.nivy.data.DataWriteEvent
 import com.nivy.data.model.sync.Identifiable
 import com.nivy.data.model.sync.UniqueId
 import com.nivy.data.repository.fake.fakeRepositoryMemoFactory
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -102,5 +103,47 @@ class RepositoryMemoTest {
             findAllOperation = { error("the memo should answer this") },
             sortMemo = { toList() },
         ) shouldBe listOf(kept)
+    }
+
+    @Test
+    fun `a row stored while the page that saved it closes is in the memo too`() = runTest {
+        // given a memo that has read the whole table
+        val memo = fakeRepositoryMemoFactory().createMemo<Item, ItemId>()
+        val table = mutableListOf<Item>()
+        memo.findAll(findAllOperation = { table.toList() }, sortMemo = { toList() })
+
+        // when the page closes once the row is stored, before the write is back to say so
+        val saved = Item(ItemId(UUID.randomUUID()))
+        val stored = CompletableDeferred<Unit>()
+        val writeReturns = CompletableDeferred<Unit>()
+        val saving = launch {
+            memo.save(saved) {
+                table += it
+                stored.complete(Unit)
+                writeReturns.await()
+            }
+        }
+        stored.await()
+        saving.cancel()
+        writeReturns.complete(Unit)
+        saving.join()
+
+        // then
+        saving.isCancelled shouldBe true
+        memo.findAll(findAllOperation = { table.toList() }, sortMemo = { toList() }) shouldBe listOf(saved)
+    }
+
+    @Test
+    fun `a row the database refuses to delete stays in the memo`() = runTest {
+        // given
+        val memo = fakeRepositoryMemoFactory().createMemo<Item, ItemId>()
+        val kept = Item(ItemId(UUID.randomUUID()))
+        memo.findAll(findAllOperation = { listOf(kept) }, sortMemo = { toList() })
+
+        // when
+        shouldThrow<IllegalStateException> { memo.deleteById(kept.id) { error("disk I/O error") } }
+
+        // then
+        memo.items.values.toList() shouldBe listOf(kept)
     }
 }

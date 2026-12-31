@@ -1,6 +1,8 @@
 package com.nivy.onboarding
 
 import android.database.sqlite.SQLiteFullException
+import com.nivy.data.DataObserver
+import com.nivy.data.DataWriteEvent
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
@@ -19,6 +21,10 @@ class StarterDataTest {
     private var room = 0
     private val kept = mutableListOf<String>()
 
+    // Whether each change of accounts was announced inside the database transaction.
+    private var inTransaction = false
+    private val announced = mutableListOf<Boolean>()
+
     private val starterData = StarterData(
         categoryRepository = mockk { coEvery { save(any()) } answers { keep(firstArg<Category>().name) } },
         accountRepository = mockk { coEvery { save(any()) } answers { keep(firstArg<Account>().name) } },
@@ -28,14 +34,20 @@ class StarterDataTest {
         databaseTransaction = object : DatabaseTransaction(mockk(), mockk()) {
             override suspend fun <R> run(block: suspend () -> R): R {
                 val before = kept.toList()
+                inTransaction = true
                 return try {
                     block()
                 } catch (e: SQLiteFullException) {
                     kept.clear()
                     kept += before
                     throw e
+                } finally {
+                    inTransaction = false
                 }
             }
+        },
+        dataObserver = mockk<DataObserver> {
+            coEvery { post(DataWriteEvent.AccountsChanged) } answers { announced += inTransaction }
         },
     )
 
@@ -54,6 +66,7 @@ class StarterDataTest {
 
         // then
         kept shouldBe emptyList()
+        announced shouldBe emptyList()
 
         // when
         room = 100
@@ -62,6 +75,7 @@ class StarterDataTest {
         // then
         kept shouldBe accounts.map { it.name.value }
         kept.size shouldBe 2
+        announced shouldBe listOf(false)
     }
 
     @Test

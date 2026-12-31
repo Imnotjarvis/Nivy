@@ -146,6 +146,7 @@ class OnboardingCurrencyTest {
             every { getString(R.string.bank) } returns "Bank"
         },
         databaseTransaction = inPlace,
+        dataObserver = DataObserver(),
     )
 
     private val viewModel = OnboardingViewModel(
@@ -173,6 +174,7 @@ class OnboardingCurrencyTest {
                 TestDispatchersProvider,
             ),
             databaseTransaction = inPlace,
+            dataObserver = DataObserver(),
         ),
         transactionReminderScheduler = mockk(relaxed = true),
         starterData = starterData,

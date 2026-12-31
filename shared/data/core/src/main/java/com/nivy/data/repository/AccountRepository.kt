@@ -1,7 +1,6 @@
 package com.nivy.data.repository
 
 import com.nivy.base.threading.DispatchersProvider
-import com.nivy.data.DataWriteEvent
 import com.nivy.data.db.dao.read.AccountDao
 import com.nivy.data.db.dao.write.WriteAccountDao
 import com.nivy.data.model.Account
@@ -19,7 +18,7 @@ class AccountRepository @Inject constructor(
     private val dispatchersProvider: DispatchersProvider,
     memoFactory: RepositoryMemoFactory,
 ) {
-    private val memo = memoFactory.createMemo<Account, AccountId>(writeEvent = DataWriteEvent.AccountsChanged)
+    private val memo = memoFactory.createMemo<Account, AccountId>()
 
     suspend fun findById(id: AccountId): Account? = memo.findById(
         id = id,

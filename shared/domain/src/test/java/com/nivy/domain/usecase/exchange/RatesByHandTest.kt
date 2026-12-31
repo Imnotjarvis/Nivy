@@ -82,6 +82,7 @@ class RatesByHandTest {
         databaseTransaction = object : DatabaseTransaction(mockk(), mockk()) {
             override suspend fun <R> run(block: suspend () -> R): R = block()
         },
+        dataObserver = DataObserver(),
     )
 
     @Test

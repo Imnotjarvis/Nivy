@@ -1,6 +1,8 @@
 package com.nivy.transactions
 
 import com.nivy.base.threading.DispatchersProvider
+import com.nivy.data.DataObserver
+import com.nivy.data.DataWriteEvent
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Budget
@@ -43,6 +45,7 @@ class AccountCategoryDeletion @Inject constructor(
     private val baseCurrencyAmountsUseCase: BaseCurrencyAmountsUseCase,
     private val dueTransactionsUseCase: DueTransactionsUseCase,
     private val transaction: DatabaseTransaction,
+    private val dataObserver: DataObserver,
     private val undoOffers: UndoOffers,
     private val dispatchers: DispatchersProvider,
     private val nav: Navigation,
@@ -69,6 +72,7 @@ class AccountCategoryDeletion @Inject constructor(
                 takeOutOfBudgets(account = AccountId(accountId))
                 accountRepository.deleteById(AccountId(accountId))
             }
+            dataObserver.post(DataWriteEvent.AccountsChanged)
             undoOffers.withdraw()
 
             nav.back()

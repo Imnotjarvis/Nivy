@@ -111,13 +111,13 @@ class AccountsViewModel @Inject constructor(
         }
     }
 
-    // One write: the change it reports reloads the list once, not once per account.
     private suspend fun reorder(newOrder: List<AccountData>) {
-        userWrites.run(R.string.msg_change_not_saved) {
+        val saved = userWrites.run(R.string.msg_change_not_saved) {
             accountRepository.saveMany(
                 newOrder.mapIndexed { index, accountData -> accountData.account.copy(orderNum = index.toDouble()) }
             )
         }
+        if (saved) dataObserver.post(DataWriteEvent.AccountsChanged)
     }
 
     private var loadJob: Job? = null

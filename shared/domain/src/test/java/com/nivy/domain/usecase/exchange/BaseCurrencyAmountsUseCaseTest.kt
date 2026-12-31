@@ -7,6 +7,8 @@ import com.nivy.base.model.AccountType
 import com.nivy.base.model.LoanRecordType
 import com.nivy.base.model.LoanType
 import com.nivy.base.model.Theme
+import com.nivy.data.DataObserver
+import com.nivy.data.DataWriteEvent
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.fake.FakeBudgetDao
 import com.nivy.data.db.dao.fake.FakeLoanDao
@@ -78,6 +80,7 @@ class BaseCurrencyAmountsUseCaseTest {
     // the database transaction.
     private var inTransaction = false
     private val savedAccountsInTransaction = mutableListOf<Boolean>()
+    private val announcedInTransaction = mutableListOf<Boolean>()
     private val switchedWith = mutableListOf<Pair<Double?, Boolean>>()
     private val appPreferences = mockk<AppPreferences> {
         coEvery { salary() } returns 0.0
@@ -116,6 +119,9 @@ class BaseCurrencyAmountsUseCaseTest {
                 inTransaction = true
                 return block().also { inTransaction = false }
             }
+        },
+        dataObserver = mockk<DataObserver> {
+            coEvery { post(DataWriteEvent.AccountsChanged) } answers { announcedInTransaction += inTransaction }
         },
     )
 
@@ -327,11 +333,13 @@ class BaseCurrencyAmountsUseCaseTest {
         // then
         accounts shouldBe listOf(bank.copy(asset = Usd), dollars, oldDollars, pounds)
         savedAccountsInTransaction shouldBe listOf(true)
+        announcedInTransaction shouldBe listOf(false)
 
-        // when
+        // when: no account changes
         useCase.changeBaseCurrency(to = Gbp)
 
         // then
+        announcedInTransaction shouldBe listOf(false)
         accounts shouldBe listOf(bank.copy(asset = Usd), dollars, oldDollars, pounds)
     }
 

@@ -7,6 +7,7 @@ import com.nivy.data.DataWriteEvent
 import com.nivy.data.model.sync.Identifiable
 import com.nivy.data.model.sync.UniqueId
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -20,14 +21,10 @@ class RepositoryMemoFactory @Inject constructor(
     private val dispatchers: DispatchersProvider,
     @AppCoroutineScope private val appScope: CoroutineScope,
 ) {
-    /** A memo whose writes post [writeEvent], when something reacts to them. */
-    fun <T : Identifiable<TID>, TID : UniqueId> createMemo(
-        writeEvent: DataWriteEvent? = null,
-    ): RepositoryMemo<T, TID> = RepositoryMemo(
+    fun <T : Identifiable<TID>, TID : UniqueId> createMemo(): RepositoryMemo<T, TID> = RepositoryMemo(
         dataObserver = dataObserver,
         dispatchers = dispatchers,
         appScope = appScope,
-        writeEvent = writeEvent,
     )
 }
 
@@ -35,13 +32,12 @@ class RepositoryMemoFactory @Inject constructor(
  * A repository's in-memory copy of its table, read from the database once and kept current by
  * the repository's own writes. Readers on any thread see a consistent map; the reads that fill
  * it and the writes that change it take turns, so a row deleted while [findAll] is reading the
- * table can't be put back by it. Writes post the memo's write event, if it has one, once done.
+ * table can't be put back by it.
  */
 class RepositoryMemo<T : Identifiable<TID>, TID : UniqueId> internal constructor(
     private val dataObserver: DataObserver,
     private val dispatchers: DispatchersProvider,
     appScope: CoroutineScope,
-    private val writeEvent: DataWriteEvent?,
 ) {
 
     private val _memo = ConcurrentHashMap<TID, T>()
@@ -100,51 +96,31 @@ class RepositoryMemo<T : Identifiable<TID>, TID : UniqueId> internal constructor
         findByIdOperation: suspend (TID) -> T?
     ): List<T> = ids.mapNotNull { id -> findById(id, findByIdOperation) }
 
-    suspend fun save(
-        value: T,
-        writeOperation: suspend (T) -> Unit,
-    ) {
-        mutex.withLock {
-            withContext(dispatchers.io) { writeOperation(value) }
-            memoize(value)
-        }
-        announceWrite()
+    suspend fun save(value: T, writeOperation: suspend (T) -> Unit) {
+        write({ writeOperation(value) }) { memoize(value) }
     }
 
-    suspend fun saveMany(
-        values: List<T>,
-        writeOperation: suspend (List<T>) -> Unit,
-    ) {
-        mutex.withLock {
-            withContext(dispatchers.io) { writeOperation(values) }
-            memoize(values)
-        }
-        announceWrite()
+    suspend fun saveMany(values: List<T>, writeOperation: suspend (List<T>) -> Unit) {
+        write({ writeOperation(values) }) { memoize(values) }
     }
 
-    suspend fun deleteById(
-        id: TID,
-        deleteByIdOperation: suspend (TID) -> Unit,
-    ) {
-        mutex.withLock {
-            _memo.remove(id)
-            withContext(dispatchers.io) { deleteByIdOperation(id) }
-        }
-        announceWrite()
+    suspend fun deleteById(id: TID, deleteByIdOperation: suspend (TID) -> Unit) {
+        write({ deleteByIdOperation(id) }) { _memo.remove(id) }
     }
 
-    suspend fun deleteAll(
-        deleteAllOperation: suspend () -> Unit,
-    ) {
-        mutex.withLock {
-            _memo.clear()
-            withContext(dispatchers.io) { deleteAllOperation() }
-        }
-        announceWrite()
+    suspend fun deleteAll(deleteAllOperation: suspend () -> Unit) {
+        write(deleteAllOperation) { _memo.clear() }
     }
 
-    private suspend fun announceWrite() {
-        writeEvent?.let { dataObserver.post(it) }
+    /**
+     * Runs [operation] on the database, then [update] on the memo. A page that closes meanwhile stops neither,
+     * or what was stored would be missing here until the app starts again.
+     */
+    private suspend fun write(operation: suspend () -> Unit, update: () -> Unit) = mutex.withLock {
+        withContext(dispatchers.io + NonCancellable) {
+            operation()
+            update()
+        }
     }
 
     private suspend fun invalidate() {

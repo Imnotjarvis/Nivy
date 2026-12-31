@@ -5,6 +5,8 @@ import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.time.impl.TestTimeConverter
+import com.nivy.data.DataObserver
+import com.nivy.data.DataWriteEvent
 import com.nivy.data.backup.ImportResult
 import com.nivy.data.backup.RowProblem
 import com.nivy.data.db.DatabaseTransaction
@@ -81,6 +83,9 @@ class CSVImporterTest {
         }
     }
 
+    // Whether each change of accounts was announced inside it.
+    private val announced = mutableListOf<Boolean>()
+
     private val importer = CSVImporter(
         transactionRepository = mockk<TransactionRepository> {
             coEvery { save(capture(saved)) } answers { savedInTransaction += inTransaction }
@@ -95,6 +100,9 @@ class CSVImporterTest {
         accountRepository = accountRepository,
         timeConverter = TestTimeConverter(),
         transaction = transaction,
+        dataObserver = mockk<DataObserver> {
+            coEvery { post(DataWriteEvent.AccountsChanged) } answers { announced += inTransaction }
+        },
     )
 
     private val phoneLanguage = Locale.getDefault()
@@ -123,6 +131,24 @@ class CSVImporterTest {
         )
 
         savedInTransaction shouldBe listOf(true, true)
+    }
+
+    @Test
+    fun `the accounts an import makes are announced once, after all of it is saved`() = runTest {
+        // when
+        import(transfer(from = "Bank", to = "Savings", amount = "100", toAmount = ""))
+
+        // then: it made none
+        announced shouldBe emptyList()
+
+        // when
+        import(
+            transfer(from = "Bank", to = "Brokerage", amount = "100", toAmount = ""),
+            transfer(from = "Bank", to = "Wallet", amount = "50", toAmount = ""),
+        )
+
+        // then
+        announced shouldBe listOf(false)
     }
 
     @Test

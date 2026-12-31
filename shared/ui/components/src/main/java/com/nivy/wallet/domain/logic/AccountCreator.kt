@@ -3,6 +3,8 @@ package com.nivy.wallet.domain.logic
 import androidx.compose.ui.graphics.toArgb
 import arrow.core.raise.either
 import com.nivy.base.threading.DispatchersProvider
+import com.nivy.data.DataObserver
+import com.nivy.data.DataWriteEvent
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
@@ -29,10 +31,11 @@ class AccountCreator @Inject constructor(
     private val accountCardsUseCase: AccountCardsUseCase,
     private val loanTransactionsUseCase: LoanTransactionsUseCase,
     private val databaseTransaction: DatabaseTransaction,
+    private val dataObserver: DataObserver,
     private val userWrites: UserWrites,
     private val dispatchers: DispatchersProvider,
 ) {
-
+    /** Saves a new account, with its cards and its starting balance: all of it or, when one can't be, nothing. */
     suspend fun createAccount(
         data: CreateAccountData,
         onRefreshUI: suspend () -> Unit
@@ -73,24 +76,27 @@ class AccountCreator @Inject constructor(
         creditCards: List<CreditCard>?,
         onRefreshUI: suspend () -> Unit
     ) = saving(onRefreshUI) {
-        databaseTransaction.run {
-            loanTransactionsUseCase.saveAccount(account)
-            creditCards?.let { accountCardsUseCase.save(account.id, it) }
-            newBalance?.let { adjustAccountBalanceUseCase.adjust(account = account, newBalance = it) }
-        }
+        loanTransactionsUseCase.saveAccount(account)
+        creditCards?.let { accountCardsUseCase.save(account.id, it) }
+        newBalance?.let { adjustAccountBalanceUseCase.adjust(account = account, newBalance = it) }
     }
 
-    /** Runs [save] in the background, then [onRefreshUI]; a failure is shown instead. */
+    /**
+     * Runs [save] in the background, in one database transaction, then says that accounts changed and runs
+     * [onRefreshUI]; a failure is shown instead.
+     */
     private suspend fun saving(onRefreshUI: suspend () -> Unit, save: suspend () -> Unit) {
         // A new account's dialog has closed: without the message, the account would seem saved.
         val saved = try {
             userWrites.save(R.string.msg_account_not_saved) {
-                withContext(dispatchers.io) { save() }
+                withContext(dispatchers.io) { databaseTransaction.run(save) }
             }
         } catch (e: NoLoanExchangeRate) {
             e.sayWhy(userWrites::refuse)
             false
         }
-        if (saved) onRefreshUI()
+        if (!saved) return
+        dataObserver.post(DataWriteEvent.AccountsChanged)
+        onRefreshUI()
     }
 }

@@ -4,6 +4,8 @@ import com.nivy.base.model.AccountType
 import androidx.compose.ui.graphics.toArgb
 import arrow.core.raise.either
 import com.nivy.base.resource.ResourceProvider
+import com.nivy.data.DataObserver
+import com.nivy.data.DataWriteEvent
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
@@ -35,6 +37,7 @@ class StarterData @Inject constructor(
     private val currencyRepository: CurrencyRepository,
     private val resourceProvider: ResourceProvider,
     private val databaseTransaction: DatabaseTransaction,
+    private val dataObserver: DataObserver,
 ) {
     /** Makes the accounts of a wallet started without any, in the base currency, and returns them. */
     suspend fun preloadAccounts(): List<Account> = databaseTransaction.run {
@@ -57,7 +60,7 @@ class StarterData @Inject constructor(
                 )
             }.getOrNull()?.also { accountRepository.save(it) }
         }
-    }
+    }.also { dataObserver.post(DataWriteEvent.AccountsChanged) }
 
     fun accountSuggestions(baseCurrency: String): ImmutableList<CreateAccountData> =
         persistentListOf(

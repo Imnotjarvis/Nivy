@@ -145,6 +145,7 @@ class RestoredBaseCurrencyTest {
         loanRepository =
         LoanRepository(loanDao, loanDao, recordDao, recordDao, LoanMapper(), TestDispatchersProvider),
         databaseTransaction = transaction,
+        dataObserver = dataObserver,
     )
     private val backups = backupDataUseCase()
 
