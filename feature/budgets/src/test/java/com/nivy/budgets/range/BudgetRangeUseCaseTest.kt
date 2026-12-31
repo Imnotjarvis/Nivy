@@ -229,27 +229,39 @@ class BudgetRangeUseCaseTest {
     }
 
     @Test(timeout = 10_000)
-    fun `all time runs from the first paid transaction's day to the running month's end`() = runTest {
+    fun `all time runs from the first recorded month's first day to the running month's end`() = runTest {
         // given
         firstPaid = Instant.parse("2026-09-10T08:00:00Z")
 
         // when
         val range = useCase.range(TimePeriod.allTime(FixedTime))
 
-        // then: 21 of September's 30 days, October, and all of November, running on the 15th
+        // then: all of September, October, and all of November, running on the 15th
         range.parts.map { it.first to it.last } shouldBe listOf(
-            day("2026-09-10") to day("2026-09-30"),
+            day("2026-09-01") to day("2026-09-30"),
             day("2026-10-01") to day("2026-10-31"),
             day("2026-11-01") to day("2026-11-30"),
         )
-        range.parts[0].months shouldBe (21.0 / 30 plusOrMinus Tiny)
-        range.parts.drop(1).map { it.months to it.elapsed } shouldBe listOf(1.0 to 1.0, 1.0 to 0.5)
-        range.parts.map { it.whole } shouldBe listOf(false, true, false)
+        range.parts.map { it.months to it.elapsed } shouldBe listOf(1.0 to 1.0, 1.0 to 1.0, 1.0 to 0.5)
+        range.parts.map { it.whole } shouldBe listOf(true, true, false)
         range.parts.map { it.running } shouldBe listOf(false, false, true)
         range.parts.map { it.over } shouldBe listOf(true, true, false)
-        range.parts.map { it.cut } shouldBe listOf(true, false, false)
+        range.parts.map { it.cut } shouldBe listOf(false, false, false)
         useCase.bounded(TimePeriod.allTime(FixedTime), startDayOfMonth = 1) shouldBe
-            FromToTimeRange(start("2026-09-10"), end("2026-11-30"))
+            FromToTimeRange(start("2026-09-01"), end("2026-11-30"))
+    }
+
+    @Test
+    fun `all time starts as the first recorded month does, on the day months start on`() = runTest {
+        suspend fun start(startDayOfMonth: Int) =
+            useCase.bounded(TimePeriod.allTime(FixedTime), startDayOfMonth).from
+
+        // September 29th is in August's month from the 31st, and September 10th starts its own from the 10th.
+        firstPaid = Instant.parse("2026-09-29T08:00:00Z")
+        start(startDayOfMonth = 31) shouldBe start("2026-08-31")
+        firstPaid = Instant.parse("2026-09-10T08:00:00Z")
+        start(startDayOfMonth = 25) shouldBe start("2026-08-25")
+        start(startDayOfMonth = 10) shouldBe start("2026-09-10")
     }
 
     @Test(timeout = 10_000)

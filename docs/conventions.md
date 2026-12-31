@@ -255,7 +255,8 @@ One that looks smaller than those around it gives way to another drawing, as
   (`monthsIn`, `shared:domain`): 600.00 EUR for a 100.00 EUR budget from June to November. Budgets'
   range splits a period into the same months (`periodMonths`), but for those before the first
   recorded one, which nothing is known of: they're left out, on the tab and in a budget's page's
-  chart. The last N and all time run to the running month's end, so that it counts whole.
+  chart. The last N and all time run to the running month's end, and all time starts on the first
+  recorded one's first day, so that both months count whole.
 - **A range's month that waits for its income,** as its own page says (`awaitsIncome`), has nothing
   left and isn't over until it comes in. Until then the tiles and the rows of Where the salary went
   don't count it, so that the rows and their shares still come to the salary, and a line under them

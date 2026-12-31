@@ -117,11 +117,12 @@ class OneBudgetUseCaseTest {
         // when
         val page = page(TimePeriod.allTime(November12))
 
-        // then: 21 of June's 30 days, and five whole months
-        page.range.from shouldBe startOf("2026-06-10")
+        // then: six whole months, June too, whose first expense is on the 10th
+        page.range.from shouldBe startOf("2026-06-01")
         page.range.to shouldBe endOf("2026-11-30")
-        page.limit shouldBe (2_280.0 plusOrMinus Cent)
-        page.parts.parts.size shouldBe 6
+        page.limit shouldBe 2_400.0
+        page.parts.parts.map { it.whole } shouldBe listOf(true, true, true, true, true, false)
+        budgetFigures(page.parts).single().run { kept to whole } shouldBe (4 to 5)
     }
 
     @Test

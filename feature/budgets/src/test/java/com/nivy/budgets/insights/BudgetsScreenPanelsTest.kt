@@ -35,6 +35,7 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
+import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.ui.component.BarLook
 import com.nivy.wallet.ui.insights.PanelInput
@@ -122,15 +123,16 @@ class BudgetsScreenPanelsTest {
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,
     )
+    private val budgetRangeUseCase = BudgetRangeUseCase(
+        transactionRepository = transactionRepository,
+        monthSplitUseCase = monthSplitUseCase,
+        exchangeUseCase = mockk<ExchangeUseCase>(),
+        timeProvider = SampleToday,
+        timeConverter = TestTimeConverter(),
+        dispatchers = TestDispatchersProvider,
+    )
     private val panels = BudgetsScreenPanels(
-        budgetRangeUseCase = BudgetRangeUseCase(
-            transactionRepository = transactionRepository,
-            monthSplitUseCase = monthSplitUseCase,
-            exchangeUseCase = mockk<ExchangeUseCase>(),
-            timeProvider = SampleToday,
-            timeConverter = TestTimeConverter(),
-            dispatchers = TestDispatchersProvider,
-        ),
+        budgetRangeUseCase = budgetRangeUseCase,
         monthSplitUseCase = monthSplitUseCase,
         carriedOverUseCase = CarriedOverUseCase(
             transactionRepository = transactionRepository,
@@ -368,6 +370,26 @@ class BudgetsScreenPanelsTest {
         ready.salaryBars().shouldNotBeNull().times.parts.map { it.month } shouldBe
             listOf(YearMonth.of(2026, 9), YearMonth.of(2026, 10), November)
         ready.salaryBars().shouldNotBeNull().times.parts.first().look shouldBe BarLook.Whole
+    }
+
+    @Test
+    fun `asked about all time, the bars and the buckets held are the tab's own over it`() = runTest {
+        // given
+        val tab = budgetRangeUseCase.range(
+            period = TimePeriod.allTime(SampleToday),
+            startDayOfMonth = 1,
+            accounts = Accounts,
+            categories = emptyList(),
+            budgets = emptyList(),
+            baseCurrency = "EUR",
+        )
+
+        // when: from the first transaction's day, as Insights asks about all time
+        val ready = panels.ready(asked("2026-09-03", "2026-11-15"))
+
+        // then
+        ready.salaryBars() shouldBe salaryBarsShown(tab, "EUR", startDayOfMonth = 1, salaryFromIncome = false)
+        ready.bucketsHeld() shouldBe bucketsHeldShown(tab, "EUR", startDayOfMonth = 1)
     }
 
     @Test

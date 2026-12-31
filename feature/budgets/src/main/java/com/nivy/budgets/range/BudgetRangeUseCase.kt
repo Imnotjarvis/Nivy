@@ -53,14 +53,13 @@ class BudgetRangeUseCase @Inject constructor(
     private val dispatchers: DispatchersProvider,
 ) {
     /**
-     * The [period]'s dates with both ends: without a first, from the first paid transaction's day, or
-     * today with none; without a last of its own, as all time and the last N have, to the running
-     * month's end, so that month is whole in it, and still running.
+     * The [period]'s dates with both ends: without a first, as all time, from the first recorded month's
+     * first day, so that month is whole in it, or today with none; without a last of its own, as all time
+     * and the last N have, to the running month's end, so that month is whole in it, and still running.
      */
     suspend fun bounded(period: TimePeriod, startDayOfMonth: Int): FromToTimeRange = withContext(dispatchers.io) {
         val range = period.toRange(startDayOfMonth, timeConverter, timeProvider)
-        val today = timeProvider.localDateNow()
-        val from = range.from ?: startOf(transactionRepository.findFirstPaidTime()?.localDate(timeConverter) ?: today)
+        val from = range.from ?: firstMonthStart(startDayOfMonth) ?: startOf(timeProvider.localDateNow())
         val hasLastDay = period.lastNRange == null && !period.isAllTime
         val to = range.to.takeIf { hasLastDay } ?: runningMonthEnd(startDayOfMonth)
         FromToTimeRange(from = from, to = maxOf(to, from))
@@ -72,8 +71,7 @@ class BudgetRangeUseCase @Inject constructor(
      * nothing is recorded.
      */
     internal suspend fun fromFirstMonth(range: ClosedTimeRange, startDayOfMonth: Int): ClosedTimeRange {
-        val first = firstMonth(startDayOfMonth) ?: return range
-        val start = first.period().toRange(startDayOfMonth, timeConverter, timeProvider).from()
+        val start = firstMonthStart(startDayOfMonth) ?: return range
         return if (start in range.from..range.to) range.copy(from = start) else range
     }
 
@@ -186,6 +184,10 @@ class BudgetRangeUseCase @Inject constructor(
     suspend fun firstMonth(startDayOfMonth: Int): YearMonth? = withContext(dispatchers.io) {
         transactionRepository.findFirstPaidTime()?.localDate(timeConverter)?.let { monthOf(it, startDayOfMonth) }
     }
+
+    // When the first recorded month starts; none while nothing is recorded.
+    private suspend fun firstMonthStart(startDayOfMonth: Int): Instant? =
+        firstMonth(startDayOfMonth)?.period()?.toRange(startDayOfMonth, timeConverter, timeProvider)?.from
 
     // The month of these [dates] split as the Budget tab splits it, from its own transactions.
     private suspend fun splitOf(
