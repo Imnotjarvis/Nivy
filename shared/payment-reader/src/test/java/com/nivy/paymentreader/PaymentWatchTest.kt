@@ -197,6 +197,20 @@ class PaymentWatchTest {
     }
 
     @Test
+    fun `a text it fails on is told as a payment without an amount, and the others are still read`() {
+        val broken = object : Posted by notification(key = "0|test.bank|2|null|10001") {
+            override val text get() = error("A text it can't read")
+        }
+        phone.shown = listOf(broken, notification())
+
+        watch.askApps()
+
+        val (failed, read) = main.handed
+        failed shouldBe Handed.NotAdded(Bank, now, keyMark = broken.key.hashCode(), why = NotPayment.NoAmount)
+        read.shouldBeInstanceOf<Handed.Payment>().money.cents shouldBe 1250
+    }
+
+    @Test
     fun `it reads the long text, else the text, else the lines`() {
         watch.askApps()
 
