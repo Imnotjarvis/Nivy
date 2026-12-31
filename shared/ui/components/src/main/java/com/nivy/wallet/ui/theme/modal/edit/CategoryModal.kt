@@ -43,12 +43,13 @@ import com.nivy.design.system.colors.Palette
 import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
 import com.nivy.wallet.ui.theme.components.NivyNameTextField
 import com.nivy.wallet.ui.theme.modal.ChooseIconModal
+import com.nivy.wallet.ui.theme.modal.FocusAsOpened
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.ModalTitle
+import com.nivy.wallet.ui.theme.modal.retainState
 import java.util.UUID
-import androidx.compose.runtime.LaunchedEffect
 
 data class CategoryModalData(
     val category: Category?,
@@ -67,15 +68,9 @@ fun BoxWithConstraintsScope.CategoryModal(
     // Closing clears the data: the dialog keeps showing the last while it fades out.
     val shown = dialogData(modal)
     val initialCategory = shown?.category
-    var nameTextFieldValue by remember(shown) {
-        mutableStateOf(selectEndTextFieldValue(initialCategory?.name?.value))
-    }
-    var color by remember(shown) {
-        mutableStateOf(initialCategory?.color?.let { Color(it.value) } ?: Palette.Nivy)
-    }
-    var icon by remember(shown) {
-        mutableStateOf(initialCategory?.icon)
-    }
+    var nameTextFieldValue by retainState(shown) { selectEndTextFieldValue(initialCategory?.name?.value) }
+    var color by retainState(shown) { initialCategory?.color?.let { Color(it.value) } ?: Palette.Nivy }
+    var icon by retainState(shown) { initialCategory?.icon }
 
     var chooseIconModalVisible by remember(shown) {
         mutableStateOf(false)
@@ -187,11 +182,7 @@ fun IconNameRow(
     ) {
         val nameFocus = remember { FocusRequester() }
 
-        LaunchedEffect(Unit) {
-            if (autoFocusKeyboard) {
-                nameFocus.requestFocus()
-            }
-        }
+        if (autoFocusKeyboard) FocusAsOpened(nameFocus)
 
         Spacer(Modifier.width(24.dp))
 

@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -69,9 +67,7 @@ fun BoxWithConstraintsScope.DeleteConfirmationModal(
     onDelete: () -> Unit,
 ) {
     // Each time it opens, nothing's typed.
-    var deletionTextFieldValue by remember(dialogOpening(visible)) {
-        mutableStateOf(TextFieldValue(""))
-    }
+    var deletionTextFieldValue by retainState(dialogOpening(visible)) { TextFieldValue("") }
     // Closing clears the name its page checks: the button stays on while the dialog fades out.
     val canDelete = dialogData(enableDeletionButton, visible)
 

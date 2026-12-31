@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +35,7 @@ import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.dialogOpening
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
+import com.nivy.wallet.ui.theme.modal.retainState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.util.UUID
@@ -63,10 +65,11 @@ internal fun BoxWithConstraintsScope.FilterSheet(
     // filter, and shows what it showed while it goes.
     val sheetId = dialogOpening(visible)
     // A new filter starts from everything: every type, account and category, in this month as the
-    // app counts it, from the month's start day. It applies at once; one only narrows it.
+    // app counts it, from the month's start day. It applies at once; one only narrows it. Android
+    // recreating the page gives it another clock, which doesn't make the filter start again.
     val periodState = LocalPeriodState.current
     val timeProvider = LocalTimeProvider.current
-    val startingFilter = remember(sheetId, accounts, categories, periodState.startDayOfMonth, timeProvider) {
+    val startingFilter = retain(sheetId, accounts, categories, periodState.startDayOfMonth) {
         ReportFilter.everything(
             accounts = accounts,
             categories = categories,
@@ -74,16 +77,14 @@ internal fun BoxWithConstraintsScope.FilterSheet(
         )
     }
     val pageFilter = dialogData(filter, visible)
-    var localFilter by remember(sheetId, pageFilter, startingFilter) {
-        mutableStateOf(pageFilter ?: startingFilter)
-    }
+    var localFilter by retainState(sheetId, pageFilter, startingFilter) { pageFilter ?: startingFilter }
     val setLocalFilter = { newFilter: ReportFilter -> localFilter = newFilter }
 
     var choosePeriodModal: ChoosePeriodModalData? by remember {
         mutableStateOf(null)
     }
-    var minAmountModalShown by remember { mutableStateOf(false) }
-    var maxAmountModalShown by remember { mutableStateOf(false) }
+    var minAmountModalShown by retainState { false }
+    var maxAmountModalShown by retainState { false }
     var includeKeywordModalShown by remember { mutableStateOf(false) }
     var excludeKeywordModalShown by remember { mutableStateOf(false) }
     var includedTagModalVisible by remember { mutableStateOf(false) }
@@ -194,7 +195,7 @@ internal fun BoxWithConstraintsScope.FilterSheet(
 
     // 0 clears a bound, as its × does.
     AmountModal(
-        id = remember(sheetId, localFilter.minAmount) { UUID.randomUUID() },
+        id = retain(sheetId, localFilter.minAmount) { UUID.randomUUID() },
         visible = minAmountModalShown,
         title = stringResource(R.string.report_filter_minimum),
         currency = baseCurrency,
@@ -203,7 +204,7 @@ internal fun BoxWithConstraintsScope.FilterSheet(
     ) { amount -> localFilter = localFilter.copy(minAmount = amount.takeIf { it > 0 }) }
 
     AmountModal(
-        id = remember(sheetId, localFilter.maxAmount) { UUID.randomUUID() },
+        id = retain(sheetId, localFilter.maxAmount) { UUID.randomUUID() },
         visible = maxAmountModalShown,
         title = stringResource(R.string.report_filter_maximum),
         currency = baseCurrency,

@@ -2,31 +2,43 @@ package com.nivy.reports
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalInspectionMode
+import com.nivy.base.model.TransactionType
 import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.design.system.colors.Palette
 import com.nivy.ui.testing.PageTapTest
+import com.nivy.ui.testing.TestLock
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCategory
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import java.time.LocalDate
 
-/** What the filter's keyword dialog adds, and that it and the sheet stay as they were left while they fade out. */
+/**
+ * What the filter's keyword dialog adds, and that it and the sheet stay as they were left while they fade out,
+ * the sheet once the app was locked over it too.
+ */
 class FilterSheetTapTest : PageTapTest() {
     private var open by mutableStateOf(true)
     private var filter by mutableStateOf<ReportFilter?>(null)
     private val keywords = mutableListOf<String>()
+    private val lock = TestLock()
 
     private var today = LocalDate.of(2026, 11, 30)
-    private val clock = object : TimeProvider by FixedTimeProvider(today.atTime(12, 0)) {
+    private fun clock() = object : TimeProvider by FixedTimeProvider(today.atTime(12, 0)) {
         override fun localDateNow() = today
     }
 
@@ -51,6 +63,27 @@ class FilterSheetTapTest : PageTapTest() {
         // then
         lastOf("Filter") shouldContain "November"
         words shouldContain "December"
+    }
+
+    @Test
+    fun `a filter half chosen as the app locks is there to go on with, though another month began meanwhile`() {
+        // given
+        val (locked, unlocked) = lock.steps
+        val monthBegins = { today = LocalDate.of(2026, 12, 1) }
+
+        // when: the minimum is still being typed
+        on({ Sheet() }, tap("Income"), tap("Minimum"), *keys("5"), locked, monthBegins, unlocked, *keys("0"))
+
+        // then
+        words shouldContainAll listOf("50 EUR", "Enter")
+
+        // when
+        today = LocalDate.of(2026, 11, 30)
+        on({ Sheet() }, tap("Income"), locked, monthBegins, unlocked, tap("Apply filter"))
+
+        // then
+        filter shouldBe ReportFilter.everything(listOf(Bank), listOf(Food), November)
+            .copy(trnTypes = listOf(TransactionType.EXPENSE, TransactionType.TRANSFER))
     }
 
     @Test
@@ -111,10 +144,19 @@ class FilterSheetTapTest : PageTapTest() {
         AddKeywordModal(visible = open, dismiss = close, onKeywordChanged = { keywords += it })
 
     private fun on(dialog: @Composable BoxWithConstraintsScope.() -> Unit, vararg steps: () -> Unit) =
-        tapThrough(*steps) { NivyPreview(timeProvider = clock, content = dialog) }
+        tapThrough(*steps) {
+            lock.Under {
+                // Android recreating the page gives it another clock.
+                NivyPreview(timeProvider = remember { clock() }) {
+                    // The keypad asks the app for a setting of its own, which a preview doesn't have.
+                    CompositionLocalProvider(LocalInspectionMode provides true) { dialog() }
+                }
+            }
+        }
 
     private companion object {
         val Bank = previewAccount("Bank", color = Palette.Blue, currency = "EUR")
         val Food = previewCategory("Food")
+        val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)
     }
 }

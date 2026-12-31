@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,6 +18,7 @@ import com.nivy.wallet.ui.component.transaction.SkipAllModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.DeleteConfirmationModal
 import com.nivy.wallet.ui.theme.modal.DeleteModal
+import com.nivy.wallet.ui.theme.modal.retainState
 import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
 
@@ -60,7 +59,7 @@ internal fun BoxWithConstraintsScope.DeleteModals(
     onEvent: (TransactionsEvent) -> Unit,
 ) {
     val account = state.account
-    var typeTheNameVisible by remember { mutableStateOf(false) }
+    var typeTheNameVisible by retainState { false }
 
     DeleteModal(
         visible = state.deleteModalVisible,

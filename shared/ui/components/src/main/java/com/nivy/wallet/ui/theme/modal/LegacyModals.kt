@@ -9,7 +9,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nivy.wallet.ui.theme.components.NivyNameTextField
-import androidx.compose.runtime.LaunchedEffect
 
 @Composable
 fun ModalNameInput(
@@ -21,11 +20,7 @@ fun ModalNameInput(
 ) {
     val nameFocus = remember { FocusRequester() }
 
-    LaunchedEffect(Unit) {
-        if (autoFocusKeyboard) {
-            nameFocus.requestFocus()
-        }
-    }
+    if (autoFocusKeyboard) FocusAsOpened(nameFocus)
 
     NivyNameTextField(
         modifier = modifier

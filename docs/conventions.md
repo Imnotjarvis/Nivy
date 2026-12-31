@@ -652,14 +652,18 @@ One that looks smaller than those around it gives way to another drawing, as
   the dimmed page and sinks as it closes, and a swipe down or Back closes it. As it sinks, it takes
   no touches, as a menu that's closing doesn't (`MenuPanel`), and stays as it was left: it keeps its
   data, which its page has cleared or changed by then (`dialogData`), and what's typed or chosen in
-  it, which starts anew each time it opens (`dialogOpening`). A sheet that can outgrow the screen
+  it, which starts anew each time it opens (`dialogOpening`). One held open by a view model that
+  outlives the page, or by the page with `retainState`, is still there once the app is unlocked, or
+  Android has recreated the page, with what was typed or chosen in it, kept the same way, on the
+  number keys of a budget or of the reports' filter too, and the keyboard doesn't come up again by
+  itself; any other is closed by then, an account's too. A sheet that can outgrow the screen
   scrolls, all of it over the keyboard too, and a field at its end, as a loan's note, is brought
   over the keyboard once that's open (`ScrollToEndAsTyped`). Its × and its main action sit at its
-  foot, clear of the navigation bar, on the sheet's color, and × leaves things as they were. A choice
-  a sheet's row opens, as the buckets' Carry over month, unfolds in place under the row, the sheet
-  scrolling to show it, never as a second sheet over it. What a choice in it swaps for something
-  taller or shorter, as a planned payment's One time for Multiple times, fades from one to the other
-  as the sheet goes to its new height (`SwapInPlace`), rather than jump there.
+  foot, clear of the navigation bar, on the sheet's color, and × leaves things as they were. A
+  choice a sheet's row opens, as the buckets' Carry over month, unfolds in place under the row, the
+  sheet scrolling to show it, never as a second sheet over it. What a choice in it swaps for
+  something taller or shorter, as a planned payment's One time for Multiple times, fades from one to
+  the other as the sheet goes to its new height (`SwapInPlace`), rather than jump there.
 - **Coming, going and Back:** a page, a sheet or a `MenuPanel` menu comes in 200 ms and goes in 150
   (`appearTween`, `leaveTween`). While Back is held, a page or a sheet draws back with the finger
   (`BackPreview`) and shows what's behind it, dimmed: a page shrinks to 90% over the one it was opened
@@ -1431,8 +1435,9 @@ another file of the split uses becomes `internal`.
   still read on a page and its sheets while the app hides them, `LaidOutTest` finds what's level
   with what and what's cut, at any width and text size, `onWallpaper` gives the phone a picture for
   wallpaper, `FingerTest` moves a finger over a page, for what the page does and what the phone
-  clicks or ticks meanwhile, and `HomeScreenWidget.kt` inflates a widget, lays it out and reads it
-  as a launcher does, on a phone set to Arabic too (`inArabic`).
+  clicks or ticks meanwhile, `TestLock` locks and unlocks the app over a page, and
+  `HomeScreenWidget.kt` inflates a widget, lays it out and reads it as a launcher does, on a phone
+  set to Arabic too (`inArabic`).
 - Screenshot tests (Paparazzi) cover light, dark and minimal colors. After a UI change, record
   their reference images on CI (Actions > Build > Run workflow > `record-screenshots`, on your
   branch). The run's `screenshots` artifact holds the changes as a patch: apply it at the

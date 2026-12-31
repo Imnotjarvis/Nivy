@@ -1,6 +1,10 @@
 package com.nivy.wallet.ui.component.amount
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import com.nivy.wallet.utils.AppNumberFormat
 import com.nivy.wallet.utils.amountToDoubleOrNull
+import com.nivy.wallet.utils.formatGrouped
 import com.nivy.wallet.utils.formatInputAmount
 import com.nivy.wallet.utils.formatInt
 import com.nivy.wallet.utils.localDecimalSeparator
@@ -147,3 +151,10 @@ class TypedAmount private constructor(
         }
     }
 }
+
+/**
+ * How numbers are written now, to retain a [TypedAmount] by. It's text, and goes once they're written otherwise, as
+ * another language of the phone's can write them: 1234.5 read with a decimal comma would be entered as 1.2345.
+ */
+@Composable
+internal fun numbersWritten(): String = remember(AppNumberFormat.chosen) { (-1234.5).formatGrouped(decimals = 1) }

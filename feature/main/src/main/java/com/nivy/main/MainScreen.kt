@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -94,7 +95,7 @@ internal fun BoxWithConstraintsScope.QuickAddAmount(
     // reads as it did while it closes. Each time it opens, it starts empty.
     var shown by remember { mutableStateOf(quickAdd) }
     if (quickAdd != null) shown = quickAdd
-    val id = remember(quickAdd) { UUID.randomUUID() }
+    val id = retain(quickAdd) { UUID.randomUUID() }
     AmountModal(
         id = id,
         visible = quickAdd != null,

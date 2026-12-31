@@ -68,6 +68,7 @@ import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModal
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModalData
+import com.nivy.wallet.ui.theme.modal.retainState
 import com.nivy.design.system.colors.categoryColor
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.shapes.ShapeTop
@@ -110,7 +111,7 @@ internal fun BoxWithConstraintsScope.UI(
     // The top in a tint of the account's or category's color, stronger on dark themes.
     val itemColor = pickedColor.headerTintOver(MaterialTheme.colorScheme.surface)
 
-    var categoryModalData: CategoryModalData? by remember { mutableStateOf(null) }
+    var categoryModalData: CategoryModalData? by retainState { null }
     var valueModalData: AccountValueModalData? by remember { mutableStateOf(null) }
     // An investment account's value is entered, rather than adjusted by a transaction.
     val updateValue: (() -> Unit)? = account?.takeIf { investment != null }?.let { investmentAccount ->

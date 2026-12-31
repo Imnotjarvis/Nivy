@@ -14,10 +14,9 @@ import androidx.compose.runtime.setValue
 import com.nivy.wallet.ui.component.amount.AmountKey
 import com.nivy.wallet.ui.component.amount.AmountRules
 import com.nivy.wallet.ui.component.amount.TypedAmount
+import com.nivy.wallet.ui.component.amount.numbersWritten
 import com.nivy.wallet.ui.theme.modal.hiddenInForm
 import com.nivy.wallet.utils.AmountKind
-import com.nivy.wallet.utils.AppNumberFormat
-import com.nivy.wallet.utils.formatGrouped
 
 /**
  * An editor's amount, typed right in its page ([EditorPage]): whether the number keys are up, and what
@@ -143,9 +142,6 @@ fun rememberAmountTyping(
     val edited = rememberUpdatedState(EditedAmount(amount, currency, emptyAmount, kind))
     val changed = rememberUpdatedState(onAmountChange)
     val keys = retain { EditorKeys(startsUp = startsOpen) }
-    // What's typed is text, and goes once numbers are written otherwise, as another language of the phone's
-    // can write them: 1234.5 read with a decimal comma would be given as 1.2345.
-    val written = remember(AppNumberFormat.chosen) { (-1234.5).formatGrouped(decimals = 1) }
-    val typed = retain(written) { nothingTyped() }
+    val typed = retain(numbersWritten()) { nothingTyped() }
     return remember(keys, typed) { AmountTyping(edited, changed, keys, typed) }
 }
