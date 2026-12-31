@@ -4,6 +4,7 @@ import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.IntervalType
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.data.DataObserver
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.fake.FakeAccountDao
 import com.nivy.data.db.dao.fake.FakePlannedPaymentDao
@@ -126,6 +127,7 @@ class PlansOfOtherAccountsTest {
         baseCurrencyAmountsUseCase = mockk(relaxUnitFun = true),
         dueTransactionsUseCase = due,
         transaction = inPlace,
+        dataObserver = DataObserver(),
         undoOffers = undoOffers,
         dispatchers = TestDispatchersProvider,
         nav = mockk(relaxed = true),

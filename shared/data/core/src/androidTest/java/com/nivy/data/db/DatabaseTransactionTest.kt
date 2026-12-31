@@ -6,7 +6,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nivy.base.model.AccountType
 import com.nivy.data.DataObserver
-import com.nivy.data.DataWriteEvent
 import com.nivy.data.db.entity.AccountEntity
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
@@ -63,9 +62,7 @@ class DatabaseTransactionTest {
     fun aBlockCutShortLeavesNoneOfItsWritesInTheRepositoriesMemosEither() = runBlocking {
         val observer = DataObserver()
         // An account repository's memo, which has read the (empty) table once.
-        val memo = fakeRepositoryMemoFactory(observer).createMemo<Account, AccountId>(
-            writeEvent = DataWriteEvent.AccountsChanged,
-        )
+        val memo = fakeRepositoryMemoFactory(observer).createMemo<Account, AccountId>()
         memo.findAll(findAllOperation = { emptyList() }, sortMemo = { toList() })
         val cash = Account(
             id = AccountId(UUID.randomUUID()),

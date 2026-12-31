@@ -1,5 +1,7 @@
 package com.nivy.domain.usecase.exchange
 
+import com.nivy.data.DataObserver
+import com.nivy.data.DataWriteEvent
 import com.nivy.data.backup.BaseCurrencyOnRestore
 import com.nivy.data.backup.NivyCompleteData
 import com.nivy.data.db.DatabaseTransaction
@@ -42,6 +44,7 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
     private val budgetRepository: BudgetRepository,
     private val loanRepository: LoanRepository,
     private val databaseTransaction: DatabaseTransaction,
+    private val dataObserver: DataObserver,
 ) : BaseCurrencyOnRestore {
     // One change at a time: while one waits for its rates, the amounts are still in the currency it
     // leaves, and the next converts from the one it sets.
@@ -63,7 +66,7 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
             accountRepository.saveMany(accounts.map { it.copy(asset = to) })
         }
         appPreferences.setBaseCurrency(to.code, rate)
-    }
+    }.also { if (following.isNotEmpty()) dataObserver.post(DataWriteEvent.AccountsChanged) }
 
     /** [changeBaseCurrency], together with what an [import] saves, which is in [to] already. */
     suspend fun changeWithImport(to: AssetCode, import: suspend () -> Unit): MissingRate? = change(to) { rate ->

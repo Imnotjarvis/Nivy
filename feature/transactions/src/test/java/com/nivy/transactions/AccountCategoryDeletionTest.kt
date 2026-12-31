@@ -2,6 +2,8 @@ package com.nivy.transactions
 
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
+import com.nivy.data.DataObserver
+import com.nivy.data.DataWriteEvent
 import com.nivy.data.model.Account
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.AccountId
@@ -99,7 +101,8 @@ class AccountCategoryDeletionTest {
         }
     }
 
-    private val undoOffers = UndoOffers(mockk())
+    private val dataObserver = mockk<DataObserver>(relaxUnitFun = true)
+    private val undoOffers = UndoOffers(dataObserver)
 
     private val deletion = AccountCategoryDeletion(
         accountRepository = accountRepository,
@@ -113,6 +116,7 @@ class AccountCategoryDeletionTest {
         baseCurrencyAmountsUseCase = baseCurrencyAmounts,
         dueTransactionsUseCase = dueTransactions,
         transaction = transaction,
+        dataObserver = dataObserver,
         undoOffers = undoOffers,
         dispatchers = TestDispatchersProvider,
         nav = nav,
@@ -182,6 +186,7 @@ class AccountCategoryDeletionTest {
         coEvery { quickAddRepository.deleteAllByAccountId(any()) } answers { note("quick adds deleted") }
         coEvery { budgetRepository.save(any()) } answers { note("budget changed") }
         coEvery { accountRepository.deleteById(any()) } answers { note("account deleted") }
+        coEvery { dataObserver.post(DataWriteEvent.AccountsChanged) } answers { note("accounts announced") }
         every { nav.back() } answers {
             note("page left")
             true
@@ -202,6 +207,7 @@ class AccountCategoryDeletionTest {
             "quick adds deleted",
             "budget changed",
             "account deleted",
+            "accounts announced, outside the transaction",
             "page left, outside the transaction",
         )
     }

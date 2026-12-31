@@ -17,7 +17,10 @@ class DataObserver @Inject constructor() {
 
 /** Writes that others react to; no write announces what it wrote, as no one reads it. */
 sealed interface DataWriteEvent {
-    /** Accounts were saved or deleted: the accounts tab loads them again. */
+    /**
+     * Accounts were saved or deleted: the accounts tab loads them again. What changes them posts it once all
+     * that goes with them is saved, never within its database transaction, as a page would read what was before.
+     */
     data object AccountsChanged : DataWriteEvent
 
     /**

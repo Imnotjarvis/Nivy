@@ -70,7 +70,9 @@ class AccountsViewModelTest {
             currencyRepository = mockk { coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR") },
             accountDataUseCase = accountDataUseCase,
             accountRepository = accountRepository,
-            dataObserver = mockk<DataObserver> { every { writeEvents } returns this@AccountsViewModelTest.writeEvents },
+            dataObserver = mockk<DataObserver>(relaxUnitFun = true) {
+                every { writeEvents } returns this@AccountsViewModelTest.writeEvents
+            },
             features = mockk(relaxed = true),
             timeProvider = FixedTime,
             timeConverter = TestTimeConverter(),

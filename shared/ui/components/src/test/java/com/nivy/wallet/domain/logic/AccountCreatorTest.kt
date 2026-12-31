@@ -6,6 +6,8 @@ import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
 import com.nivy.base.model.AccountType
+import com.nivy.data.DataObserver
+import com.nivy.data.DataWriteEvent
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
@@ -56,12 +58,19 @@ class AccountCreatorTest {
             }
         }
     }
+
+    // Whether each change of accounts was announced inside the database transaction.
+    private val announced = mutableListOf<Boolean>()
+    private val dataObserver = mockk<DataObserver> {
+        coEvery { post(DataWriteEvent.AccountsChanged) } answers { announced += inTransaction }
+    }
     private val creator = AccountCreator(
         adjustAccountBalanceUseCase = adjustBalance,
         accountRepository = accountRepository,
         accountCardsUseCase = accountCards,
         loanTransactionsUseCase = loanTransactions,
         databaseTransaction = databaseTransaction,
+        dataObserver = dataObserver,
         userWrites = UserWrites(toaster, saveHaptics),
         dispatchers = TestDispatchersProvider,
     )
@@ -129,6 +138,21 @@ class AccountCreatorTest {
     }
 
     @Test
+    fun `an account added is one database transaction, with its cards and its starting balance`() = runTest {
+        // given
+        val writes = mutableListOf<Boolean>()
+        coEvery { accountRepository.save(any()) } answers { writes += inTransaction }
+        coEvery { accountCards.save(any(), any()) } answers { writes += inTransaction }
+        coEvery { adjustBalance.adjust(any(), any(), any()) } answers { writes += inTransaction }
+
+        // when
+        creator.createAccount(bankData.copy(balance = 80.0)) {}
+
+        // then
+        writes shouldBe listOf(true, true, true)
+    }
+
+    @Test
     fun `an account edit is one database transaction, with its loans' payments, its cards and its balance`() = runTest {
         // given
         val writes = mutableListOf<Boolean>()
@@ -142,6 +166,38 @@ class AccountCreatorTest {
         // then
         coVerify { loanTransactions.saveAccount(bank) }
         writes shouldBe listOf(true, true, true)
+    }
+
+    @Test
+    fun `an account added or edited is announced once, after all of it is saved`() = runTest {
+        // given
+        coEvery { accountRepository.save(any()) } returns Unit
+
+        // when
+        creator.createAccount(bankData) {}
+
+        // then
+        announced shouldBe listOf(false)
+
+        // when
+        creator.editAccount(bank, newBalance = 80.0, creditCards = emptyList()) {}
+
+        // then
+        announced shouldBe listOf(false, false)
+    }
+
+    @Test
+    fun `an account whose starting balance can't be saved isn't announced`() = runTest {
+        // given
+        coEvery { accountRepository.save(any()) } returns Unit
+        coEvery { adjustBalance.adjust(any(), any(), any()) } throws SQLiteException("disk I/O error")
+
+        // when
+        creator.createAccount(bankData.copy(balance = 80.0)) {}
+
+        // then
+        announced shouldBe emptyList()
+        coVerify { toaster.show(R.string.msg_account_not_saved) }
     }
 
     @Test

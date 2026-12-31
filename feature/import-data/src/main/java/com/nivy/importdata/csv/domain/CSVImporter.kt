@@ -10,6 +10,8 @@ import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.TimeConverter
+import com.nivy.data.DataObserver
+import com.nivy.data.DataWriteEvent
 import com.nivy.data.backup.ImportResult
 import com.nivy.data.backup.RowNotImported
 import com.nivy.data.backup.RowProblem
@@ -54,6 +56,7 @@ class CSVImporter @Inject constructor(
     private val accountRepository: AccountRepository,
     private val timeConverter: TimeConverter,
     private val transaction: DatabaseTransaction,
+    private val dataObserver: DataObserver,
 ) {
 
     lateinit var accounts: List<Account>
@@ -140,7 +143,7 @@ class CSVImporter @Inject constructor(
             failedRows = failedRows.toImmutableList(),
             currencyStated = currencyStated.toImmutableMap(),
         )
-    }
+    }.also { if (made.isNotEmpty()) dataObserver.post(DataWriteEvent.AccountsChanged) }
 
     /**
      * In a file of Nivy's own, a transfer has 0.00 under its [amount] and what left the account in
