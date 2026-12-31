@@ -9,7 +9,9 @@ of that run has passed. Nothing is published anywhere.
 
 1. On GitHub, open Actions > Build, and the latest run on `main` with a green tick.
 2. On its Summary page, under Artifacts, download **apk-demo**: a zip, kept for 3 days.
-3. On the phone, unzip it in the files app and open `app-demo.apk`. Android asks once to allow
+3. Before an update, tap Settings > Back up now in the Nivy you have: a version that doesn't open
+   can't make a backup.
+4. On the phone, unzip it in the files app and open `app-demo.apk`. Android asks once to allow
    installing from the files app.
 
 No recent run, or only one for a change to the docs, which builds no APK? Actions > Build > Run
@@ -17,6 +19,31 @@ workflow, on `main`, with "build".
 
 Android offers to **update** the Nivy you have. If it refuses the APK, don't delete Nivy to get past
 that: its data would go with it.
+
+## If a new version is bad
+
+Android doesn't install an older APK over a newer one, and Nivy's data goes with it if it's deleted.
+The way back is a newer version without the change: on GitHub, revert its pull request, and the run
+on `main` after the merge builds the APK, which updates Nivy like any other. A pull request that
+changed the database is never reverted ([Taking a change back](database.md#taking-a-change-back)):
+that one needs a fix instead.
+
+The data stays on the phone meanwhile, even if Nivy doesn't open. If the bad version spoiled it,
+use Settings > Delete all data, then import the backup from before the update: imported over what's
+there, a backup doesn't take away what was added since. Deleting also turns off the lock, the weekly
+backup and the payments from notifications: set again what a backup leaves out, as in step 3 below.
+
+## On a new phone
+
+Android's cloud backup leaves Nivy out, so its data moves with a backup of Nivy's own:
+
+1. On the old phone, Settings > Back up now, and send the file to the new one. With the old phone
+   lost, it's the newest weekly backup, if its folder was a cloud's.
+2. On the new one, install the APK, tap "Import backup file" as Nivy starts, and choose the file.
+3. In Settings, set again what a backup leaves out: the switches under Appearance and Adding
+   transactions, Lock app, Back up every week and its folder, and the OpenRouter key and model of
+   Insights. In Payments from notifications, turn on Add payments and let Nivy read notifications:
+   the apps, and the accounts they pay from, come with the backup.
 
 ## The signing key
 

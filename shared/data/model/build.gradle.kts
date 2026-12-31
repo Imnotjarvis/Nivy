@@ -1,5 +1,5 @@
 plugins {
-    id("nivy.feature")
+    id("nivy.kotlin-android")
 }
 
 android {
@@ -8,4 +8,7 @@ android {
 
 dependencies {
     api(projects.shared.base)
+
+    // For @Immutable alone: no screen is drawn here.
+    implementation(libs.compose.runtime)
 }

@@ -53,7 +53,7 @@ says what runs when.
 
 ## Notes
 
-- [Installing](docs/install.md): where to get the APK, versions, building it yourself.
+- [Installing](docs/install.md): where to get the APK, a bad version, a new phone, building it yourself.
 - [The database](docs/database.md): changing the schema, migrations and their tests.
 - [The backup format](docs/backup-format.md): what a backup holds and how it imports.
 - [Importing from Cashew](docs/cashew-import.md): what of Cashew's data file comes over, and how.
