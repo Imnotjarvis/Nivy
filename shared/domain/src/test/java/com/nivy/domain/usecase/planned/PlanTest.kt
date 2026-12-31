@@ -154,8 +154,9 @@ abstract class PlanTest {
     protected suspend fun PlannedPaymentRule.edited(change: PlannedPaymentRule.() -> PlannedPaymentRule = { this }) =
         change().also { changed ->
             val previous = rules.findById(id) ?: lastSaved
-            rules.save(changed.copy(plannedUntil = previous?.plannedUntil))
-            lastSaved = generator.generate(changed, previous)
+            val saving = changed.copy(plannedUntil = previous?.plannedUntil)
+            rules.save(saving)
+            lastSaved = generator.generate(saving, previous)
         }
 
     /** The plan as the database keeps it, unless it has ended. */
