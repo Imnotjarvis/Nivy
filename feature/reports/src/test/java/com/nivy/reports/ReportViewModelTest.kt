@@ -6,55 +6,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withCompositionLocals
-import arrow.core.Some
 import arrow.core.left
-import com.nivy.base.SaveHaptics
-import com.nivy.base.TestDispatchersProvider
-import com.nivy.base.Toaster
-import com.nivy.base.model.AccountType
+import arrow.core.right
 import com.nivy.base.model.TransactionType
-import com.nivy.base.resource.ResourceProvider
 import com.nivy.base.threading.DispatchersProvider
-import com.nivy.base.time.impl.FixedTimeProvider
-import com.nivy.base.time.impl.TestTimeConverter
-import com.nivy.data.model.Account
-import com.nivy.data.model.AccountId
-import com.nivy.data.model.Category
-import com.nivy.data.model.Expense
-import com.nivy.data.model.Income
-import com.nivy.data.model.PositiveValue
-import com.nivy.data.model.Tag
-import com.nivy.data.model.TagAssociation
 import com.nivy.data.model.TagId
 import com.nivy.data.model.Transaction
-import com.nivy.data.model.TransactionId
-import com.nivy.data.model.TransactionMetadata
-import com.nivy.data.model.Transfer
-import com.nivy.data.model.copy
-import com.nivy.data.model.primitive.AssetCode
-import com.nivy.data.model.primitive.AssociationId
-import com.nivy.data.model.primitive.ColorInt
-import com.nivy.data.model.primitive.NotBlankTrimmedString
-import com.nivy.data.model.primitive.PositiveDouble
-import com.nivy.data.repository.AccountRepository
-import com.nivy.data.repository.CategoryRepository
-import com.nivy.data.repository.CurrencyRepository
-import com.nivy.data.repository.TagRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.RootScreen
-import com.nivy.domain.UserWrites
-import com.nivy.domain.usecase.csv.ExportCsvUseCase
-import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
-import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
-import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.ui.previewCategory
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.mockk.Called
@@ -71,123 +37,10 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.Test
 import java.io.IOException
-import java.time.Instant
-import java.time.LocalDateTime
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 
-class ReportViewModelTest {
-
-    private val bank = account("Bank", Eur)
-    private val dollars = account("Dollars", Usd)
-    private val food = category("Food")
-    private val rent = category("Rent")
-
-    private val groceries = expense(bank, 20.0, "2026-11-03T10:00:00Z", food, title = "Groceries")
-    private val flatRent = expense(bank, 100.0, "2026-11-01T10:00:00Z", rent, description = "November RENT")
-    private val salary = income(bank, 1_000.0, "2026-11-05T10:00:00Z")
-    private val toDollars = transfer(bank, dollars, 50.0, "2026-11-06T10:00:00Z")
-    private val diner = expense(dollars, 30.0, "2026-11-07T10:00:00Z", food, title = "Diner")
-    private val october = expense(bank, 5.0, "2026-10-20T10:00:00Z", food)
-
-    // Unpaid, either side of today, November 15
-    private val upcoming = expense(bank, 40.0, "2026-11-25T10:00:00Z", food, settled = false)
-    private val overdue = expense(bank, 60.0, "2026-11-10T10:00:00Z", food, settled = false)
-
-    private var transactions =
-        listOf<Transaction>(groceries, flatRent, salary, toDollars, diner, october, upcoming, overdue)
-    private var tagged = mapOf<TagId, List<TransactionId>>()
-
-    // 1 USD = 0.5 EUR
-    private val exchangeUseCase = mockk<ExchangeUseCase> {
-        coEvery { convert(any(), any()) } answers {
-            val value = firstArg<PositiveValue>()
-            val rate = if (value.asset == AssetCode.unsafe("USD")) 0.5 else 1.0
-            Some(PositiveValue(PositiveDouble.unsafe(value.amount.value * rate), Eur))
-        }
-    }
-
-    private val exportCsvUseCase = mockk<ExportCsvUseCase>()
-    private val toaster = mockk<Toaster>(relaxed = true)
-    private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
-
-    private val tagRepository = mockk<TagRepository> {
-        coEvery { findAll() } returns emptyList()
-        coEvery { findByText(any()) } returns emptyList()
-        coEvery { findByAllAssociatedIdForTagId(any()) } answers {
-            firstArg<List<TagId>>().associateWith { tag ->
-                tagged[tag].orEmpty().map { TagAssociation(tag, AssociationId(it.value)) }
-            }
-        }
-    }
-
-    private val transactionRepository = mockk<TransactionRepository> {
-        coEvery { findAll() } answers { transactions }
-        coEvery { findByIds(any()) } answers {
-            val ids = firstArg<List<TransactionId>>()
-            transactions.filter { it.id in ids }
-        }
-    }
-
-    private val viewModel = reportViewModel(TestDispatchersProvider)
-
-    private fun reportViewModel(dispatchers: DispatchersProvider) = ReportViewModel(
-        dueTransactionsUseCase = mockk(relaxed = true),
-        transactionRepository = transactionRepository,
-        periodState = PeriodState(FixedTime),
-        exchangeUseCase = exchangeUseCase,
-        accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(bank, dollars) },
-        categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns listOf(food, rent) },
-        transactionsWithDateDividersUseCase = mockk<TransactionsWithDateDividersUseCase> {
-            coEvery { withDateDividers(any(), any()) } returns emptyList()
-        },
-        transactionsIncomeExpenseUseCase = TransactionsIncomeExpenseUseCase(exchangeUseCase, TestDispatchersProvider),
-        currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } returns Eur },
-        tagRepository = tagRepository,
-        exportCsvUseCase = exportCsvUseCase,
-        timeProvider = FixedTime,
-        timeConverter = TestTimeConverter(),
-        features = mockk(relaxed = true),
-        resourceProvider = mockk<ResourceProvider> { every { getString(any()) } returns "Unspecified" },
-        dispatchers = dispatchers,
-        toaster = toaster,
-        userWrites = UserWrites(toaster, saveHaptics),
-    )
-
-    /** The report's own "Unspecified" category, for transactions without one. */
-    private val unspecified: Category by lazy {
-        var category: Category? = null
-        viewModel.runTest { category = categories.first() }
-        category!!
-    }
-
-    private fun filter(
-        types: List<TransactionType> = listOf(TransactionType.INCOME, TransactionType.EXPENSE),
-        period: TimePeriod? = TimePeriod(month = November, year = 2026),
-        accounts: List<Account> = listOf(bank, dollars),
-        categories: List<Category> = listOf(food, rent, unspecified),
-        minAmount: Double? = null,
-        maxAmount: Double? = null,
-        includeKeywords: List<String> = emptyList(),
-        excludeKeywords: List<String> = emptyList(),
-        includedTags: List<TagId> = emptyList(),
-        excludedTags: List<TagId> = emptyList(),
-    ) = ReportFilter(
-        trnTypes = types,
-        period = period,
-        accounts = accounts,
-        categories = categories,
-        minAmount = minAmount,
-        maxAmount = maxAmount,
-        includeKeywords = includeKeywords,
-        excludeKeywords = excludeKeywords,
-        includedTags = includedTags,
-        excludedTags = excludedTags,
-    )
-
-    private fun report(vararg events: ReportScreenEvent, verify: ReportScreenState.() -> Unit) =
-        viewModel.runTest(events = events.toList(), verify = verify)
-
+class ReportViewModelTest : ReportViewModelFixture() {
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `a tag search typed quickly runs once, for what was typed last`() {
@@ -282,10 +135,10 @@ class ReportViewModelTest {
     private fun whileTheFirstFilterLoads(event: ReportScreenEvent, verify: ReportScreenState.() -> Unit) {
         val first = ReportScreenEvent.OnFilter(filter(accounts = listOf(bank)))
         val read = CompletableDeferred<Unit>()
-        coEvery { transactionRepository.findAll() } coAnswers {
+        beforeReading = {
+            beforeReading = {}
             read.await()
-            transactions
-        } andThenAnswer { transactions }
+        }
         runComposeTest(
             present = { viewModel.uiState() },
             actions = {
@@ -298,11 +151,33 @@ class ReportViewModelTest {
     }
 
     @Test
+    fun `an export lists what was paid the newest first, then what's due, by tag as without one`() {
+        // given
+        val holiday = TagId(UUID.randomUUID())
+        tagged = mapOf(holiday to transactions.map { it.id })
+        val file = mockk<Uri>()
+        var exported = emptyList<Transaction>()
+        coEvery { exportCsvUseCase.exportToFile(file, any()) } coAnswers {
+            exported = secondArg<suspend TransactionRepository.() -> List<Transaction>>()(transactionRepository)
+            Unit.right()
+        }
+
+        listOf(emptyList(), listOf(holiday)).forEach { tags ->
+            // when
+            report(
+                ReportScreenEvent.OnFilter(filter(types = TransactionType.entries, includedTags = tags)),
+                ReportScreenEvent.OnExport(screenThatPicks(file)),
+            ) {}
+
+            // then
+            exported shouldBe listOf(diner, toDollars, salary, groceries, flatRent, overdue, upcoming)
+        }
+    }
+
+    @Test
     fun `an export that can't write its file says so, and shares nothing`() {
         val file = mockk<Uri>()
-        val screen = mockk<RootScreenContext>(relaxed = true) {
-            every { createNewFile(any(), any()) } answers { secondArg<(Uri) -> Unit>().invoke(file) }
-        }
+        val screen = screenThatPicks(file)
         coEvery { exportCsvUseCase.exportToFile(file, any()) } returns IOException().left()
 
         report(ReportScreenEvent.OnFilter(filter()), ReportScreenEvent.OnExport(screen)) {}
@@ -324,6 +199,10 @@ class ReportViewModelTest {
 
     /** The activity, which Reports is given as a Context and uses as the RootScreen. */
     private abstract class RootScreenContext : Context(), RootScreen
+
+    private fun screenThatPicks(file: Uri) = mockk<RootScreenContext>(relaxed = true) {
+        every { createNewFile(any(), any()) } answers { secondArg<(Uri) -> Unit>().invoke(file) }
+    }
 
     @Test
     fun `a report lists what was paid in the period, and adds it up`() {
@@ -361,6 +240,54 @@ class ReportViewModelTest {
             // then
             upcomingTransactions shouldBe listOf(thisMorning, upcoming)
             overdueTransactions shouldBe listOf(overdue)
+        }
+    }
+
+    @Test
+    fun `a report takes in all of its period, a card's purchases on the day they're charged`() {
+        // given
+        val first = expense(bank, 1.0, "2026-11-01T00:00:00Z", food)
+        val last = expense(bank, 2.0, "2026-11-30T23:59:59.999Z", food)
+        val lastDue = expense(bank, 3.0, "2026-11-30T23:59:59.999Z", food, settled = false)
+        val chargedInIt = expense(bank, 4.0, "2026-11-20T10:00:00Z", food).boughtOn("2026-10-28T10:00:00Z")
+        transactions = listOf(first, last, lastDue, chargedInIt) + listOf(
+            expense(bank, 5.0, "2026-10-31T23:59:59.999Z", food),
+            expense(bank, 6.0, "2026-12-01T00:00:00Z", food),
+            expense(bank, 7.0, "2026-12-01T00:00:00Z", food, settled = false),
+            expense(bank, 8.0, "2026-12-20T10:00:00Z", food).boughtOn("2026-11-28T10:00:00Z"),
+        )
+
+        // when
+        report(ReportScreenEvent.OnFilter(filter())) {
+            // then
+            transactions shouldBe listOf(last, chargedInIt, first)
+            upcomingTransactions shouldBe listOf(lastDue)
+        }
+    }
+
+    @Test
+    fun `a payment that kept its due date once paid, as an old backup's can, is listed once`() {
+        // given
+        coEvery { transactionRepository.findAllDueToBetween(any(), any()) } returns listOf(groceries, upcoming)
+
+        // when
+        report(ReportScreenEvent.OnFilter(filter(accounts = listOf(bank), categories = listOf(food)))) {
+            // then
+            transactions shouldBe listOf(groceries)
+            upcomingTransactions shouldBe listOf(upcoming)
+        }
+    }
+
+    @Test
+    fun `of two payments due at the same moment, the one added last comes first`() {
+        // given
+        val addedLast = expense(bank, 25.0, "2026-11-25T10:00:00Z", food, settled = false)
+        transactions = transactions + addedLast
+
+        // when
+        report(ReportScreenEvent.OnFilter(filter())) {
+            // then
+            upcomingTransactions shouldBe listOf(addedLast, upcoming)
         }
     }
 
@@ -413,6 +340,24 @@ class ReportViewModelTest {
     }
 
     @Test
+    fun `a purchase in a currency without an exchange rate is within no amounts, and listed without them`() {
+        // given
+        val yen = account("Yen", Jpy)
+        val ramen = expense(yen, 5_000.0, "2026-11-09T10:00:00Z", food)
+        accounts = accounts + yen
+        transactions = transactions + ramen
+
+        // when
+        report(ReportScreenEvent.OnFilter(filter(accounts = accounts, maxAmount = 20.0))) {
+            // then
+            transactions shouldContainExactlyInAnyOrder listOf(groceries, diner)
+        }
+        report(ReportScreenEvent.OnFilter(filter(accounts = accounts))) {
+            transactions shouldContain ramen
+        }
+    }
+
+    @Test
     fun `keywords match the title or description in any case, and excluded ones win`() {
         // when
         report(ReportScreenEvent.OnFilter(filter(includeKeywords = listOf("rent", "DINER")))) {
@@ -459,6 +404,18 @@ class ReportViewModelTest {
         report(ReportScreenEvent.OnTreatTransfersAsIncomeExpense(true)) {
             expenses shouldBe 170.0
             balance shouldBe 830.0
+        }
+    }
+
+    @Test
+    fun `with no transfers to count, a report doesn't offer to`() {
+        // given
+        transactions = transactions - toDollars
+
+        // when
+        report(ReportScreenEvent.OnFilter(filter(types = TransactionType.entries))) {
+            // then
+            showTransfersAsIncExpCheckbox shouldBe false
         }
     }
 
@@ -538,89 +495,5 @@ class ReportViewModelTest {
             filter shouldBe null
             transactions shouldBe emptyList()
         }
-    }
-
-    private fun expense(
-        account: Account,
-        amount: Double,
-        time: String,
-        category: Category?,
-        title: String? = null,
-        description: String? = null,
-        settled: Boolean = true,
-    ) = Expense(
-        id = TransactionId(UUID.randomUUID()),
-        title = title?.let(NotBlankTrimmedString::unsafe),
-        description = description?.let(NotBlankTrimmedString::unsafe),
-        category = category?.id,
-        time = Instant.parse(time),
-        settled = settled,
-        metadata = Metadata,
-        value = PositiveValue(PositiveDouble.unsafe(amount), account.asset),
-        account = account.id,
-    )
-
-    private fun income(account: Account, amount: Double, time: String) = Income(
-        id = TransactionId(UUID.randomUUID()),
-        title = null,
-        description = null,
-        category = null,
-        time = Instant.parse(time),
-        settled = true,
-        metadata = Metadata,
-        value = PositiveValue(PositiveDouble.unsafe(amount), account.asset),
-        account = account.id,
-    )
-
-    private fun transfer(from: Account, to: Account, amount: Double, time: String) = Transfer(
-        id = TransactionId(UUID.randomUUID()),
-        title = null,
-        description = null,
-        category = null,
-        time = Instant.parse(time),
-        settled = true,
-        metadata = Metadata,
-        fromAccount = from.id,
-        fromValue = PositiveValue(PositiveDouble.unsafe(amount), from.asset),
-        toAccount = to.id,
-        toValue = PositiveValue(PositiveDouble.unsafe(amount * 2), to.asset),
-    )
-
-    private fun Transaction.leftOut(): Transaction = copy(metadata = metadata.copy(leftOut = true))
-
-    private companion object {
-        val Eur = AssetCode.unsafe("EUR")
-        val Usd = AssetCode.unsafe("USD")
-        val November = Month.fromMonthValue(11)
-
-        val Metadata = TransactionMetadata(
-            recurringRuleId = null,
-            paidForDateTime = null,
-            loanRecordId = null,
-            purchaseDateTime = null,
-        )
-
-        /** November 15, 2026, noon, in UTC. */
-        val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
-
-        fun account(name: String, asset: AssetCode) = Account(
-            id = AccountId(UUID.randomUUID()),
-            name = NotBlankTrimmedString.unsafe(name),
-            asset = asset,
-            color = ColorInt(0),
-            icon = null,
-            includeInBalance = true,
-            type = AccountType.BANK,
-            archived = false,
-            orderNum = 0.0,
-        )
-
-        fun category(name: String) = previewCategory(name)
-
-        fun tag(name: String) = Tag(
-            id = TagId(UUID.randomUUID()),
-            name = NotBlankTrimmedString.unsafe(name),
-            creationTimestamp = Instant.EPOCH,
-        )
     }
 }
