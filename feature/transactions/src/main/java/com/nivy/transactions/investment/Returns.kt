@@ -41,8 +41,8 @@ internal fun yearly(returned: Double, from: Instant, to: Instant): Double =
     (1 + returned).pow(SecondsInAYear / from.secondsTo(to)) - 1
 
 /**
- * What the money invested returned a year, since the account's first move or update up to its last update; null until
- * that's a year or more, and without a rate.
+ * What the money invested returned a year, from when there first was any up to the last update; null until that's a
+ * year or more, and without a rate.
  */
 internal fun ValueHistory.yearlyReturn(converter: TimeConverter): Double? =
     returnBetween(opening(converter), standing(updates.lastIndex), converter, overYears = true)
@@ -77,10 +77,6 @@ internal fun ValueHistory.returnBetween(
     }
 }
 
-/** The money invested, or taken out of the investments, after one standing up to another, the oldest first. */
-internal fun ValueHistory.investedBetween(from: Standing, to: Standing): List<Move> =
-    stretchesBetween(from, to).flatMap { it.flows }
-
 /**
  * From one update to the next: the [flows] into the investments, and out of them, and the time something was invested,
  * [since] more was put in after one worth 0, and [until] the last was taken out before one worth 0. With nothing put in
@@ -96,21 +92,54 @@ private fun List<Stretch>.investedBy(time: Instant): Duration = fold(Duration.ZE
 private fun ValueHistory.stretchesBetween(from: Standing, to: Standing): List<Stretch> {
     val updates = (from.step + 1..to.step).filter { steps[it].value != null }
     return (listOf(from.step) + updates).zipWithNext { last, next ->
-        val flows = flowsBetween(last, next)
-        val end = steps[next].time
-        Stretch(
-            flows = flows,
-            since = steps.getOrNull(last)?.takeIf { it.hasValue }?.time
-                ?: flows.firstOrNull { it.amount > 0 }?.time ?: end,
-            until = flows.lastOrNull()?.takeIf { it.amount < 0 && !steps[next].hasValue }?.time ?: end,
-        )
+        val changes = changesBetween(last, next)
+        // A value entered just before the first transfer is of that money, which counts once it's moved.
+        val opening = if (last > 0) steps[last].value else from.value
+        lessWaiting(changes, next)?.let { stretch(last, next, it) }
+            ?.takeIf { it.isLikely(opening, steps[next].value) }
+            ?: stretch(last, next, changes)
     }
+}
+
+private fun ValueHistory.stretch(last: Int, next: Int, flows: List<Move>): Stretch {
+    val end = steps[next].time
+    return Stretch(
+        flows = flows,
+        since = steps.getOrNull(last)?.takeIf { it.hasValue }?.time
+            ?: flows.firstOrNull { it.amount > 0 }?.time ?: end,
+        until = flows.lastOrNull()?.takeIf { it.amount < 0 && !steps[next].hasValue }?.time ?: end,
+    )
+}
+
+// The [changes] of what's invested, by the update at the step [next], less the money that only waited; null when that
+// finds no more cash than was known. The cash it finds can have waited since it was moved in, or come from a sale. It
+// counts as the latest money moved in, still waiting, but for what was taken out again, and only the rest as sold.
+private fun ValueHistory.lessWaiting(changes: List<Move>, next: Int): List<Move>? {
+    var found = steps[next].cash - (steps.getOrNull(next - 1)?.cash ?: BigDecimal.ZERO)
+    if (found.signum() <= 0) return null
+    var takenOut = BigDecimal.ZERO
+    val moved = changes.dropLast(1).asReversed().map { move ->
+        val amount = move.amount.toBigDecimal()
+        val waited = (amount - takenOut).max(BigDecimal.ZERO).min(found)
+        takenOut = (takenOut - amount).max(BigDecimal.ZERO)
+        found -= waited
+        Move(move.time, (amount - waited).toDouble())
+    }.asReversed()
+    return (moved + Move(steps[next].time, -found.toDouble())).filter { it.amount != 0.0 }
+}
+
+// Whether what was invested can have become the [closing] value, from the [opening] one. If not, more was invested.
+private fun Stretch.isLikely(opening: BigDecimal?, closing: BigDecimal?): Boolean {
+    val one = opening?.toDouble() ?: 0.0
+    val other = closing?.toDouble() ?: 0.0
+    val returned = if (flows.isEmpty() && one == other) 0.0 else periodReturn(one, flows, other, since, until)
+    return returned != null && 1 + returned in 1 / MostGrowth..MostGrowth
 }
 
 // Each change of what's invested, from the update at the step [last] to the one at [next]. Cash that an update finds
 // spent was invested at some time since the one before. It counts from as soon as it was there: from the update only, a
 // year's gain would seem made without it. Where the update is worth 0, nothing was bought with it, as with a fee.
-private fun ValueHistory.flowsBetween(last: Int, next: Int): List<Move> = (last + 1..next).flatMap { index ->
+private fun ValueHistory.changesBetween(last: Int, next: Int): List<Move> = (last + 1..next).flatMap { index ->
     val step = steps[index]
     val change = step.invested - (steps.getOrNull(index - 1)?.invested ?: BigDecimal.ZERO)
     when {
@@ -141,6 +170,10 @@ private inline fun zeroBetween(one: Double, other: Double, of: (Double) -> Doubl
 }
 
 private const val SecondsInAYear = 365.25 * 24 * 60 * 60
+
+// From one update to the next, money invested hardly returns more than half, or loses more than a third. With 1,000
+// moved in, and 300 found with 998.50 of cash, it's not that 1.50 became 300: the 1,000 were invested, and mostly sold.
+private const val MostGrowth = 1.5
 
 // Too little of the money invested to be more than what a sum of doubles is off by.
 private const val Hair = 1e-12

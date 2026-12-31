@@ -846,7 +846,10 @@ One that looks smaller than those around it gives way to another drawing, as
   this year's, "2026 so far", is lightly filled. A year ends at the update nearest to its end, in
   December or January. With none, it goes with the next ("2022 and 2023"), by what they returned a
   year ("+4.8% a year"), and a grey line says so. One finished without it, and with none after, says
-  up to when ("Up to Jun 14, 2025").
+  up to when ("Up to Jun 14, 2025"). A return leaves cash out: what an update finds for the first
+  time counts as the latest money moved in, still waiting, and only the rest as sold; or all of it as
+  sold, where the money left invested would have returned more than half, or lost more than a third,
+  since the update before.
 - **Value updates:** an investment's values, a row each, the latest first. Under its day, when the
   one before was and what moved in or out since ("Since Oct 4, 300.00 EUR in"), and under the value
   how much more was gained since then, green or red with its sign, or "0.00 EUR" in grey. The first
