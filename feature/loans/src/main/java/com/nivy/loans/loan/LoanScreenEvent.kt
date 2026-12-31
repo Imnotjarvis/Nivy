@@ -1,11 +1,11 @@
 package com.nivy.loans.loan
 
+import com.nivy.data.model.Loan
 import com.nivy.loans.loan.data.DisplayLoan
-import com.nivy.loans.model.CreateLoanData
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 
 sealed interface LoanScreenEvent {
-    data class OnLoanCreate(val createLoanData: CreateLoanData) : LoanScreenEvent
+    data class OnLoanCreate(val loan: Loan, val createLoanTransaction: Boolean) : LoanScreenEvent
     data class OnReordered(val reorderedList: List<DisplayLoan>) : LoanScreenEvent
     data class OnCreateAccount(val accountData: CreateAccountData) : LoanScreenEvent
     data class OnReOrderModalShow(val show: Boolean) : LoanScreenEvent

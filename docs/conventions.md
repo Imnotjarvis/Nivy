@@ -985,7 +985,9 @@ One that looks smaller than those around it gives way to another drawing, as
   rate is said. Closed, it puts back the account there was, with its currency. A new one doesn't ask. A
   dialog closes once what's in it is saved: refused, for want of a rate, or not written, it stays open
   as typed, the message over it. The transaction editor, which saves as it changes, goes back to the
-  account it had instead. A delete names what it deletes, and a wait has no close button.
+  account it had instead. Open as the app locks, or as Android recreates the page, a loan's or a
+  payment's dialog comes back as it was filled in, the date picked too, as an editor does; the number
+  keys, open over it, are closed. A delete names what it deletes, and a wait has no close button.
 - **Search:** it finds a transaction by its title, its note, its amount, and the name of its
   category, its account, either account of a transfer or one of its tags, with or without the #. An
   amount is found by the digits typed, however its thousands and decimals are set apart: "24" finds

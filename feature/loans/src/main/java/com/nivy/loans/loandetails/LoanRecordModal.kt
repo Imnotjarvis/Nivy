@@ -16,23 +16,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.LoanRecordType
 import com.nivy.base.model.LoanType
 import com.nivy.data.model.Account
+import com.nivy.data.model.LoanId
 import com.nivy.data.model.LoanRecord
+import com.nivy.data.model.LoanRecordId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.loans.DateTimeRows
-import com.nivy.loans.model.CreateLoanRecordData
-import com.nivy.loans.model.EditLoanRecordData
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.wallet.domain.logic.model.CreateAccountData
@@ -79,8 +79,7 @@ fun BoxWithConstraintsScope.LoanRecordModal(
     dateTime: Instant,
     onSetDate: () -> Unit,
     onSetTime: () -> Unit,
-    onCreate: (CreateLoanRecordData) -> Unit,
-    onEdit: (EditLoanRecordData) -> Unit,
+    onSave: (LoanRecord, createTransaction: Boolean, recalculate: Boolean) -> Unit,
     onDelete: (LoanRecord) -> Unit,
     dismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -90,37 +89,7 @@ fun BoxWithConstraintsScope.LoanRecordModal(
     // Closing clears the data: the dialog keeps showing the last while it fades out.
     val shown = dialogData(modal)
     val initialRecord = shown?.loanRecord
-
-    var noteTextFieldValue by remember(shown?.id) {
-        mutableStateOf(selectEndTextFieldValue(initialRecord?.note?.value))
-    }
-    var currencyCode by remember(shown?.id) {
-        mutableStateOf(shown?.baseCurrency ?: "")
-    }
-    var amount by remember(shown?.id) {
-        mutableDoubleStateOf(shown?.loanRecord?.amount?.value ?: 0.0)
-    }
-    var selectedAcc by remember(shown?.id) {
-        mutableStateOf(shown?.selectedAccount)
-    }
-    var createLoanRecordTrans by remember(shown?.id) {
-        mutableStateOf(shown?.createLoanRecordTransaction ?: false)
-    }
-    var loanInterest by remember(shown?.id) {
-        mutableStateOf(shown?.isLoanInterest ?: false)
-    }
-    var reCalculate by remember(shown?.id) {
-        mutableStateOf(false)
-    }
-    var reCalculateVisible by remember(shown?.id) {
-        mutableStateOf(shown?.loanAccountCurrencyCode != null && shown.loanAccountCurrencyCode != shown.baseCurrency)
-    }
-    var before by remember(shown?.id) {
-        mutableStateOf<BeforeAnotherCurrency?>(null)
-    }
-    var loanRecordType by remember(shown?.id) {
-        mutableStateOf(shown?.loanRecord?.type ?: LoanRecordType.DECREASE)
-    }
+    val form = retain(shown?.id) { PaymentForm(shown) }
 
     // Closing sets the page's date back to now: the dialog keeps the one picked.
     val pickedTime = dialogData(dateTime, visible = modal != null)
@@ -132,6 +101,29 @@ fun BoxWithConstraintsScope.LoanRecordModal(
     var noteFocused by remember { mutableStateOf(false) }
     val scrollState = remember(shown?.id) { ScrollState(0) }
 
+    // The page closes the dialog, once it's saved: refused or not written, it stays open as typed.
+    val save = {
+        val amount = PositiveDouble.from(form.amount).getOrNull()
+        if (amount != null) {
+            onSave(
+                LoanRecord(
+                    id = initialRecord?.id ?: LoanRecordId(UUID.randomUUID()),
+                    // The page gives a new one its loan, and works out what it counts for there.
+                    loan = initialRecord?.loan ?: LoanId(UUID(0, 0)),
+                    amount = amount,
+                    note = NotBlankTrimmedString.from(form.note.text).getOrNull(),
+                    dateTime = dateTime,
+                    interest = form.interest,
+                    account = form.account?.id,
+                    convertedAmount = initialRecord?.convertedAmount,
+                    type = form.type,
+                ),
+                form.createsTransaction,
+                form.recalculates,
+            )
+        }
+    }
+
     NivyModal(
         modifier = modifier,
         visible = modal != null,
@@ -140,31 +132,16 @@ fun BoxWithConstraintsScope.LoanRecordModal(
         primaryAction = {
             ModalAddSave(
                 item = initialRecord,
-                enabled = amount > 0 && selectedAcc != null
+                enabled = form.amount > 0 && form.account != null
             ) {
-                accountChangeConformationModal = initialRecord != null && currencyCode != shown.baseCurrency
-
-                if (!accountChangeConformationModal) {
-                    save(
-                        loanRecord = initialRecord,
-                        noteTextFieldValue = noteTextFieldValue,
-                        amount = amount,
-                        dateTime = dateTime,
-                        loanRecordInterest = loanInterest,
-                        selectedAccount = selectedAcc,
-                        createLoanRecordTransaction = createLoanRecordTrans,
-                        reCalculateAmount = reCalculate,
-                        loanRecordType = loanRecordType,
-
-                        onCreate = onCreate,
-                        onEdit = onEdit,
-                    )
-                }
+                accountChangeConformationModal = initialRecord != null && form.currency != shown.baseCurrency
+                if (!accountChangeConformationModal) save()
             }
         }
     ) {
-        LaunchedEffect(Unit) {
-            if (shown?.loanRecord == null) {
+        LaunchedEffect(form) {
+            if (form.startsAtAmount) {
+                form.startsAtAmount = false
                 amountModalVisible = true
             }
         }
@@ -199,13 +176,13 @@ fun BoxWithConstraintsScope.LoanRecordModal(
         // The amount first, as a new payment starts at it.
         ModalAmountSection(
             label = stringResource(R.string.loan_amount),
-            currency = currencyCode,
-            amount = amount,
+            currency = form.currency,
+            amount = form.amount,
             saved = initialRecord?.amount?.value,
             amountPaddingTop = 0.dp,
             amountPaddingBottom = 0.dp,
             divider = false,
-            kind = paymentKind(loanType, loanRecordType),
+            kind = paymentKind(loanType, form.type),
         ) {
             amountModalVisible = true
         }
@@ -214,22 +191,22 @@ fun BoxWithConstraintsScope.LoanRecordModal(
 
         PaymentTypeTrack(
             loanType = loanType,
-            recordType = loanRecordType,
+            recordType = form.type,
         ) {
-            if (it == LoanRecordType.INCREASE) loanInterest = false
-            loanRecordType = it
+            if (it == LoanRecordType.INCREASE) form.interest = false
+            form.type = it
         }
 
         // Only what's paid back can be interest.
-        AnimatedVisibility(visible = loanRecordType == LoanRecordType.DECREASE) {
+        AnimatedVisibility(visible = form.type == LoanRecordType.DECREASE) {
             Column {
                 Spacer(Modifier.height(8.dp))
 
                 NivyCheckboxWithText(
                     text = stringResource(R.string.loan_this_is_interest),
-                    checked = loanInterest
+                    checked = form.interest
                 ) {
-                    loanInterest = it
+                    form.interest = it
                 }
             }
         }
@@ -239,7 +216,7 @@ fun BoxWithConstraintsScope.LoanRecordModal(
         SectionTitle(
             modifier = Modifier.padding(horizontal = 24.dp),
             text = stringResource(
-                if (moneyLeaves(loanType, loanRecordType)) R.string.loan_paid_from else R.string.loan_paid_into
+                if (moneyLeaves(loanType, form.type)) R.string.loan_paid_from else R.string.loan_paid_into
             ),
         )
 
@@ -247,25 +224,23 @@ fun BoxWithConstraintsScope.LoanRecordModal(
 
         AccountsRow(
             accounts = accounts,
-            selectedAccount = selectedAcc,
+            selectedAccount = form.account,
             onSelectedAccountChanged = {
-                if (currencyCode == shown?.baseCurrency) {
-                    before = BeforeAnotherCurrency(selectedAcc, reCalculateVisible, reCalculate)
+                if (form.currency == shown?.baseCurrency) {
+                    form.before = BeforeAnotherCurrency(form.account, form.asksToRecalculate, form.recalculates)
                 }
 
-                currencyCode = it.asset.code
-
-                reCalculateVisible =
-                    initialRecord?.convertedAmount != null && selectedAcc != null && currencyCode == shown.baseCurrency
+                form.asksToRecalculate = initialRecord?.convertedAmount != null && form.account != null &&
+                    it.asset.code == shown.baseCurrency
                 // Unchecks the Recalculate Option if Recalculate Checkbox is not visible
-                reCalculate = !reCalculateVisible
+                form.recalculates = !form.asksToRecalculate
 
-                selectedAcc = it
+                form.account = it
             },
             onAddNewAccount = {
                 accountModalData = AccountModalData(
                     account = null,
-                    baseCurrency = selectedAcc?.asset?.code ?: currencyCode,
+                    baseCurrency = form.currency,
                     balance = 0.0
                 )
             },
@@ -276,19 +251,19 @@ fun BoxWithConstraintsScope.LoanRecordModal(
 
         NivyCheckboxWithText(
             modifier = Modifier.align(Alignment.Start),
-            text = alsoAddText(selectedAcc),
-            checked = createLoanRecordTrans
+            text = alsoAddText(form.account),
+            checked = form.createsTransaction
         ) {
-            createLoanRecordTrans = it
+            form.createsTransaction = it
         }
 
-        if (reCalculateVisible) {
+        if (form.asksToRecalculate) {
             NivyCheckboxWithText(
                 modifier = Modifier.align(Alignment.Start),
                 text = stringResource(R.string.recalculate_amount_with_today_exchange_rates),
-                checked = reCalculate
+                checked = form.recalculates
             ) {
-                reCalculate = it
+                form.recalculates = it
             }
         }
 
@@ -303,33 +278,31 @@ fun BoxWithConstraintsScope.LoanRecordModal(
 
         Spacer(Modifier.height(24.dp))
 
-        ScrollToEndAsTyped(scrollState, typing = noteFocused, typed = noteTextFieldValue.text)
+        ScrollToEndAsTyped(scrollState, typing = noteFocused, typed = form.note.text)
 
         ModalNameInput(
             modifier = Modifier.onFocusChanged { noteFocused = it.hasFocus },
             hint = stringResource(R.string.note),
             autoFocusKeyboard = false,
-            textFieldValue = noteTextFieldValue,
-            setTextFieldValue = {
-                noteTextFieldValue = it
-            }
+            textFieldValue = form.note,
+            setTextFieldValue = { form.note = it }
         )
 
         Spacer(Modifier.height(24.dp))
     }
 
-    val amountModalId = remember(shown, amount) {
+    val amountModalId = remember(shown, form.amount) {
         UUID.randomUUID()
     }
     AmountModal(
         id = amountModalId,
         visible = amountModalVisible,
         title = stringResource(R.string.loan_amount),
-        currency = currencyCode,
-        initialAmount = amount,
+        currency = form.currency,
+        initialAmount = form.amount,
         dismiss = { amountModalVisible = false }
-    ) { newAmount ->
-        amount = newAmount
+    ) {
+        form.amount = it
     }
 
     AccountModal(
@@ -342,44 +315,53 @@ fun BoxWithConstraintsScope.LoanRecordModal(
     )
 
     LoanAccountQuestion(
-        change = selectedAcc?.takeIf { accountChangeConformationModal }?.let { account ->
-            val kind = paymentKind(shown?.loanType ?: LoanType.BORROW, loanRecordType)
+        change = form.account?.takeIf { accountChangeConformationModal }?.let { account ->
+            val kind = paymentKind(shown?.loanType ?: LoanType.BORROW, form.type)
             LoanAccountChange(
                 account = account,
-                amount = amount,
+                amount = form.amount,
                 currency = shown?.baseCurrency.orEmpty(),
-                isAmountHidden = hiddenInForm(amount, saved = initialRecord?.amount?.value, currencyCode, kind),
+                isAmountHidden = hiddenInForm(form.amount, saved = initialRecord?.amount?.value, form.currency, kind),
                 isPayment = true,
-                atRate = currencyCode != shown?.loanAccountCurrencyCode,
+                atRate = form.currency != shown?.loanAccountCurrencyCode,
             )
         },
         dismiss = {
-            before?.let {
-                selectedAcc = it.account
-                currencyCode = shown?.baseCurrency.orEmpty()
-                reCalculateVisible = it.reCalculateVisible
-                reCalculate = it.reCalculate
+            form.before?.let {
+                form.account = it.account
+                form.asksToRecalculate = it.asksToRecalculate
+                form.recalculates = it.recalculates
             }
             accountChangeConformationModal = false
         }
     ) {
-        save(
-            loanRecord = initialRecord,
-            noteTextFieldValue = noteTextFieldValue,
-            amount = amount,
-            dateTime = dateTime,
-            loanRecordInterest = loanInterest,
-            selectedAccount = selectedAcc,
-            createLoanRecordTransaction = createLoanRecordTrans,
-            reCalculateAmount = reCalculate,
-            loanRecordType = loanRecordType,
-
-            onCreate = onCreate,
-            onEdit = onEdit,
-        )
-
+        save()
         accountChangeConformationModal = false
     }
+}
+
+/** A payment's dialog as it's filled in, from what it opens with: to `retain`, as the page can be drawn anew. */
+private class PaymentForm(data: LoanRecordModalData?) {
+    var amount by mutableDoubleStateOf(data?.loanRecord?.amount?.value ?: 0.0)
+    var type by mutableStateOf(data?.loanRecord?.type ?: LoanRecordType.DECREASE)
+    var interest by mutableStateOf(data?.isLoanInterest ?: false)
+    var note by mutableStateOf(selectEndTextFieldValue(data?.loanRecord?.note?.value))
+    var createsTransaction by mutableStateOf(data?.createLoanRecordTransaction ?: false)
+    var account by mutableStateOf(data?.selectedAccount)
+
+    /** The account's, or with none, the one the dialog opened in. */
+    val currency: String get() = account?.asset?.code ?: baseCurrency
+    private val baseCurrency = data?.baseCurrency.orEmpty()
+
+    /** Whether the checkbox to count it at today's rate is there, and whether it's ticked. */
+    var asksToRecalculate by mutableStateOf(
+        data?.loanAccountCurrencyCode != null && data.loanAccountCurrencyCode != data.baseCurrency
+    )
+    var recalculates by mutableStateOf(false)
+    var before by mutableStateOf<BeforeAnotherCurrency?>(null)
+
+    /** Whether the number keys are still to open by themselves, as they do once for a new payment. */
+    var startsAtAmount by mutableStateOf(data?.loanRecord == null)
 }
 
 /**
@@ -388,59 +370,9 @@ fun BoxWithConstraintsScope.LoanRecordModal(
  */
 private data class BeforeAnotherCurrency(
     val account: Account?,
-    val reCalculateVisible: Boolean,
-    val reCalculate: Boolean,
+    val asksToRecalculate: Boolean,
+    val recalculates: Boolean,
 )
-
-// The page closes the dialog, once it's saved: refused or not written, it stays open as typed.
-private fun save(
-    loanRecord: LoanRecord?,
-    noteTextFieldValue: TextFieldValue,
-    amount: Double,
-    dateTime: Instant,
-    loanRecordInterest: Boolean = false,
-    createLoanRecordTransaction: Boolean = false,
-    selectedAccount: Account? = null,
-    reCalculateAmount: Boolean = false,
-    loanRecordType: LoanRecordType,
-
-    onCreate: (CreateLoanRecordData) -> Unit,
-    onEdit: (EditLoanRecordData) -> Unit,
-) {
-    if (loanRecord != null) {
-        val positiveAmount = PositiveDouble.from(amount).getOrNull()
-        if (positiveAmount != null) {
-            val record = loanRecord.copy(
-                note = NotBlankTrimmedString.from(noteTextFieldValue.text).getOrNull(),
-                amount = positiveAmount,
-                dateTime = dateTime,
-                interest = loanRecordInterest,
-                account = selectedAccount?.id,
-                type = loanRecordType
-            )
-            onEdit(
-                EditLoanRecordData(
-                    newLoanRecord = record,
-                    originalLoanRecord = loanRecord,
-                    createLoanRecordTransaction = createLoanRecordTransaction,
-                    reCalculateLoanAmount = reCalculateAmount,
-                )
-            )
-        }
-    } else {
-        onCreate(
-            CreateLoanRecordData(
-                note = NotBlankTrimmedString.from(noteTextFieldValue.text).getOrNull()?.value,
-                amount = amount,
-                dateTime = dateTime,
-                interest = loanRecordInterest,
-                account = selectedAccount,
-                createLoanRecordTransaction = createLoanRecordTransaction,
-                loanRecordType = loanRecordType
-            )
-        )
-    }
-}
 
 /**
  * What a payment does, as a switch of two: on a loan borrowed "Paid back" or "Borrowed more", on one

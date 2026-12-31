@@ -1,7 +1,6 @@
 package com.nivy.loans.loan
 
 import android.database.sqlite.SQLiteFullException
-import androidx.compose.ui.graphics.Color
 import arrow.core.Some
 import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
@@ -28,7 +27,6 @@ import com.nivy.data.repository.LoanRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
-import com.nivy.loans.model.CreateLoanData
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.ui.time.impl.DateTimePicker
@@ -76,18 +74,14 @@ class LoanViewModelTest {
     private val loanTransactionsUseCase = mockk<LoanTransactionsUseCase>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
-    private val addBike = LoanScreenEvent.OnLoanCreate(
-        CreateLoanData(
-            name = "Bike",
-            amount = 900.0,
-            type = LoanType.BORROW,
-            color = Color.Red,
-            icon = null,
-            account = bank,
-            note = null,
-            dateTime = FixedTime.localNow(),
-        )
+    private val bike = loan.copy(
+        id = LoanId(UUID.randomUUID()),
+        name = NotBlankTrimmedString.unsafe("Bike"),
+        amount = PositiveDouble.unsafe(900.0),
+        account = bank.id,
+        dateTime = FixedTime.localNow(),
     )
+    private val addBike = LoanScreenEvent.OnLoanCreate(bike, createLoanTransaction = true)
 
     private val viewModel = LoanViewModel(
         loanRepository = loanRepository,
@@ -212,6 +206,20 @@ class LoanViewModelTest {
 
         // then
         verify(exactly = 1) { saveHaptics.ended(saved = true) }
+    }
+
+    @Test
+    fun `a new loan is added after the others, with its transaction`() {
+        // given
+        coEvery { loanRepository.findMaxOrderNum() } returns 2.0
+
+        // when
+        viewModel.runTest(events = listOf(LoanScreenEvent.OnAddLoan, addBike)) {}
+
+        // then
+        coVerify(exactly = 1) {
+            loanTransactionsUseCase.saveLoan(bike.copy(orderNum = 3.0), oldAccount = bank.id, createTransaction = true)
+        }
     }
 
     @Test

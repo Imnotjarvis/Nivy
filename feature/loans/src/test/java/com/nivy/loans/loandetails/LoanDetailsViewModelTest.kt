@@ -35,8 +35,6 @@ import com.nivy.loans.loandetails.events.LoanDetailsScreenEvent.OnAddRecord
 import com.nivy.loans.loandetails.events.LoanDetailsScreenEvent.OnEditLoanClick
 import com.nivy.loans.loandetails.events.LoanModalEvent
 import com.nivy.loans.loandetails.events.LoanRecordModalEvent
-import com.nivy.loans.model.CreateLoanRecordData
-import com.nivy.loans.model.EditLoanRecordData
 import com.nivy.navigation.LoanDetailsScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.R
@@ -137,19 +135,10 @@ class LoanDetailsViewModelTest {
     ).also { it.screen = LoanDetailsScreen(loanId = loan.id.value) }
 
     /** A payment added, in a new one's dialog. */
-    private val addPayment = LoanRecordModalEvent.OnCreateLoanRecord(
-        CreateLoanRecordData(
-            note = null,
-            amount = 100.0,
-            dateTime = Instant.parse("2026-11-10T10:00:00Z"),
-            loanRecordType = LoanRecordType.DECREASE,
-        )
-    )
+    private val addPayment = save(record(100.0, LoanRecordType.DECREASE))
 
     /** The payment saved, as it was. */
-    private val savePayment = LoanRecordModalEvent.OnEditLoanRecord(
-        EditLoanRecordData(newLoanRecord = payment, originalLoanRecord = payment)
-    )
+    private val savePayment = save(payment)
 
     /** The payment's dialog, opened. */
     private val openPayment = LoanRecordModalEvent.OnClickLoanRecord(
@@ -244,24 +233,19 @@ class LoanDetailsViewModelTest {
     @Test
     fun `a new record is saved converted to the loan's currency, with its transaction, and counted`() {
         // given
-        val newPayment = CreateLoanRecordData(
-            note = "Second",
-            amount = 100.0,
-            dateTime = Instant.parse("2026-11-10T10:00:00Z"),
-            account = dollars,
-            createLoanRecordTransaction = true,
-            loanRecordType = LoanRecordType.DECREASE,
-        )
+        val newPayment = record(100.0, LoanRecordType.DECREASE, account = dollars)
+            .copy(loan = LoanId(UUID.randomUUID()), note = NotBlankTrimmedString.unsafe("Second"))
 
-        // when
-        viewModel.runTest(events = listOf(OnAddRecord, LoanRecordModalEvent.OnCreateLoanRecord(newPayment))) {
+        // when: its dialog doesn't know the loan it's of
+        viewModel.runTest(events = listOf(OnAddRecord, save(newPayment, createTransaction = true))) {
             // then
             progress.paid shouldBe 250.0
         }
         val saved = records.last()
-        saved.amount shouldBe PositiveDouble.unsafe(100.0)
-        saved.convertedAmount shouldBe PositiveDouble.unsafe(50.0)
-        saved.account shouldBe dollars.id
+        saved shouldBe newPayment.copy(loan = loan.id, convertedAmount = PositiveDouble.unsafe(50.0))
+        coVerify(exactly = 1) {
+            loanTransactionsUseCase.convertedAmount(bank.id, newPayment, oldRecord = null, recalculate = false)
+        }
         coVerify(exactly = 1) { loanTransactionsUseCase.saveRecord(loan, saved, createTransaction = true) }
     }
 
@@ -270,16 +254,10 @@ class LoanDetailsViewModelTest {
         // given
         coEvery { loanTransactionsUseCase.convertedAmount(any(), any(), any(), any()) } throws
             NoLoanExchangeRate(listOf(Usd))
-        val newPayment = CreateLoanRecordData(
-            note = null,
-            amount = 100.0,
-            dateTime = Instant.parse("2026-11-10T10:00:00Z"),
-            account = dollars,
-            loanRecordType = LoanRecordType.DECREASE,
-        )
+        val newPayment = record(100.0, LoanRecordType.DECREASE, account = dollars)
 
         // when
-        viewModel.runTest(events = listOf(OnAddRecord, LoanRecordModalEvent.OnCreateLoanRecord(newPayment))) {}
+        viewModel.runTest(events = listOf(OnAddRecord, save(newPayment))) {}
 
         // then
         coVerify(exactly = 0) { loanTransactionsUseCase.saveRecord(any(), any(), any()) }
@@ -437,13 +415,10 @@ class LoanDetailsViewModelTest {
             saved.await()
             records = listOf(secondArg())
         }
-        val savePayment = LoanRecordModalEvent.OnEditLoanRecord(
-            EditLoanRecordData(newLoanRecord = moved, originalLoanRecord = payment)
-        )
 
         // when
         viewModel.runTest(
-            events = listOf(openPayment, savePayment, LoanRecordModalEvent.OnDeleteLoanRecord(payment))
+            events = listOf(openPayment, save(moved), LoanRecordModalEvent.OnDeleteLoanRecord(payment))
         ) {}
 
         // then
@@ -457,23 +432,6 @@ class LoanDetailsViewModelTest {
     }
 
     @Test
-    fun `a record without a positive amount isn't saved`() {
-        // given
-        val nothing = CreateLoanRecordData(
-            note = null,
-            amount = 0.0,
-            dateTime = Instant.parse("2026-11-10T10:00:00Z"),
-            loanRecordType = LoanRecordType.DECREASE,
-        )
-
-        // when
-        viewModel.runTest(events = listOf(OnAddRecord, LoanRecordModalEvent.OnCreateLoanRecord(nothing))) {}
-
-        // then
-        coVerify(exactly = 0) { loanTransactionsUseCase.saveRecord(any(), any(), any()) }
-    }
-
-    @Test
     fun `an edited record is converted from the original, recalculated only when asked`() {
         // given
         val edited = payment.copy(amount = PositiveDouble.unsafe(250.0))
@@ -484,18 +442,7 @@ class LoanDetailsViewModelTest {
         } returns null
 
         // when
-        viewModel.runTest(
-            events = listOf(
-                openPayment,
-                LoanRecordModalEvent.OnEditLoanRecord(
-                    EditLoanRecordData(
-                        newLoanRecord = edited,
-                        originalLoanRecord = payment,
-                        reCalculateLoanAmount = true,
-                    )
-                )
-            )
-        ) {
+        viewModel.runTest(events = listOf(openPayment, save(edited, recalculate = true))) {
             // then
             progress.paid shouldBe 250.0
         }
@@ -654,6 +601,10 @@ class LoanDetailsViewModelTest {
             dateTime shouldBe Instant.parse("2026-11-20T12:00:00Z")
         }
     }
+
+    // A payment's dialog, saved as [payment].
+    private fun save(payment: LoanRecord, createTransaction: Boolean = false, recalculate: Boolean = false) =
+        LoanRecordModalEvent.OnSaveLoanRecord(payment, createTransaction, recalculate)
 
     // The loan's dialog, saved as [moved] once what changes with its account is agreed to.
     private fun moveTo(moved: Loan) =

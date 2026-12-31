@@ -95,10 +95,9 @@ internal fun BoxWithConstraintsScope.UI(
                 onEventHandler.invoke(LoanScreenEvent.OnCreateAccount(accountData = it))
             },
             modal = state.loanModalData,
-            onCreateLoan = {
-                onEventHandler.invoke(LoanScreenEvent.OnLoanCreate(createLoanData = it))
+            onSave = { loan, createLoanTransaction ->
+                onEventHandler.invoke(LoanScreenEvent.OnLoanCreate(loan, createLoanTransaction))
             },
-            onEditLoan = { _, _ -> },
             dismiss = {
                 onEventHandler.invoke(LoanScreenEvent.OnLoanModalDismiss)
             },
