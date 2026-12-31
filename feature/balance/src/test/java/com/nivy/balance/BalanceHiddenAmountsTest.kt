@@ -79,7 +79,11 @@ class BalanceHiddenAmountsTest : HiddenAmountsTest() {
     @Test
     fun `a day held on the chart keeps its day, and hides its balance`() {
         // when
-        val left = amountsLeftOn { NivyPreview { DayByDayPanel(november, currency = "EUR", held = 17) } }
+        val left = amountsLeftOn {
+            NivyPreview(timeProvider = BalanceSample.November9) {
+                DayByDayPanel(november, currency = "EUR", held = 17)
+            }
+        }
 
         // then
         left shouldBe emptySet()
@@ -309,7 +313,7 @@ class BalanceHiddenAmountsTest : HiddenAmountsTest() {
             withClue(hiding) {
                 // when
                 amountsLeftOn(hiding = hiding) {
-                    NivyPreview {
+                    NivyPreview(timeProvider = BalanceSample.November9) {
                         BalanceAfterPlannedPayments("EUR", 0.0, 8_109.55, plannedBy = LocalDate.of(2026, 11, 30))
                     }
                 }
@@ -326,7 +330,9 @@ class BalanceHiddenAmountsTest : HiddenAmountsTest() {
             withClue(group) {
                 // when
                 val left = amountsLeftOn(hiding = setOf(group)) {
-                    NivyPreview { DayByDayPanel(november, currency = "EUR", held = 17) }
+                    NivyPreview(timeProvider = BalanceSample.November9) {
+                        DayByDayPanel(november, currency = "EUR", held = 17)
+                    }
                 }
 
                 // then
@@ -340,7 +346,9 @@ class BalanceHiddenAmountsTest : HiddenAmountsTest() {
     fun `today's balance held on the chart hides with the balances alone, and the one a month closed with, with any`() {
         fun held(detail: MonthDetail, point: Int?, hiding: AmountGroup): List<String> {
             amountsLeftOn(hiding = setOf(hiding)) {
-                NivyPreview { DayByDayPanel(detail, currency = "EUR", held = point) }
+                NivyPreview(timeProvider = BalanceSample.November9) {
+                    DayByDayPanel(detail, currency = "EUR", held = point)
+                }
             }
             return said
         }
