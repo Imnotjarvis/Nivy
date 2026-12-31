@@ -106,6 +106,24 @@ class RangeMonthsTest : PageTapTest() {
     }
 
     @Test
+    fun `all time has what the last 12 months have, for who started last month`() = runTest {
+        // given: started on October 2nd, in September's month from the 25th
+        transactions = listOf(spent("2026-10-02", 900.0), spent("2026-11-03", 100.0))
+        val budgets = listOf(foodBudget(amount = 1_000.0))
+
+        listOf(1, 25).forEach { startDay ->
+            // when
+            val allTime = range(TimePeriod.allTime(SampleToday), budgets, startDay)
+
+            // then: what's left of the first month, and its budget kept
+            kept(allTime) shouldBe Kept(amount = 700.0, of = 1_600.0, parts = 1, within = 1)
+            soFar(allTime).shouldNotBeNull().run { listOf(setAside, notSpent) } shouldBe listOf(800.0, 2_200.0)
+            budgetFigures(allTime).single().run { kept to whole } shouldBe (1 to 1)
+            allTime shouldBe range(last(12), budgets, startDay)
+        }
+    }
+
+    @Test
     fun `with the salary from the income, no month before the first recorded one is over`() = runTest {
         // given
         fromIncome = true
