@@ -99,7 +99,13 @@ internal class PaymentWatch(
         val test = notification.app == ownApp && notification.tag == Handover.TestTag
         if (!chosen && !test || !notification.single) return
         if (chosen) main.heard(notification.time)
-        read(notification)?.let { hand(it) }
+        val handed = try {
+            read(notification)
+        } catch (_: Exception) {
+            // Whatever it fails on would end this process each time it starts, as long as it's shown.
+            Handed.NotAdded(notification.app, notification.time, notification.key.hashCode(), NotPayment.NoAmount)
+        }
+        handed?.let { hand(it) }
     }
 
     private fun readShade() {

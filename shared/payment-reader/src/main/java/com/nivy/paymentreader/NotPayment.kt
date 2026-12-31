@@ -10,7 +10,7 @@ enum class NotPayment(val told: Boolean) {
     Summary(told = false),
     Offer(told = false),
 
-    /** The words of a payment, without an amount. */
+    /** The words of a payment, without an amount, or a text the reader failed on. */
     NoAmount(told = true),
 
     /** Android hid what it says, as it took it for a security code. */
