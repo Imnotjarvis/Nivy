@@ -15,8 +15,6 @@ import com.nivy.data.model.LoanRecord
 import com.nivy.design.system.colors.Palette
 import com.nivy.loans.loandetails.LoanRecordModal
 import com.nivy.loans.loandetails.LoanRecordModalData
-import com.nivy.loans.model.CreateLoanRecordData
-import com.nivy.loans.model.EditLoanRecordData
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.ui.testing.TestBack
 import com.nivy.wallet.NivyPreview
@@ -39,7 +37,7 @@ class LoanAccountQuestionTest : PageTapTest() {
     private var payment by mutableStateOf<LoanRecordModalData?>(null)
     private var loan by mutableStateOf<LoanModalData?>(null)
 
-    /** The accounts of what the sheets saved, and for each payment edited, whether at today's rate. */
+    /** The accounts of what the sheets saved, and for each payment, whether at today's rate. */
     private val saved = mutableListOf<Account?>()
     private val atTodaysRate = mutableListOf<Boolean>()
 
@@ -271,10 +269,9 @@ class LoanAccountQuestionTest : PageTapTest() {
         dateTime = LoanSamples.FixedTime.utcNow(),
         onSetDate = {},
         onSetTime = {},
-        onCreate = { created: CreateLoanRecordData -> saved += created.account },
-        onEdit = { edited: EditLoanRecordData ->
-            saved += Accounts.find { it.id == edited.newLoanRecord.account }
-            atTodaysRate += edited.reCalculateLoanAmount
+        onSave = { payment, _, recalculate ->
+            saved += Accounts.find { it.id == payment.account }
+            atTodaysRate += recalculate
         },
         onDelete = {},
         dismiss = {},
@@ -287,8 +284,7 @@ class LoanAccountQuestionTest : PageTapTest() {
         dateTime = LoanSamples.FixedTime.utcNow(),
         onSetDate = {},
         onSetTime = {},
-        onCreateLoan = { saved += it.account },
-        onEditLoan = { edited, _ -> saved += Accounts.find { it.id == edited.account } },
+        onSave = { loan, _ -> saved += Accounts.find { it.id == loan.account } },
         accounts = Accounts,
         dismiss = {},
     )

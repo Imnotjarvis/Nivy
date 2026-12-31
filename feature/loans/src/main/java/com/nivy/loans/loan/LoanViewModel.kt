@@ -6,22 +6,16 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.viewModelScope
-import arrow.core.raise.either
 import com.nivy.base.model.LoanType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Account
 import com.nivy.data.model.Loan
-import com.nivy.data.model.LoanId
 import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.pickable
 import com.nivy.data.model.primitive.AssetCode
-import com.nivy.data.model.primitive.ColorInt
-import com.nivy.data.model.primitive.IconAsset
-import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
@@ -32,7 +26,6 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.loans.LoanModalData
 import com.nivy.loans.loan.data.DisplayLoan
-import com.nivy.loans.model.CreateLoanData
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.wallet.domain.pure.loan.progress
 import com.nivy.ui.ComposeViewModel
@@ -110,7 +103,7 @@ class LoanViewModel @Inject constructor(
     override fun onEvent(event: LoanScreenEvent) {
         when (event) {
             is LoanScreenEvent.OnLoanCreate -> {
-                createLoan(event.createLoanData)
+                createLoan(event.loan, event.createLoanTransaction)
             }
 
             is LoanScreenEvent.OnAddLoan -> {
@@ -229,30 +222,16 @@ class LoanViewModel @Inject constructor(
 
     // The dialog closes once its loan is saved: not written, it stays open as typed. A second tap on Add,
     // while the first one's loan is written or as the dialog closes, does nothing.
-    private fun createLoan(data: CreateLoanData) {
+    private fun createLoan(loan: Loan, createTransaction: Boolean) {
         val dialog = loanModalData?.id
         if (dialog == null || saving?.isActive == true) return
         saving = viewModelScope.launch {
-            val loan = either {
-                Loan(
-                    id = LoanId(UUID.randomUUID()),
-                    name = NotBlankTrimmedString.from(data.name).bind(),
-                    amount = PositiveDouble.from(data.amount).bind(),
-                    type = data.type,
-                    color = ColorInt(data.color.toArgb()),
-                    icon = data.icon?.let(IconAsset::from)?.getOrNull(),
-                    account = data.account?.id,
-                    note = data.note?.let(NotBlankTrimmedString::from)?.getOrNull(),
-                    dateTime = data.dateTime,
-                    orderNum = loanRepository.findMaxOrderNum() + 1,
-                )
-            }.getOrNull() ?: return@launch
             val saved = userWrites.save(R.string.msg_change_not_saved) {
                 // A new loan has no records to convert.
                 loanTransactionsUseCase.saveLoan(
-                    loan,
+                    loan.copy(orderNum = loanRepository.findMaxOrderNum() + 1),
                     oldAccount = loan.account,
-                    createTransaction = data.createLoanTransaction,
+                    createTransaction = createTransaction,
                 )
             }
             if (!saved) return@launch

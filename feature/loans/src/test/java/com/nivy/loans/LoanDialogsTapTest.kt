@@ -9,9 +9,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.nivy.base.model.LoanType
 import com.nivy.data.model.Loan
+import com.nivy.data.model.LoanRecord
 import com.nivy.loans.loandetails.LoanRecordModal
 import com.nivy.loans.loandetails.LoanRecordModalData
-import com.nivy.loans.model.CreateLoanData
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
 import io.kotest.assertions.assertSoftly
@@ -41,9 +41,9 @@ class LoanDialogsTapTest : PageTapTest() {
         )
     )
 
-    /** The loans the dialog saved: new ones, then edited ones. */
-    private val created = mutableListOf<CreateLoanData>()
-    private val edited = mutableListOf<Loan>()
+    /** The loans and the payments the dialogs saved. */
+    private val loans = mutableListOf<Loan>()
+    private val payments = mutableListOf<LoanRecord>()
 
     /** What the dialog read as the test took a [look]. */
     private var seen = emptyList<String>()
@@ -76,7 +76,7 @@ class LoanDialogsTapTest : PageTapTest() {
         on({ LoanDialog() }, *keys("50"), tap("Enter"), type("Car", field = 0), tap("Add"))
 
         // then
-        created.map { it.dateTime } shouldBe listOf(LocalDateTime.of(2026, 10, 1, 9, 30))
+        loans.map { it.dateTime } shouldBe listOf(LocalDateTime.of(2026, 10, 1, 9, 30))
     }
 
     @Test
@@ -91,7 +91,7 @@ class LoanDialogsTapTest : PageTapTest() {
         // then
         assertSoftly {
             dateRow() shouldBe listOf("No date")
-            edited shouldBe listOf(undated)
+            loans shouldBe listOf(undated)
         }
     }
 
@@ -107,7 +107,7 @@ class LoanDialogsTapTest : PageTapTest() {
 
         // then
         dateRow() shouldBe listOf("Fri, Nov\u00A020", "12:00 PM")
-        edited shouldBe listOf(dated)
+        loans shouldBe listOf(dated)
     }
 
     @Test
@@ -120,7 +120,7 @@ class LoanDialogsTapTest : PageTapTest() {
 
         // then
         words shouldContainAll listOf("Edit loan", "Van")
-        edited.map { it.name.value } shouldBe listOf("Van")
+        loans.map { it.name.value } shouldBe listOf("Van")
 
         // when: the payment starts on the number keys
         on({ NewPayment() }, *keys("50"), tap("Enter"), type("In cash", field = 0), tap("Add"))
@@ -149,6 +149,17 @@ class LoanDialogsTapTest : PageTapTest() {
         words.shouldBeEmpty()
     }
 
+    @Test
+    fun `without an amount nothing is saved`() {
+        // when: the payment starts on the number keys
+        on({ LoanDialog() }, type("Car", field = 0), tap("Add"))
+        on({ NewPayment() }, closeSheet(), tap("Add"))
+
+        // then
+        loans.shouldBeEmpty()
+        payments.shouldBeEmpty()
+    }
+
     // What the row of the loan's date reads, between the checkbox and the color.
     private fun dateRow() = seen.dropWhile { it != "Also add it to Bank's transactions" }.drop(1)
         .takeWhile { it != "Color" }
@@ -165,8 +176,7 @@ class LoanDialogsTapTest : PageTapTest() {
         dateTime = time,
         onSetDate = {},
         onSetTime = {},
-        onCreateLoan = { created += it },
-        onEditLoan = { loan, _ -> edited += loan },
+        onSave = { loan, _ -> loans += loan },
         accounts = LoanSamples.Accounts,
         dismiss = {
             loan = null
@@ -180,8 +190,7 @@ class LoanDialogsTapTest : PageTapTest() {
         dateTime = time,
         onSetDate = {},
         onSetTime = {},
-        onCreate = {},
-        onEdit = {},
+        onSave = { payment, _, _ -> payments += payment },
         onDelete = {},
         dismiss = {
             payment = null

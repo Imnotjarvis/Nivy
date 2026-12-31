@@ -5,7 +5,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
-import arrow.core.raise.either
 import com.nivy.base.model.LoanType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
@@ -14,9 +13,6 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.Loan
 import com.nivy.data.model.LoanId
 import com.nivy.data.model.LoanRecord
-import com.nivy.data.model.LoanRecordId
-import com.nivy.data.model.primitive.NotBlankTrimmedString
-import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.LoanRepository
@@ -33,8 +29,6 @@ import com.nivy.loans.loandetails.events.DeleteLoanModalEvent
 import com.nivy.loans.loandetails.events.LoanDetailsScreenEvent
 import com.nivy.loans.loandetails.events.LoanModalEvent
 import com.nivy.loans.loandetails.events.LoanRecordModalEvent
-import com.nivy.loans.model.CreateLoanRecordData
-import com.nivy.loans.model.EditLoanRecordData
 import com.nivy.wallet.domain.pure.loan.progress
 import com.nivy.navigation.LoanDetailsScreen
 import com.nivy.navigation.Navigation
@@ -137,8 +131,8 @@ class LoanDetailsViewModel @Inject constructor(
                 )
             }
 
-            is LoanRecordModalEvent.OnCreateLoanRecord -> {
-                createLoanRecord(event.loanRecordData)
+            is LoanRecordModalEvent.OnSaveLoanRecord -> {
+                saveLoanRecord(event)
             }
 
             is LoanRecordModalEvent.OnDeleteLoanRecord -> {
@@ -147,10 +141,6 @@ class LoanDetailsViewModel @Inject constructor(
 
             LoanRecordModalEvent.OnDismissLoanRecord -> {
                 closeDialog()
-            }
-
-            is LoanRecordModalEvent.OnEditLoanRecord -> {
-                editLoanRecord(event.loanRecordData)
             }
 
             is LoanRecordModalEvent.OnChangeDate -> changeDate()
@@ -318,51 +308,22 @@ class LoanDetailsViewModel @Inject constructor(
         }
     }
 
-    private fun createLoanRecord(data: CreateLoanRecordData) {
+    private fun saveLoanRecord(event: LoanRecordModalEvent.OnSaveLoanRecord) {
         val loan = shown()?.loan ?: return
-        saveDialog {
-            val record = either {
-                LoanRecord(
-                    id = LoanRecordId(UUID.randomUUID()),
-                    loan = loan.id,
-                    amount = PositiveDouble.from(data.amount).bind(),
-                    note = data.note?.let(NotBlankTrimmedString::from)?.getOrNull(),
-                    dateTime = data.dateTime,
-                    interest = data.interest,
-                    account = data.account?.id,
-                    convertedAmount = null,
-                    type = data.loanRecordType,
-                )
-            }.getOrNull() ?: return@saveDialog false
-            userWrites.save(R.string.msg_change_not_saved) {
-                val convertedAmount = loanTransactionsUseCase.convertedAmount(
-                    loanAccount = loan.account,
-                    record = record,
-                )
-                loanTransactionsUseCase.saveRecord(
-                    loan = loan,
-                    record = record.copy(convertedAmount = convertedAmount),
-                    createTransaction = data.createLoanRecordTransaction,
-                )
-            }
-        }
-    }
-
-    private fun editLoanRecord(editLoanRecordData: EditLoanRecordData) {
-        val loan = shown()?.loan ?: return
-        val record = editLoanRecordData.newLoanRecord
+        // As it was, or none for a new one.
+        val oldRecord = loanRecordModalData.value?.loanRecord
         saveDialog {
             userWrites.save(R.string.msg_change_not_saved) {
                 val convertedAmount = loanTransactionsUseCase.convertedAmount(
                     loanAccount = loan.account,
-                    record = record,
-                    oldRecord = editLoanRecordData.originalLoanRecord,
-                    recalculate = editLoanRecordData.reCalculateLoanAmount,
+                    record = event.loanRecord,
+                    oldRecord = oldRecord,
+                    recalculate = event.reCalculateLoanAmount,
                 )
                 loanTransactionsUseCase.saveRecord(
                     loan = loan,
-                    record = record.copy(convertedAmount = convertedAmount),
-                    createTransaction = editLoanRecordData.createLoanRecordTransaction,
+                    record = event.loanRecord.copy(loan = loan.id, convertedAmount = convertedAmount),
+                    createTransaction = event.createLoanRecordTransaction,
                 )
             }
         }

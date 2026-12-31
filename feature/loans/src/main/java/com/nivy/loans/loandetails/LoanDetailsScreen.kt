@@ -130,9 +130,7 @@ internal fun BoxWithConstraintsScope.UI(
     }
 
     LoanModal(
-        modal = state.loanModalData, onCreateLoan = {
-        // do nothing
-    }, onEditLoan = { loan, createLoanTransaction ->
+        modal = state.loanModalData, onSave = { loan, createLoanTransaction ->
         onEventHandler.invoke(LoanModalEvent.OnEditLoanModal(loan, createLoanTransaction))
     }, dismiss = {
         onEventHandler.invoke(LoanModalEvent.OnDismissLoanModal)
@@ -150,10 +148,8 @@ internal fun BoxWithConstraintsScope.UI(
     )
 
     LoanRecordModal(
-        modal = state.loanRecordModalData, onCreate = {
-        onEventHandler.invoke(LoanRecordModalEvent.OnCreateLoanRecord(it))
-    }, onEdit = {
-        onEventHandler.invoke(LoanRecordModalEvent.OnEditLoanRecord(it))
+        modal = state.loanRecordModalData, onSave = { loanRecord, createTransaction, recalculate ->
+        onEventHandler.invoke(LoanRecordModalEvent.OnSaveLoanRecord(loanRecord, createTransaction, recalculate))
     }, onDelete = { loanRecord ->
         onEventHandler.invoke(LoanRecordModalEvent.OnDeleteLoanRecord(loanRecord))
     }, accounts = state.accounts, dismiss = {

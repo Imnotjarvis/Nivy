@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,11 +33,11 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.LoanType
 import com.nivy.data.model.Account
 import com.nivy.data.model.Loan
+import com.nivy.data.model.LoanId
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.IconAsset
 import com.nivy.data.model.primitive.NotBlankTrimmedString
@@ -48,7 +49,6 @@ import com.nivy.design.system.motion.openInPlace
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.loans.loandetails.alsoAddText
-import com.nivy.loans.model.CreateLoanData
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.wallet.domain.logic.model.CreateAccountData
@@ -76,7 +76,6 @@ import com.nivy.wallet.utils.isNotNullOrBlank
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentSetOf
 import java.time.Instant
-import java.time.LocalDateTime
 import java.util.UUID
 
 /**
@@ -100,8 +99,7 @@ fun BoxWithConstraintsScope.LoanModal(
     dateTime: Instant,
     onSetDate: () -> Unit,
     onSetTime: () -> Unit,
-    onCreateLoan: (CreateLoanData) -> Unit,
-    onEditLoan: (Loan, Boolean) -> Unit,
+    onSave: (Loan, createTransaction: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     accounts: List<Account> = emptyList(),
     onCreateAccount: (CreateAccountData) -> Unit = {},
@@ -111,45 +109,13 @@ fun BoxWithConstraintsScope.LoanModal(
     // Closing clears the data: the dialog keeps showing the last while it fades out.
     val shown = dialogData(modal)
     val loan = shown?.loan
-    val timeConverter = LocalTimeConverter.current
+    val form = retain(shown?.id) { LoanForm(shown) }
 
-    var nameTextFieldValue by remember(shown?.id) {
-        mutableStateOf(selectEndTextFieldValue(loan?.name?.value))
-    }
     // Closing sets the page's date back to now: the dialog keeps the one picked.
     val pickedTime = dialogData(dateTime, visible = modal != null)
-    // A new loan's: a saved one has its own, the one picked for it, or none.
-    val dateTime = with(timeConverter) { pickedTime.toLocalDateTime() }
-    var type by remember(shown?.id) {
-        mutableStateOf(shown?.loan?.type ?: LoanType.BORROW)
-    }
-    var amount by remember(shown?.id) {
-        mutableDoubleStateOf(shown?.loan?.amount?.value ?: 0.0)
-    }
-    var color by remember(shown?.id) {
-        mutableStateOf(loan?.color?.let { Color(it.value) } ?: Palette.Nivy)
-    }
-    var icon by remember(shown?.id) {
-        mutableStateOf(loan?.icon?.id)
-    }
-    var noteTextFieldValue by remember(shown?.id) {
-        mutableStateOf(selectEndTextFieldValue(loan?.note?.value))
-    }
-    var currencyCode by remember(shown?.id) {
-        mutableStateOf(shown?.baseCurrency ?: "")
-    }
-
-    var selectedAcc by remember(shown?.id) {
-        mutableStateOf(shown?.selectedAccount)
-    }
-    // The last picked in the loan's own currency: the one it's back on when the question about another is closed.
-    var accountBefore by remember(shown?.id) {
-        mutableStateOf(shown?.selectedAccount)
-    }
-
-    var createLoanTrans by remember(shown?.id) {
-        mutableStateOf(shown?.createLoanTransaction ?: false)
-    }
+    val timeConverter = LocalTimeConverter.current
+    // A saved loan has its own, the one picked for it, or none.
+    val dateTime = if (loan == null) with(timeConverter) { pickedTime.toLocalDateTime() } else loan.dateTime
 
     // The color picker opens under the color's row; closed at first.
     var colorOpen by remember(shown?.id) { mutableStateOf(false) }
@@ -168,6 +134,30 @@ fun BoxWithConstraintsScope.LoanModal(
 
     var accountModalData: AccountModalData? by remember(modal?.id) { mutableStateOf(null) }
 
+    // The page closes the dialog, once it's saved: refused or not written, it stays open as typed.
+    val save = {
+        val name = NotBlankTrimmedString.from(form.name.text).getOrNull()
+        val amount = PositiveDouble.from(form.amount).getOrNull()
+        if (name != null && amount != null) {
+            onSave(
+                Loan(
+                    id = loan?.id ?: LoanId(UUID.randomUUID()),
+                    name = name,
+                    amount = amount,
+                    type = form.type,
+                    color = ColorInt(form.color.toArgb()),
+                    icon = form.icon?.let(IconAsset::from)?.getOrNull(),
+                    account = form.account?.id,
+                    note = NotBlankTrimmedString.from(form.note.text).getOrNull(),
+                    dateTime = dateTime,
+                    // The page puts a new one last.
+                    orderNum = loan?.orderNum ?: 0.0,
+                ),
+                form.createsTransaction,
+            )
+        }
+    }
+
     NivyModal(
         modifier = modifier,
         visible = modal != null,
@@ -176,32 +166,16 @@ fun BoxWithConstraintsScope.LoanModal(
         primaryAction = {
             ModalAddSave(
                 item = shown?.loan,
-                enabled = nameTextFieldValue.text.isNotNullOrBlank() && amount > 0 && selectedAcc != null
+                enabled = form.name.text.isNotNullOrBlank() && form.amount > 0 && form.account != null
             ) {
-                accountChangeModal = loan != null && currencyCode != shown.baseCurrency
-
-                if (!accountChangeModal) {
-                    save(
-                        loan = loan,
-                        nameTextFieldValue = nameTextFieldValue,
-                        dateTime = dateTime,
-                        noteTextFieldValue = noteTextFieldValue,
-                        type = type,
-                        color = color,
-                        icon = icon,
-                        amount = amount,
-                        selectedAccount = selectedAcc,
-                        createLoanTransaction = createLoanTrans,
-
-                        onCreateLoan = onCreateLoan,
-                        onEditLoan = onEditLoan,
-                    )
-                }
+                accountChangeModal = loan != null && form.currency != shown.baseCurrency
+                if (!accountChangeModal) save()
             }
         }
     ) {
-        LaunchedEffect(Unit) {
-            if (shown?.autoOpenAmountModal == true) {
+        LaunchedEffect(form) {
+            if (form.startsAtAmount) {
+                form.startsAtAmount = false
                 amountModalVisible = true
             }
         }
@@ -217,8 +191,8 @@ fun BoxWithConstraintsScope.LoanModal(
         // The amount first, as a new loan starts at it.
         ModalAmountSection(
             label = stringResource(R.string.loan_amount),
-            currency = currencyCode,
-            amount = amount,
+            currency = form.currency,
+            amount = form.amount,
             saved = loan?.amount?.value,
             amountPaddingTop = 0.dp,
             amountPaddingBottom = 0.dp,
@@ -232,13 +206,13 @@ fun BoxWithConstraintsScope.LoanModal(
         IconNameRow(
             hint = stringResource(R.string.loan_name),
             defaultIcon = R.drawable.ic_custom_loan_m,
-            color = color,
-            icon = icon,
+            color = form.color,
+            icon = form.icon,
 
             autoFocusKeyboard = false,
 
-            nameTextFieldValue = nameTextFieldValue,
-            setNameTextFieldValue = { nameTextFieldValue = it },
+            nameTextFieldValue = form.name,
+            setNameTextFieldValue = { form.name = it },
             showChooseIconModal = {
                 chooseIconModalVisible = true
             }
@@ -247,31 +221,32 @@ fun BoxWithConstraintsScope.LoanModal(
         Spacer(Modifier.height(24.dp))
 
         LoanTypePicker(
-            type = type,
-            onTypeSelected = { type = it }
+            type = form.type,
+            onTypeSelected = { form.type = it }
         )
 
         Spacer(Modifier.height(24.dp))
 
         SectionTitle(
             modifier = Modifier.padding(horizontal = 24.dp),
-            text = stringResource(if (type == LoanType.BORROW) R.string.loan_paid_into else R.string.loan_paid_from),
+            text = stringResource(
+                if (form.type == LoanType.BORROW) R.string.loan_paid_into else R.string.loan_paid_from
+            ),
         )
 
         Spacer(Modifier.height(16.dp))
 
         AccountsRow(
             accounts = accounts,
-            selectedAccount = selectedAcc,
+            selectedAccount = form.account,
             onSelectedAccountChanged = {
-                selectedAcc = it
-                currencyCode = it.asset.code
-                if (currencyCode == shown?.baseCurrency) accountBefore = it
+                form.account = it
+                if (it.asset.code == shown?.baseCurrency) form.accountBefore = it
             },
             onAddNewAccount = {
                 accountModalData = AccountModalData(
                     account = null,
-                    baseCurrency = selectedAcc?.asset?.code ?: currencyCode,
+                    baseCurrency = form.currency,
                     balance = 0.0
                 )
             },
@@ -282,16 +257,16 @@ fun BoxWithConstraintsScope.LoanModal(
 
         NivyCheckboxWithText(
             modifier = Modifier.align(Alignment.Start),
-            text = alsoAddText(selectedAcc),
-            checked = createLoanTrans
+            text = alsoAddText(form.account),
+            checked = form.createsTransaction
         ) {
-            createLoanTrans = it
+            form.createsTransaction = it
         }
 
         Spacer(Modifier.height(24.dp))
 
         DateTimeRows(
-            dateTime = if (loan != null) loan.dateTime else dateTime,
+            dateTime = dateTime,
             onEditDate = onSetDate,
             onEditTime = onSetTime
         )
@@ -299,12 +274,12 @@ fun BoxWithConstraintsScope.LoanModal(
         Spacer(Modifier.height(16.dp))
 
         ColorRow(
-            color = color,
-            icon = icon,
+            color = form.color,
+            icon = form.icon,
             open = colorOpen,
             onOpen = { colorOpen = it },
             onCodeFocused = { codeFocused = it },
-            onColorSelected = { color = it }
+            onColorSelected = { form.color = it }
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -319,34 +294,32 @@ fun BoxWithConstraintsScope.LoanModal(
         ScrollToEndAsTyped(
             scrollState = scrollState,
             typing = noteFocused || colorOpen && codeFocused,
-            typed = noteTextFieldValue.text,
+            typed = form.note.text,
         )
 
         ModalNameInput(
             modifier = Modifier.onFocusChanged { noteFocused = it.hasFocus },
             hint = stringResource(R.string.description_text_field_hint),
             autoFocusKeyboard = false,
-            textFieldValue = noteTextFieldValue,
-            setTextFieldValue = {
-                noteTextFieldValue = it
-            }
+            textFieldValue = form.note,
+            setTextFieldValue = { form.note = it }
         )
 
         Spacer(modifier = Modifier.height(24.dp))
     }
 
-    val amountModalId = remember(shown, amount) {
+    val amountModalId = remember(shown, form.amount) {
         UUID.randomUUID()
     }
     AmountModal(
         id = amountModalId,
         visible = amountModalVisible,
         title = stringResource(R.string.loan_amount),
-        currency = currencyCode,
-        initialAmount = amount,
+        currency = form.currency,
+        initialAmount = form.amount,
         dismiss = { amountModalVisible = false }
-    ) { newAmount ->
-        amount = newAmount
+    ) {
+        form.amount = it
     }
 
     AccountModal(
@@ -360,47 +333,54 @@ fun BoxWithConstraintsScope.LoanModal(
 
     ChooseIconModal(
         visible = chooseIconModalVisible,
-        initialIcon = icon ?: "loan",
+        initialIcon = form.icon ?: "loan",
         dismiss = { chooseIconModalVisible = false }
     ) {
-        icon = it
+        form.icon = it
     }
 
     LoanAccountQuestion(
-        change = selectedAcc?.takeIf { accountChangeModal }?.let { account ->
+        change = form.account?.takeIf { accountChangeModal }?.let { account ->
             LoanAccountChange(
                 account = account,
-                amount = amount,
+                amount = form.amount,
                 currency = shown?.baseCurrency.orEmpty(),
-                isAmountHidden = hiddenInForm(amount, saved = loan?.amount?.value, currencyCode),
+                isAmountHidden = hiddenInForm(form.amount, saved = loan?.amount?.value, form.currency),
                 isPayment = false,
-                atRate = shown?.paymentCurrencies.orEmpty().any { it != currencyCode },
+                atRate = shown?.paymentCurrencies.orEmpty().any { it != form.currency },
             )
         },
         dismiss = {
-            selectedAcc = accountBefore
-            currencyCode = shown?.baseCurrency.orEmpty()
+            form.account = form.accountBefore
             accountChangeModal = false
         }
     ) {
         onPerformCalculations()
-        save(
-            loan = loan,
-            nameTextFieldValue = nameTextFieldValue,
-            dateTime = dateTime,
-            noteTextFieldValue = noteTextFieldValue,
-            type = type,
-            color = color,
-            icon = icon,
-            amount = amount,
-            selectedAccount = selectedAcc,
-            createLoanTransaction = createLoanTrans,
-
-            onCreateLoan = onCreateLoan,
-            onEditLoan = onEditLoan,
-        )
+        save()
         accountChangeModal = false
     }
+}
+
+/** A loan's dialog as it's filled in, from what it opens with: to `retain`, as the page can be drawn anew. */
+private class LoanForm(data: LoanModalData?) {
+    var name by mutableStateOf(selectEndTextFieldValue(data?.loan?.name?.value))
+    var type by mutableStateOf(data?.loan?.type ?: LoanType.BORROW)
+    var amount by mutableDoubleStateOf(data?.loan?.amount?.value ?: 0.0)
+    var color by mutableStateOf(data?.loan?.color?.let { Color(it.value) } ?: Palette.Nivy)
+    var icon by mutableStateOf(data?.loan?.icon?.id)
+    var note by mutableStateOf(selectEndTextFieldValue(data?.loan?.note?.value))
+    var createsTransaction by mutableStateOf(data?.createLoanTransaction ?: false)
+    var account by mutableStateOf(data?.selectedAccount)
+
+    /** The account's, or with none, the one the dialog opened in. */
+    val currency: String get() = account?.asset?.code ?: baseCurrency
+    private val baseCurrency = data?.baseCurrency.orEmpty()
+
+    /** The last picked in the loan's own currency: the one it's back on when the question about another is closed. */
+    var accountBefore by mutableStateOf(data?.selectedAccount)
+
+    /** Whether the number keys are still to open by themselves, as they do once. */
+    var startsAtAmount by mutableStateOf(data?.autoOpenAmountModal ?: false)
 }
 
 @Suppress("ParameterNaming")
@@ -476,55 +456,5 @@ private fun ColumnScope.ColorRow(
                 onColorSelected = onColorSelected
             )
         }
-    }
-}
-
-// The page closes the dialog, once it's saved: refused or not written, it stays open as typed.
-private fun save(
-    loan: Loan?,
-    nameTextFieldValue: TextFieldValue,
-    dateTime: LocalDateTime,
-    noteTextFieldValue: TextFieldValue,
-    type: LoanType,
-    color: Color,
-    icon: String?,
-    amount: Double,
-    selectedAccount: Account? = null,
-    createLoanTransaction: Boolean = false,
-
-    onCreateLoan: (CreateLoanData) -> Unit,
-    onEditLoan: (Loan, Boolean) -> Unit,
-) {
-    if (loan != null) {
-        val name = NotBlankTrimmedString.from(nameTextFieldValue.text).getOrNull()
-        val positiveAmount = PositiveDouble.from(amount).getOrNull()
-        if (name != null && positiveAmount != null) {
-            onEditLoan(
-                loan.copy(
-                    name = name,
-                    note = NotBlankTrimmedString.from(noteTextFieldValue.text).getOrNull(),
-                    type = type,
-                    amount = positiveAmount,
-                    color = ColorInt(color.toArgb()),
-                    icon = icon?.let(IconAsset::from)?.getOrNull(),
-                    account = selectedAccount?.id
-                ),
-                createLoanTransaction
-            )
-        }
-    } else {
-        onCreateLoan(
-            CreateLoanData(
-                name = nameTextFieldValue.text.trim(),
-                type = type,
-                amount = amount,
-                color = color,
-                icon = icon,
-                account = selectedAccount,
-                createLoanTransaction = createLoanTransaction,
-                dateTime = dateTime,
-                note = NotBlankTrimmedString.from(noteTextFieldValue.text).getOrNull()?.value
-            )
-        )
     }
 }
