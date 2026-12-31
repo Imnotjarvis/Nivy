@@ -4,9 +4,10 @@
 
 CI builds it on every push to `main`, every night with new commits, and on a manual run: the
 **demo** build. It's the app as it ships, R8-minified and not debuggable, named Nivy, and the same
-run installs it on an emulator and goes through onboarding to Home. Nothing is published anywhere.
+run installs it on an emulator and goes through onboarding to Home. It's there only once every check
+of that run has passed. Nothing is published anywhere.
 
-1. On GitHub, open Actions > Build, and the latest run on `main`.
+1. On GitHub, open Actions > Build, and the latest run on `main` with a green tick.
 2. On its Summary page, under Artifacts, download **apk-demo**: a zip, kept for 3 days.
 3. On the phone, unzip it in the files app and open `app-demo.apk`. Android asks once to allow
    installing from the files app.
