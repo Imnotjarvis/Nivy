@@ -163,8 +163,9 @@ One that looks smaller than those around it gives way to another drawing, as
   listed, not added. One cancelled, refused or expired is no payment, nor is a request or a bill
   that someone sent. The cashback a purchase brought is money in, of its own amount, and a purchase
   that only mentions it stays one. A payment's own code, "authorisation code 123456", isn't one to
-  type, unless the text says so. A sign or a code that says whose dollars they are counts
-  (`HK$500.00`, `$20.00 CAD`): only a `$` alone can be the account's.
+  type, unless the text says so. An amount in a shop's name ("TUTTO A 1 EURO") isn't what was paid
+  there, when the notification says that too. A sign or a code that says whose dollars they are
+  counts (`HK$500.00`, `$20.00 CAD`): only a `$` alone can be the account's.
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.
 - **A loan's account given another currency:** what its payments count for is worked out again at the

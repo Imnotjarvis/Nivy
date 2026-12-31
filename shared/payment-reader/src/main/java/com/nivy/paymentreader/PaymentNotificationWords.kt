@@ -504,7 +504,8 @@ internal val CameIn = signs(
 // ---- The shop or the person
 
 // What only comes before a shop's name.
-internal val ShopLeadIn = leadIns("presso", "c/o", "at", "@", "(?:a|in) favore di", "da parte di", "per:")
+internal const val ShopWords = "presso|c/o|at|@|(?:a|in) favore di|da parte di"
+internal val ShopLeadIn = leadIns(ShopWords, "per:")
 
 // The other words before a shop, or a person, by which way the money went.
 internal val LeadIns: Map<MoneyWay, Regex> = mapOf(
