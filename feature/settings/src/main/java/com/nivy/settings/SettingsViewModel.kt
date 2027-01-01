@@ -6,7 +6,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -14,7 +13,6 @@ import androidx.lifecycle.viewModelScope
 import com.nivy.base.SaveHaptics
 import com.nivy.base.Toaster
 import com.nivy.base.model.AppLockDelay
-import com.nivy.base.model.Theme
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.backup.BackupDataUseCase
@@ -51,7 +49,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -89,16 +90,17 @@ class SettingsViewModel @Inject constructor(
 ) : ComposeViewModel<SettingsState, SettingsEvent>() {
 
     private val currencyCode = mutableStateOf("")
-    private val currentTheme = mutableStateOf<Theme>(Theme.AUTO)
-    private val lockApp = mutableStateOf(false)
-    private val lockDelay = mutableStateOf(AppLockDelay.Default)
-    private val showNotifications = mutableStateOf(true)
-    private val treatTransfersAsIncomeExpense = mutableStateOf(false)
-    private val startDateOfMonth = mutableIntStateOf(1)
     private val progressState = mutableStateOf(false)
     private val notificationsAllowed = mutableStateOf(false)
     private val hasScreenLock = mutableStateOf(true)
     private val showsReminder = mutableStateOf(true)
+
+    // As they're stored, as that changes. Null until they're first read, for the two that a row opens under.
+    private val lockApp = appPreferences.appLockEnabled.kept(until = null)
+    private val lockDelay = appPreferences.appLockDelay.kept(until = AppLockDelay.Default)
+    private val showNotifications = appPreferences.dailyReminder.kept(until = null)
+    private val countTransfers = appPreferences.countTransfers.kept(until = false)
+    private val startDay = appPreferences.monthStartDay.kept(until = 1)
 
     // What Insights' key was charged this month, as last told, and the asking for it.
     private val insightsSpent = mutableStateOf<InsightsSpent>(InsightsSpent.Asked)
@@ -106,34 +108,37 @@ class SettingsViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): SettingsState {
-        // The view model is the same one each time Settings shows, still holding what it showed last:
-        // its values are this showing's once they're read again.
-        var loaded by remember { mutableStateOf(false) }
+        // The view model is the same one each time Settings shows, still holding what it showed last: what
+        // the phone allows and the currency are this showing's once they're read again.
+        var opened by remember { mutableStateOf(false) }
         // On another day too, as what's charged this month goes on.
         LaunchedEffect(LocalOutsideChanges.current) { askInsightsSpent() }
         LaunchedEffect(Unit) {
             onStart()
-            loaded = true
+            opened = true
         }
         val keyAdded by insightsSettings.keyAdded.collectAsState(initial = false)
+        val locks by lockApp.collectAsState()
+        val reminds by showNotifications.collectAsState()
 
         return SettingsState(
             currencyCode = currencyCode.value,
-            currentTheme = currentTheme.value,
-            lockApp = lockApp.value,
-            lockDelay = lockDelay.value,
-            showNotifications = showNotifications.value,
+            currentTheme = themeState.theme,
+            lockApp = locks ?: false,
+            lockDelay = lockDelay.collectAsState().value,
+            showNotifications = reminds ?: true,
             // As it changes, from Home's eye too; from the first frame as the app already has it.
             hideAmounts = appPreferences.hideAmounts.collectAsState(initial = AmountPrivacy.hidden).value,
             amountsToHide = appPreferences.amountsToHide.collectAsState(initial = AmountPrivacy.groups).value
                 .toImmutableSet(),
-            treatTransfersAsIncomeExpense = treatTransfersAsIncomeExpense.value,
-            startDateOfMonth = startDateOfMonth.intValue,
+            treatTransfersAsIncomeExpense = countTransfers.collectAsState().value,
+            startDateOfMonth = startDay.collectAsState().value,
             dateFormat = dateFormatState.format,
             numberFormat = AppNumberFormat.chosen,
             progressState = progressState.value,
             featuresOn = SettingFeature.entries.filter { it.across(it.flag.asEnabledState()) }.toImmutableSet(),
-            loaded = loaded,
+            // With the lock and the reminder that are drawn: a row that comes after would slide in.
+            loaded = opened && locks != null && reminds != null,
             insightsKeyAdded = keyAdded,
             insightsModel = insightsSettings.model.collectAsState(initial = InsightsSettings.DefaultModel).value,
             insightsSpent = if (keyAdded) insightsSpent.value else InsightsSpent.NoKey,
@@ -144,6 +149,9 @@ class SettingsViewModel @Inject constructor(
             showsReminder = showsReminder.value,
         )
     }
+
+    // Followed from the first time Settings shows, so that the next times have it from their first frame.
+    private fun <T> Flow<T>.kept(until: T): StateFlow<T> = stateIn(viewModelScope, SharingStarted.Lazily, until)
 
     @Composable
     private fun paymentsFromNotifications(): PaymentsFromNotifications? {
@@ -185,36 +193,10 @@ class SettingsViewModel @Inject constructor(
         // Under a page that's held back, Settings shows before it's at the front.
         onShown()
         initializeCurrency()
-        initializeCurrentTheme()
-        initializeLockApp()
-        initializeShowNotifications()
-        initializeTransfersAsIncomeExpense()
-        initializeStartDateOfMonth()
     }
 
     private suspend fun initializeCurrency() {
         currencyCode.value = currencyRepository.getBaseCurrency().code
-    }
-
-    private suspend fun initializeCurrentTheme() {
-        currentTheme.value = themeState.theme
-    }
-
-    private suspend fun initializeLockApp() {
-        lockApp.value = appPreferences.isAppLockEnabled()
-        lockDelay.value = appPreferences.appLockDelay.first()
-    }
-
-    private suspend fun initializeShowNotifications() {
-        showNotifications.value = appPreferences.showNotifications()
-    }
-
-    private suspend fun initializeTransfersAsIncomeExpense() {
-        treatTransfersAsIncomeExpense.value = appPreferences.transfersAsIncomeExpense()
-    }
-
-    private suspend fun initializeStartDateOfMonth() {
-        startDateOfMonth.intValue = startDayOfMonthUseCase.startDay()
     }
 
     override fun onEvent(event: SettingsEvent) {
@@ -223,10 +205,11 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.ExportToCsv -> exportToCSV(event.rootScreen)
             is SettingsEvent.BackupData -> exportToZip(event.rootScreen)
             is SettingsEvent.SetWeeklyBackup -> setWeeklyBackup(event.on, event.rootScreen)
-            is SettingsEvent.SetTheme -> setTheme(event.theme)
-            is SettingsEvent.SetLockApp -> setLockApp(event.lockApp)
+            // Saved; the root view model updates the theme the app is drawn in.
+            is SettingsEvent.SetTheme -> save { appPreferences.setTheme(event.theme) }
+            is SettingsEvent.SetLockApp -> save { appPreferences.setAppLockEnabled(event.lockApp) }
             is SettingsEvent.OpenScreenLock -> phoneSettings.openScreenLock(from = event.rootScreen)
-            is SettingsEvent.SetLockDelay -> setLockDelay(event.delay)
+            is SettingsEvent.SetLockDelay -> save { appPreferences.setAppLockDelay(event.delay) }
             is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications, event.rootScreen)
             is SettingsEvent.AllowReminder -> phoneSettings.allowReminder(from = event.rootScreen)
 
@@ -234,11 +217,11 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetHideAmounts -> save { appPreferences.setHideAmounts(event.hide) }
             is SettingsEvent.SetAmountsToHide -> save { appPreferences.setAmountsToHide(event.groups) }
 
-            is SettingsEvent.SetTransfersAsIncomeExpense -> setTransfersAsIncomeExpense(
-                event.treatTransfersAsIncomeExpense
-            )
+            is SettingsEvent.SetTransfersAsIncomeExpense -> save {
+                appPreferences.setTransfersAsIncomeExpense(event.treatTransfersAsIncomeExpense)
+            }
 
-            is SettingsEvent.SetStartDateOfMonth -> setStartDateOfMonth(event.startDate)
+            is SettingsEvent.SetStartDateOfMonth -> save { startDayOfMonthUseCase.setStartDay(event.startDate) }
 
             // Saved; the root view model updates the format the app's dates use.
             is SettingsEvent.SetDateFormat -> save { appPreferences.setDateFormat(event.format) }
@@ -415,41 +398,9 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun setTheme(theme: Theme) {
-        save {
-            appPreferences.setTheme(theme)
-            currentTheme.value = theme
-        }
-    }
-
-    private fun setLockApp(lock: Boolean) {
-        lockApp.value = lock
-        save(readAgain = ::initializeLockApp) { appPreferences.setAppLockEnabled(lock) }
-    }
-
-    private fun setLockDelay(delay: AppLockDelay) {
-        lockDelay.value = delay
-        save(readAgain = ::initializeLockApp) { appPreferences.setAppLockDelay(delay) }
-    }
-
     private fun setShowNotifications(notificationsShow: Boolean, rootScreen: RootScreen) {
         if (notificationsShow && !phoneSettings.showsReminder()) phoneSettings.allowReminder(from = rootScreen)
-        showNotifications.value = notificationsShow
-        save(readAgain = ::initializeShowNotifications) { appPreferences.setShowNotifications(notificationsShow) }
-    }
-
-    private fun setTransfersAsIncomeExpense(setTransfersAsIncomeExpense: Boolean) {
-        treatTransfersAsIncomeExpense.value = setTransfersAsIncomeExpense
-        save(readAgain = ::initializeTransfersAsIncomeExpense) {
-            appPreferences.setTransfersAsIncomeExpense(setTransfersAsIncomeExpense)
-        }
-    }
-
-    private fun setStartDateOfMonth(startDate: Int) {
-        save {
-            startDayOfMonthUseCase.setStartDay(startDate)
-            startDateOfMonth.intValue = startDate
-        }
+        save { appPreferences.setShowNotifications(notificationsShow) }
     }
 
     // Deletes everything and starts over, from onboarding; refused by the database, nothing is

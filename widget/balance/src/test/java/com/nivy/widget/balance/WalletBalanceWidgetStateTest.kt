@@ -1,13 +1,14 @@
 package com.nivy.widget.balance
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.nivy.base.model.AmountGroup
-import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.NumberDisplayFormat
-import com.nivy.base.model.Theme
 import com.nivy.domain.usecase.split.LeftADay
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
@@ -30,9 +31,6 @@ class WalletBalanceWidgetStateTest {
             hidden = setOf(AmountGroup.BALANCES, AmountGroup.INCOME),
             hidesFlowSign = true,
             numberFormat = NumberDisplayFormat.COMMA,
-            theme = Theme.DARK,
-            palette = ColorPalette.PINK,
-            minimalColors = true,
         )
 
         // when
@@ -56,92 +54,50 @@ class WalletBalanceWidgetStateTest {
     }
 
     @Test
-    fun `a widget kept before the cash flow showed hides its sign by the groups it hides`() {
-        val signHides = mapOf(
-            emptySet<AmountGroup>() to false,
-            setOf(AmountGroup.BALANCES) to false,
-            setOf(AmountGroup.INCOME) to true,
-            setOf(AmountGroup.BALANCES, AmountGroup.SPENDING) to true,
-            AmountGroup.All to false,
+    fun `a value the widget was kept without, as one an update adds, is its default until it's read again`() {
+        // given: drawn before the app was updated, and not since
+        val kept = keptAs("""{"appLocked":false,"balance":4812.35,"hidden":["BALANCES"],"hidesFlowSign":false}""")
+
+        // then
+        kept.shown() shouldBe WalletBalanceWidgetNumbers.Shown(balance = 4_812.35, hidden = setOf(AmountGroup.BALANCES))
+    }
+
+    @Test
+    fun `kept without whether amounts are hidden or the app locked, no amount that was kept is drawn`() {
+        val hides = listOf(""""appLocked":false""", """"hidden":[]""", """"hidesFlowSign":false""")
+        keptAs("""{"balance":4812.35,${hides.joinToString()}}""").shown().balance shouldBe 4_812.35
+        for (missing in hides) {
+            withClue("without $missing") {
+                keptAs("""{"balance":4812.35,${(hides - missing).joinToString()}}""").shown() shouldBe Untold
+            }
+        }
+        // Nor with a group of amounts this version doesn't know, or cut short.
+        keptAs("""{"balance":4812.35,"appLocked":false,"hidden":["LOANS"],"hidesFlowSign":false}""").shown() shouldBe
+            Untold
+        keptAs("""{"appLocked":false,"hidden":[],"hidesFlowSign":false,"balance":48""").shown() shouldBe Untold
+    }
+
+    @Test
+    fun `kept by a version that had a key for each value, no amount is drawn until it's read again, and the keys go`() {
+        // given: drawn before the app was updated, with its amounts hidden, and not since
+        val kept = mutablePreferencesOf(
+            doublePreferencesKey("balance_v2") to 4_812.35,
+            stringPreferencesKey("currency") to "EUR",
+            stringSetPreferencesKey("hiddenAmounts") to setOf("BALANCES", "INCOME", "SPENDING"),
+            booleanPreferencesKey("appLocked") to true,
+            floatPreferencesKey("cornerRadius") to 28f,
         )
-        for ((hidden, hides) in signHides) {
-            withClue("amounts hidden: $hidden") {
-                // given: drawn before the app was updated, and not since
-                val kept = mutablePreferencesOf().apply {
-                    store(UsualMonth.copy(hidden = hidden))
-                    remove(booleanPreferencesKey(PrefsKey.HIDES_FLOW_SIGN))
-                }
-
-                // then
-                kept.shown().hidesFlowSign shouldBe hides
-            }
-        }
-    }
-
-    @Test
-    fun `a widget kept in Black, the second dark theme there was, is drawn in Dark`() {
-        // given: drawn before the app was updated, and not since
-        val kept = mutablePreferencesOf(stringPreferencesKey(PrefsKey.THEME) to "AMOLED_DARK")
 
         // then
-        kept.shown().theme shouldBe Theme.DARK
-    }
+        kept.shown() shouldBe Untold
 
-    @Test
-    fun `a widget kept in Sunset, which came down to its accent, is drawn in Pink`() {
-        // given: drawn before the app was updated, and not since
-        val kept = mutablePreferencesOf(stringPreferencesKey(PrefsKey.PALETTE) to "SUNSET")
+        // when
+        val shown = UsualMonth.copy(hidden = AmountGroup.All)
+        kept.store(shown)
 
         // then
-        kept.shown().palette shouldBe ColorPalette.PINK
-    }
-
-    @Test
-    fun `a widget kept with its balance or its income hidden hides every amount until it's read again`() {
-        for (balance in listOf(false, true)) {
-            for (income in listOf(false, true)) {
-                withClue("balance hidden: $balance, income hidden: $income") {
-                    // given: drawn before the app was updated, and not since
-                    val kept = mutablePreferencesOf(HideBalance to balance, HideIncome to income)
-
-                    // then
-                    kept.shown().hidden shouldBe if (balance || income) AmountGroup.All else emptySet()
-                }
-            }
-        }
-        mutablePreferencesOf(HideIncome to true).shown().hidden shouldBe AmountGroup.All
-    }
-
-    @Test
-    fun `a widget kept before there was a choice of what to hide hides every amount or none until it's read again`() {
-        // given: drawn before the app was updated, and not since; Hide balance and Hide income count no more
-        val hiding = mutablePreferencesOf(HideAmounts to true, HideBalance to false)
-        val showing = mutablePreferencesOf(HideAmounts to false, HideBalance to true)
-
-        // then
-        hiding.shown().hidden shouldBe AmountGroup.All
-        showing.shown().hidden shouldBe emptySet()
-    }
-
-    @Test
-    fun `once the worker has read Hide amounts, what the widget kept before it no longer counts`() {
-        for (hidden in listOf(emptySet(), setOf(AmountGroup.SPENDING), AmountGroup.All)) {
-            withClue("amounts hidden: $hidden") {
-                // given: the other way round before the app was updated
-                val before = hidden.isEmpty()
-                val kept = mutablePreferencesOf(
-                    HideAmounts to before,
-                    HideBalance to before,
-                    HideIncome to before,
-                )
-
-                // when
-                kept.store(kept.shown().copy(hidden = hidden))
-
-                // then
-                kept.shown().hidden shouldBe hidden
-            }
-        }
+        kept.shown() shouldBe shown
+        kept.asMap().keys shouldBe setOf(ShownKey)
     }
 
     @Test
@@ -161,18 +117,17 @@ class WalletBalanceWidgetStateTest {
     }
 
     @Test
-    fun `a widget kept without a number format, or in one there isn't, writes numbers like the phone`() {
-        // given: drawn before the app was updated, and not since; or by a later version of the app
-        val before = mutablePreferencesOf(stringPreferencesKey(PrefsKey.CURRENCY) to "EUR")
-        val unknown = mutablePreferencesOf(NumberFormat to "SPACE")
+    fun `a widget kept in a number format there isn't any more writes numbers like the phone, the rest as it was`() {
+        // given
+        val hides = """"appLocked":false,"hidden":[],"hidesFlowSign":false"""
+        val kept = keptAs("""{"balance":4812.35,"numberFormat":"SPACE",$hides}""")
 
         // then
-        before.shown().numberFormat shouldBe NumberDisplayFormat.PHONE
-        unknown.shown().numberFormat shouldBe NumberDisplayFormat.PHONE
+        kept.shown() shouldBe WalletBalanceWidgetNumbers.Shown(balance = 4_812.35)
     }
 
     @Test
-    fun `until the worker has kept anything, the widget follows the phone in Nivy's colors and hides nothing`() {
+    fun `until the worker has kept anything, the widget has every amount at 0 and hides nothing`() {
         emptyPreferences().shown() shouldBe WalletBalanceWidgetNumbers.Shown(
             appLocked = false,
             currency = "USD",
@@ -186,17 +141,11 @@ class WalletBalanceWidgetStateTest {
             hidden = emptySet(),
             hidesFlowSign = false,
             numberFormat = NumberDisplayFormat.PHONE,
-            theme = Theme.AUTO,
-            palette = ColorPalette.NIVY,
-            minimalColors = false,
         )
     }
 
     private companion object {
-        // By the names on phones, which an update must still find.
-        val HideAmounts = booleanPreferencesKey("hideAmounts")
-        val HideBalance = booleanPreferencesKey("hideBalance")
-        val HideIncome = booleanPreferencesKey("hideIncome")
-        val NumberFormat = stringPreferencesKey("numberFormat")
+        // What's drawn before the worker has read anything.
+        val Untold = WalletBalanceWidgetNumbers.Shown()
     }
 }

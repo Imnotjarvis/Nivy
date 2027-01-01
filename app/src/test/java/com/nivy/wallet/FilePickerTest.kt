@@ -6,7 +6,10 @@ import android.net.Uri
 import com.nivy.base.Toaster
 import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.AppLockDelay
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
+import com.nivy.base.model.ColorStrength
+import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.file.FileSystem
@@ -58,12 +61,12 @@ class FilePickerTest {
         every { numberFormat } returns flowOf(NumberDisplayFormat.Default)
         every { colorPalette } returns flowOf(ColorPalette.NIVY)
         every { minimalColors } returns flowOf(false)
-        // The rest changes nothing here.
+        every { monthStartDay } returns flowOf(1)
+        every { dateFormat } returns flowOf(DateDisplayFormat.Default)
+        every { cornerRadius } returns flowOf(null)
+        every { colorStrength } returns flowOf(ColorStrength.SOFT)
+        every { bottomBarStyle } returns flowOf(BottomBarStyle.PILL)
         every { theme } returns emptyFlow()
-        every { dateFormat } returns emptyFlow()
-        every { cornerRadius } returns emptyFlow()
-        every { colorStrength } returns emptyFlow()
-        every { bottomBarStyle } returns emptyFlow()
     }
     private val toaster = mockk<Toaster>(relaxed = true)
     private val fileSystem = mockk<FileSystem>(relaxUnitFun = true)
@@ -103,7 +106,7 @@ class FilePickerTest {
 
     // The app with its lock on, unlocked.
     private fun unlockedViewModel() = viewModel().also {
-        it.start(systemDarkMode = false, intent = mockk<Intent>(relaxed = true))
+        it.start(mockk<Intent>(relaxed = true))
         it.unlockApp()
     }
 

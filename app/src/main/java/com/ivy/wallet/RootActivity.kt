@@ -150,12 +150,9 @@ class RootActivity : ComponentActivity(), RootScreen {
         setupApp()
         setContent {
             val viewModel: RootViewModel = viewModel()
-            val isSystemInDarkTheme = isSystemInDarkTheme()
-            val dark = isDarkTheme(themeState.theme, isSystemInDarkTheme)
+            val dark = isDarkTheme(themeState.theme, isSystemInDarkTheme())
 
-            LaunchedEffect(isSystemInDarkTheme) {
-                viewModel.start(isSystemInDarkTheme, intent)
-            }
+            LaunchedEffect(Unit) { viewModel.start(intent) }
             LaunchedEffect(navigation.currentScreen) {
                 if (navigation.currentScreen == MainScreen) askForNotificationPermission()
             }

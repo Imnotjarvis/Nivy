@@ -31,6 +31,7 @@ import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -94,7 +95,9 @@ class SettingsInsightsTest {
             appPreferences = mockk<AppPreferences>(relaxed = true) {
                 every { hideAmounts } returns flowOf(false)
                 every { amountsToHide } returns flowOf(AmountGroup.All)
+                every { appLockEnabled } returns flowOf(false)
                 every { appLockDelay } returns flowOf(AppLockDelay.Default)
+                every { dailyReminder } returns flowOf(true)
             },
             backupDataUseCase = mockk(),
             weeklyBackupUseCase = mockk(),
@@ -124,10 +127,11 @@ class SettingsInsightsTest {
     @After
     fun tearDown() {
         // Every answer still waited for comes, on a main dispatcher, which running the state takes away
-        // with it, and is done with before that goes: later, it would fail, or never end.
+        // with it, and is done with before that goes: later, it would fail, or never end. What the view model
+        // follows for as long as it lives ends with it.
         Dispatchers.setMain(UnconfinedTestDispatcher())
         charged.values.forEach { it.complete(null) }
-        runBlocking { viewModel.viewModelScope.coroutineContext.job.children.forEach { it.join() } }
+        runBlocking { viewModel.viewModelScope.coroutineContext.job.cancelAndJoin() }
         Dispatchers.resetMain()
     }
 

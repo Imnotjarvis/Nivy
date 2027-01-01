@@ -11,13 +11,17 @@ import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
+import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
+import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.preferences.AppSettings
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.shapes.AppBottomBar
+import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.domain.features.Features
 import com.nivy.domain.notification.KeptNotifications
 import com.nivy.domain.notification.PaymentReader
@@ -28,10 +32,12 @@ import com.nivy.navigation.Navigation
 import com.nivy.navigation.OnboardingScreen
 import com.nivy.navigation.SettingsScreen
 import com.nivy.ui.R
+import com.nivy.ui.time.DateFormatState
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.AppNumberFormat
 import com.nivy.wallet.utils.amountToDoubleOrNull
 import com.nivy.wallet.utils.formatGrouped
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -40,9 +46,11 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
@@ -52,6 +60,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import java.time.LocalDateTime
 import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -80,8 +89,8 @@ class RootViewModelTest {
         every { theme } returns themeSetting
         every { appLockEnabled } returns appLockSetting
         every { appLockDelay } returns lockDelaySetting
-        every { dateFormat } returns emptyFlow()
-        every { cornerRadius } returns emptyFlow()
+        every { dateFormat } returns flowOf(DateDisplayFormat.Default)
+        every { cornerRadius } returns flowOf(null)
         every { minimalColors } returns minimalSetting
         every { colorPalette } returns paletteSetting
         every { colorStrength } returns strengthSetting
@@ -92,10 +101,12 @@ class RootViewModelTest {
         coEvery { isAppLockEnabled() } answers { appLockSetting.value }
         coEvery { isOnboardingCompleted() } returns true
         coEvery { settings() } returns null
-        coEvery { startDayOfMonth() } returns 1
+        every { monthStartDay } returns flowOf(1)
     }
+    private val periodState = PeriodState(FixedTimeProvider(LocalDateTime.of(2026, 12, 20, 12, 0)))
     private val themeState = ThemeState()
-    private val nav = Navigation()
+    private val dateFormatState = DateFormatState()
+    private var nav = Navigation()
     private val weeklyBackupUseCase = mockk<WeeklyBackupUseCase>(relaxUnitFun = true)
     private val paymentReader = mockk<PaymentReader>(relaxUnitFun = true)
     private val keptNotifications = mockk<KeptNotifications>(relaxUnitFun = true)
@@ -127,10 +138,11 @@ class RootViewModelTest {
         AmountPrivacy.hidden = false
         AmountPrivacy.groups = AmountGroup.All
         AppNumberFormat.chosen = NumberDisplayFormat.Default
+        AppCornerRadius.setting = null
     }
 
     private fun viewModel() = RootViewModel(
-        periodState = mockk(relaxed = true),
+        periodState = periodState,
         themeState = themeState,
         nav = nav,
         appPreferences = appPreferences,
@@ -140,7 +152,7 @@ class RootViewModelTest {
         keptNotifications = keptNotifications,
         toaster = toaster,
         migrationsManager = mockk(relaxed = true),
-        dateFormatState = mockk(relaxed = true),
+        dateFormatState = dateFormatState,
         features = mockk<Features> { every { allFeatures } returns emptyList() },
         dispatchers = dispatchers,
         clock = clock,
@@ -148,7 +160,7 @@ class RootViewModelTest {
         appContext = mockk<Context>(relaxed = true),
     )
 
-    private fun startedViewModel() = viewModel().also { it.start(systemDarkMode = false, intent = intent) }
+    private fun startedViewModel() = viewModel().also { it.start(intent) }
 
     /**
      * The app off the screen for [seconds], then back. Nothing of it runs meanwhile, as Android
@@ -170,6 +182,19 @@ class RootViewModelTest {
 
         // then
         themeState.theme shouldBe Theme.DARK
+    }
+
+    @Test
+    fun `until a theme is stored, the app follows the phone's light or dark`() = runTest(dispatcher) {
+        // given
+        every { appPreferences.theme } returns emptyFlow()
+
+        // when
+        startedViewModel()
+
+        // then
+        nav.currentScreen shouldBe MainScreen
+        themeState.theme shouldBe Theme.AUTO
     }
 
     @Test
@@ -269,100 +294,50 @@ class RootViewModelTest {
     }
 
     @Test
-    fun `the first screen waits until the app knows its colors`() = runTest(dispatcher) {
-        // given: a phone in minimal colors, Pink before them, that takes a while to read its settings
-        every { appPreferences.colorPalette } returns flow {
-            delay(1_000)
-            emit(ColorPalette.PINK)
+    fun `the first screen waits for each setting the app is drawn with, and has it as chosen`() =
+        runTest(dispatcher) {
+            // Read from a phone that takes a while for this setting, and has the ones before it at once.
+            fun <T> waitsFor(chosen: T, setting: AppPreferences.() -> Flow<T>, inUse: () -> T) = withClue(chosen) {
+                // given
+                every { appPreferences.setting() } returns flow {
+                    delay(1_000)
+                    emit(chosen)
+                }
+
+                // when
+                nav = Navigation()
+                startedViewModel()
+
+                // then
+                nav.currentScreen shouldBe null
+
+                // when
+                advanceTimeBy(1_001)
+
+                // then
+                nav.currentScreen shouldBe MainScreen
+                inUse() shouldBe chosen
+                every { appPreferences.setting() } returns flowOf(chosen)
+            }
+
+            waitsFor(ColorPalette.PINK, { colorPalette }) { ColorMode.palette }
+            waitsFor(true, { minimalColors }) { ColorMode.minimal }
+            waitsFor(true, { hideAmounts }) { AmountPrivacy.hidden }
+            waitsFor(setOf(AmountGroup.BALANCES), { amountsToHide }) { AmountPrivacy.groups }
+            // An amount typed as soon as the app opens is read back as it was written.
+            waitsFor(NumberDisplayFormat.COMMA, { numberFormat }) { AppNumberFormat.chosen }
+            waitsFor(ColorStrength.STRONG, { colorStrength }) { ColorMode.strength }
+            waitsFor(BottomBarStyle.CLASSIC, { bottomBarStyle }) { AppBottomBar.style }
+            waitsFor(DateDisplayFormat.DAY_MONTH_YEAR, { dateFormat }) { dateFormatState.format }
+            // The month Home opens on.
+            waitsFor(15, { monthStartDay }) { periodState.startDayOfMonth }
+            waitsFor(8, { cornerRadius }) { AppCornerRadius.setting?.value?.toInt() }
+            coEvery { appPreferences.settings() } coAnswers {
+                delay(1_000)
+                AppSettings(theme = Theme.DARK, baseCurrency = "EUR", bufferAmount = 0.0)
+            }
+            waitsFor(Theme.DARK, { theme }) { themeState.theme }
         }
-        every { appPreferences.minimalColors } returns flow {
-            delay(1_000)
-            emit(true)
-        }
-
-        // when
-        startedViewModel()
-        advanceTimeBy(1_001)
-
-        // then
-        nav.currentScreen shouldBe null
-
-        // when
-        advanceTimeBy(1_000)
-
-        // then
-        nav.currentScreen shouldBe MainScreen
-        ColorMode.palette shouldBe ColorPalette.PINK
-        ColorMode.minimal shouldBe true
-    }
-
-    @Test
-    fun `the first screen waits until the app knows whether to hide its amounts`() = runTest(dispatcher) {
-        // given: a phone that hides them, and takes a while to read its settings
-        every { appPreferences.hideAmounts } returns flow {
-            delay(1_000)
-            emit(true)
-        }
-
-        // when
-        startedViewModel()
-
-        // then
-        nav.currentScreen shouldBe null
-
-        // when
-        advanceTimeBy(1_001)
-
-        // then
-        nav.currentScreen shouldBe MainScreen
-        AmountPrivacy.hidden shouldBe true
-    }
-
-    @Test
-    fun `the first screen waits until the app knows which amounts to hide`() = runTest(dispatcher) {
-        // given: a phone that hides its balances alone, and takes a while to read that
-        hideAmountsSetting.value = true
-        every { appPreferences.amountsToHide } returns flow {
-            delay(1_000)
-            emit(setOf(AmountGroup.BALANCES))
-        }
-
-        // when
-        startedViewModel()
-
-        // then
-        nav.currentScreen shouldBe null
-
-        // when
-        advanceTimeBy(1_001)
-
-        // then
-        nav.currentScreen shouldBe MainScreen
-        AmountPrivacy.hidden shouldBe true
-        AmountPrivacy.groups shouldBe setOf(AmountGroup.BALANCES)
-    }
-
-    @Test
-    fun `the first screen waits until the app knows how to read a number typed on it`() = runTest(dispatcher) {
-        // given: a phone with the decimal comma chosen, that takes a while to read its settings
-        every { appPreferences.numberFormat } returns flow {
-            delay(1_000)
-            emit(NumberDisplayFormat.COMMA)
-        }
-
-        // when
-        startedViewModel()
-
-        // then
-        nav.currentScreen shouldBe null
-
-        // when
-        advanceTimeBy(1_001)
-
-        // then
-        nav.currentScreen shouldBe MainScreen
-        AppNumberFormat.chosen shouldBe NumberDisplayFormat.COMMA
-    }
 
     @Test
     fun `starting the app keeps the weekly backup scheduled`() = runTest(dispatcher) {
@@ -740,7 +715,7 @@ class RootViewModelTest {
 
         // when: the activity has the intent before its first page is chosen
         viewModel.openAgain(addExpense)
-        viewModel.start(systemDarkMode = false, intent = addExpense)
+        viewModel.start(addExpense)
         runCurrent()
 
         // then
@@ -757,7 +732,7 @@ class RootViewModelTest {
         nav.navigateTo(SettingsScreen)
 
         // when
-        viewModel.start(systemDarkMode = true, intent = intent)
+        viewModel.start(intent)
 
         // then
         viewModel.isAppLocked() shouldBe false

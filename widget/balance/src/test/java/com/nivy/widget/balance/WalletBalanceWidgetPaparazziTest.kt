@@ -1,6 +1,5 @@
 package com.nivy.widget.balance
 
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
@@ -14,6 +13,7 @@ import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.ui.testing.inArabic
 import com.nivy.ui.testing.inflated
 import com.nivy.ui.testing.onHomeScreen
+import com.nivy.widget.look.WidgetLook
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -156,7 +156,7 @@ class WalletBalanceWidgetPaparazziTest {
 
     @Test
     fun `snapshot the balance widget at 360 by 338 dp in the dark theme`() =
-        snapshot(360, 338, UsualMonth.copy(theme = Theme.DARK))
+        snapshot(360, 338, look = UsualLook.copy(theme = Theme.DARK))
 
     @Test
     fun `snapshot the balance widget at 172 by 220 dp on a phone set to dark`() {
@@ -168,25 +168,25 @@ class WalletBalanceWidgetPaparazziTest {
     @Test
     fun `snapshot the balance widget at 360 by 102 dp in the light theme on a phone set to dark`() {
         phone(Phone.copy(nightMode = NightMode.NIGHT))
-        snapshot(360, 102, UsualMonth.copy(theme = Theme.LIGHT))
+        snapshot(360, 102, look = UsualLook.copy(theme = Theme.LIGHT))
     }
 
     @Test
     fun `snapshot the balance widget at 360 by 220 dp in minimal colors`() =
-        snapshot(360, 220, UsualMonth.copy(minimalColors = true), cornerRadius = 16.dp)
+        snapshot(360, 220, look = UsualLook.copy(minimal = true, cornerRadius = 16.dp))
 
     @Test
     fun `snapshot the balance widget at 360 by 102 dp in minimal colors in the dark theme`() =
-        snapshot(360, 102, UsualMonth.copy(minimalColors = true, theme = Theme.DARK))
+        snapshot(360, 102, look = UsualLook.copy(minimal = true, theme = Theme.DARK))
 
     // From Android 12 its corners are the app's corner radius, whatever it is, and what's in it keeps clear of them.
     @Test
     fun `snapshot the balance widget at 172 by 102 dp with the roundest corners`() =
-        snapshot(172, 102, cornerRadius = 48.dp)
+        snapshot(172, 102, look = UsualLook.copy(cornerRadius = 48.dp))
 
     @Test
     fun `snapshot the balance widget at 360 by 220 dp with the roundest corners`() =
-        snapshot(360, 220, cornerRadius = 48.dp)
+        snapshot(360, 220, look = UsualLook.copy(cornerRadius = 48.dp))
 
     @Test
     fun `snapshot the balance widget at 172 by 220 dp at a larger font size`() {
@@ -228,10 +228,10 @@ class WalletBalanceWidgetPaparazziTest {
         width: Int,
         height: Int,
         shown: WalletBalanceWidgetNumbers.Shown = UsualMonth,
-        cornerRadius: Dp = 28.dp,
+        look: WidgetLook = UsualLook,
     ) {
         val size = DpSize(width.dp, height.dp)
-        val widget = paparazzi.inflated(paparazzi.remoteViews(kept(shown, cornerRadius), size))
+        val widget = paparazzi.inflated(paparazzi.remoteViews(kept(shown), size, look))
         paparazzi.snapshot(paparazzi.onHomeScreen(widget, size))
     }
 

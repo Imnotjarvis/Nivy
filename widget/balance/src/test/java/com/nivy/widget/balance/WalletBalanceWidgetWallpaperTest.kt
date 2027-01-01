@@ -22,7 +22,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * The accent the launcher draws on the balance widget where the worker kept the Wallpaper choice: Add
+ * The accent the launcher draws on the balance widget where the settings have the Wallpaper choice: Add
  * expense's fill. What else holds of that accent is in WidgetWallpaperTest, in widget:look.
  */
 class WalletBalanceWidgetWallpaperTest {
@@ -49,7 +49,7 @@ class WalletBalanceWidgetWallpaperTest {
     }
 
     private fun widget(theme: Theme): RemoteViews =
-        paparazzi.remoteViews(kept(UsualMonth.copy(palette = ColorPalette.WALLPAPER, theme = theme)))
+        paparazzi.remoteViews(kept(UsualMonth), look = UsualLook.copy(palette = ColorPalette.WALLPAPER, theme = theme))
 
     /** The color of Add expense's fill as the launcher draws the [widget] now. */
     private fun accentOf(widget: RemoteViews): Color {

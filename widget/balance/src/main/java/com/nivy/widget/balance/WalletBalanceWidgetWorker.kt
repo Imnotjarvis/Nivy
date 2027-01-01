@@ -1,10 +1,8 @@
 package com.nivy.widget.balance
 
 import android.content.Context
-import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
-import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -12,13 +10,12 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.nivy.base.time.TimeProvider
-import com.nivy.domain.WidgetCornerRadius
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.time.Duration
 
 /**
- * Reads the balance widget's numbers and settings again and redraws each widget placed. In
+ * Reads what the balance widget shows again and redraws each widget placed. In
  * WorkManager, the work outlives the broadcast that asked for it: a coroutine of the receiver's
  * own could be cut short once the receiver returned.
  */
@@ -27,23 +24,16 @@ class WalletBalanceWidgetWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val numbers: WalletBalanceWidgetNumbers,
-    private val cornerRadius: WidgetCornerRadius,
     private val timeProvider: TimeProvider,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         // First: what comes in while the numbers are read is drawn next time.
         val since = timeProvider.utcNow()
         val shown = numbers.load()
-        val radius = cornerRadius.dp()
         val widget = WalletBalanceWidget()
         val ids = GlanceAppWidgetManager(applicationContext).getGlanceIds(WalletBalanceWidget::class.java)
         ids.forEach { id ->
-            updateAppWidgetState(applicationContext, PreferencesGlanceStateDefinition, id) { prefs ->
-                prefs.toMutablePreferences().apply {
-                    store(shown)
-                    if (radius != null) this[floatPreferencesKey(PrefsKey.CORNER_RADIUS)] = radius
-                }
-            }
+            updateAppWidgetState(applicationContext, id) { it.store(shown) }
             widget.update(applicationContext, id)
         }
         // While a widget is placed, it's drawn again as what it shows changes by itself.
