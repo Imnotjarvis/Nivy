@@ -19,6 +19,7 @@ import com.nivy.wallet.domain.pure.spending.noSpendDays
 import com.nivy.wallet.domain.pure.spending.percentile
 import com.nivy.wallet.domain.pure.spending.totalKind
 import com.nivy.wallet.domain.pure.spending.trackedSince
+import com.nivy.wallet.domain.pure.spending.trackedWhole
 import com.nivy.wallet.utils.AmountKind
 import kotlinx.collections.immutable.toImmutableList
 import java.time.DayOfWeek
@@ -132,7 +133,7 @@ internal fun monthTrend(
             evening = timed.filter { it.made.hour in DayParts[EveningPart] }.sumOf { it.amount },
             timed = timed.sumOf { it.amount },
         ),
-        full = month.complete && !month.days.first().isBefore(trackedSince),
+        full = month.complete && trackedWhole(month.days.first(), trackedSince),
         incomeKind = incomes.totalKind(AmountKind.Income),
         expenseKind = expenses.totalKind(AmountKind.Spending),
     )

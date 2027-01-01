@@ -363,8 +363,8 @@ class EditTransactionViewModel @Inject constructor(
                 paid = transactionSaving.pay(draft, brings)
             }
             if (!written) saveHaptics.ended(saved = false)
-            // Nothing to pay, or it couldn't be: the screen stays as it is. What's typed meanwhile stays too.
-            draft = paid?.copy(title = draft.title, description = draft.description) ?: return@launch
+            // Nothing to pay, or it couldn't be: the screen stays as it is. What's changed meanwhile stays too.
+            draft = paid?.run { draft.copy(dateTime = dateTime, dueDate = dueDate, paidFor = paidFor) } ?: return@launch
 
             saveIfEditMode(closeScreen = true, byButton = true)
         }

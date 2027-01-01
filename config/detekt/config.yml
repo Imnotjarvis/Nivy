@@ -40,8 +40,8 @@ complexity:
     threshold: 150
   LongParameterList:
     functionThreshold: 12
-    # Hilt use cases and the CSV column mapping take their collaborators one by one.
-    constructorThreshold: 36
+    # View models and use cases take their collaborators one by one.
+    constructorThreshold: 30
     ignoreDefaultParameters: true
   MethodOverloading:
     active: false

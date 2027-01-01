@@ -29,6 +29,7 @@ import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.monthOf
 import com.nivy.wallet.domain.pure.data.wholeMonth
 import com.nivy.wallet.domain.pure.spending.ChangeMonths
+import com.nivy.wallet.domain.pure.spending.trackedWhole
 import com.nivy.wallet.domain.pure.util.roundNicely
 import com.nivy.wallet.domain.pure.util.smallPurchaseEdge
 import kotlinx.collections.immutable.toImmutableList
@@ -93,7 +94,7 @@ class TrendsUseCase @Inject constructor(
             // draws on, and the instant as far into each as now is into the current month.
             val outlookMonths = ends.indices.drop(1).filter { index ->
                 val (span, _) = ends[index]
-                span.complete && !span.days.first().isBefore(trackedSince)
+                span.complete && trackedWhole(span.days.first(), trackedSince)
             }.takeLast(OutlookMonths)
             val matching = matchingInstants(ends.map { it.second }, outlookMonths, now)
             val times = ends.map { (_, bounds) -> minOf(bounds.to, now) } + matching.values

@@ -4,6 +4,7 @@ import arrow.core.None
 import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.mapper.TransactionMapper
 import com.nivy.ui.R
@@ -214,6 +215,34 @@ class EditTransactionDueTransferTest : EditTransactionViewModelFixture() {
     }
 
     @Test
+    fun `what's changed while it's being paid is saved with it`() {
+        // given
+        opened()
+        val written = CompletableDeferred<Unit>()
+        coEvery { dueTransactionsUseCase.pay(any(), any()) } coAnswers {
+            written.await()
+            paid(firstArg(), brings = secondArg())
+        }
+
+        // when
+        viewModel.onEvent(EditTransactionViewEvent.OnPayPlannedPayment)
+        viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(30.0))
+        viewModel.onEvent(EditTransactionViewEvent.OnTitleChanged("Savings"))
+        viewModel.onEvent(EditTransactionViewEvent.OnLeftOutChanged(true))
+        written.complete(Unit)
+
+        // then: 30 EUR leave and 60 USD arrive
+        saves.last() shouldBe paid(
+            planned.copy(
+                title = NotBlankTrimmedString.unsafe("Savings"),
+                fromValue = PositiveValue(PositiveDouble.unsafe(30.0), Eur),
+                metadata = planned.metadata.copy(leftOut = true),
+            ),
+            brings = PositiveDouble.unsafe(60.0),
+        )
+    }
+
+    @Test
     fun `one already made keeps what arrived by it`() {
         // given
         opened(planned.copy(settled = true))
@@ -227,16 +256,15 @@ class EditTransactionDueTransferTest : EditTransactionViewModelFixture() {
 
     private fun opened(transfer: Transfer = planned) {
         coEvery { transactionRepo.save(capture(saves)) } returns Unit
-        coEvery { dueTransactionsUseCase.pay(any(), any()) } coAnswers {
-            val due = firstArg<Transfer>()
-            due.copy(
-                settled = true,
-                toValue = due.toValue.copy(amount = secondArg()),
-                metadata = due.metadata.copy(paidForDateTime = due.time),
-            )
-        }
+        coEvery { dueTransactionsUseCase.pay(any(), any()) } answers { paid(firstArg(), brings = secondArg()) }
         open(transfer)
     }
+
+    private fun paid(due: Transfer, brings: PositiveDouble) = due.copy(
+        settled = true,
+        toValue = due.toValue.copy(amount = brings),
+        metadata = due.metadata.copy(paidForDateTime = due.time),
+    )
 
     private fun Transaction.arrives() = (this as Transfer).toValue.amount.value
 }
