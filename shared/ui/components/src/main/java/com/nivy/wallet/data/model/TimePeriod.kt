@@ -160,84 +160,28 @@ data class TimePeriod(
         from to to
     }
 
+    /**
+     * Its name: a month's, its first and last days, "All time" or "Last 3 months"; or as a sentence has it
+     * ([inSentence]), "the last 3 months". A month of this year is "Nov" where room is short ([shortMonth]).
+     */
     @Composable
     @ReadOnlyComposable
-    fun toDisplayShort(
+    fun toDisplay(
         startDateOfMonth: Int,
         timeConverter: TimeConverter,
         timeProvider: TimeProvider,
         timeFormatter: TimeFormatter,
-        // "Nov" rather than "November" for a month of this year, where room is short.
+        inSentence: Boolean = false,
         shortMonth: Boolean = false,
     ): String = when {
-        month != null -> {
-            if (startDateOfMonth == 1) {
-                displayMonthStartingOn1st(month = month, timeProvider, shortMonth)
-            } else {
-                toRange(
-                    startDateOfMonth = startDateOfMonth,
-                    timeConverter = timeConverter,
-                    timeProvider = timeProvider,
-                ).toDisplay(timeFormatter)
-            }
-        }
-
-        isAllTime -> {
-            stringResource(R.string.all_time)
-        }
-
-        fromToRange != null -> {
-            fromToRange.toDisplay(timeFormatter)
-        }
-
-        lastNRange != null -> {
-            "Last ${lastNRange.forDisplay()}"
-        }
-
+        month != null && startDateOfMonth == 1 -> displayMonthStartingOn1st(month, timeProvider, shortMonth)
+        month != null -> toRange(startDateOfMonth, timeConverter, timeProvider).toDisplay(timeFormatter)
+        isAllTime -> stringResource(if (inSentence) R.string.all_time_in_a_sentence else R.string.all_time)
+        fromToRange != null -> fromToRange.toDisplay(timeFormatter)
+        lastNRange != null -> "${if (inSentence) "the last" else "Last"} ${lastNRange.forDisplay()}"
+        // No period picked: toRange takes this month.
+        inSentence -> toRange(startDateOfMonth, timeConverter, timeProvider).toDisplay(timeFormatter)
         else -> "Custom"
-    }
-
-    @Composable
-    @ReadOnlyComposable
-    fun toDisplayLong(
-        startDateOfMonth: Int,
-        timeProvider: TimeProvider,
-        timeConverter: TimeConverter,
-        timeFormatter: TimeFormatter
-    ): String {
-        return when {
-            month != null -> {
-                if (startDateOfMonth == 1) {
-                    displayMonthStartingOn1st(month = month, timeProvider)
-                } else {
-                    toRange(
-                        startDateOfMonth = startDateOfMonth,
-                        timeConverter = timeConverter,
-                        timeProvider = timeProvider
-                    ).toDisplay(timeFormatter)
-                }
-            }
-
-            isAllTime -> {
-                stringResource(R.string.all_time_in_a_sentence)
-            }
-
-            fromToRange != null -> {
-                fromToRange.toDisplay(timeFormatter)
-            }
-
-            lastNRange != null -> {
-                "the last ${lastNRange.forDisplay()}"
-            }
-
-            else -> {
-                toRange(
-                    startDateOfMonth = startDateOfMonth,
-                    timeConverter = timeConverter,
-                    timeProvider = timeProvider
-                ).toDisplay(timeFormatter)
-            }
-        }
     }
 
     /**
@@ -249,7 +193,7 @@ data class TimePeriod(
     private fun displayMonthStartingOn1st(
         month: Month,
         timeProvider: TimeProvider,
-        shortMonth: Boolean = false,
+        shortMonth: Boolean,
     ): String {
         val thisYear = timeProvider.localNow().year
         val year = year ?: thisYear

@@ -91,7 +91,7 @@ internal fun linesOf(leftOut: LeftOut, whole: Boolean): List<Line> = buildList {
 private fun LeftOut.Item.text(): String {
     val day = date?.let {
         with(LocalTimeFormatter.current) {
-            it.atStartOfDay().format(TimeFormatter.Style.DateOnly(includeWeekDay = false, withYear = true)).unbroken()
+            it.atStartOfDay().format(TimeFormatter.Style(includeWeekDay = false, withYear = true)).unbroken()
         }
     }
     return listOfNotNull(name.takeIf { it.isNotBlank() }, day).joinToString()

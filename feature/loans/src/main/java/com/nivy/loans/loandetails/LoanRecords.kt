@@ -122,7 +122,7 @@ private fun LoanRecordRow(
             stringResource(R.string.loan_counts_as, amountAndCode(it, record.loanCurrencyCode, kind))
         },
         date = with(LocalTimeFormatter.current) {
-            loanRecord.dateTime.formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = true))
+            loanRecord.dateTime.formatLocal(TimeFormatter.Style(includeWeekDay = true))
         },
         account = record.account?.let {
             stringResource(
@@ -153,7 +153,7 @@ private fun StartRow(
         amount = amountAndCode(loan.amount.value, currency),
         convertedAmount = null,
         date = loan.dateTime?.let {
-            with(LocalTimeFormatter.current) { it.format(TimeFormatter.Style.DateOnly(includeWeekDay = true)) }
+            with(LocalTimeFormatter.current) { it.format(TimeFormatter.Style(includeWeekDay = true)) }
         },
         account = account?.let {
             stringResource(

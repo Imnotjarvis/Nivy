@@ -40,7 +40,7 @@ import kotlin.math.roundToInt
 @Composable
 @ReadOnlyComposable
 fun dayLabel(day: LocalDate): String = with(LocalTimeFormatter.current) {
-    day.atStartOfDay().format(TimeFormatter.Style.DateOnly(includeWeekDay = false))
+    day.atStartOfDay().format(TimeFormatter.Style(includeWeekDay = false))
 }
 
 /** [day] by its name while it's near: "Yesterday", "Today" or "Tomorrow"; null for any other. */
@@ -96,7 +96,7 @@ fun periodName(period: TimePeriod): String {
     return if (month != null && startDay == 1) {
         monthYear(YearMonth.of(period.year ?: LocalTimeProvider.current.localDateNow().year, month.monthValue))
     } else {
-        period.toDisplayShort(
+        period.toDisplay(
             startDateOfMonth = startDay,
             timeConverter = LocalTimeConverter.current,
             timeProvider = LocalTimeProvider.current,

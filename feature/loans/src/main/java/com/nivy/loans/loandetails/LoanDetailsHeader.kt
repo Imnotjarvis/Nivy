@@ -209,7 +209,7 @@ private fun LoanItem(
             loan.dateTime?.let {
                 Text(
                     text = with(LocalTimeFormatter.current) {
-                        it.format(TimeFormatter.Style.DateOnly(includeWeekDay = true))
+                        it.format(TimeFormatter.Style(includeWeekDay = true))
                     },
                     style = MaterialTheme.typography.numberLabelMedium.copy(
                         color = contrastColor,

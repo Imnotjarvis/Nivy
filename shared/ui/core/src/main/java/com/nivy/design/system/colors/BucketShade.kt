@@ -1,6 +1,8 @@
 package com.nivy.design.system.colors
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.luminance
 import kotlin.math.exp
 import kotlin.math.ln
 
@@ -48,21 +50,17 @@ private val MinimalDark = listOf(Color(0xFFC6C6C6), Color(0xFF9E9E9E), Color(0xF
  * from just over 3:1 to short of black on light themes and of white on dark ones.
  */
 internal fun bucketShadesOf(accent: Color, dark: Boolean): Map<BucketShade, Color> {
-    val panel = (if (dark) CardDark else MediumWhite).toSrgb().luminance()
-    val srgb = accent.toSrgb()
-    val lab = srgb.toOkLab()
-    val place = ln(contrastOf(srgb.luminance(), panel))
+    val panel = if (dark) CardDark else MediumWhite
+    val lab = accent.convert(ColorSpaces.Oklab)
+    val place = ln(contrastOf(accent, panel))
     val plan = plan(place, ln(LeastContrast), ln(if (dark) MostContrastDark else MostContrastLight))
     // On dark themes a shade is lighter than the panel, so the more contrast the lighter it is.
     val shade = { at: Double -> lab.atContrast(panel, exp(at), lighter = dark) }
-    val bills = shade(plan.bills)
-    val first = shade(plan.first)
-    val second = shade(plan.second)
-    val (setAside, investments) = if (first.luminance() >= second.luminance()) first to second else second to first
+    val (investments, setAside) = listOf(shade(plan.first), shade(plan.second)).sortedBy { it.luminance() }
     return mapOf(
-        BucketShade.Bills to bills.toColor(),
-        BucketShade.Investments to investments.toColor(),
-        BucketShade.SetAside to setAside.toColor(),
+        BucketShade.Bills to shade(plan.bills),
+        BucketShade.Investments to investments,
+        BucketShade.SetAside to setAside,
         BucketShade.SpendingMoney to accent,
     )
 }
@@ -93,35 +91,39 @@ private fun plan(accent: Double, least: Double, most: Double): Plan {
 }
 
 /**
- * This color's shade at [target] contrast against a panel of luminance [panel], [lighter] than the
- * panel or darker: its hue and chroma kept, its lightness looked for in halves.
+ * This color's shade, from OkLab, at [target] contrast against the [panel], [lighter] than it or
+ * darker: its hue and chroma kept, its lightness looked for in halves.
  */
-private fun OkLab.atContrast(panel: Double, target: Double, lighter: Boolean): Srgb {
-    var low = 0.0
-    var high = 1.0
-    repeat(LightnessSteps) {
+private fun Color.atContrast(panel: Color, target: Double, lighter: Boolean): Color {
+    var low = 0f
+    var high = 1f
+    repeat(Halvings) {
         val middle = (low + high) / 2
-        val contrast = contrastOf(atLightness(middle).luminance(), panel)
         // Lighter than the panel, more lightness is more contrast; darker, less is.
-        if ((contrast < target) == lighter) low = middle else high = middle
+        if ((contrastOf(atLightness(middle), panel) < target) == lighter) low = middle else high = middle
     }
-    return atLightness((low + high) / 2)
+    return atLightness((low + high) / 2).convert(ColorSpaces.Srgb)
 }
 
 /**
- * This color at OkLab [lightness], its hue kept and its chroma too, or where sRGB doesn't hold
- * that, as much of the chroma as it holds, looked for in halves.
+ * This color, from OkLab, at that [lightness], its hue kept and as much of its chroma as sRGB holds,
+ * looked for in halves.
  */
-private fun OkLab.atLightness(lightness: Double): Srgb {
-    val full = OkLab(lightness, a, b).toSrgb()
-    if (full.inGamut()) return full.clamped()
-    var fits = 0.0
-    var over = 1.0
-    repeat(ChromaSteps) {
+private fun Color.atLightness(lightness: Float): Color {
+    val (_, a, b) = this
+
+    // In extended sRGB, whose channels go past 0 and 1 for a color that sRGB doesn't hold.
+    fun withChroma(share: Float) =
+        Color(lightness, a * share, b * share, colorSpace = ColorSpaces.Oklab).convert(ColorSpaces.ExtendedSrgb)
+
+    var fits = 0f
+    var over = 1f
+    repeat(Halvings) {
         val middle = (fits + over) / 2
-        if (OkLab(lightness, a * middle, b * middle).toSrgb().inGamut()) fits = middle else over = middle
+        val (red, green, blue) = withChroma(middle)
+        if (listOf(red, green, blue).all { it in 0f..1f }) fits = middle else over = middle
     }
-    return OkLab(lightness, a * fits, b * fits).toSrgb().clamped()
+    return withChroma(fits)
 }
 
 // The range of a shade's contrast against the panel: just over the 3:1 a mark needs, and short of
@@ -133,6 +135,6 @@ private const val MostContrastDark = 10.9
 // Two shades between the accent and Bills split the way into thirds.
 private const val Thirds = 3
 
-// Halvings of the search for a shade's lightness and for the chroma sRGB holds.
-private const val LightnessSteps = 50
-private const val ChromaSteps = 40
+// Halvings of the search for a shade's lightness and for the chroma sRGB holds: to a 4096th, as fine as
+// Compose keeps a color in OkLab.
+private const val Halvings = 12

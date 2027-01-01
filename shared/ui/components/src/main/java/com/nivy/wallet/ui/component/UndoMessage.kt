@@ -126,7 +126,7 @@ private fun Transaction.paid(categories: List<Category>): String {
 @Composable
 @ReadOnlyComposable
 private fun Instant.day(): String = with(LocalTimeFormatter.current) {
-    formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = false))
+    formatLocal(TimeFormatter.Style(includeWeekDay = false))
 }.unbroken()
 
 // Its amount alone when it has no name.

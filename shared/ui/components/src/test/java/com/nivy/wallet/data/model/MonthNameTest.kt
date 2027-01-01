@@ -48,7 +48,7 @@ class MonthNameTest {
 
     @Composable
     @ReadOnlyComposable
-    private fun TimePeriod.name(shortMonth: Boolean = false): String = toDisplayShort(
+    private fun TimePeriod.name(shortMonth: Boolean = false): String = toDisplay(
         startDateOfMonth = 1,
         timeConverter = TestTimeConverter(),
         timeProvider = December14,

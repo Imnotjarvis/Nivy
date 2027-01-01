@@ -52,7 +52,7 @@ internal fun HistoryDateDivider(
         Column {
             Text(
                 text = with(LocalTimeFormatter.current) {
-                    date.atStartOfDay().format(TimeFormatter.Style.DateOnly(includeWeekDay = false))
+                    date.atStartOfDay().format(TimeFormatter.Style(includeWeekDay = false))
                 },
                 style = MaterialTheme.typography.titleLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,

@@ -82,9 +82,9 @@ abstract class FingerTest {
         /**
          * Goes down at the first point of [path], straight to each of the others in [legFrames], the
          * fewer the faster, and up at the last, still by then, so nothing is flung. One point alone is a
-         * tap. Each event is on a frame of its own.
+         * tap. Each event is on a frame of its own. [end] can be that the phone takes the touch away.
          */
-        suspend fun touch(path: List<Offset>, legFrames: Int = LegFrames) {
+        suspend fun touch(path: List<Offset>, legFrames: Int = LegFrames, end: Int = MotionEvent.ACTION_UP) {
             val down = SystemClock.uptimeMillis()
             suspend fun send(action: Int, at: Offset) {
                 val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, at.x, at.y, 0)
@@ -97,7 +97,7 @@ abstract class FingerTest {
                 for (step in 1..legFrames) send(MotionEvent.ACTION_MOVE, lerp(from, to, step.toFloat() / legFrames))
             }
             if (path.size > 1) repeat(StillFrames) { send(MotionEvent.ACTION_MOVE, path.last()) }
-            send(MotionEvent.ACTION_UP, path.last())
+            send(end, path.last())
         }
 
         /** Leaves the page time to come to rest. */

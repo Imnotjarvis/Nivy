@@ -19,19 +19,10 @@ interface TimeFormatter {
      * The date follows the format chosen in the settings. With the default format:
      * - Today, Aug 29
      * - Thu, Aug 29, 2025
+     *
+     * @param includeWeekDay whether to include Yesterday/Today/Tomorrow/Mon/Tue/Wed/.../Sun
+     * @param withYear whether to write the year in the current year too, where the format leaves
+     * it out: as a range's last day, when its first day has its year
      */
-    sealed interface Style {
-        val includeWeekDay: Boolean
-        val withYear: Boolean
-
-        /**
-         * @param includeWeekDay whether to include Yesterday/Today/Tomorrow/Mon/Tue/Wed/.../Sun
-         * @param withYear whether to write the year in the current year too, where the format leaves
-         * it out: as a range's last day, when its first day has its year
-         */
-        data class DateOnly(
-            override val includeWeekDay: Boolean,
-            override val withYear: Boolean = false,
-        ) : Style
-    }
+    data class Style(val includeWeekDay: Boolean, val withYear: Boolean = false)
 }
