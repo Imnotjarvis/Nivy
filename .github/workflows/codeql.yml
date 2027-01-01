@@ -8,10 +8,11 @@
 #
 # The Kotlin analysis is the slow part (10 minutes or more): CodeQL reads the compiler as it
 # runs, so every module compiles from scratch, and build mode "none" is Java-only and would
-# drop the Kotlin. It therefore only runs when a commit touches what it reads: Kotlin, Java,
-# build scripts, manifests, XML resources, or this file. A dependency bump or a docs change
-# doesn't start it (the Dependencies workflow covers dependencies). The weekly and manual runs
-# analyse everything, so new CodeQL queries also meet unchanged code.
+# drop the Kotlin. It therefore only runs when a commit touches what it reads (Kotlin, Java,
+# build scripts, manifests, XML resources) or what it compiles that with: the version catalog, as
+# CodeQL can't read every Kotlin version and has to say so before a new one is merged, the setup
+# its Gradle gets (.github/actions/gradle), or this file. A docs change doesn't start it. The
+# weekly and manual runs analyse everything, so new CodeQL queries also meet unchanged code.
 # The workflow itself has no path filter: a workflow that doesn't start reports no checks, and
 # a ruleset that requires "Analyze (java-kotlin)" would then block a docs-only pull request. A
 # skipped job reports its check as passed.
@@ -54,11 +55,11 @@ jobs:
         run: |
           # A failure to read the change means analysing everything, never skipping.
           changed=$(scripts/changedPaths.sh || echo everything)
-          if grep -qE '^everything$|\.(kt|kts|java)$|AndroidManifest\.xml$|/res/xml/|^\.github/workflows/codeql\.yml$' <<< "$changed"; then
+          if grep -qE '^everything$|\.(kt|kts|java)$|AndroidManifest\.xml$|/res/xml/|^gradle/libs\.versions\.toml$|^\.github/workflows/codeql\.yml$|^\.github/actions/gradle/' <<< "$changed"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
-            echo "No Kotlin, Java, build script, manifest or XML resource changed: the Kotlin analysis is skipped."
+            echo "Nothing the Kotlin analysis reads or compiles with changed: it's skipped."
           fi
 
   kotlin:
@@ -78,16 +79,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-disabled: true
-
-      - uses: $/.github/actions/gradle-caches
+      - uses: $/.github/actions/gradle
 
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:

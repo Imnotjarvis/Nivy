@@ -2,15 +2,14 @@
 # "apk-demo" artifact (see "The APK to install" below). Nothing is published anywhere.
 #
 # Jobs:
-#   plan    decides what this run needs (scripts/ciPlan.sh, explained in the run summary)
+#   plan    decides whether this run has anything to do (scripts/ciPlan.sh, explained in the run
+#           summary)
 #   checks  offline guard, detekt, module dependency rules and zizmor, which reads these workflows
 #           (no compiling); detekt's findings also go to the Security tab (code scanning)
-#   build   debug APK ("apk-debug" artifact); when the device job runs, also the instrumented
-#           tests
+#   build   debug APK ("apk-debug" artifact) and the instrumented tests
 #   demo    the R8-minified "demo" APK ("apk-before-signing" artifact), which it then goes through
-#           on an emulator (screenshots in "demo-results"); only when the device job runs. Its own
-#           job, in parallel with build: R8 and the release-variant compile take longer than the
-#           debug build
+#           on an emulator (screenshots in "demo-results"). Its own job, in parallel with build: R8
+#           and the release-variant compile take longer than the debug build
 #   sign    on main only, once all the others passed: signs the demo APK with Nivy's own key
 #           ("apk-demo" artifact)
 #   test    unit tests, and screenshot tests compared with their reference images; two machines
@@ -21,15 +20,9 @@
 #           tab (code scanning)
 # Any Kotlin compiler warning fails the compile (allWarningsAsErrors in build.gradle.kts).
 #
-# What runs when:
-#   push to a branch        checks, build, test, lint; device only when the change can reach
-#                           app startup or the APK build (not for other features, unit tests or
-#                           docs)
-#   push to a branch named  checks and build only; build also compiles the unit tests
-#   claude/experimental-*
-#   push to main, nightly,  everything
-#   manual run
-#   docs-only push          nothing
+# What runs when: everything, always, but for a push to main that only changes docs and a night
+# without new commits, which run nothing. A push to a branch runs it all whatever it changes: main's
+# rule looks at the checks of a branch's last commit alone.
 # Gradle's build cache is saved per commit, so a run only recompiles and retests the modules its
 # changes can affect. The nightly run retests them all.
 #
@@ -58,9 +51,9 @@ name: Build
 on:
   push:
     branches: ['**']
-    # No path filter: a workflow that doesn't start reports no checks, and a ruleset that
-    # requires them would then block a docs-only pull request. The plan job skips the work
-    # instead, and skipped jobs report their checks as passed.
+    # No path filter for main's docs-only pushes: it would hold for branches too, and a workflow
+    # that doesn't start reports no checks, so a ruleset that requires them would block a docs-only
+    # pull request. The plan job skips the work instead.
   # Nightly, on the default branch only (GitHub runs schedules from there). It skips itself
   # on days without commits.
   schedule:
@@ -93,15 +86,12 @@ jobs:
     timeout-minutes: 5
     outputs:
       run: ${{ steps.plan.outputs.run }}
-      test: ${{ steps.plan.outputs.test }}
-      device: ${{ steps.plan.outputs.device }}
-      lint: ${{ steps.plan.outputs.lint }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Decide what this run needs
+      - name: Decide whether anything runs
         id: plan
         env:
           EVENT: ${{ github.event_name }}
@@ -116,8 +106,8 @@ jobs:
 
   checks:
     needs: plan
-    # Also when the plan failed, to fail with it: the jobs it decides on are then skipped, and a
-    # skipped check counts as passed.
+    # Also when the plan failed, to fail with it: the other jobs are then skipped, and a skipped
+    # check counts as passed.
     if: ${{ !cancelled() && needs.plan.outputs.run != 'false' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
@@ -130,7 +120,7 @@ jobs:
           PLAN: ${{ needs.plan.result }}
         run: |
           [ "$PLAN" = success ] && exit 0
-          echo "::error::The plan job failed, so the jobs it decides on didn't run. Run it again."
+          echo "::error::The plan job failed, so the other jobs didn't run. Run it again."
           exit 1
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -141,16 +131,7 @@ jobs:
       - name: Check that an APK is signed with Nivy's key alone, or not at all
         run: scripts/testSignApk.sh
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-disabled: true
-
-      - uses: $/.github/actions/gradle-caches
+      - uses: $/.github/actions/gradle
 
       - name: Offline guard
         run: scripts/verifyOffline.sh
@@ -169,6 +150,9 @@ jobs:
 
       - name: Check that a job saves the results its build used, and no others
         run: scripts/testTrimBuildCache.sh
+
+      - name: Check that every push to a branch runs everything
+        run: scripts/testCiPlan.sh
 
       # The configuration cache isn't kept between CI runs, so skipping it here costs nothing.
       - name: Detekt and module dependency rules
@@ -209,16 +193,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-disabled: true
-
-      - uses: $/.github/actions/gradle-caches
+      - uses: $/.github/actions/gradle
 
       - name: Restore build cache
         id: restore-cache
@@ -230,18 +205,13 @@ jobs:
             gradle-build-cache-build-
             gradle-build-cache-
 
-      # The instrumented tests are only built for the device job, which takes the compiled tests
-      # from this job's build cache. When the test job doesn't run, the unit tests are still
-      # compiled here.
+      # The instrumented tests are built for the device job, which takes the compiled tests from this
+      # job's build cache.
       - name: Build APKs
-        env:
-          DEVICE_TASKS: >-
-            ${{ needs.plan.outputs.device == 'true' &&
-            ':shared:data:core:assembleDebugAndroidTest :shared:domain:assembleDebugAndroidTest' || '' }}
-          TEST_TASKS: ${{ needs.plan.outputs.test != 'true' && 'compileDebugUnitTestSources' || '' }}
         run: |
           set -o pipefail
-          ./gradlew :app:assembleDebug $DEVICE_TASKS $TEST_TASKS --continue 2>&1 | tee gradle-output.log
+          ./gradlew :app:assembleDebug :shared:data:core:assembleDebugAndroidTest \
+              :shared:domain:assembleDebugAndroidTest --continue 2>&1 | tee gradle-output.log
 
       # Trimmed to what the build used, as GitHub keeps 10 GB of caches in all, and saved even when
       # the build fails: entries of the tasks that succeeded stay valid.
@@ -317,7 +287,7 @@ jobs:
   # the device job, which tries that one, doesn't wait for it.
   demo:
     needs: plan
-    if: needs.plan.outputs.device == 'true'
+    if: needs.plan.outputs.run == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
@@ -325,16 +295,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-disabled: true
-
-      - uses: $/.github/actions/gradle-caches
+      - uses: $/.github/actions/gradle
 
       # Release-variant outputs, so its own cache family; falls back to any other job's.
       - name: Restore build cache
@@ -451,7 +412,7 @@ jobs:
   test-half:
     name: test (half ${{ matrix.half }} of 2)
     needs: plan
-    if: needs.plan.outputs.test == 'true'
+    if: needs.plan.outputs.run == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
@@ -464,17 +425,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-disabled: true
-
-      - uses: $/.github/actions/gradle-caches
-        id: gradle-caches
+      - uses: $/.github/actions/gradle
+        id: gradle
 
       - name: Restore build cache
         id: restore-cache
@@ -537,7 +489,7 @@ jobs:
       # A failed download doesn't fail the tests: nothing is saved, and the next run tries again.
       - name: Fetch every module's libraries
         id: libraries
-        if: matrix.half == 2 && steps.gradle-caches.outputs.complete != 'true'
+        if: matrix.half == 2 && steps.gradle.outputs.complete != 'true'
         continue-on-error: true
         run: |
           ./gradlew -I scripts/dropUnusedCaches.init.gradle.kts downloadLibraries
@@ -550,13 +502,13 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ steps.gradle-caches.outputs.key }}
+          key: ${{ steps.gradle.outputs.key }}
 
   # The check main requires. It runs whatever became of the halves, as a skipped check counts as
   # passed, and passes only if both did.
   test:
     needs: [plan, test-half]
-    if: ${{ always() && needs.plan.outputs.test == 'true' }}
+    if: ${{ always() && needs.plan.outputs.run == 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions: {}
@@ -574,7 +526,7 @@ jobs:
   # exchange-rate tests. The demo job does the same with its own APK.
   device:
     needs: [plan, build]
-    if: needs.plan.outputs.device == 'true'
+    if: needs.plan.outputs.run == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
@@ -582,16 +534,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-disabled: true
-
-      - uses: $/.github/actions/gradle-caches
+      - uses: $/.github/actions/gradle
 
       # Reuses what the build job just compiled for this commit, instrumented tests included.
       # Not saved again: this job adds nothing worth keeping.
@@ -630,7 +573,7 @@ jobs:
 
   lint:
     needs: plan
-    if: needs.plan.outputs.lint == 'true'
+    if: needs.plan.outputs.run == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
@@ -641,16 +584,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-disabled: true
-
-      - uses: $/.github/actions/gradle-caches
+      - uses: $/.github/actions/gradle
 
       # Lint's per-module analysis is cacheable too, and it needs the compiled classes.
       - name: Restore build cache
@@ -715,16 +649,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-disabled: true
-
-      - uses: $/.github/actions/gradle-caches
+      - uses: $/.github/actions/gradle
 
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

@@ -1,5 +1,5 @@
 plugins {
-    id("nivy.feature")
+    id("nivy.kotlin-android")
 }
 
 android {

@@ -5,9 +5,10 @@
 # work from. `review` checks what a pull request changes and fails it if it adds a dependency
 # with a known vulnerability.
 # On a pull request both run when it changes something that can affect the dependencies: the Gradle
-# build files, the version catalog, the wrapper, buildSrc or this workflow. It always starts the
-# workflow and a first job looks at what it changes, so `review` is reported (as skipped) on every
-# pull request and can be a required status check.
+# build files, the version catalog, the wrapper, buildSrc, this workflow or the setup it shares with
+# the others (.github/actions/gradle). It always starts the workflow and a first job looks at what it
+# changes, so `review` is reported (as skipped) on every pull request and can be a required status
+# check.
 # On main `submit` runs for every push: the review compares the pull request's graph with that of
 # the commit it starts from, and when that commit had none, waited 10 minutes for it.
 # Pull requests from forks get no write token, so neither job runs for them.
@@ -48,7 +49,7 @@ jobs:
         run: |
           changed=everything
           [ "$EVENT" != pull_request ] || changed=$(scripts/changedPaths.sh || echo everything)
-          if grep -qE '^everything$|^gradle/libs\.versions\.toml$|^gradle/wrapper/|\.gradle\.kts$|^gradle\.properties$|^buildSrc/|^\.github/workflows/dependencies\.yml$' <<< "$changed"; then
+          if grep -qE '^everything$|^gradle/libs\.versions\.toml$|^gradle/wrapper/|\.gradle\.kts$|^gradle\.properties$|^buildSrc/|^\.github/workflows/dependencies\.yml$|^\.github/actions/gradle/' <<< "$changed"; then
             echo "dependencies=true" >> "$GITHUB_OUTPUT"
           else
             echo "dependencies=false" >> "$GITHUB_OUTPUT"
@@ -71,15 +72,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-
       # The submission runs Gradle through the wrapper, but doesn't check it.
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
-      - uses: $/.github/actions/gradle-caches
+      # The submission sets Gradle up by itself.
+      - uses: $/.github/actions/gradle
+        with:
+          setup-gradle: 'false'
 
       - name: Submit the dependency graph
         uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
