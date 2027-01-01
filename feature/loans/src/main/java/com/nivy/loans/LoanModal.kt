@@ -92,7 +92,7 @@ data class LoanModalData(
     val id: UUID = UUID.randomUUID()
 )
 
-@Suppress("CyclomaticComplexMethod", "LongMethod")
+@Suppress("LongMethod")
 @Composable
 fun BoxWithConstraintsScope.LoanModal(
     modal: LoanModalData?,
