@@ -1,5 +1,6 @@
 package com.nivy.transactions
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +50,8 @@ internal class OpenPage(val screen: TransactionsScreen, period: TimePeriod) {
  * value, read in full before any of it shows: a part that came later would move what's already drawn
  * under it.
  */
-internal data class PageContent(
+@Immutable
+data class PageContent(
     val period: TimePeriod? = null,
     val baseCurrency: String = "",
     val currency: String = "",
@@ -67,14 +69,17 @@ internal data class PageContent(
     val upcoming: Due = Due(),
     val overdue: Due = Due(),
     val history: ImmutableList<TransactionHistoryItem> = persistentListOf(),
+    // An investment account's money in, gain and values; null for other accounts and categories.
     val investment: InvestmentData? = null,
+    // The period's money in and out added up, under its switcher; null while nothing moved in it.
     val chart: PeriodChart? = null,
-    // An account's next 30 days; none on a category's or a budget's page.
+    // An account's balance over its next 30 days; null on a category's or a budget's page, or with nothing scheduled.
     val nextDays: NextDays? = null,
 )
 
 /** The due [transactions] a page lists, and what they bring in and take out. */
-internal data class Due(
+@Immutable
+data class Due(
     val transactions: ImmutableList<Transaction> = persistentListOf(),
     val income: Double = 0.0,
     val expenses: Double = 0.0,

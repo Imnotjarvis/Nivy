@@ -12,10 +12,12 @@ import org.junit.Test
 /** What a category's page reads opened from a search's or a report's total: nothing of the app's month. */
 class CategoryFromReportTest : PageTapTest() {
     private val restaurants = PageSample.State.copy(
-        account = null,
-        category = previewCategory("Restaurants"),
-        initWithTransactions = true,
-        periodChart = null,
+        content = PageSample.Content.copy(
+            account = null,
+            category = previewCategory("Restaurants"),
+            initWithTransactions = true,
+            chart = null,
+        ),
     )
 
     @Test
@@ -31,7 +33,8 @@ class CategoryFromReportTest : PageTapTest() {
     @Test
     fun `with all it was given deleted, it names no month either`() {
         // when
-        val words = wordsOn(restaurants.copy(history = persistentListOf()), withoutPeriod = true)
+        val deleted = restaurants.content.copy(history = persistentListOf())
+        val words = wordsOn(restaurants.copy(content = deleted), withoutPeriod = true)
 
         // then
         words shouldContain "No transactions"

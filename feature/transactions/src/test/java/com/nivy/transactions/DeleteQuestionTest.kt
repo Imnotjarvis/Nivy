@@ -18,15 +18,19 @@ import org.junit.Test
 /** What an account's or a category's page asks before deleting it. */
 class DeleteQuestionTest : PageTapTest() {
     private val sent = mutableListOf<TransactionsEvent>()
+    private val deleted =
+        listOf(TransactionsEvent.Delete(TransactionsScreen()), TransactionsEvent.OnDeleteModalVisible(false))
     private val lock = TestLock()
+    private val bank = PageSample.State.copy(
+        content = PageSample.Content.copy(account = previewAccount("Bank", GreenDark)),
+    )
 
     @Test
     fun `it says which budgets are deleted too, the ones of that category alone`() {
         // when
         ask(
             PageSample.State.copy(
-                account = null,
-                category = previewCategory("Pets"),
+                content = PageSample.Content.copy(account = null, category = previewCategory("Pets")),
                 budgetsDeletedToo = persistentListOf("Pets", "Vet"),
             )
         )
@@ -45,7 +49,7 @@ class DeleteQuestionTest : PageTapTest() {
     @Test
     fun `without such budgets, it's the question alone`() {
         // when
-        ask(PageSample.State.copy(account = previewAccount("Bank", GreenDark)))
+        ask(bank)
 
         // then
         words shouldContain "Delete Bank?"
@@ -57,7 +61,7 @@ class DeleteQuestionTest : PageTapTest() {
     fun `its button says Continue, not Delete, and only asks for the name`() {
         // when
         ask(
-            PageSample.State.copy(account = previewAccount("Bank", GreenDark)),
+            bank,
             {
                 words shouldNotContain "Delete"
                 tap("Continue")()
@@ -69,19 +73,40 @@ class DeleteQuestionTest : PageTapTest() {
         sent shouldBe emptyList()
     }
 
-    // The view model goes on taking the name that was typed before the app was locked.
     @Test
-    fun `a name being typed as the app locks is still there once it's unlocked`() {
+    fun `it's deleted once its exact name is typed, and once however often Delete is tapped`() {
         // when
         ask(
-            PageSample.State.copy(account = previewAccount("Bank", GreenDark)),
+            bank,
             tap("Continue"),
+            type("Ban", field = 0),
+            tap("Delete"),
+            { sent shouldBe emptyList() },
             type("Bank", field = 0),
-            *lock.steps,
+            tap("Delete"),
+            tap("Delete"),
         )
 
         // then
-        words shouldContainAll listOf("Type \"Bank\" to delete your account", "Bank")
+        sent shouldBe deleted
+    }
+
+    @Test
+    fun `a name typed as the app locks is still there once it's unlocked, and is enough to delete`() {
+        // when
+        ask(
+            bank,
+            tap("Continue"),
+            type("Bank", field = 0),
+            *lock.steps,
+            {
+                words shouldContainAll listOf("Type \"Bank\" to delete your account", "Bank")
+                tap("Delete")()
+            },
+        )
+
+        // then
+        sent shouldBe deleted
     }
 
     private fun ask(state: TransactionsState, vararg steps: () -> Unit = arrayOf({})) = tapThrough(*steps) {

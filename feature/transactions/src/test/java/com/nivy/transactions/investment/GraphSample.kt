@@ -107,20 +107,22 @@ internal object GraphSample {
 
     /** The page of an [account], as its view model reads one. */
     fun pageOf(account: ValueHistory) = PageSample.State.copy(
-        account = Broker,
-        accounts = persistentListOf(Broker),
-        balance = account.worthNow,
-        history = persistentListOf(),
-        periodChart = null,
-        investment = InvestmentData(
-            invested = account.steps.last().invested.toDouble(),
-            gain = account.gain(account.updates.last()),
-            cash = null,
-            transfersIn = account.moves.size,
-            values = account.entries(),
-            history = account,
-            yearly = account.yearlyReturn(Utc),
-            years = account.yearReturns(Utc),
+        content = PageSample.Content.copy(
+            account = Broker,
+            accounts = persistentListOf(Broker),
+            balance = account.worthNow,
+            history = persistentListOf(),
+            chart = null,
+            investment = InvestmentData(
+                invested = account.steps.last().invested.toDouble(),
+                gain = account.gain(account.updates.last()),
+                cash = null,
+                transfersIn = account.moves.size,
+                values = account.entries(),
+                history = account,
+                yearly = account.yearlyReturn(Utc),
+                years = account.yearReturns(Utc),
+            ),
         ),
     )
 

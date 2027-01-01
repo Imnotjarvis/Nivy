@@ -23,7 +23,6 @@ import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -45,16 +44,18 @@ class AccountTagsPaparazziTest(
                 NivyMaterial3Preview(dark) {
                     SamplePage(
                         PageSample.State.copy(
-                            categories = persistentListOf(Food, Transport),
-                            income = 0.0,
-                            expenses = 80.5,
-                            history = persistentListOf(
-                                TransactionHistoryDateDivider(LocalDate.of(2026, 11, 5), income = 0.0, expenses = 32.5),
-                                TransactionHistoryEntry(Dinner, tags = persistentListOf(Holiday, Family)),
-                                TransactionHistoryDateDivider(LocalDate.of(2026, 11, 3), income = 0.0, expenses = 48.0),
-                                TransactionHistoryEntry(Train, tags = persistentListOf(Holiday)),
+                            content = PageSample.Content.copy(
+                                categories = persistentListOf(Food, Transport),
+                                income = 0.0,
+                                expenses = 80.5,
+                                history = persistentListOf(
+                                    TransactionHistoryDateDivider(PageSample.nov(5), income = 0.0, expenses = 32.5),
+                                    TransactionHistoryEntry(Dinner, tags = persistentListOf(Holiday, Family)),
+                                    TransactionHistoryDateDivider(PageSample.nov(3), income = 0.0, expenses = 48.0),
+                                    TransactionHistoryEntry(Train, tags = persistentListOf(Holiday)),
+                                ),
+                                chart = null,
                             ),
-                            periodChart = null,
                         )
                     )
                 }

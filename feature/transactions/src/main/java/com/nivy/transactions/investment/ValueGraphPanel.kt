@@ -31,6 +31,7 @@ import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.ui.component.ChartPanel
+import com.nivy.wallet.ui.component.HeldText
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.theme.components.SegmentedTrack
@@ -97,7 +98,7 @@ internal fun ValueGraphPanel(
         modifier = Modifier.testTag("account_value_chart"),
         legend = {
             if (holding != null) {
-                HeldUpdate(updateReading(holding, currency))
+                HeldText(updateReading(holding, currency))
             } else {
                 shown.graph?.let { GraphLegend(it) }
             }
@@ -121,7 +122,7 @@ internal fun ValueGraphPanel(
 private fun WidestLegend(whole: ValueGraph, currency: String) {
     Box(Modifier.width(IntrinsicSize.Max)) {
         GraphLegend(whole)
-        HeldUpdate(longestReading(whole.updates, currency))
+        HeldText(longestReading(whole.updates, currency))
     }
 }
 

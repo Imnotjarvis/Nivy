@@ -38,6 +38,7 @@ import com.nivy.design.system.motion.closeInPlace
 import com.nivy.design.system.motion.openInPlace
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.ChartPanel
+import com.nivy.wallet.ui.component.HeldText
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.utils.amountAndCode
@@ -116,7 +117,7 @@ internal fun NextDaysPanel(
         title = stringResource(R.string.account_next_days),
         legend = {
             if (holding != null) {
-                HeldReading(heldReading(nextDays, holding))
+                HeldText(heldReading(nextDays, holding))
             } else if (nextDays.closes.any(::showsBelowZero)) {
                 Text(
                     text = stringResource(R.string.account_next_days_below_zero),
@@ -127,7 +128,7 @@ internal fun NextDaysPanel(
         },
         // Laid out for the longest of the readings, so that a finger along the strip never moves it.
         widestLegend = {
-            HeldReading(nextDays.closes.indices.map { heldReading(nextDays, it) }.maxBy { it.length })
+            HeldText(nextDays.closes.indices.map { heldReading(nextDays, it) }.maxBy { it.length })
         },
     ) {
         DayStrip(ahead, holding, onHold)
@@ -147,18 +148,6 @@ private fun heldReading(nextDays: NextDays, held: Int): String = stringResource(
     dayLabel(nextDays.day(held)),
     amountAndCode(nextDays.closes[held], nextDays.currency),
 )
-
-// A held day's [reading], in the legend's place, as the Balance tab reads a held point.
-@Composable
-private fun HeldReading(reading: String) {
-    Text(
-        text = reading,
-        style = MaterialTheme.typography.labelMedium.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.ExtraBold,
-        ),
-    )
-}
 
 /**
  * "See what's scheduled", the app's arrow at its end turning up while the list is [open]; a tap

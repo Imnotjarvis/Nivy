@@ -43,23 +43,25 @@ class AccountInAnotherCurrencyPaparazziTest(
                 NivyMaterial3Preview(dark) {
                     SamplePage(
                         PageSample.State.copy(
-                            currency = "USD",
-                            accounts = persistentListOf(Abroad),
-                            account = Abroad,
-                            balance = 1_200.0,
-                            balanceBaseCurrency = 1_104.6,
-                            income = 0.0,
-                            expenses = 45.2,
-                            history = persistentListOf(
-                                // The day's total is in the base currency.
-                                TransactionHistoryDateDivider(
-                                    date = LocalDate.of(2026, 11, 5),
-                                    income = 0.0,
-                                    expenses = 41.61,
+                            content = PageSample.Content.copy(
+                                currency = "USD",
+                                accounts = persistentListOf(Abroad),
+                                account = Abroad,
+                                balance = 1_200.0,
+                                balanceBaseCurrency = 1_104.6,
+                                income = 0.0,
+                                expenses = 45.2,
+                                history = persistentListOf(
+                                    // The day's total is in the base currency.
+                                    TransactionHistoryDateDivider(
+                                        date = LocalDate.of(2026, 11, 5),
+                                        income = 0.0,
+                                        expenses = 41.61,
+                                    ),
+                                    TransactionHistoryEntry(Groceries),
                                 ),
-                                TransactionHistoryEntry(Groceries),
+                                chart = null,
                             ),
-                            periodChart = null,
                         )
                     )
                 }

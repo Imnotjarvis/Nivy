@@ -21,29 +21,34 @@ fun TransactionsUiTest(isDark: Boolean) {
             SamplePage(
                 PageSample.State.copy(
                     period = January,
-                    contentPeriod = January,
-                    baseCurrency = "BGN",
-                    currency = "BGN",
-                    accounts = persistentListOf(),
-                    account = previewAccount("DSK", color = GreenDark, icon = "pet"),
-                    balance = 1314.578,
-                    income = 8000.0,
-                    expenses = 6000.0,
-                    history = persistentListOf(),
-                    upcoming = persistentListOf(
-                        previewTransaction(
-                            type = TransactionType.EXPENSE,
-                            account = previewAccount("Cash", color = GreenDark, currency = "BGN", id = UUID(1L, 2L)),
-                            amount = 10.0,
-                            // The same payment each time this is composed: another one would fade in.
-                            id = UUID(3L, 4L),
-                        )
+                    content = PageSample.Content.copy(
+                        period = January,
+                        baseCurrency = "BGN",
+                        currency = "BGN",
+                        accounts = persistentListOf(),
+                        account = previewAccount("DSK", color = GreenDark, icon = "pet"),
+                        balance = 1314.578,
+                        income = 8000.0,
+                        expenses = 6000.0,
+                        history = persistentListOf(),
+                        upcoming = Due(
+                            persistentListOf(
+                                previewTransaction(
+                                    type = TransactionType.EXPENSE,
+                                    account = Cash,
+                                    amount = 10.0,
+                                    // The same payment each time this is composed: another one would fade in.
+                                    id = UUID(3L, 4L),
+                                )
+                            )
+                        ),
+                        chart = null,
                     ),
-                    periodChart = null,
                 )
             )
         }
     }
 }
 
+private val Cash = previewAccount("Cash", color = GreenDark, currency = "BGN", id = UUID(1L, 2L))
 private val January = TimePeriod(month = Month.monthsList().first(), year = 2023)

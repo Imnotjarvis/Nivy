@@ -183,12 +183,14 @@ class HiddenHintsTest {
         val category = previewCategory("Freelance", id = UUID(0, 50))
         fun page(income: Double, hiding: Set<AmountGroup>): List<Int> {
             val state = PageSample.State.copy(
-                account = null,
-                category = category,
-                balance = income - 450.0,
-                income = income,
-                expenses = 450.0,
-                periodChart = null,
+                content = PageSample.Content.copy(
+                    account = null,
+                    category = category,
+                    balance = income - 450.0,
+                    income = income,
+                    expenses = 450.0,
+                    chart = null,
+                ),
             )
             draw(hiding) { SamplePage(state) }
             return pixels()

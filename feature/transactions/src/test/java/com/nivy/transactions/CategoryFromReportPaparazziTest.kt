@@ -40,7 +40,9 @@ class CategoryFromReportPaparazziTest(
 
     @Test
     fun `snapshot a report's category with all its transactions deleted`() = page(
-        FromReport.copy(balance = 0.0, expenses = 0.0, history = persistentListOf())
+        FromReport.copy(
+            content = FromReport.content.copy(balance = 0.0, expenses = 0.0, history = persistentListOf()),
+        )
     )
 
     private fun page(state: TransactionsState) {
@@ -58,20 +60,22 @@ class CategoryFromReportPaparazziTest(
         val Groceries = previewCategory("Groceries", color = Palette.Green, icon = "groceries", id = UUID(0, 77))
 
         val FromReport = PageSample.State.copy(
-            account = null,
-            category = Groceries,
-            categories = persistentListOf(Groceries),
-            balance = -239.55,
-            income = 0.0,
-            expenses = 239.55,
-            initWithTransactions = true,
-            history = listOf(
-                spent(LocalDate.of(2026, 11, 21), 64.2),
-                spent(LocalDate.of(2026, 11, 7), 48.9),
-                spent(LocalDate.of(2026, 9, 19), 71.35),
-                spent(LocalDate.of(2026, 6, 13), 55.1),
-            ).flatten().toImmutableList(),
-            periodChart = null,
+            content = PageSample.Content.copy(
+                account = null,
+                category = Groceries,
+                categories = persistentListOf(Groceries),
+                balance = -239.55,
+                income = 0.0,
+                expenses = 239.55,
+                initWithTransactions = true,
+                history = listOf(
+                    spent(LocalDate.of(2026, 11, 21), 64.2),
+                    spent(LocalDate.of(2026, 11, 7), 48.9),
+                    spent(LocalDate.of(2026, 9, 19), 71.35),
+                    spent(LocalDate.of(2026, 6, 13), 55.1),
+                ).flatten().toImmutableList(),
+                chart = null,
+            ),
         )
 
         // A [day] with one payment.

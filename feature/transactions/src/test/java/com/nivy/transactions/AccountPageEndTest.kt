@@ -52,7 +52,9 @@ class AccountPageEndTest {
                 checkNotNull(list.config[SemanticsActions.ScrollBy].action)(0f, 100_000f)
             }
             WithNavigationBar(height = 48.dp) {
-                NivyPreview(timeProvider = PageSample.Today24) { SamplePage(PageSample.State.copy(history = Coffees)) }
+                NivyPreview(timeProvider = PageSample.Today24) {
+                    SamplePage(PageSample.State.copy(content = PageSample.Content.copy(history = Coffees)))
+                }
             }
         }
 

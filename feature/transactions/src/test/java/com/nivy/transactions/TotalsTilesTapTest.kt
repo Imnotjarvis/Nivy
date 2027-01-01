@@ -27,15 +27,18 @@ import org.junit.Test
 class TotalsTilesTapTest : PageTapTest() {
     private val restaurants = previewCategory("Restaurants")
     private val anAccount = PageSample.State
-    private val aCategory = PageSample.State.copy(account = null, category = restaurants)
-    private val unspecified = PageSample.State.copy(account = null, category = null)
+    private val aCategory =
+        PageSample.State.copy(content = PageSample.Content.copy(account = null, category = restaurants))
+    private val unspecified = PageSample.State.copy(content = PageSample.Content.copy(account = null, category = null))
     private val anInvestment = PageSample.State.copy(
-        investment = InvestmentData(
-            invested = 2_100.0,
-            gain = 245.5,
-            cash = 150.0,
-            transfersIn = 3,
-            values = persistentListOf(),
+        content = PageSample.Content.copy(
+            investment = InvestmentData(
+                invested = 2_100.0,
+                gain = 245.5,
+                cash = 150.0,
+                transfersIn = 3,
+                values = persistentListOf(),
+            ),
         ),
     )
 

@@ -12,7 +12,9 @@ import org.junit.Test
 
 /** A category's dialog on its own page, opened with Edit. */
 class CategoryDialogTest : PageTapTest() {
-    private val state = PageSample.State.copy(account = null, category = previewCategory("Food"))
+    private val state = PageSample.State.copy(
+        content = PageSample.Content.copy(account = null, category = previewCategory("Food")),
+    )
     private val saved = mutableListOf<String>()
     private val lock = TestLock()
 

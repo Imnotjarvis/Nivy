@@ -51,7 +51,6 @@ import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.CategoryCreator
 import com.nivy.wallet.domain.logic.pay
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
-import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
@@ -107,11 +106,8 @@ class TransactionsViewModel @Inject constructor(
     private val overdueExpanded = mutableStateOf(true)
     private val valuesExpanded = mutableStateOf(true)
     private val periodChartExpanded = mutableStateOf(true)
-    private val enableDeletionButton = mutableStateOf(false)
-    private val skipAllModalVisible = mutableStateOf(false)
     private val deleteModalVisible = mutableStateOf(false)
     private val budgetsDeletedToo = mutableStateOf<ImmutableList<String>>(persistentListOf())
-    private val choosePeriodModal = mutableStateOf<ChoosePeriodModalData?>(null)
 
     /** The state of [screen]'s page, which isn't whole before all of it is read for the first time. */
     @Composable
@@ -129,54 +125,23 @@ class TransactionsViewModel @Inject constructor(
     override fun uiState(): TransactionsState = stateOf(pages.value.lastOrNull())
 
     @Composable
-    private fun stateOf(page: OpenPage?): TransactionsState {
-        val period = page?.period ?: periodState.selected
-        val content = page?.content ?: PageContent()
-        return TransactionsState(
-            period = period,
-            // The content is another month's while the one picked is on its way.
-            contentPeriod = content.period?.takeIf { it == period },
-            baseCurrency = content.baseCurrency,
-            currency = content.currency,
-            categories = content.categories,
-            accounts = content.accounts,
-            account = content.account,
-            category = content.category,
-            balance = content.balance,
-            balanceBaseCurrency = content.balanceBaseCurrency,
-            income = content.income,
-            expenses = content.expenses,
-            initWithTransactions = content.initWithTransactions,
-            treatTransfersAsIncomeExpense = content.treatTransfersAsIncomeExpense,
-            history = content.history,
-            upcoming = content.upcoming.transactions,
-            upcomingExpanded = upcomingExpanded.value,
-            upcomingIncome = content.upcoming.income,
-            upcomingExpenses = content.upcoming.expenses,
-            overdue = content.overdue.transactions,
-            overdueExpanded = overdueExpanded.value,
-            overdueIncome = content.overdue.income,
-            overdueExpenses = content.overdue.expenses,
-            enableDeletionButton = enableDeletionButton.value,
-            skipAllModalVisible = skipAllModalVisible.value,
-            deleteModalVisible = deleteModalVisible.value,
-            accountModalData = page?.accountModalData,
-            savingAccount = page?.savingAccount == true,
-            budgetsDeletedToo = budgetsDeletedToo.value,
-            choosePeriodModal = choosePeriodModal.value,
-            showAccountColorsInTransactions =
-                features.showAccountColorsInTransactions.asEnabledState(),
-            compactTransactions = features.compactTransactionsMode.asEnabledState(),
-            investment = content.investment,
-            valueRange = page?.valueRange ?: ValueRange.All,
-            valuePeriod = page?.valuePeriod,
-            valuesExpanded = valuesExpanded.value,
-            allValuesShown = page?.allValuesShown == true,
-            periodChart = content.chart,
-            periodChartExpanded = periodChartExpanded.value,
-            nextDays = content.nextDays,
-        )
-    }
+    private fun stateOf(page: OpenPage?) = TransactionsState(
+        period = page?.period ?: periodState.selected,
+        content = page?.content ?: PageContent(),
+        upcomingExpanded = upcomingExpanded.value,
+        overdueExpanded = overdueExpanded.value,
+        deleteModalVisible = deleteModalVisible.value,
+        accountModalData = page?.accountModalData,
+        savingAccount = page?.savingAccount == true,
+        budgetsDeletedToo = budgetsDeletedToo.value,
+        showAccountColorsInTransactions = features.showAccountColorsInTransactions.asEnabledState(),
+        compactTransactions = features.compactTransactionsMode.asEnabledState(),
+        valueRange = page?.valueRange ?: ValueRange.All,
+        valuePeriod = page?.valuePeriod,
+        valuesExpanded = valuesExpanded.value,
+        allValuesShown = page?.allValuesShown == true,
+        periodChartExpanded = periodChartExpanded.value,
+    )
 
     // The page opened as [screen], the very one the back stack holds: opened again, it's another.
     private fun pageOf(screen: TransactionsScreen): OpenPage? = pages.value.find { it.screen === screen }
@@ -194,7 +159,6 @@ class TransactionsViewModel @Inject constructor(
             is TransactionsEvent.SetPeriod -> setPeriod(event.period)
             is TransactionsEvent.SkipTransaction -> skipTransactions(listOf(event.transaction))
             is TransactionsEvent.SkipTransactions -> skipTransactions(event.transactions)
-            is TransactionsEvent.UpdateAccountDeletionState -> updateAccountDeletionState(event.confirmationText)
             is TransactionsEvent.SetOverdueExpanded -> setOverdueExpanded(event.expanded)
             is TransactionsEvent.SetUpcomingExpanded -> setUpcomingExpanded(event.expanded)
             is TransactionsEvent.SetValueRange -> setValueRange(event.range)
@@ -203,9 +167,7 @@ class TransactionsViewModel @Inject constructor(
             is TransactionsEvent.SetPeriodChartExpanded -> setPeriodChartExpanded(event.expanded)
             is TransactionsEvent.SaveValue -> saveValue(event.value)
             is TransactionsEvent.DeleteValue -> deleteValue(event.value)
-            is TransactionsEvent.SetSkipAllModalVisible -> setSkipAllModalVisible(event.visible)
             is TransactionsEvent.OnDeleteModalVisible -> setDeleteModalVisible(event.delete)
-            is TransactionsEvent.OnChoosePeriodModalData -> setChoosePeriodModalData(event.data)
         }
     }
 
@@ -375,10 +337,6 @@ class TransactionsViewModel @Inject constructor(
         reload()
     }
 
-    private fun setSkipAllModalVisible(visible: Boolean) {
-        skipAllModalVisible.value = visible
-    }
-
     // Goes [months] on from the month the page is on, or back.
     private fun changeMonth(months: Long) {
         val period = pages.value.lastOrNull()?.period ?: return
@@ -412,10 +370,6 @@ class TransactionsViewModel @Inject constructor(
             }
             deleteModalVisible.value = visible
         }
-    }
-
-    private fun setChoosePeriodModalData(data: ChoosePeriodModalData?) {
-        choosePeriodModal.value = data
     }
 
     private fun editCategory(updatedCategory: Category) {
@@ -495,12 +449,6 @@ class TransactionsViewModel @Inject constructor(
                 reload()
             }
         }
-    }
-
-    private fun updateAccountDeletionState(confirmationText: String) {
-        val content = pages.value.lastOrNull()?.content ?: return
-        enableDeletionButton.value = content.account?.name?.value == confirmationText ||
-                content.category?.name?.value == confirmationText
     }
 
     /**

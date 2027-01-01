@@ -250,7 +250,7 @@ class PageOpeningTest {
             coEvery { transactions(any(), any()) } coAnswers { read(1, listOf(PageSample.Coffee)) }
         },
         transactionsWithDateDividersUseCase = mockk<TransactionsWithDateDividersUseCase> {
-            coEvery { withDateDividers(any(), any()) } coAnswers { read(2, PageSample.State.history) }
+            coEvery { withDateDividers(any(), any()) } coAnswers { read(2, PageSample.Content.history) }
         },
         currencyRepository = mockk<CurrencyRepository> {
             coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR")

@@ -47,6 +47,7 @@ import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.design.system.colors.Nivy
 import com.nivy.wallet.ui.component.transaction.RowsMotion
 import com.nivy.wallet.ui.component.transaction.SectionDivider
+import com.nivy.wallet.ui.component.transaction.SkipAllModal
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.wallet.utils.horizontalSwipeListener
 import com.nivy.wallet.utils.rememberSwipeListenerState
@@ -91,6 +92,11 @@ internal fun BoxWithConstraintsScope.UI(
     state: TransactionsState,
     onEvent: (TransactionsEvent) -> Unit,
 ) {
+    // What's open, kept from before the page is whole: the phone can be turned while another month is on its way.
+    var periodModalData: ChoosePeriodModalData? by retainState { null }
+    var skipAllAsked by retainState { false }
+    var categoryModalData: CategoryModalData? by retainState { null }
+
     // What the page shows is the last content that was whole: while another month's is on its way, the
     // one before stays, then turns into it where it is. The same month read again changes at once.
     val whole = rememberLastWhole(state) { state.contentPeriod != null }
@@ -101,16 +107,16 @@ internal fun BoxWithConstraintsScope.UI(
     // The latest state says the rest: the month picked, what's open or folded, and the dialogs.
     val shown = month.shown
     // Taken out of the state, so that the actions below change only when what they use does.
-    val account = shown.account
-    val category = shown.category
-    val currency = shown.currency
-    val investment = shown.investment
+    val content = shown.content
+    val account = content.account
+    val category = content.category
+    val currency = content.currency
+    val investment = content.investment
     val pickedColor = account?.let { accountColor(it.color.value) }
         ?: category?.let { categoryColor(it.color.value) } ?: Gray
     // The top in a tint of the account's or category's color, stronger on dark themes.
     val itemColor = pickedColor.headerTintOver(MaterialTheme.colorScheme.surface)
 
-    var categoryModalData: CategoryModalData? by retainState { null }
     var valueModalData: AccountValueModalData? by remember { mutableStateOf(null) }
     // An investment account's value is entered, rather than adjusted by a transaction.
     val updateValue: (() -> Unit)? = account?.takeIf { investment != null }?.let { investmentAccount ->
@@ -138,7 +144,7 @@ internal fun BoxWithConstraintsScope.UI(
         modifier = Modifier
             .fillMaxSize()
             .background(itemColor)
-            .thenIf(!shown.initWithTransactions) {
+            .thenIf(!content.initWithTransactions) {
                 horizontalSwipeListener(
                     sensitivity = 150,
                     state = swipeListenerState,
@@ -223,21 +229,22 @@ internal fun BoxWithConstraintsScope.UI(
                 }
             }
 
-            nextDaysItem(shown.nextDays, screen.accountId, itemColor) { chartFolding = it }
+            nextDaysItem(content.nextDays, screen.accountId, itemColor) { chartFolding = it }
 
             if (screen.withoutPeriod) {
                 item { RoundedTopJoin(itemColor) }
             } else {
                 choosePeriodModal(
                     period = state.period,
-                    initWithTransactions = shown.initWithTransactions,
+                    initWithTransactions = content.initWithTransactions,
                     // After the values or the next days the surface has started: no header color behind its corners.
-                    itemColor = if (valuesShown || shown.nextDays != null) surface else itemColor,
+                    itemColor = if (valuesShown || content.nextDays != null) surface else itemColor,
+                    onChoose = { periodModalData = ChoosePeriodModalData(period = state.period) },
                     onEvent = onEvent,
                 )
             }
 
-            if (shown.periodChart != null) {
+            if (content.chart != null) {
                 item(key = "period_chart") {
                     // Next to a month without one, it comes as any part does, and goes with the rows: its
                     // item only fades it out, as fading it in too would keep it behind the rest.
@@ -251,7 +258,7 @@ internal fun BoxWithConstraintsScope.UI(
                     ) {
                         PeriodChartPanel(
                             modifier = Modifier.padding(top = 16.dp),
-                            chart = shown.periodChart,
+                            chart = content.chart,
                             period = shown.period,
                             currency = currency,
                             expanded = state.periodChartExpanded,
@@ -263,32 +270,18 @@ internal fun BoxWithConstraintsScope.UI(
             }
 
             transactions(
-                baseData = AppBaseData(shown.baseCurrency, shown.accounts, shown.categories),
-                upcoming = DueSection(
-                    trns = shown.upcoming,
-                    stats = IncomeExpensePair(
-                        income = shown.upcomingIncome.toBigDecimal(),
-                        expense = shown.upcomingExpenses.toBigDecimal()
-                    ),
-                    expanded = state.upcomingExpanded
-                ),
+                baseData = AppBaseData(content.baseCurrency, content.accounts, content.categories),
+                upcoming = content.upcoming.section(state.upcomingExpanded),
                 setUpcomingExpanded = setUpcomingExpanded,
 
-                overdue = DueSection(
-                    trns = shown.overdue,
-                    stats = IncomeExpensePair(
-                        income = shown.overdueIncome.toBigDecimal(),
-                        expense = shown.overdueExpenses.toBigDecimal()
-                    ),
-                    expanded = state.overdueExpanded
-                ),
+                overdue = content.overdue.section(state.overdueExpanded),
                 setOverdueExpanded = setOverdueExpanded,
 
-                history = shown.history,
+                history = content.history,
 
                 onPayOrGet = onPayOrGet,
                 onSkipTransaction = onSkip,
-                onSkipAllTransactions = { onEvent(TransactionsEvent.SetSkipAllModalVisible(true)) },
+                onSkipAllTransactions = { skipAllAsked = true },
                 emptyStateTitle = emptyStateTitle,
                 emptyStateText = emptyStateText,
                 shouldShowAccountSpecificColorInTransactions = state.showAccountColorsInTransactions,
@@ -303,6 +296,13 @@ internal fun BoxWithConstraintsScope.UI(
     }
 
     DeleteModals(screen = screen, state = state, onEvent = onEvent)
+
+    SkipAllModal(
+        visible = skipAllAsked,
+        overdue = state.content.overdue.transactions,
+        dismiss = { skipAllAsked = false },
+        onSkip = { onEvent(TransactionsEvent.SkipTransactions(it)) },
+    )
 
     CategoryModal(
         modal = categoryModalData,
@@ -325,8 +325,8 @@ internal fun BoxWithConstraintsScope.UI(
     )
 
     ChoosePeriodModal(
-        modal = state.choosePeriodModal,
-        dismiss = { onEvent(TransactionsEvent.OnChoosePeriodModalData(null)) },
+        modal = periodModalData,
+        dismiss = { periodModalData = null },
     ) {
         onEvent(TransactionsEvent.SetPeriod(it))
     }
@@ -384,6 +384,13 @@ private fun ValuePanels(
         }
     }
 }
+
+// These due transactions as the list has them, [expanded] or folded.
+private fun Due.section(expanded: Boolean) = DueSection(
+    trns = transactions,
+    stats = IncomeExpensePair(income = income.toBigDecimal(), expense = expenses.toBigDecimal()),
+    expanded = expanded,
+)
 
 // How the rows move: as another month's take their place, each comes and goes where it is; in the same
 // month, those around one that comes or goes slide to their new places. While the chart folds or opens, or the

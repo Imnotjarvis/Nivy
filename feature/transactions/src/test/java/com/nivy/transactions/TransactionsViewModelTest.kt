@@ -216,10 +216,10 @@ class TransactionsViewModelTest {
 
         // then
         viewModel.runTest {
-            account shouldBe bank
-            balance shouldBe 120.0
-            income shouldBe 50.0
-            expenses shouldBe 30.0
+            content.account shouldBe bank
+            content.balance shouldBe 120.0
+            content.income shouldBe 50.0
+            content.expenses shouldBe 30.0
         }
     }
 
@@ -239,9 +239,9 @@ class TransactionsViewModelTest {
 
         // then
         viewModel.runTest {
-            currency shouldBe "USD"
-            balance shouldBe 120.0
-            balanceBaseCurrency shouldBe 60.0
+            content.currency shouldBe "USD"
+            content.balance shouldBe 120.0
+            content.balanceBaseCurrency shouldBe 60.0
         }
     }
 
@@ -252,7 +252,7 @@ class TransactionsViewModelTest {
 
         // then
         viewModel.runTest {
-            balanceBaseCurrency shouldBe null
+            content.balanceBaseCurrency shouldBe null
         }
     }
 
@@ -279,7 +279,7 @@ class TransactionsViewModelTest {
         viewModel.runTest(events = listOf(TransactionsEvent.NextMonth)) {
             // then
             period shouldBe TimePeriod(month = December, year = 2026)
-            income shouldBe 70.0
+            content.income shouldBe 70.0
         }
     }
 
@@ -303,7 +303,7 @@ class TransactionsViewModelTest {
             },
         ) {
             period shouldBe TimePeriod(month = January, year = 2027)
-            income shouldBe 0.0
+            content.income shouldBe 0.0
         }
     }
 
@@ -362,7 +362,7 @@ class TransactionsViewModelTest {
         // when, then
         runComposeTest(present = { viewModel.uiState(dollarsPage) }, actions = { paid.complete(Unit) }) {
             contentPeriod shouldBe TimePeriod(month = November, year = 2026)
-            account shouldBe dollars
+            content.account shouldBe dollars
         }
         coVerify(exactly = 2) { accountBalanceUseCase.balance(dollars, any()) }
     }
@@ -386,7 +386,7 @@ class TransactionsViewModelTest {
         read.complete(Unit)
 
         // then
-        viewModel.runTest { category shouldBe groceries }
+        viewModel.runTest { content.category shouldBe groceries }
     }
 
     @Test
@@ -405,7 +405,7 @@ class TransactionsViewModelTest {
         ) {
             // then
             contentPeriod shouldBe TimePeriod(month = December, year = 2026)
-            income shouldBe 70.0
+            content.income shouldBe 70.0
         }
         states.first() shouldBe left.single()
         states.filter { it.contentPeriod != null }.distinct() shouldBe listOf(left.single(), states.last())
@@ -450,7 +450,7 @@ class TransactionsViewModelTest {
         }
         runComposeTest(present = { viewModel.uiState() }, actions = { dollarsBalance.complete(Unit) }) {
             contentPeriod shouldBe TimePeriod(month = November, year = 2026)
-            account shouldBe dollars
+            content.account shouldBe dollars
         }
     }
 
@@ -478,7 +478,7 @@ class TransactionsViewModelTest {
         viewModel.runTest(events = listOf(TransactionsEvent.PreviousMonth)) {
             // then
             period shouldBe TimePeriod(month = December, year = 2026)
-            income shouldBe 70.0
+            content.income shouldBe 70.0
         }
     }
 
@@ -509,7 +509,7 @@ class TransactionsViewModelTest {
         viewModel.start(bankPage)
 
         // then
-        viewModel.runTest { account shouldBe null }
+        viewModel.runTest { content.account shouldBe null }
         coVerify { nav.backFrom(bankPage) }
     }
 
@@ -524,21 +524,8 @@ class TransactionsViewModelTest {
         viewModel.start(gonePage)
 
         // then
-        viewModel.runTest { category shouldBe null }
+        viewModel.runTest { content.category shouldBe null }
         coVerify { nav.backFrom(gonePage) }
-    }
-
-    @Test
-    fun `deleting needs the page's exact name`() {
-        // given
-        viewModel.start(bankPage)
-
-        viewModel.runTest(events = listOf(TransactionsEvent.UpdateAccountDeletionState("Ban"))) {
-            enableDeletionButton shouldBe false
-        }
-        viewModel.runTest(events = listOf(TransactionsEvent.UpdateAccountDeletionState("Bank"))) {
-            enableDeletionButton shouldBe true
-        }
     }
 
     @Test
@@ -658,7 +645,7 @@ class TransactionsViewModelTest {
 
         // then
         viewModel.runTest {
-            val chart = periodChart!!
+            val chart = content.chart!!
             chart.through shouldBe LocalDate.of(2026, 11, 15)
             chart.income!!.size shouldBe 15
             chart.income.last() shouldBe 100.0
@@ -677,7 +664,7 @@ class TransactionsViewModelTest {
 
         // then
         viewModel.runTest {
-            periodChart!!.income!!.last() shouldBe 40.0
+            content.chart!!.income!!.last() shouldBe 40.0
         }
     }
 
@@ -736,10 +723,9 @@ class TransactionsViewModelTest {
         // then
         shownInHistory.captured shouldBe listOf(groceries)
         viewModel.runTest {
-            income shouldBe 0.0
-            expenses shouldBe 25.0
-            upcoming shouldBe emptyList()
-            upcomingExpenses shouldBe 0.0
+            content.income shouldBe 0.0
+            content.expenses shouldBe 25.0
+            content.upcoming shouldBe Due()
         }
     }
 
@@ -753,7 +739,7 @@ class TransactionsViewModelTest {
 
         // then
         viewModel.runTest(events = listOf(TransactionsEvent.NextMonth)) {
-            nextDays shouldBe NextDaysAhead
+            content.nextDays shouldBe NextDaysAhead
         }
     }
 
@@ -769,13 +755,13 @@ class TransactionsViewModelTest {
 
         pages.forEach { page ->
             runComposeTest(present = { viewModel.uiState() }, actions = { viewModel.start(bankPage) }) {
-                nextDays shouldBe NextDaysAhead
+                content.nextDays shouldBe NextDaysAhead
             }
 
             // when
             runComposeTest(present = { viewModel.uiState() }, actions = { viewModel.start(page) }) {
                 // then
-                nextDays shouldBe null
+                content.nextDays shouldBe null
             }
         }
         coVerify(exactly = 2) { nextDaysLoader.load(any(), any()) }
@@ -826,7 +812,7 @@ class TransactionsViewModelTest {
                 // then
                 period shouldBe BudgetPeriod
                 contentPeriod shouldBe BudgetPeriod
-                initWithTransactions shouldBe true
+                content.initWithTransactions shouldBe true
             }
             periodState.selected shouldBe TimePeriod(month = November, year = 2026)
         }
@@ -841,7 +827,7 @@ class TransactionsViewModelTest {
         // when: another account's page is opened from one, and left
         runComposeTest(
             present = {
-                viewModel.uiState().also { pages += Triple(it.account, it.valueRange, it.allValuesShown) }
+                viewModel.uiState().also { pages += Triple(it.content.account, it.valueRange, it.allValuesShown) }
             },
             actions = {
                 viewModel.start(bankPage)
