@@ -57,4 +57,10 @@ says what runs when.
 - [The database](docs/database.md): changing the schema, migrations and their tests.
 - [The backup format](docs/backup-format.md): what a backup holds and how it imports.
 - [Importing from Cashew](docs/cashew-import.md): what of Cashew's data file comes over, and how.
-- [Conventions](docs/conventions.md): where code goes, one rule per number, errors, tests.
+- [Conventions](docs/conventions.md): where code goes, errors, tests, and which of the next five a
+  change needs.
+- [Numbers](docs/numbers.md): one rule per number.
+- [Insights](docs/insights.md): how an answer is made, and adding a panel to answers.
+- [Design](docs/design.md): icons, layout and copy, for more than one page.
+- [Pages](docs/pages.md): what each page shows.
+- [Widgets](docs/widgets.md): the home screen widgets.
