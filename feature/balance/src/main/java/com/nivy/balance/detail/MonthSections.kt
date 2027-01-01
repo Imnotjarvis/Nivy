@@ -26,9 +26,6 @@ import com.nivy.design.system.colors.minimalTone
 import com.nivy.navigation.Screen
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.LocalTimeProvider
-import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.spending.Runway
 import com.nivy.wallet.ui.component.ChartPanel
@@ -75,12 +72,7 @@ internal fun ColumnScope.MonthSections(
     if (detail.days.isNotEmpty()) {
         GroupTitle(
             when {
-                month == null -> period.toDisplay(
-                    startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
-                    timeConverter = timeConverter,
-                    timeProvider = LocalTimeProvider.current,
-                    timeFormatter = LocalTimeFormatter.current,
-                )
+                month == null -> period.toDisplay()
                 detail.today != null -> stringResource(R.string.month_this_month)
                 else -> month.displayName()
             }

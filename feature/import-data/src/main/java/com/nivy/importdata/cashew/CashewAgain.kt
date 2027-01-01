@@ -9,6 +9,7 @@ import com.nivy.data.model.PlannedPaymentRuleId
 import com.nivy.data.model.TagAssociation
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.copy
+import com.nivy.data.model.dueDate
 import com.nivy.data.model.getFromAccount
 import com.nivy.data.model.getFromValue
 import com.nivy.data.model.getToAccount
@@ -101,8 +102,7 @@ internal class CashewAgain(private val planner: CashewPlanner, private val plan:
             transactions = new.map { landed(it, due[it.id]) },
             tagLinks = links,
             plannedPayments = newPlans.map { it.copy(id = PlannedPaymentRuleId(planOf(it.id.value))) },
-            paidPlans = due.values.sortedBy { it.time }
-                .mapNotNull { payment -> plans[payment.metadata.recurringRuleId]?.let { it to payment.time } }.toMap(),
+            paidPlans = due.values.mapNotNull { plans[it.metadata.recurringRuleId] }.toSet(),
             loans = newLoans,
             loanRecords = records.map { it.copy(loan = LoanId(loanOf(it.loan.value))) },
             budgets = newBudgets,
@@ -116,7 +116,7 @@ internal class CashewAgain(private val planner: CashewPlanner, private val plan:
     private fun isThere(transaction: Transaction): Boolean {
         val occurrence = planner.occurrence(transaction)
         val paidInNivy = occurrence != null &&
-            paidByPlan[planOf(occurrence.plan)].orEmpty().any { occurrence.isFor(it.dueDate()) }
+            paidByPlan[planOf(occurrence.plan)].orEmpty().any { occurrence.isFor(it.dueDate) }
         return transaction.id in same || paidInNivy || isTakenOff(transaction)
     }
 
@@ -138,7 +138,7 @@ internal class CashewAgain(private val planner: CashewPlanner, private val plan:
     private fun isThere(rule: PlannedPaymentRule): Boolean {
         val id = planOf(rule.id.value)
         return id in plans || paidByPlan[id].orEmpty().any {
-            rule.interval == null || !rule.startDate.isPlannedAfter(it.dueDate())
+            rule.interval == null || !rule.startDate.isPlannedAfter(it.dueDate)
         }
     }
 
@@ -210,5 +210,3 @@ private fun Transaction.contentOfPlan(due: Instant) =
     listOf(getTransactionType(), getFromValue().amount, getFromAccount(), getToAccount(), title, null, due)
 
 private fun Loan.content() = listOf(name, type, amount, dateTime)
-
-private fun Transaction.dueDate(): Instant = metadata.paidForDateTime ?: time

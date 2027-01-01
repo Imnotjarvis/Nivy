@@ -14,7 +14,6 @@ import com.nivy.reports.trends.accountSides
 import com.nivy.reports.trends.changeSince
 import com.nivy.reports.trends.defaultTarget
 import com.nivy.reports.trends.row
-import com.nivy.reports.trends.yearMonth
 import com.nivy.wallet.domain.pure.forecast.AmountLine
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.domain.pure.forecast.Curve
@@ -165,11 +164,11 @@ internal fun netWorthShown(detail: TrendsDetail, currency: String): NetWorthShow
     return NetWorthShown(
         currency = currency,
         range = detail.range,
-        from = start?.period?.yearMonth() ?: detail.from,
+        from = start?.month ?: detail.from,
         worth = worth,
         ahead = detail.outlook?.months.orEmpty(),
         adjusted = detail.adjustedNetWorth?.let { listOfNotNull(start?.netWorth) + it.values },
-        since = changeSince(detail.months)?.yearMonth(),
+        since = changeSince(detail.months),
     )
 }
 
@@ -217,7 +216,7 @@ internal fun outlookShown(detail: TrendsDetail, currency: String): OutlookShown?
     val line = outlook.spread.first().together.line
     return OutlookShown(
         currency = currency,
-        from = detail.months.last().period.yearMonth().plusMonths(1),
+        from = detail.months.last().month.plusMonths(1),
         runs = outlook.spread.first().ends.size,
         lo = line.lo,
         hi = line.hi,
@@ -228,7 +227,7 @@ internal fun outlookShown(detail: TrendsDetail, currency: String): OutlookShown?
 }
 
 // The first of the detail's months.
-private val TrendsDetail.from: YearMonth get() = months.first().period.yearMonth()
+private val TrendsDetail.from: YearMonth get() = months.first().month
 
 // A ridge's [height] in few digits, all a chart's pixels can show of it.
 private fun toKeep(height: Double): Double = BigDecimal(height).round(MathContext(HeightDigits)).toDouble()

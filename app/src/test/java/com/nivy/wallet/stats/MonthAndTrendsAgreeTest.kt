@@ -37,6 +37,7 @@ import com.nivy.reports.trends.TrendsRange
 import com.nivy.reports.usecase.TrendsUseCase
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.period
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -155,7 +156,7 @@ class MonthAndTrendsAgreeTest {
         // when
         val onMonth = month.detail(October, startDayOfMonth = 1, baseCurrency = "EUR").habits!!
         val onTrends = trends.trends(TrendsRange.ThreeMonths, startDayOfMonth = 1, baseCurrency = Eur)
-            .months.single { it.period == October }
+            .months.single { it.month.period() == October }
 
         // then the four bought by choice are the purchases: 12, 80, 3 and 45.50
         onMonth.purchases shouldBe 4

@@ -41,7 +41,7 @@ class SavingsRatePaparazziTest(
                 timeProvider = TrendsSample.November9,
             ) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 24.dp)) {
-                    SavingsRatePanel(months, monthAxis(months.map { it.period }), selected = 4, onSelect = {})
+                    SavingsRatePanel(months, monthAxis(months.map { it.month }), selected = 4, onSelect = {})
                 }
             }
         }

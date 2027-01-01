@@ -6,7 +6,6 @@ import com.nivy.reports.insights.LentNetWorth
 import com.nivy.reports.insights.netWorthShown
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.model.period
 import com.nivy.wallet.domain.pure.spending.Flow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
@@ -111,7 +110,7 @@ class TrendsSinceTest : PageTapTest() {
             flows = months.flatMap { it.days }
                 .filter { !it.isBefore(inUse) && !it.isAfter(Today) }
                 .flatMap { spentOn(it, laterRent) },
-            netWorth = months.map { if (it.days.last() < inUse) 0.0 else NetWorth[it.period.yearMonth()] ?: 9_000.0 },
+            netWorth = months.map { if (it.days.last() < inUse) 0.0 else NetWorth[it.month] ?: 9_000.0 },
             balances = emptyList(),
             today = Today,
             trackedSince = inUse,
@@ -139,7 +138,7 @@ class TrendsSinceTest : PageTapTest() {
     )
 
     private fun span(month: YearMonth) = MonthSpan(
-        period = month.period(),
+        month = month,
         days = (1..month.lengthOfMonth()).map(month::atDay),
         complete = month < December,
     )

@@ -18,21 +18,20 @@ import com.nivy.reports.trends.ShortMonth
 import com.nivy.reports.trends.TrendsRange
 import com.nivy.reports.trends.accountKeys
 import com.nivy.reports.trends.monthAxis
-import com.nivy.reports.trends.monthName
-import com.nivy.reports.trends.monthYear
+import com.nivy.reports.trends.months
 import com.nivy.reports.trends.rangePhrase
 import com.nivy.reports.trends.sidesText
 import com.nivy.reports.trends.signedPercent
 import com.nivy.reports.trends.simulationsText
 import com.nivy.ui.R
-import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.data.model.period
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.MonthLabels
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
+import com.nivy.wallet.ui.component.monthName
+import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountsUnbroken
@@ -51,7 +50,7 @@ import java.time.YearMonth
 @Composable
 internal fun LentNetWorth(shown: NetWorthShown) {
     val currency = shown.currency
-    val months = remember(shown) { shown.from.periods(shown.worth.size + shown.ahead.size) }
+    val months = remember(shown) { shown.from.months(shown.worth.size + shown.ahead.size) }
     ChartPanel(
         title = netWorthTitle(shown.range, months.first()),
         legend = { NetWorthLegend(forecast = shown.ahead.isNotEmpty(), adjusted = shown.adjusted != null) },
@@ -66,7 +65,7 @@ internal fun LentNetWorth(shown: NetWorthShown) {
         Spacer(Modifier.height(12.dp))
         val end = shown.ahead.lastOrNull()
         if (end == null) {
-            val phrase = rangePhrase(shown.range, months.first(), shown.since?.period())
+            val phrase = rangePhrase(shown.range, months.first(), shown.since)
             val change = shown.worth.last() - shown.start
             PanelNote(netWorthChange(shown.start, change, currency, phrase).amountsUnbroken(currency))
         } else {
@@ -107,7 +106,7 @@ private fun netWorthChange(start: Double, change: Double, currency: String, phra
 
 @Composable
 @ReadOnlyComposable
-private fun netWorthTitle(range: TrendsRange, first: TimePeriod): String = when (range) {
+private fun netWorthTitle(range: TrendsRange, first: YearMonth): String = when (range) {
     TrendsRange.ThreeMonths -> stringResource(R.string.insights_net_worth_three_months)
     TrendsRange.SixMonths -> stringResource(R.string.insights_net_worth_six_months)
     TrendsRange.Year -> stringResource(R.string.insights_net_worth_year)
@@ -127,7 +126,7 @@ internal fun LentAccounts(shown: AccountsShown) {
         legend = { if (sides.owed.isNotEmpty()) LegendText(sidesText(sides, count - 1, shown.currency)) },
     ) {
         AccountsArea(sides, selected = null)
-        MonthLabels(monthAxis(remember(shown) { shown.from.periods(count) }), count, selected = null)
+        MonthLabels(monthAxis(remember(shown) { shown.from.months(count) }), count, selected = null)
         Spacer(Modifier.height(12.dp))
         LegendRows(accountKeys(sides))
         shown.most?.let { (name, amount) ->
@@ -142,7 +141,7 @@ internal fun LentAccounts(shown: AccountsShown) {
 internal fun LentOutlook(shown: OutlookShown) {
     val currency = shown.currency
     val curves = remember(shown) { shown.curves() }
-    val months = remember(shown) { shown.from.periods(curves.size) }
+    val months = remember(shown) { shown.from.months(curves.size) }
     ChartPanel(
         title = stringResource(R.string.insights_net_worth_ahead),
         legend = { LegendText(simulationsText(shown.runs)) },
@@ -175,6 +174,3 @@ internal fun LentOutlook(shown: OutlookShown) {
         )
     }
 }
-
-// This month and those after it, [count] in all, as the trends have their periods.
-private fun YearMonth.periods(count: Int): List<TimePeriod> = (0L until count).map { plusMonths(it).period() }

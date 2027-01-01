@@ -9,7 +9,7 @@ import com.nivy.data.model.getFromAccount
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.spending.balanceMoves
-import com.nivy.wallet.data.model.FromToTimeRange
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.forecast.InAndCharged
 import com.nivy.wallet.domain.pure.forecast.KnownAhead
 import com.nivy.wallet.domain.pure.forecast.KnownStep
@@ -23,8 +23,8 @@ import java.time.Instant
  * all of it. Nothing when nothing is dated after now.
  */
 internal suspend fun TransactionRepository.knownAhead(
-    steps: List<FromToTimeRange>,
-    months: List<FromToTimeRange>,
+    steps: List<ClosedTimeRange>,
+    months: List<ClosedTimeRange>,
     matching: List<Instant?>,
     now: Instant,
     accounts: List<Account>,
@@ -32,24 +32,24 @@ internal suspend fun TransactionRepository.knownAhead(
 ): KnownAhead {
     val after = now.plusMillis(1)
     val ids = accounts.map { it.id }.toSet()
-    val moves = balanceMoves(after, steps.last().to(), accounts, rates)
+    val moves = balanceMoves(after, steps.last().to, accounts, rates)
     if (moves.isEmpty()) return KnownAhead.None
-    val ahead = paid(ids, after, steps.last().to())
+    val ahead = paid(ids, after, steps.last().to)
     // Only a step something moves the balances in is known.
-    val known = steps.withIndex().filter { (_, range) -> moves.any { (time, _) -> range.includes(time) } }
+    val known = steps.withIndex().filter { (_, range) -> moves.any { (time, _) -> time in range } }
         .associate { (step, range) ->
-            val cash = moves.filter { (time, _) -> range.includes(time) }.sumOf { (_, amount) -> amount }
-            val moved = ahead.dated(range.from(), range.to()).inAndCharged(rates)
+            val cash = moves.filter { (time, _) -> time in range }.sumOf { (_, amount) -> amount }
+            val moved = ahead.dated(range.from, range.to).inAndCharged(rates)
             step to KnownStep(cash = cash, income = moved.income, card = moved.card)
         }
-    val past = if (months.isEmpty()) emptyList() else paid(ids, months.first().from(), months.last().to())
+    val past = if (months.isEmpty()) emptyList() else paid(ids, months.first().from, months.last().to)
     return KnownAhead(
         steps = known,
         // Nothing for a month that ended before its matching instant.
         rests = months.zip(matching) { range, instant ->
-            instant?.let { past.dated(it.plusMillis(1), range.to()) }.orEmpty().inAndCharged(rates)
+            instant?.let { past.dated(it.plusMillis(1), range.to) }.orEmpty().inAndCharged(rates)
         },
-        months = months.map { range -> past.dated(range.from(), range.to()).inAndCharged(rates) },
+        months = months.map { range -> past.dated(range.from, range.to).inAndCharged(rates) },
     )
 }
 

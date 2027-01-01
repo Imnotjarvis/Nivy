@@ -18,8 +18,6 @@ import com.nivy.reports.usecase.TrendsUseCase
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
-import com.nivy.wallet.data.model.Month
-import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.simulator.Pressure
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -166,7 +164,7 @@ class TrendsViewModelTest {
         range = range,
         months = (1..months).map { month ->
             MonthTrend(
-                period = TimePeriod(month = Month.fromMonthValue(month), year = 2026),
+                month = YearMonth.of(2026, month),
                 complete = month < months,
                 full = month < months,
                 income = 0.0,

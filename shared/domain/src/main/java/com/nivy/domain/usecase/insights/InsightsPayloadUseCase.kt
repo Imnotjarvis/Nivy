@@ -3,7 +3,9 @@ package com.nivy.domain.usecase.insights
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.base.time.endOf
 import com.nivy.base.time.localDate
+import com.nivy.base.time.startOf
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Budget
@@ -38,6 +40,7 @@ import com.nivy.wallet.domain.pure.data.monthOf
 import com.nivy.wallet.domain.pure.data.monthsBefore
 import com.nivy.wallet.domain.pure.data.monthsIn
 import com.nivy.wallet.domain.pure.data.periodMonths
+import com.nivy.wallet.domain.pure.data.wholeMonth
 import com.nivy.wallet.domain.pure.forecast.lowestAhead
 import com.nivy.wallet.domain.pure.loan.progress
 import com.nivy.wallet.domain.pure.spending.ChangeMonths
@@ -50,13 +53,11 @@ import com.nivy.wallet.domain.pure.spending.median
 import com.nivy.wallet.domain.pure.spending.noSpendDays
 import com.nivy.wallet.domain.pure.spending.runway
 import com.nivy.wallet.domain.pure.spending.trackedSince
-import com.nivy.wallet.utils.withDayOfMonthSafe
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
@@ -275,7 +276,8 @@ class InsightsPayloadUseCase @Inject constructor(
     ): Budgets? {
         val budgets = budgetRepository.findAll().sortedBy { it.orderNum }
         if (budgets.isEmpty() || period.days == 0L) return null
-        val expenses = transactionRepository.findAllBetween(startOf(period.first), endOf(period.last))
+        val expenses = transactionRepository
+            .findAllBetween(timeConverter.startOf(period.first), timeConverter.endOf(period.last))
             .filter { it.settled }
         val inBuckets = expenses.groupBy { bucketKey(it.time.localDate(timeConverter), grouping, startDayOfMonth) }
         val inMonths = expenses.groupBy { monthOf(it.time.localDate(timeConverter), startDayOfMonth) }
@@ -334,7 +336,7 @@ class InsightsPayloadUseCase @Inject constructor(
     private fun Context.monthsOver(carried: Carried, month: PeriodMonth): MonthsOver? {
         val amount = cents(-carried.amount)
         if (amount <= 0) return null
-        val firstDay = carried.first.atDay(1).withDayOfMonthSafe(startDayOfMonth)
+        val firstDay = wholeMonth(carried.first, startDayOfMonth).monthFirst
         return MonthsOver(
             amount = amount,
             first = carried.first,
@@ -354,7 +356,7 @@ class InsightsPayloadUseCase @Inject constructor(
         val due = if (tomorrow.isAfter(until)) {
             emptyList()
         } else {
-            countedDueUseCase.due(startOf(tomorrow), endOf(until))
+            countedDueUseCase.due(timeConverter.startOf(tomorrow), timeConverter.endOf(until))
         }
         val out = due.filterIsInstance<Expense>().mapNotNull { rates.inBaseOrNull(it.value) }
         val coming = due.filterIsInstance<Income>().mapNotNull { rates.inBaseOrNull(it.value) }
@@ -392,9 +394,9 @@ class InsightsPayloadUseCase @Inject constructor(
      */
     private suspend fun Context.balancesAhead(days: List<LocalDate>, month: PeriodMonth): List<Double> {
         if (days.isEmpty()) return emptyList()
-        val from = startOf(month.monthFirst)
-        val due = countedDueUseCase.balanceMoves(from, endOf(month.monthLast), inBalance, rates)
-        val ends = days.map { endOf(it) }
+        val from = timeConverter.startOf(month.monthFirst)
+        val due = countedDueUseCase.balanceMoves(from, timeConverter.endOf(month.monthLast), inBalance, rates)
+        val ends = days.map { timeConverter.endOf(it) }
         return walletBalanceUseCase.balances(baseCurrency, ends).zip(ends) { wallet, end ->
             wallet + due.filter { !it.time.isAfter(end) }.sumOf { it.amount }
         }
@@ -489,14 +491,14 @@ class InsightsPayloadUseCase @Inject constructor(
 
     private fun Context.thisMonth(): PeriodMonth = periodMonths(today, today, startDayOfMonth).single()
 
-    // A month's days, from its first to its last.
-    private fun PeriodMonth.days(): List<LocalDate> =
-        generateSequence(monthFirst) { it.plusDays(1) }.takeWhile { !it.isAfter(monthLast) }.toList()
-
     // The paid transactions of the accounts in the balance, as the stats screens count them, from
     // [first] to [last], to now at most.
     private suspend fun Context.paidBetween(first: LocalDate, last: LocalDate): List<Transaction> =
-        transactionRepository.paidBetween(startOf(first), minOf(endOf(last), timeProvider.utcNow()), inBalance)
+        transactionRepository.paidBetween(
+            from = timeConverter.startOf(first),
+            to = minOf(timeConverter.endOf(last), timeProvider.utcNow()),
+            accounts = inBalance,
+        )
 
     // The purchases among the [transactions], as flows in the base currency.
     private suspend fun Context.purchases(transactions: List<Transaction>): List<Flow> =
@@ -509,10 +511,6 @@ class InsightsPayloadUseCase @Inject constructor(
         YearMonth.from(first) == YearMonth.from(last) -> names.month(first)
         else -> "${names.month(first)} to ${names.month(last)}"
     }
-
-    private fun startOf(day: LocalDate): Instant = with(timeConverter) { day.atStartOfDay().toUTC() }
-
-    private fun endOf(day: LocalDate): Instant = with(timeConverter) { day.atTime(LocalTime.MAX).toUTC() }
 
     /** What a payload is made with, read once: the accounts, by id, and those [inBalance]. */
     private class Context(

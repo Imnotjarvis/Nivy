@@ -2,6 +2,7 @@ package com.nivy.domain.usecase.planned
 
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.base.time.endOf
 import com.nivy.data.DataObserver
 import com.nivy.data.DataWriteEvent
 import com.nivy.data.model.Transaction
@@ -10,7 +11,6 @@ import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UndoOffers
 import com.nivy.domain.Undoable
-import com.nivy.wallet.utils.atEndOfDay
 import javax.inject.Inject
 
 /**
@@ -30,7 +30,7 @@ class AutomaticPaymentsUseCase @Inject constructor(
 ) {
     /** Adds what has come due, oldest first, tells what it added and offers to take it back. */
     suspend fun addDue() {
-        val endOfToday = with(timeConverter) { timeProvider.localDateNow().atEndOfDay().toUTC() }
+        val endOfToday = timeConverter.endOf(timeProvider.localDateNow())
         val due = plannedPaymentRuleRepository.findAllAutomatic().flatMap { rule ->
             transactionRepository.findAllByRecurringRuleId(rule.id.value).filterNot { it.settled }
         }

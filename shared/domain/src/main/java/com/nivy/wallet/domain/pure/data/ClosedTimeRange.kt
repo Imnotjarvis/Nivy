@@ -9,6 +9,9 @@ data class ClosedTimeRange(
     val from: Instant,
     val to: Instant,
 ) {
+    /** Both ends included: a period's first and last moments belong to it. */
+    operator fun contains(time: Instant): Boolean = time in from..to
+
     companion object {
         fun to(to: Instant): ClosedTimeRange = ClosedTimeRange(
             from = nivyMinTime(),

@@ -8,7 +8,6 @@ import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.budgets.buckets.awaitsIncome
 import com.nivy.budgets.buckets.runningMonth
-import com.nivy.budgets.buckets.yearMonth
 import com.nivy.budgets.model.DisplayBudget
 import com.nivy.budgets.range.BudgetRange
 import com.nivy.budgets.range.BudgetRangeUseCase
@@ -218,7 +217,7 @@ class BudgetViewModel @Inject constructor(
     // What the months from [since] up to [month] didn't spend, when [month] is the running one and
     // carries over from a month before it: null otherwise, as nothing of it shows then.
     private suspend fun carriedInto(month: TimePeriod, startDayOfMonth: Int, since: YearMonth?): Carried? {
-        val running = month.yearMonth()?.takeIf { it == runningMonth(startDayOfMonth, timeProvider) }
+        val running = month.yearMonth(timeProvider)?.takeIf { it == runningMonth(startDayOfMonth, timeProvider) }
         if (running == null || since == null || since >= running) return null
         return carriedOverUseCase.carried(since, until = running, startDayOfMonth)
     }
@@ -227,7 +226,7 @@ class BudgetViewModel @Inject constructor(
     // most recent month before it whose income came in. Null otherwise: a month with its salary, or
     // one over without any, shows its own split.
     private suspend fun earlierSalaryFor(month: TimePeriod, split: MonthSplit, startDayOfMonth: Int): EarlierSalary? {
-        val waiting = month.yearMonth()?.takeIf { awaitsIncome(split) } ?: return null
+        val waiting = month.yearMonth(timeProvider)?.takeIf { awaitsIncome(split) } ?: return null
         return budgetRangeUseCase.earlierSalary(waiting, startDayOfMonth)
     }
 

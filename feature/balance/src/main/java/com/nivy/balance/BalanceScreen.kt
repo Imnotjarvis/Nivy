@@ -39,6 +39,7 @@ import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.navigation.Screen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
+import com.nivy.wallet.ui.component.FigureLabel
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.PageEnd
@@ -265,12 +266,3 @@ private fun plannedText(amount: Double, currency: String, day: LocalDate): Strin
             dayLabel(day),
         )
     }
-
-// A small grey label over a figure, in regular weight, so the figure leads.
-@Composable
-private fun FigureLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Normal),
-    )
-}

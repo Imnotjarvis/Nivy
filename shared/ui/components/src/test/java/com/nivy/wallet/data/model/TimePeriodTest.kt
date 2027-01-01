@@ -3,6 +3,8 @@ package com.nivy.wallet.data.model
 import com.nivy.base.model.IntervalType
 import com.nivy.base.resource.TestResourceProvider
 import com.nivy.base.time.TimeProvider
+import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.base.time.impl.StandardTimeConverter
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.ui.time.DateFormatState
 import com.nivy.ui.time.impl.NivyTimeFormatter
@@ -11,7 +13,10 @@ import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 class TimePeriodTest {
@@ -41,6 +46,19 @@ class TimePeriodTest {
         val (october, november) = listOf(10, 11).map { month(it, 2026).toRange(25, converter, time) }
 
         october.to shouldBe november.from?.minusNanos(1)
+    }
+
+    @Test
+    fun `what was paid in the hour that comes twice as the clocks go back is in the month it ends`() {
+        // given: in Cairo, October 31, 2024 had 11 PM twice, at 20:00 and at 21:00 UTC
+        val time = FixedTimeProvider(LocalDateTime.of(2024, 11, 15, 12, 0), ZoneId.of("Africa/Cairo"))
+
+        // when
+        val october = month(10, 2024).toRange(1, StandardTimeConverter(time), time)
+
+        // then
+        october.includes(Instant.parse("2024-10-31T21:30:00Z")) shouldBe true
+        october.includes(Instant.parse("2024-10-31T22:00:00Z")) shouldBe false
     }
 
     @Test

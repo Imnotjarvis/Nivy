@@ -20,12 +20,12 @@ import com.nivy.navigation.Navigation
 import com.nivy.reports.usecase.TrendsUseCase
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.LocalOutsideChanges
-import com.nivy.wallet.data.model.TimePeriod
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import java.time.YearMonth
 import javax.inject.Inject
 
 @Immutable
@@ -60,8 +60,8 @@ class TrendsViewModel @Inject constructor(
     private var range by mutableStateOf(TrendsRange.Year)
     private var detail by mutableStateOf<TrendsDetail?>(null)
 
-    // The month picked on a chart: by its period, as the trends loaded again are of the months by then.
-    private var picked by mutableStateOf<TimePeriod?>(null)
+    // The month picked on a chart, and not its place, as the trends loaded again are of the months by then.
+    private var picked by mutableStateOf<YearMonth?>(null)
     private var simulations by mutableStateOf<ImmutableList<SimulationSummary>?>(null)
     private var loadJob: Job? = null
 
@@ -87,7 +87,7 @@ class TrendsViewModel @Inject constructor(
             baseCurrency = baseCurrency,
             range = range,
             detail = detail,
-            selectedIndex = months.indexOfFirst { it.period == picked }.takeIf { it >= 0 }
+            selectedIndex = months.indexOfFirst { it.month == picked }.takeIf { it >= 0 }
                 ?: months.lastIndex.coerceAtLeast(0),
             simulations = simulations,
         )
@@ -95,7 +95,7 @@ class TrendsViewModel @Inject constructor(
 
     override fun onEvent(event: TrendsEvent) {
         when (event) {
-            is TrendsEvent.SelectMonth -> picked = detail?.months?.getOrNull(event.index)?.period
+            is TrendsEvent.SelectMonth -> picked = detail?.months?.getOrNull(event.index)?.month
             is TrendsEvent.SelectRange -> if (event.range != range) {
                 range = event.range
                 // The current month is marked again, among the range's months.

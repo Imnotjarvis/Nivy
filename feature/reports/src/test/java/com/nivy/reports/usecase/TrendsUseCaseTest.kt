@@ -41,10 +41,8 @@ import com.nivy.reports.trends.AdjustedNetWorth
 import com.nivy.reports.trends.LikelyMilestone
 import com.nivy.reports.trends.RangeStart
 import com.nivy.reports.trends.TrendsRange
-import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.data.model.period
-import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.data.wholeMonth
 import com.nivy.wallet.domain.pure.forecast.Shift
 import com.nivy.wallet.domain.pure.spending.ChangeMonths
 import com.nivy.wallet.domain.pure.spending.Figure
@@ -305,9 +303,9 @@ class TrendsUseCaseTest {
 
         // then: with 100 in the savings and the month's number in the bank
         starts shouldBe mapOf(
-            TrendsRange.ThreeMonths to RangeStart(YearMonth.of(2026, 8).period(), netWorth = 108.0),
-            TrendsRange.SixMonths to RangeStart(YearMonth.of(2026, 5).period(), netWorth = 105.0),
-            TrendsRange.Year to RangeStart(YearMonth.of(2025, 11).period(), netWorth = 111.0),
+            TrendsRange.ThreeMonths to RangeStart(YearMonth.of(2026, 8), netWorth = 108.0),
+            TrendsRange.SixMonths to RangeStart(YearMonth.of(2026, 5), netWorth = 105.0),
+            TrendsRange.Year to RangeStart(YearMonth.of(2025, 11), netWorth = 111.0),
             TrendsRange.All to null,
         )
     }
@@ -370,14 +368,14 @@ class TrendsUseCaseTest {
         val trends = useCase.trends(TrendsRange.Year, startDayOfMonth = 25, baseCurrency = Eur)
 
         // then: measured from October 25th's month a year ago, that ended on November 24th
-        trends.start shouldBe RangeStart(YearMonth.of(2025, 10).period(), netWorth = 111.0)
+        trends.start shouldBe RangeStart(YearMonth.of(2025, 10), netWorth = 111.0)
         val adjusted = trends.adjustedNetWorth.shouldNotBeNull()
         adjusted.pricesOf shouldBe YearMonth.of(2025, 11)
         // The first from November 25th to December 24th, 2025, at December's 101; the last today's, at 112.
-        trends.months.first().period.month?.monthValue shouldBe 11
+        trends.months.first().month.monthValue shouldBe 11
         trends.months.first().netWorth shouldBe 112.0
         adjusted.values.first() shouldBe (112.0 * 100 / 101 plusOrMinus Tiny)
-        trends.months.last().period.month?.monthValue shouldBe 10
+        trends.months.last().month.monthValue shouldBe 10
         trends.months.last().netWorth shouldBe 111.0
         adjusted.values.last() shouldBe (111.0 * 100 / 112 plusOrMinus Tiny)
     }
@@ -470,7 +468,7 @@ class TrendsUseCaseTest {
         val shift = trends.shifts.single()
         shift.category shouldBe Groceries
         shift.shift shouldBe Shift.Step(at = 6, before = 100.0, after = 200.0)
-        shift.periods[6].month?.monthValue shouldBe 6
+        shift.from.plusMonths(6) shouldBe YearMonth.of(2026, 6)
         // A quarter shows no shifts: it has too few full months.
         useCase.trends(TrendsRange.ThreeMonths, startDayOfMonth = 1, baseCurrency = Eur).shifts shouldBe emptyList()
     }
@@ -547,7 +545,7 @@ class TrendsUseCaseTest {
         // then
         trends.months.map { it.expense }.takeLast(4) shouldBe listOf(108.0, 109.0, 370.0, 0.0)
         trends.months.forEachIndexed { index, month ->
-            val range = month.period.range()
+            val range = month.month.range()
             opened(FigureKind.Income, range) shouldBe month.income
             opened(FigureKind.Expenses, range) shouldBe month.expense
             trends.categories.forEach { series ->
@@ -556,8 +554,8 @@ class TrendsUseCaseTest {
         }
         // Biggest changes' average is of the three full months before the current one.
         val lastThree = ClosedTimeRange(
-            from = trends.months[2].period.range().from,
-            to = trends.months[4].period.range().to,
+            from = trends.months[2].month.range().from,
+            to = trends.months[4].month.range().to,
         )
         trends.changes.map { it.category }.toSet() shouldBe setOf(Groceries, null)
         trends.changes.forEach { shift ->
@@ -580,11 +578,10 @@ class TrendsUseCaseTest {
         val others = trends.categories.single { it.other }
         val drawn = (trends.categories - others).map { it.category?.id }.toSet()
         others.values shouldBe listOf(0.0, 130.0, 0.0)
-        opened(FigureKind.Purchases, trends.months[1].period.range(), AllBut(drawn)) shouldBe 130.0
+        opened(FigureKind.Purchases, trends.months[1].month.range(), AllBut(drawn)) shouldBe 130.0
     }
 
-    private fun TimePeriod.range(): ClosedTimeRange =
-        toRange(startDateOfMonth = 1, TestTimeConverter(), FixedTime).toCloseTimeRange()
+    private fun YearMonth.range(): ClosedTimeRange = wholeMonth(this, startDayOfMonth = 1).range(TestTimeConverter())
 
     // What the page an amount opens comes to.
     private suspend fun opened(
@@ -621,7 +618,7 @@ class TrendsUseCaseTest {
         val months = useCase.trends(TrendsRange.All, startDayOfMonth = 1, baseCurrency = Eur).months
 
         // then
-        months.map { it.period.month?.monthValue } shouldBe listOf(9, 10, 11)
+        months.map { it.month.monthValue } shouldBe listOf(9, 10, 11)
     }
 
     @Test

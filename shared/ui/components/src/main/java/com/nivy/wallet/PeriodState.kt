@@ -2,6 +2,7 @@ package com.nivy.wallet
 
 import com.nivy.base.time.TimeProvider
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.period
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -49,9 +50,6 @@ class PeriodState @Inject constructor(
      * A range, the last N or all time has no month before or after it: the selection stays, and
      * it's null.
      */
-    fun selectMonth(from: TimePeriod, increment: Long): TimePeriod? {
-        val month = from.month ?: return null
-        val year = from.year ?: timeProvider.localDateNow().year
-        return month.incrementMonthPeriod(increment, year).also(::select)
-    }
+    fun selectMonth(from: TimePeriod, increment: Long): TimePeriod? =
+        from.yearMonth(timeProvider)?.plusMonths(increment)?.period()?.also(::select)
 }

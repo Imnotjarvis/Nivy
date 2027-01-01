@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.base.time.startOf
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.copy
@@ -77,9 +78,8 @@ class FigureTransactionsUseCase @Inject constructor(
     ): List<Transaction> {
         val today = timeProvider.localDateNow()
         val month = periodMonths(today, today, appPreferences.startDayOfMonth()).single()
-        val startOfToday = with(timeConverter) { today.atStartOfDay().toUTC() }
         val monthStart = month.range(timeConverter).from
-        return countedDueUseCase.balanceMovesBy(range.to, monthStart, startOfToday, inBalance, rates)
+        return countedDueUseCase.balanceMovesBy(range.to, monthStart, timeConverter.startOf(today), inBalance, rates)
             .filter { !it.time.isBefore(range.from) }
             .map { (payment) -> payment.copy(time = payment.metadata.purchaseDateTime ?: payment.time) }
     }

@@ -1,10 +1,15 @@
 package com.nivy.wallet.domain.pure.data
 
+import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.base.time.impl.StandardTimeConverter
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
+import java.time.ZoneId
 
 class PeriodMonthsTest {
 
@@ -65,6 +70,21 @@ class PeriodMonthsTest {
         monthOf(LocalDate.of(2026, 2, 28), startDayOfMonth = 31) shouldBe YearMonth.of(2026, 2)
         periodMonths(LocalDate.of(2026, 2, 28), LocalDate.of(2026, 3, 30), startDayOfMonth = 31).single().cut shouldBe
             false
+    }
+
+    @Test
+    fun `the hour that comes twice as the clocks go back is in the month it ends`() {
+        // given: in Cairo, October 31, 2024 had 11 PM twice, at 20:00 and at 21:00 UTC
+        val noon = FixedTimeProvider(LocalDateTime.of(2024, 11, 15, 12, 0), ZoneId.of("Africa/Cairo"))
+        val converter = StandardTimeConverter(noon)
+
+        // when
+        val months = periodMonths(LocalDate.of(2024, 10, 1), LocalDate.of(2024, 11, 30), startDayOfMonth = 1)
+        val (october, november) = months.map { it.range(converter) }
+
+        // then: half past the second one
+        (Instant.parse("2024-10-31T21:30:00Z") in october.from..october.to) shouldBe true
+        october.to shouldBe november.from.minusNanos(1)
     }
 
     @Test

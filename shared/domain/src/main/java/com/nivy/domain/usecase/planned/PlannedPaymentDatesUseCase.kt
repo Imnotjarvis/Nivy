@@ -1,6 +1,5 @@
 package com.nivy.domain.usecase.planned
 
-import com.nivy.base.model.incrementDate
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.PlannedPaymentRule
@@ -46,23 +45,14 @@ class PlannedPaymentDatesUseCase @Inject constructor(
 
     /**
      * The next date of a plan with no payment planned ahead. PlannedPaymentsGenerator plans up to 72
-     * of them, within three years: a daily plan left unpaid for longer has only overdue ones, and one
-     * whose only payment was deleted by a version that didn't plan the next one has none. That's its
-     * first date [from] a day on, after the last one planned, or its last payment, paid or not; null
-     * once it has ended, or without one to follow.
+     * of them, within three years: a daily plan left unpaid for longer has only overdue ones. That's its
+     * first date [from] a day on, after the last one planned; null once it has ended, or without one to
+     * follow, as a plan whose only payment was deleted by a version that didn't plan the next one.
      */
-    private suspend fun nextBySchedule(plan: PlannedPaymentRule, from: Instant): Instant? {
-        val interval = plan.interval ?: return null
-        // Skipped ahead of time, the last one planned left no payment. A paid one keeps the date it
-        // was planned for in its metadata.
-        val last = plan.plannedUntil ?: transactionRepository.findAllByRecurringRuleId(plan.id.value)
-            .maxOfOrNull { it.metadata.paidForDateTime ?: it.time }
-            ?: return null
+    private fun nextBySchedule(plan: PlannedPaymentRule, from: Instant): Instant? {
+        val last = plan.plannedUntil ?: return null
         val zone = timeProvider.getZoneId()
-        val lastDay = plan.endDate?.atZone(zone)?.toLocalDate()
-        return generateSequence(0L) { it + interval.n.value }
-            .map { interval.type.incrementDate(plan.startDate, intervalN = it, zone = zone) }
-            .first { it.isPlannedAfter(last) && !it.isBefore(from) }
-            .takeUnless { lastDay != null && it.atZone(zone).toLocalDate().isAfter(lastDay) }
+        return plan.dates(zone).firstOrNull { it.isPlannedAfter(last) && !it.isBefore(from) }
+            ?.takeUnless { it.isAfterEndOf(plan, zone) }
     }
 }

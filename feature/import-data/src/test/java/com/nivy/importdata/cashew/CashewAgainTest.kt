@@ -151,7 +151,7 @@ class CashewAgainTest {
         again.transactions.map { it.metadata.recurringRuleId } shouldBe listOf(music.id.value, dentist.id.value)
         again.transactions.first().time shouldBe Instant.parse("2026-11-06T09:00:00Z")
         again.plannedPayments.shouldBeEmpty()
-        again.paidPlans shouldBe mapOf(music to music.startDate, dentist to dentist.startDate)
+        again.paidPlans shouldBe setOf(music, dentist)
 
         // when it's imported once more
         val onceMore = plan(imported.with(again)) {
@@ -218,7 +218,7 @@ class CashewAgainTest {
         val transfer = again.transactions.single()
         transfer.id shouldBe toCome.transactions.single().id
         transfer.metadata.recurringRuleId shouldBe toCome.plannedPayments.single().id.value
-        again.paidPlans.keys.toList() shouldBe toCome.plannedPayments
+        again.paidPlans.toList() shouldBe toCome.plannedPayments
 
         // when it gets another title in Nivy, and the file is imported once more
         val paid = toCome.with(again)
@@ -297,7 +297,7 @@ class CashewAgainTest {
         back.id shouldBe toCome.transactions.single { !it.settled }.id
         back.metadata.loanId shouldBe toCome.loans.single().id.value
         back.metadata.loanRecordId shouldBe again.loanRecords.single().id.value
-        again.paidPlans.keys.toList() shouldBe toCome.plannedPayments
+        again.paidPlans.toList() shouldBe toCome.plannedPayments
         plan(toCome.with(again)) { loan(paid = true) }.shouldBringNothing()
     }
 
@@ -350,7 +350,7 @@ class CashewAgainTest {
         // then
         val due = before.transactions.single { it.metadata.recurringRuleId == dentist.id.value }
         again.transactions.single().id shouldBe due.id
-        again.paidPlans.keys.toList() shouldBe listOf(dentist)
+        again.paidPlans.toList() shouldBe listOf(dentist)
     }
 
     @Test
@@ -387,7 +387,7 @@ class CashewAgainTest {
         transactions.shouldBeEmpty()
         tagLinks.shouldBeEmpty()
         plannedPayments.shouldBeEmpty()
-        paidPlans shouldBe emptyMap()
+        paidPlans shouldBe emptySet()
         loans.shouldBeEmpty()
         loanRecords.shouldBeEmpty()
         budgets.shouldBeEmpty()

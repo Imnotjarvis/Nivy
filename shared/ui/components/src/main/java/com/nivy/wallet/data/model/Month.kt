@@ -6,7 +6,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.res.stringResource
 import com.nivy.ui.R
-import java.time.LocalDate
 
 @Immutable
 data class Month(
@@ -22,18 +21,6 @@ data class Month(
 
         fun fromMonthValue(code: Int): Month =
             monthsList().first { it.monthValue == code }
-    }
-
-    /** The first day of this month in [year]. */
-    fun firstDay(year: Int): LocalDate = LocalDate.of(year, monthValue, 1)
-
-    /** The month [increment] months away from this month of [year]. */
-    fun incrementMonthPeriod(increment: Long, year: Int): TimePeriod {
-        val incrementedMonth = firstDay(year).plusMonths(increment)
-        return TimePeriod(
-            month = fromMonthValue(incrementedMonth.monthValue),
-            year = incrementedMonth.year
-        )
     }
 
     // The month's name in the app's language.

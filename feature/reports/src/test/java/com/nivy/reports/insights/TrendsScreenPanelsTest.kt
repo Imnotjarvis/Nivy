@@ -293,13 +293,13 @@ class TrendsScreenPanelsTest {
                 HabitShift(
                     category = previewCategory("Groceries", Palette.Green2),
                     values = persistentListOf(100.0, 110.0, 90.0, 200.0, 210.0, 190.0),
-                    periods = LentSample.periods(YearMonth.of(2026, 5), 6),
+                    from = YearMonth.of(2026, 5),
                     shift = Shift.Step(at = 3, before = 100.0, after = 200.0),
                 ),
                 HabitShift(
                     category = null,
                     values = persistentListOf(60.0, 70.0, 80.0, 90.0, 100.0, 110.0),
-                    periods = LentSample.periods(YearMonth.of(2026, 5), 6),
+                    from = YearMonth.of(2026, 5),
                     shift = Shift.Drift(perMonth = 10.0, before = 60.0, after = 110.0),
                 ),
             ),

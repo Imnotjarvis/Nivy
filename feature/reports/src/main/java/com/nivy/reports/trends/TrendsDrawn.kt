@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.Color
 import com.nivy.base.kotlinxserilzation.KSerializerYearMonth
 import com.nivy.design.system.colors.asMark
 import com.nivy.design.system.colors.toComposeColor
-import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.forecast.Shift
 import kotlinx.serialization.Serializable
 import java.time.YearMonth
@@ -82,13 +81,10 @@ internal fun accountSides(accounts: List<AccountSeries>, owed: List<AccountSerie
 /** This shift's row, as the panel draws it. */
 internal fun HabitShift.row(): ShiftRow = ShiftRow(
     category = category?.let { NameAndColor(it.name.value, it.color.value) },
-    from = periods.first().yearMonth(),
+    from = from,
     values = values,
     before = shift.before,
     after = shift.after,
     at = (shift as? Shift.Step)?.at,
     perMonth = (shift as? Shift.Drift)?.perMonth,
 )
-
-/** The month this period is: the trends' periods all are months. */
-internal fun TimePeriod.yearMonth(): YearMonth = YearMonth.of(requireNotNull(year), requireNotNull(month).monthValue)

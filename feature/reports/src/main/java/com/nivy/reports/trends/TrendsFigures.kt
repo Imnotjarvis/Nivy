@@ -5,17 +5,19 @@ import androidx.compose.runtime.ReadOnlyComposable
 import com.nivy.navigation.FigureScreen
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.FromToTimeRange
-import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.period
 import com.nivy.wallet.data.model.toCloseTimeRange
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.data.wholeMonth
 import com.nivy.wallet.domain.pure.spending.CategoryShift
 import com.nivy.wallet.domain.pure.spending.ChangeMonths
 import com.nivy.wallet.domain.pure.spending.Figure
 import com.nivy.wallet.domain.pure.spending.FigureCategories
 import com.nivy.wallet.domain.pure.spending.FigureKind
 import com.nivy.wallet.ui.component.periodName
+import java.time.YearMonth
 
 // The pages Trends' amounts open: the transactions each counts, named as its row or its color is.
 
@@ -24,13 +26,13 @@ import com.nivy.wallet.ui.component.periodName
 @ReadOnlyComposable
 internal fun monthFigure(
     kind: FigureKind,
-    month: TimePeriod,
+    month: YearMonth,
     title: String,
     categories: FigureCategories = FigureCategories.All,
 ): FigureScreen = FigureScreen(
-    figure = Figure(kind, month.range().toCloseTimeRange(), categories),
+    figure = Figure(kind, month.range(), categories),
     title = title,
-    period = periodName(month),
+    period = periodName(month.period()),
 )
 
 /**
@@ -39,12 +41,10 @@ internal fun monthFigure(
  */
 @Composable
 @ReadOnlyComposable
-internal fun shiftFigure(shift: CategoryShift, current: TimePeriod, title: String): FigureScreen {
-    val year = current.year ?: LocalTimeProvider.current.localDateNow().year
-    val month = requireNotNull(current.month)
+internal fun shiftFigure(shift: CategoryShift, current: YearMonth, title: String): FigureScreen {
     val range = FromToTimeRange(
-        from = month.incrementMonthPeriod(-ChangeMonths.toLong(), year).range().from,
-        to = month.incrementMonthPeriod(-1, year).range().to,
+        from = current.minusMonths(ChangeMonths.toLong()).range().from,
+        to = current.minusMonths(1).range().to,
     )
     return FigureScreen(
         figure = Figure(
@@ -60,5 +60,5 @@ internal fun shiftFigure(shift: CategoryShift, current: TimePeriod, title: Strin
 
 @Composable
 @ReadOnlyComposable
-private fun TimePeriod.range(): FromToTimeRange =
-    toRange(LocalPeriodState.current.startDayOfMonth, LocalTimeConverter.current, LocalTimeProvider.current)
+private fun YearMonth.range(): ClosedTimeRange =
+    wholeMonth(this, LocalPeriodState.current.startDayOfMonth).range(LocalTimeConverter.current)

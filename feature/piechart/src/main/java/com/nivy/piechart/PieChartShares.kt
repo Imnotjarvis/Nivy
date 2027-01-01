@@ -13,9 +13,6 @@ import com.nivy.base.model.TransactionType
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.Breakdown
@@ -196,11 +193,5 @@ private fun periodName(period: TimePeriod): String {
     val startDay = LocalPeriodState.current.startDayOfMonth
     val named = if (period.month != null) startDay == 1 else period.lastNRange != null || period.isAllTime
     if (!named) return stringResource(R.string.piechart_this_period)
-    return period.toDisplay(
-        startDateOfMonth = startDay,
-        timeProvider = LocalTimeProvider.current,
-        timeConverter = LocalTimeConverter.current,
-        timeFormatter = LocalTimeFormatter.current,
-        inSentence = true,
-    )
+    return period.toDisplay(inSentence = true)
 }

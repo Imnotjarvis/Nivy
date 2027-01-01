@@ -1,12 +1,11 @@
 package com.nivy.wallet.ui.component
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.withCompositionLocals
 import app.cash.paparazzi.Paparazzi
 import com.nivy.base.model.IntervalType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.ui.testing.wordsOn
-import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.FromToTimeRange
@@ -70,14 +69,15 @@ class PeriodNameTest {
         inSentence(TimePeriod()) shouldBe "Nov 1 - Nov 30"
     }
 
-    private fun inSentence(period: TimePeriod): String = wordsOn(November15, paparazzi.context) {
-        period.toDisplay(1, LocalTimeConverter.current, November15, LocalTimeFormatter.current, inSentence = true)
-    }
+    private fun inSentence(period: TimePeriod): String = words { period.toDisplay(inSentence = true) }
 
-    private fun name(period: TimePeriod, startDay: Int = 1): String = wordsOn(November15, paparazzi.context) {
-        val state = PeriodState(November15).apply { setStartDayOfMonth(startDay) }
-        withCompositionLocals(LocalPeriodState provides state) { periodName(period) }
-    }
+    private fun name(period: TimePeriod, startDay: Int = 1): String = words(startDay) { periodName(period) }
+
+    private fun words(startDay: Int = 1, text: @Composable () -> String): String =
+        wordsOn(November15, paparazzi.context) {
+            val state = PeriodState(November15).apply { setStartDayOfMonth(startDay) }
+            withCompositionLocals(LocalPeriodState provides state) { text() }
+        }
 
     private companion object {
         val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)

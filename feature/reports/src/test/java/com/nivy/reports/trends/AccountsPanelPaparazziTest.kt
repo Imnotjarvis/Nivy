@@ -50,7 +50,7 @@ class AccountsPanelPaparazziTest(
             AccountsPanel(
                 detail.accounts,
                 owed = emptyList(),
-                axis = monthAxis(months.map { it.period }),
+                axis = monthAxis(months.map { it.month }),
                 selected = 7,
                 currency = "EUR",
                 onSelect = {},
@@ -65,7 +65,7 @@ class AccountsPanelPaparazziTest(
             AccountsPanel(
                 detail.accounts,
                 owed = detail.owed,
-                axis = monthAxis(detail.months.map { it.period }),
+                axis = monthAxis(detail.months.map { it.month }),
                 selected = 7,
                 currency = "EUR",
                 onSelect = {},
@@ -94,7 +94,7 @@ class AccountsPanelPaparazziTest(
                 AccountsPanel(
                     accountSeries(balances),
                     owed = owedSeries(balances),
-                    axis = monthAxis(months.map { it.period }),
+                    axis = monthAxis(months.map { it.month }),
                     selected = 7,
                     currency = "EUR",
                     onSelect = {},

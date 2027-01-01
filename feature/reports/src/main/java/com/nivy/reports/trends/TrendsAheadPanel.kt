@@ -25,8 +25,6 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.motion.InPlace
 import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.ui.R
-import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.data.model.period
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.domain.pure.forecast.Curve
 import com.nivy.wallet.domain.pure.forecast.ForecastRuns
@@ -39,6 +37,7 @@ import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.likelihood
+import com.nivy.wallet.ui.component.monthName
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.formatInt
@@ -61,15 +60,15 @@ internal fun rememberAheadLook(): AheadLook {
 
 /** The net worth's months ahead, as the [outlook]'s runs spread over the [ahead] months, seen as [look] says. */
 @Composable
-internal fun AheadPanel(outlook: NetWorthOutlook, ahead: List<TimePeriod>, currency: String, look: AheadLook) {
+internal fun AheadPanel(outlook: NetWorthOutlook, ahead: List<YearMonth>, currency: String, look: AheadLook) {
     AheadPanel(
         outlook = outlook,
         ahead = ahead,
         currency = currency,
         // By its date, as the months ahead read again may start from a later one.
-        picked = look.picked?.let { ahead.indexOf(it.period()) }?.takeIf { it in outlook.spread.indices },
+        picked = look.picked?.let { ahead.indexOf(it) }?.takeIf { it in outlook.spread.indices },
         target = look.target ?: defaultTarget(outlook.months.first().likely),
-        onPick = { index -> look.picked = index?.let { ahead[it].yearMonth() } },
+        onPick = { index -> look.picked = index?.let { ahead[it] } },
         onTarget = { look.target = it },
     )
 }
@@ -83,7 +82,7 @@ internal fun AheadPanel(outlook: NetWorthOutlook, ahead: List<TimePeriod>, curre
 @Composable
 internal fun AheadPanel(
     outlook: NetWorthOutlook,
-    ahead: List<TimePeriod>,
+    ahead: List<YearMonth>,
     currency: String,
     picked: Int?,
     target: Double,
@@ -155,7 +154,7 @@ internal fun AheadPanel(
 private fun UnderChart(
     month: Int?,
     outlook: NetWorthOutlook,
-    ahead: List<TimePeriod>,
+    ahead: List<YearMonth>,
     curves: List<Curve>,
     currency: String,
     target: Double,
@@ -256,9 +255,9 @@ private fun FaceAxis(month: MonthSpread, band: Band) {
 
 // The picked month, short, and its year, in the legend's place: the legend's type in the text's color.
 @Composable
-private fun MonthReading(month: TimePeriod) {
+private fun MonthReading(month: YearMonth) {
     Text(
-        text = stringResource(R.string.trends_month_year, monthName(month).take(ShortMonth), month.year ?: 0),
+        text = stringResource(R.string.trends_month_year, monthName(month).take(ShortMonth), month.year),
         maxLines = 1,
         style = MaterialTheme.typography.labelMedium.copy(
             color = MaterialTheme.colorScheme.onSurface,

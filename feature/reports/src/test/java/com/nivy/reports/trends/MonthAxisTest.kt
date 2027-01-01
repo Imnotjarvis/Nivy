@@ -2,7 +2,6 @@ package com.nivy.reports.trends
 
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.model.period
 import com.nivy.wallet.ui.component.MonthLabels
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactly
@@ -28,7 +27,7 @@ class MonthAxisTest : PageTapTest() {
     }
 
     private fun axis(lead: Int) = tapThrough {
-        val periods = List(16) { YearMonth.of(2025, 11).plusMonths(it.toLong()).period() }
-        NivyPreview { MonthLabels(monthAxis(periods, lead), periods.size, selected = 12) }
+        val months = List(16) { YearMonth.of(2025, 11).plusMonths(it.toLong()) }
+        NivyPreview { MonthLabels(monthAxis(months, lead), months.size, selected = 12) }
     }
 }

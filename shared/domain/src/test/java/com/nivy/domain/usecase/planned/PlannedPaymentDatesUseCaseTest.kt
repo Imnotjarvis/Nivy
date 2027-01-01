@@ -88,7 +88,7 @@ class PlannedPaymentDatesUseCaseTest {
     @Test
     fun `a plan with only overdue payments planned is next due by its schedule`() = runTest {
         // given
-        val phone = plan(start = "2026-09-20")
+        val phone = plan(start = "2026-09-20", plannedUntil = "2026-10-20")
         home.account("Bank").due(phone, "2026-09-20", "2026-10-20")
 
         // then
@@ -98,7 +98,7 @@ class PlannedPaymentDatesUseCaseTest {
     @Test
     fun `a plan paid ahead of time, with none planned after, is next due after what was paid`() = runTest {
         // given
-        val passport = plan(start = "2026-11-20", every = 5 to IntervalType.YEAR)
+        val passport = plan(start = "2026-11-20", every = 5 to IntervalType.YEAR, plannedUntil = "2026-11-20")
         home.account("Bank").paid(passport, "2026-11-20")
 
         // then
@@ -108,7 +108,7 @@ class PlannedPaymentDatesUseCaseTest {
     @Test
     fun `a plan whose last payment was skipped ahead of time has no next date`() = runTest {
         // given: October's still to pay, and November's, on the 20th, skipped
-        val course = plan(start = "2026-09-20").copy(endDate = at("2026-11-25"), plannedUntil = at("2026-11-20"))
+        val course = plan(start = "2026-09-20", plannedUntil = "2026-11-20").copy(endDate = at("2026-11-25"))
         home.account("Bank").due(course, "2026-10-20")
 
         // then
@@ -118,7 +118,7 @@ class PlannedPaymentDatesUseCaseTest {
     @Test
     fun `a plan past its end has no next date, only what's overdue`() = runTest {
         // given
-        val course = plan(start = "2026-09-12").copy(endDate = at("2026-11-12"))
+        val course = plan(start = "2026-09-12", plannedUntil = "2026-11-12").copy(endDate = at("2026-11-12"))
         home.account("Bank").due(course, "2026-10-12", "2026-11-12")
 
         // then
@@ -158,7 +158,11 @@ class PlannedPaymentDatesUseCaseTest {
         )
     )
 
-    private fun plan(start: String, every: Pair<Int, IntervalType>? = 1 to IntervalType.MONTH) = PlannedPaymentRule(
+    private fun plan(
+        start: String,
+        every: Pair<Int, IntervalType>? = 1 to IntervalType.MONTH,
+        plannedUntil: String? = null,
+    ) = PlannedPaymentRule(
         id = PlannedPaymentRuleId(UUID.randomUUID()),
         type = EXPENSE,
         account = AccountId(UUID(0, 1)),
@@ -171,6 +175,7 @@ class PlannedPaymentDatesUseCaseTest {
         interval = every?.let { (n, type) -> PlannedPaymentInterval(PositiveInt.unsafe(n), type) },
         endDate = null,
         creditCard = null,
+        plannedUntil = plannedUntil?.let(::at),
     )
 
     private companion object {

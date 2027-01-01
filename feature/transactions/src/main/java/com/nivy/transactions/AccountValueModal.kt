@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nivy.base.time.endOf
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.AccountValue
 import com.nivy.data.model.AccountValueId
@@ -38,7 +39,6 @@ import com.nivy.wallet.ui.theme.modal.edit.AccountSettingRow
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.ui.theme.modal.formAmountAndCode
 import com.nivy.wallet.utils.format
-import java.time.LocalTime
 import java.util.UUID
 
 /**
@@ -94,7 +94,7 @@ fun BoxWithConstraintsScope.AccountValueModal(
                     // Today's, entered now: what moves in or out later today comes after it.
                     date == today -> timeProvider.utcNow()
                     // A past day's, at its end: that day's transfers are in it.
-                    else -> with(timeConverter) { date.atTime(LocalTime.MAX).toUTC() }
+                    else -> timeConverter.endOf(date)
                 }
                 onSave(
                     AccountValue(

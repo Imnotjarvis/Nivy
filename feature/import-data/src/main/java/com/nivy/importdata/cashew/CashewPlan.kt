@@ -50,8 +50,8 @@ internal data class CashewPlan(
     /** Each transaction's tags: its Cashew subcategory's, its goal's. */
     val tagLinks: List<TagAssociation>,
     val plannedPayments: List<PlannedPaymentRule>,
-    /** The planned payments in Nivy that [transactions] pay what was due of, each with when the last was due. */
-    val paidPlans: Map<PlannedPaymentRule, Instant>,
+    /** The planned payments in Nivy that [transactions] pay what was due of. */
+    val paidPlans: Set<PlannedPaymentRule>,
     val loans: List<Loan>,
     val loanRecords: List<LoanRecord>,
     val budgets: List<Budget>,

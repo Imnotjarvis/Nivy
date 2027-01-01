@@ -10,7 +10,6 @@ import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.model.period
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,7 +78,7 @@ class NetWorthPanelPaparazziTest(
             val first = Year.months.first()
             val before = (21 downTo 1).map { ago ->
                 first.copy(
-                    period = YearMonth.of(2025, 12).minusMonths(ago.toLong()).period(),
+                    month = YearMonth.of(2025, 12).minusMonths(ago.toLong()),
                     netWorth = first.netWorth - 150.0 * ago,
                 )
             }
@@ -89,7 +88,7 @@ class NetWorthPanelPaparazziTest(
                 months = months.toImmutableList(),
                 start = null,
                 adjustedNetWorth = AdjustedNetWorth(
-                    pricesOf = months.first().period.yearMonth(),
+                    pricesOf = months.first().month,
                     values = months.mapIndexed { index, month -> month.netWorth * (1 - 0.002 * index) }
                         .toImmutableList(),
                 ),

@@ -16,9 +16,6 @@ import com.nivy.design.system.colors.Palette
 import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase.Companion.AdjustTitle
 import com.nivy.domain.usecase.simulator.SimulationSummary
 import com.nivy.ui.testing.phoneAt2x
-import com.nivy.wallet.data.model.Month
-import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.data.model.period
 import com.nivy.wallet.domain.pure.simulator.Pressure
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.ui.previewCategory
@@ -64,7 +61,7 @@ internal object TrendsSample {
     private val CreditCard = account("Credit Card", Palette.Red, 6)
 
     private fun span(month: YearMonth) = MonthSpan(
-        period = TimePeriod(month = Month.fromMonthValue(month.monthValue), year = month.year),
+        month = month,
         days = (1..month.lengthOfMonth()).map { month.atDay(it) },
         complete = month.isBefore(Current),
     )
@@ -129,7 +126,7 @@ internal object TrendsSample {
     }
 
     // What the person had at the end of November 2025, which the year is measured from.
-    private val Start = RangeStart(period = Current.minusYears(1).period(), netWorth = 8_600.0)
+    private val Start = RangeStart(month = Current.minusYears(1), netWorth = 8_600.0)
 
     // What the person held at each month's end: the bank takes what the other accounts don't.
     private val Balances: List<Pair<Account, List<Double>>> = run {
@@ -195,8 +192,8 @@ internal object TrendsSample {
             start = Start,
             adjustedNetWorth = adjustedForInflation(
                 netWorth = NetWorth,
-                months = Months.map { it.period.yearMonth() },
-                pricesOf = Start.period.yearMonth(),
+                months = Months.map { it.month },
+                pricesOf = Start.month,
                 prices = Prices,
             ),
         )
@@ -311,7 +308,7 @@ internal fun TrendsState.over(range: TrendsRange): TrendsState {
             accounts = detail.accounts.map { it.copy(values = it.values.last(count)) }.toImmutableList(),
             categories = detail.categories
                 .map { it.copy(values = it.values.last(count), kinds = it.kinds.last(count)) }.toImmutableList(),
-            start = RangeStart(before.period, before.netWorth),
+            start = RangeStart(before.month, before.netWorth),
             adjustedNetWorth = null,
         ),
     )

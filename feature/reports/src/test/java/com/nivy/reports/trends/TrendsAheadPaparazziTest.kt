@@ -70,7 +70,7 @@ internal fun AheadSample(picked: Int?, onPick: (Int?) -> Unit = {}) {
     val outlook = checkNotNull(detail.outlook)
     AheadPanel(
         outlook = outlook,
-        ahead = ahead(detail.months.last().period, outlook.spread.size),
+        ahead = detail.months.last().month.plusMonths(1).months(outlook.spread.size),
         currency = "EUR",
         picked = picked,
         target = defaultTarget(outlook.months.first().likely),

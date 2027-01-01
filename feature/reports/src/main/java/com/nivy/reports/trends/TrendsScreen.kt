@@ -122,8 +122,8 @@ private fun blocksOf(range: ChangingContent<TrendsState>, onEvent: (TrendsEvent)
             selected = state.selectedIndex.coerceIn(0, detail.months.lastIndex),
             currency = state.baseCurrency,
             simulations = state.simulations,
-            axis = monthAxis(detail.months.map { it.period }),
-            phrase = rangePhrase(detail.range, detail.months.first().period, changeSince(detail.months)),
+            axis = monthAxis(detail.months.map { it.month }),
+            phrase = rangePhrase(detail.range, detail.months.first().month, changeSince(detail.months)),
             aheadLook = aheadLook,
             onSelect = { onEvent(TrendsEvent.SelectMonth(it)) },
         )

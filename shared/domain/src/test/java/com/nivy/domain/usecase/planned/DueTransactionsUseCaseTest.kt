@@ -59,7 +59,7 @@ class DueTransactionsUseCaseTest {
         coEvery { findByAssociatedId(any<List<AssociationId>>()) } returns emptyMap()
     }
     private val plannedPaymentsGenerator = mockk<PlannedPaymentsGenerator> {
-        coEvery { topUp(any(), any()) } returns emptyList()
+        coEvery { topUp(any()) } returns emptyList()
     }
     private val creditCardChargeUseCase = mockk<CreditCardChargeUseCase> {
         coEvery { dated(any()) } answers { firstArg() }
@@ -177,7 +177,7 @@ class DueTransactionsUseCaseTest {
         // given
         val due = expense(rule = MonthlyRule.id, settled = false)
         val next = expense(rule = MonthlyRule.id, settled = false, time = Instant.parse("2032-10-01T09:00:00Z"))
-        coEvery { plannedPaymentsGenerator.topUp(MonthlyRule, any()) } returns listOf(next)
+        coEvery { plannedPaymentsGenerator.topUp(MonthlyRule) } returns listOf(next)
         useCase.pay(due)
         coEvery { plannedPaymentRuleRepository.findById(MonthlyRule.id) } returns
             MonthlyRule.copy(plannedUntil = next.time)
@@ -270,16 +270,16 @@ class DueTransactionsUseCaseTest {
     }
 
     @Test
-    fun `several payments of a rule skipped at once, those planned next come after all of them`() = runTest {
+    fun `several payments of a rule skipped at once, it gets more occurrences for each`() = runTest {
         // given
         val october = expense(rule = MonthlyRule.id, settled = false)
         val november = expense(rule = MonthlyRule.id, settled = false, time = Instant.parse("2026-11-01T09:00:00Z"))
 
-        // when: the later one first
+        // when
         useCase.skip(listOf(november, october))
 
         // then
-        coVerify(exactly = 2) { plannedPaymentsGenerator.topUp(MonthlyRule, handledUpTo = november.time) }
+        coVerify(exactly = 2) { plannedPaymentsGenerator.topUp(MonthlyRule) }
     }
 
     @Test
@@ -339,7 +339,7 @@ class DueTransactionsUseCaseTest {
         // given
         val writes = mutableListOf<Boolean>()
         coEvery { transactionRepository.save(any()) } answers { writes += inTransaction }
-        coEvery { plannedPaymentsGenerator.topUp(MonthlyRule, any()) } answers {
+        coEvery { plannedPaymentsGenerator.topUp(MonthlyRule) } answers {
             writes += inTransaction
             emptyList()
         }
@@ -383,7 +383,7 @@ class DueTransactionsUseCaseTest {
 
         // then: it gets more occurrences instead
         coVerify(exactly = 0) { plannedPaymentRuleRepository.deleteById(any()) }
-        coVerify { plannedPaymentsGenerator.topUp(MonthlyRule, handledUpTo = DueTime) }
+        coVerify { plannedPaymentsGenerator.topUp(MonthlyRule) }
     }
 
     @Test
