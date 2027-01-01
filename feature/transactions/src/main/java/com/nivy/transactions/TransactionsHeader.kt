@@ -65,12 +65,12 @@ internal fun Header(
     onBalanceClick: () -> Unit,
     onUpdateValue: (() -> Unit)?,
 ) {
-    val state = month.shown
-    val account = state.account
-    val category = state.category
-    val currency = state.currency
-    val investment = state.investment
-    val treatTransfersAsIncomeExpense = state.treatTransfersAsIncomeExpense
+    val content = month.shown.content
+    val account = content.account
+    val category = content.category
+    val currency = content.currency
+    val investment = content.investment
+    val treatTransfersAsIncomeExpense = content.treatTransfersAsIncomeExpense
     val contrastColor = readableOn(itemColor)
     // The account's or category's color, deepened or lightened until it reads on its tint: for
     // labels and dates, never for money, which is in contrastColor.
@@ -93,7 +93,7 @@ internal fun Header(
         // transfers are spending on either side.
         fun totalKind(side: AmountKind): AmountKind = when {
             transfers -> AmountKind.Spending
-            account != null -> state.period.totalKind(side)
+            account != null -> month.shown.period.totalKind(side)
             else -> side
         }
 
@@ -116,13 +116,13 @@ internal fun Header(
 
         // A category's figure, or the unspecified one's, is its month's; an account's, its balance, isn't.
         if (account == null) {
-            val kind = totalKind(state.figureKind)
+            val kind = totalKind(content.figureKind)
             InPlace(month) {
                 PageFigure(
-                    balance = state.balance,
+                    balance = content.balance,
                     currency = currency,
                     textColor = contrastColor,
-                    prefix = category?.let { balancePrefix(state.income, state.expenses) }
+                    prefix = category?.let { balancePrefix(content.income, content.expenses) }
                         ?.takeUnless { AmountPrivacy.hidesSign(kind) },
                     kind = kind,
                     onClick = onBalanceClick,
@@ -130,7 +130,7 @@ internal fun Header(
             }
         } else {
             PageFigure(
-                balance = state.balance,
+                balance = content.balance,
                 currency = currency,
                 textColor = contrastColor,
                 prefix = null,
@@ -139,7 +139,7 @@ internal fun Header(
             )
         }
 
-        if (currency != state.baseCurrency && state.balanceBaseCurrency != null) {
+        if (currency != content.baseCurrency && content.balanceBaseCurrency != null) {
             BalanceRow(
                 modifier = Modifier
                     .padding(start = 32.dp, end = 24.dp)
@@ -147,8 +147,8 @@ internal fun Header(
                         onBalanceClick()
                     },
                 textColor = contrastColor,
-                currency = state.baseCurrency,
-                balance = state.balanceBaseCurrency,
+                currency = content.baseCurrency,
+                balance = content.balanceBaseCurrency,
                 balanceFontSize = 26.sp,
                 kind = AmountKind.Balance,
             )
@@ -210,10 +210,10 @@ internal fun Header(
             }
             InPlace(month) {
                 IncomeExpensesCards(
-                    history = state.history,
+                    history = content.history,
                     currency = currency,
-                    income = state.income,
-                    expenses = state.expenses,
+                    income = content.income,
+                    expenses = content.expenses,
 
                     hasAddButtons = true,
 
@@ -241,7 +241,7 @@ internal fun Header(
 }
 
 // What a category's figure is, its income less its expenses, to hide it by.
-private val TransactionsState.figureKind: AmountKind
+private val PageContent.figureKind: AmountKind
     get() = history.filterIsInstance<TransactionHistoryEntry>()
         .map { it.transaction }
         .countedInStats()
@@ -285,74 +285,33 @@ private fun Item(
             .clickableNoIndication(rememberInteractionSource(), onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        when {
-            account != null -> {
-                ItemIconMDefaultIcon(
-                    iconName = account.icon?.id,
-                    defaultIcon = R.drawable.ic_custom_account_m,
-                    tint = contrastColor
+        ItemIconMDefaultIcon(
+            iconName = (account?.icon ?: category?.icon)?.id,
+            defaultIcon = if (account != null) R.drawable.ic_custom_account_m else R.drawable.ic_custom_category_m,
+            tint = contrastColor
+        )
+
+        Spacer(Modifier.width(8.dp))
+
+        // "(excluded)" goes under a name that leaves it no room.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = (account?.name ?: category?.name)?.value ?: stringResource(R.string.unspecified),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    color = contrastColor,
+                    fontWeight = FontWeight.ExtraBold
                 )
+            )
 
-                Spacer(Modifier.width(8.dp))
-
-                // "(excluded)" goes under a name that leaves it no room.
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = account.name.value,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            color = contrastColor,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    )
-
-                    if (!account.includeInBalance) {
-                        Text(
-                            text = stringResource(R.string.excluded),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                color = secondaryColor,
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-                    }
-                }
-            }
-
-            category != null -> {
-                ItemIconMDefaultIcon(
-                    iconName = category.icon?.id,
-                    defaultIcon = R.drawable.ic_custom_category_m,
-                    tint = contrastColor
-                )
-
-                Spacer(Modifier.width(8.dp))
-
+            if (account?.includeInBalance == false) {
                 Text(
-                    text = category.name.value,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        color = contrastColor,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                )
-            }
-
-            else -> {
-                // Unspecified
-                ItemIconMDefaultIcon(
-                    iconName = null,
-                    defaultIcon = R.drawable.ic_custom_category_m,
-                    tint = contrastColor
-                )
-
-                Spacer(Modifier.width(8.dp))
-
-                Text(
-                    text = stringResource(R.string.unspecified),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        color = contrastColor,
-                        fontWeight = FontWeight.ExtraBold
+                    text = stringResource(R.string.excluded),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = secondaryColor,
+                        fontWeight = FontWeight.Bold
                     )
                 )
             }

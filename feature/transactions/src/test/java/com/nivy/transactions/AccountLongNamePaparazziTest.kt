@@ -24,7 +24,8 @@ class AccountLongNamePaparazziTest : PaparazziScreenshotTest() {
         snapshot(PaparazziTheme.Light) {
             NivyPreview(theme = Theme.LIGHT, timeProvider = PageSample.Today24) {
                 NivyMaterial3Preview(false) {
-                    SamplePage(PageSample.State.copy(account = account, balance = 1_234_567.0))
+                    val content = PageSample.Content.copy(account = account, balance = 1_234_567.0)
+                    SamplePage(PageSample.State.copy(content = content))
                 }
             }
         }

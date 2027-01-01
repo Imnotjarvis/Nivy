@@ -68,9 +68,7 @@ class PeriodChangeTest {
         val label = labelRows()
         val loading = PageSample.State.copy(
             period = December,
-            contentPeriod = null,
-            income = Later.income,
-            history = Later.history,
+            content = PageSample.Content.copy(income = Later.content.income, history = Later.content.history),
         )
 
         // when
@@ -87,7 +85,7 @@ class PeriodChangeTest {
     fun `another month takes the place of the one shown`() {
         // given
         val label = labelRows()
-        val balance = rowsChangedBy(PageSample.State.copy(balance = 1_024.0))
+        val balance = rowsChangedBy(PageSample.State.copy(content = PageSample.Content.copy(balance = 1_024.0)))
         val rest = atRest(Later)
 
         // when: it has no chart, so its history comes where the chart was
@@ -107,7 +105,7 @@ class PeriodChangeTest {
         val label = labelRows()
         val from = PageSample.State.copy(periodChartExpanded = true)
         val to = Earlier.copy(periodChartExpanded = true)
-        val history = rowsChangedBy(from.copy(history = Earlier.history), from)
+        val history = rowsChangedBy(from.copy(content = from.content.copy(history = Earlier.content.history)), from)
         val rest = atRest(to)
 
         // when
@@ -123,7 +121,7 @@ class PeriodChangeTest {
     fun `the chart comes in step with the figures next to a month without one`() {
         // given
         val label = labelRows()
-        val history = rowsChangedBy(PageSample.State.copy(history = OtherHistory))
+        val history = rowsChangedBy(PageSample.State.copy(content = PageSample.Content.copy(history = OtherHistory)))
         val rest = atRest(PageSample.State)
 
         // when
@@ -170,7 +168,8 @@ class PeriodChangeTest {
     fun `a category's figure changes with its month`() {
         // given
         val label = labelRows(CategoryNovember)
-        val figure = rowsChangedBy(CategoryNovember.copy(balance = CategoryDecember.balance), from = CategoryNovember)
+        val inDecember = CategoryNovember.content.copy(balance = CategoryDecember.content.balance)
+        val figure = rowsChangedBy(CategoryNovember.copy(content = inDecember), from = CategoryNovember)
         val rest = atRest(CategoryDecember)
 
         // when
@@ -211,7 +210,7 @@ class PeriodChangeTest {
     @Test
     fun `the same month's content changes at once`() {
         // given
-        val new = PageSample.State.copy(history = MoreHistory)
+        val new = PageSample.State.copy(content = PageSample.Content.copy(history = MoreHistory))
         val rest = atRest(new)
 
         // when
@@ -232,7 +231,7 @@ class PeriodChangeTest {
     @Test
     fun `another month's content, left from before, doesn't show, and the month's comes at once`() {
         // given
-        val left = Earlier.copy(period = PageSample.November, contentPeriod = null)
+        val left = Earlier.copy(period = PageSample.November)
         val rest = atRest(PageSample.State)
 
         // when
@@ -250,7 +249,7 @@ class PeriodChangeTest {
     @Test
     fun `back on the same page, a row gone still fades out`() {
         // given
-        val more = PageSample.State.copy(history = (PageSample.State.history + EarlyBus).toImmutableList())
+        val more = PageSample.State.withRow(EarlyBus)
 
         // when, then
         assertRowFadesOut(from = PageSample.State, with = more, without = PageSample.State)
@@ -259,7 +258,7 @@ class PeriodChangeTest {
     @Test
     fun `a row removed after a month change fades out`() {
         // given
-        val more = Later.copy(history = (Later.history + Bus).toImmutableList())
+        val more = Later.withRow(Bus)
 
         // when, then
         assertRowFadesOut(from = PageSample.State, with = more, without = Later)
@@ -269,7 +268,7 @@ class PeriodChangeTest {
     fun `a row removed after a month came as the chart folded fades out`() {
         // given: the chart folded as the month loads, which it does in less time than the fold takes
         val open = Earlier.copy(periodChartExpanded = true)
-        val more = PageSample.State.copy(history = (PageSample.State.history + EarlyBus).toImmutableList())
+        val more = PageSample.State.withRow(EarlyBus)
 
         // when, then
         assertRowFadesOut(from = open, with = more, without = PageSample.State)
@@ -352,7 +351,10 @@ class PeriodChangeTest {
     // name draws on, a round letter's top too.
     private fun labelRows(november: TransactionsState = PageSample.State): IntRange {
         val rows = listOf(December, October).map { month ->
-            rowsChangedBy(november.copy(period = month, contentPeriod = month), from = november)
+            rowsChangedBy(
+                november.copy(period = month, content = november.content.copy(period = month)),
+                from = november,
+            )
         }
         return IntRange(rows.minOf { it.first }, rows.maxOf { it.last })
     }
@@ -387,11 +389,7 @@ class PeriodChangeTest {
         LaunchedEffect(Unit) {
             withFrameNanos {}
             if (to.period != from.period) {
-                state = from.copy(
-                    period = to.period,
-                    contentPeriod = null,
-                    periodChartExpanded = to.periodChartExpanded,
-                )
+                state = from.copy(period = to.period, periodChartExpanded = to.periodChartExpanded)
                 repeat(LoadMillis / FrameMillis) { withFrameNanos {} }
             }
             state = to
@@ -452,49 +450,53 @@ private val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
 private val October = TimePeriod(month = Month.fromMonthValue(10), year = 2026)
 private val Later = PageSample.State.copy(
     period = December,
-    contentPeriod = December,
-    income = 2_040.0,
-    expenses = 1_312.4,
-    history = persistentListOf(
-        TransactionHistoryDateDivider(LocalDate.of(2026, 12, 2), income = 0.0, expenses = 12.4),
-        TransactionHistoryEntry(
-            previewTransaction(
-                type = TransactionType.EXPENSE,
-                account = PageSample.Bank,
-                amount = 12.4,
-                time = Instant.parse("2026-12-02T12:00:00Z"),
-                title = "Lunch",
-                id = UUID(0, 2),
-            )
+    content = PageSample.Content.copy(
+        period = December,
+        income = 2_040.0,
+        expenses = 1_312.4,
+        history = persistentListOf(
+            TransactionHistoryDateDivider(LocalDate.of(2026, 12, 2), income = 0.0, expenses = 12.4),
+            TransactionHistoryEntry(
+                previewTransaction(
+                    type = TransactionType.EXPENSE,
+                    account = PageSample.Bank,
+                    amount = 12.4,
+                    time = Instant.parse("2026-12-02T12:00:00Z"),
+                    title = "Lunch",
+                    id = UUID(0, 2),
+                )
+            ),
         ),
+        chart = null,
     ),
-    periodChart = null,
 )
 private val Earlier = PageSample.State.copy(
     period = October,
-    contentPeriod = October,
-    income = 1_850.0,
-    expenses = 1_406.2,
-    history = persistentListOf(
-        TransactionHistoryDateDivider(LocalDate.of(2026, 10, 30), income = 0.0, expenses = 64.2),
-        TransactionHistoryEntry(
-            previewTransaction(
-                type = TransactionType.EXPENSE,
-                account = PageSample.Bank,
-                amount = 64.2,
-                time = Instant.parse("2026-10-30T17:00:00Z"),
-                title = "Groceries",
-                id = UUID(0, 3),
-            )
+    content = PageSample.Content.copy(
+        period = October,
+        income = 1_850.0,
+        expenses = 1_406.2,
+        history = persistentListOf(
+            TransactionHistoryDateDivider(LocalDate.of(2026, 10, 30), income = 0.0, expenses = 64.2),
+            TransactionHistoryEntry(
+                previewTransaction(
+                    type = TransactionType.EXPENSE,
+                    account = PageSample.Bank,
+                    amount = 64.2,
+                    time = Instant.parse("2026-10-30T17:00:00Z"),
+                    title = "Groceries",
+                    id = UUID(0, 3),
+                )
+            ),
         ),
-    ),
-    periodChart = accountChart(
-        days = LocalDate.of(2026, 10, 1)..LocalDate.of(2026, 10, 31),
-        today = PageSample.nov(24),
-        flows = listOf(
-            Flow(LocalDate.of(2026, 10, 1), expense = 550.0),
-            Flow(LocalDate.of(2026, 10, 10), income = 1_850.0),
-            Flow(LocalDate.of(2026, 10, 30), expense = 856.2),
+        chart = accountChart(
+            days = LocalDate.of(2026, 10, 1)..LocalDate.of(2026, 10, 31),
+            today = PageSample.nov(24),
+            flows = listOf(
+                Flow(LocalDate.of(2026, 10, 1), expense = 550.0),
+                Flow(LocalDate.of(2026, 10, 10), income = 1_850.0),
+                Flow(LocalDate.of(2026, 10, 30), expense = 856.2),
+            ),
         ),
     ),
 )
@@ -525,20 +527,27 @@ private val EarlyBus = TransactionHistoryEntry(
     )
 )
 
+private fun TransactionsState.withRow(row: TransactionHistoryEntry) =
+    copy(content = content.copy(history = (content.history + row).toImmutableList()))
+
 // The month with a payment overdue since November's 20th.
 private fun TransactionsState.withOverdue() = copy(
-    overdue = persistentListOf(
-        previewTransaction(
-            type = TransactionType.EXPENSE,
-            account = PageSample.Bank,
-            amount = 9.99,
-            time = Instant.parse("2026-11-20T12:00:00Z"),
-            settled = false,
-            title = "Music",
-            id = UUID(0, 8),
-        )
+    content = content.copy(
+        overdue = Due(
+            transactions = persistentListOf(
+                previewTransaction(
+                    type = TransactionType.EXPENSE,
+                    account = PageSample.Bank,
+                    amount = 9.99,
+                    time = Instant.parse("2026-11-20T12:00:00Z"),
+                    settled = false,
+                    title = "Music",
+                    id = UUID(0, 8),
+                )
+            ),
+            expenses = 9.99,
+        ),
     ),
-    overdueExpenses = 9.99,
 )
 
 // Another page's November: a taxi on the 20th.
@@ -575,19 +584,23 @@ private val MoreHistory = persistentListOf(
 // A restaurants category's page in November and December: its figure is what it took out.
 private val Restaurants = previewCategory("Restaurants", Palette.Orange, "restaurant", id = UUID(9, 1))
 private val CategoryNovember = PageSample.State.copy(
-    account = null,
-    category = Restaurants,
-    income = 0.0,
-    expenses = 64.2,
-    balance = 64.2,
-    periodChart = null,
+    content = PageSample.Content.copy(
+        account = null,
+        category = Restaurants,
+        income = 0.0,
+        expenses = 64.2,
+        balance = 64.2,
+        chart = null,
+    ),
 )
 private val CategoryDecember = Later.copy(
-    account = null,
-    category = Restaurants,
-    income = 0.0,
-    expenses = 82.5,
-    balance = 82.5,
+    content = Later.content.copy(
+        account = null,
+        category = Restaurants,
+        income = 0.0,
+        expenses = 82.5,
+        balance = 82.5,
+    ),
 )
 
 // How much of the ink counts as part of it.

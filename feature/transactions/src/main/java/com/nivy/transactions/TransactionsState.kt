@@ -1,16 +1,11 @@
 package com.nivy.transactions
 
 import androidx.compose.runtime.Immutable
-import com.nivy.data.model.Account
 import com.nivy.data.model.AccountValue
-import com.nivy.data.model.Category
-import com.nivy.data.model.Transaction
 import com.nivy.transactions.investment.ValueHistory
 import com.nivy.transactions.investment.ValueRange
 import com.nivy.transactions.investment.YearReturn
 import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.domain.data.TransactionHistoryItem
-import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -18,57 +13,32 @@ import java.time.Instant
 
 @Immutable
 data class TransactionsState(
+    // The period picked, whose content may still be on its way.
     val period: TimePeriod,
-    // The period whose content the state holds, or null when that isn't the page's: while another
-    // month's is on its way, and before the page's first.
-    val contentPeriod: TimePeriod?,
-    val baseCurrency: String,
-    val currency: String,
-    val categories: ImmutableList<Category>,
-    val accounts: ImmutableList<Account>,
-    val account: Account?,
-    val category: Category?,
-    val balance: Double,
-    val balanceBaseCurrency: Double?,
-    val income: Double,
-    val expenses: Double,
-    val initWithTransactions: Boolean,
-    val treatTransfersAsIncomeExpense: Boolean,
-    val history: ImmutableList<TransactionHistoryItem>,
-    val upcoming: ImmutableList<Transaction>,
+    val content: PageContent,
     val upcomingExpanded: Boolean,
-    val upcomingIncome: Double,
-    val upcomingExpenses: Double,
-    val overdue: ImmutableList<Transaction>,
     val overdueExpanded: Boolean,
-    val overdueIncome: Double,
-    val overdueExpenses: Double,
-    val enableDeletionButton: Boolean,
-    val skipAllModalVisible: Boolean,
     val deleteModalVisible: Boolean,
     // The account's dialog, open on it; null while it's closed.
     val accountModalData: AccountModalData? = null,
     val savingAccount: Boolean = false,
     // The names of the budgets of this account or category alone: they're deleted with it.
     val budgetsDeletedToo: ImmutableList<String> = persistentListOf(),
-    val choosePeriodModal: ChoosePeriodModalData?,
     val showAccountColorsInTransactions: Boolean,
     val compactTransactions: Boolean = false,
-    // An investment account's money in, gain and values; null for other accounts and categories.
-    val investment: InvestmentData? = null,
-    // How far back its value's graph goes, whatever the page's period, and the last period of one's own picked
-    // for it; null until one is.
+    // How far back the graph of an investment's value goes, whatever the page's period, and the last period of
+    // one's own picked for it; null until one is.
     val valueRange: ValueRange = ValueRange.All,
     val valuePeriod: TimePeriod? = null,
     val valuesExpanded: Boolean = true,
     // Whether its list has every value entered, not the latest alone.
     val allValuesShown: Boolean = false,
-    // The period's money in and out added up, under its switcher; null while nothing moved in it.
-    val periodChart: PeriodChart? = null,
     val periodChartExpanded: Boolean = true,
-    // An account's balance over its next 30 days; null on other pages, or with nothing scheduled.
-    val nextDays: NextDays? = null,
-)
+) {
+    // The period whose content the state holds, or null when that isn't the page's: while another
+    // month's is on its way, and before the page's first.
+    val contentPeriod: TimePeriod? get() = content.period.takeIf { it == period }
+}
 
 /**
  * @property invested the money put in and invested: what the account's transactions add up to,

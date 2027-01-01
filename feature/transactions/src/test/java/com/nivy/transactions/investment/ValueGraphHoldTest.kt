@@ -32,7 +32,7 @@ class ValueGraphHoldTest : FingerTest() {
     @Test
     fun `held still it reads the update it's on, in the legend's place until it's lifted`() {
         // given: August 30's, the last of those apart from the others, near the names of the amounts
-        val onIt = GraphSample.GainingPage.investment!!.history!!.run { graph(updates.first().time, now, null) }
+        val onIt = GraphSample.GainingPage.content.investment!!.history!!.run { graph(updates.first().time, now, null) }
             .place(HistorySample.at("2026-08-30"))
         val read = mutableListOf(false)
 

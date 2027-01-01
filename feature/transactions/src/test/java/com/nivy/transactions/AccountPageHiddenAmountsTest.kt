@@ -70,38 +70,46 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
         Bank(PageSample.State.copy(periodChartExpanded = true)),
         BankAhead(
             PageSample.State.copy(
-                upcoming = persistentListOf(Rent),
-                upcomingExpenses = 550.0,
-                overdue = persistentListOf(Refund),
-                overdueIncome = 60.0,
-                nextDays = BelowTomorrow,
+                content = PageSample.Content.copy(
+                    upcoming = Due(transactions = persistentListOf(Rent), expenses = 550.0),
+                    overdue = Due(transactions = persistentListOf(Refund), income = 60.0),
+                    nextDays = BelowTomorrow,
+                ),
             )
         ),
         InAnotherCurrency(
             PageSample.State.copy(
-                currency = "USD",
-                accounts = persistentListOf(Abroad),
-                account = Abroad,
-                balance = 1_200.0,
-                balanceBaseCurrency = 1_104.6,
+                content = PageSample.Content.copy(
+                    currency = "USD",
+                    accounts = persistentListOf(Abroad),
+                    account = Abroad,
+                    balance = 1_200.0,
+                    balanceBaseCurrency = 1_104.6,
+                ),
             )
         ),
         Investments(
             PageSample.State.copy(
-                account = Broker,
-                accounts = persistentListOf(Broker),
-                investment = InvestmentData(
-                    invested = 7_000.0,
-                    gain = 820.0,
-                    cash = 150.0,
-                    transfersIn = 3,
-                    values = Invested.entriesOf(listOf(LastYear, Worth)).asReversed().toImmutableList(),
-                    history = Invested,
-                    years = Invested.yearReturns(Utc),
+                content = PageSample.Content.copy(
+                    account = Broker,
+                    accounts = persistentListOf(Broker),
+                    investment = InvestmentData(
+                        invested = 7_000.0,
+                        gain = 820.0,
+                        cash = 150.0,
+                        transfersIn = 3,
+                        values = Invested.entriesOf(listOf(LastYear, Worth)).asReversed().toImmutableList(),
+                        history = Invested,
+                        years = Invested.yearReturns(Utc),
+                    ),
                 ),
             )
         ),
-        InACategory(PageSample.State.copy(account = null, category = previewCategory("Restaurants"))),
+        InACategory(
+            PageSample.State.copy(
+                content = PageSample.Content.copy(account = null, category = previewCategory("Restaurants")),
+            )
+        ),
     }
 
     @Test
@@ -133,13 +141,15 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
     fun `an account with only what it was added with hides its income with its balance`() {
         // given
         val state = PageSample.State.copy(
-            income = 2_419.5,
-            expenses = 0.0,
-            history = persistentListOf(
-                TransactionHistoryDateDivider(nov(24), income = 2_419.5, expenses = 0.0, kind = AmountKind.Mixed),
-                TransactionHistoryEntry(Added),
+            content = PageSample.Content.copy(
+                income = 2_419.5,
+                expenses = 0.0,
+                history = persistentListOf(
+                    TransactionHistoryDateDivider(nov(24), income = 2_419.5, expenses = 0.0, kind = AmountKind.Mixed),
+                    TransactionHistoryEntry(Added),
+                ),
+                chart = null,
             ),
-            periodChart = null,
         )
 
         // then
@@ -166,7 +176,7 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
     fun `over all time, an account's income and expenses hide with its balance, and each with the other`() {
         // given
         val allTime = TimePeriod.allTime(PageSample.Today24)
-        val state = Page.Bank.state.copy(period = allTime, contentPeriod = allTime)
+        val state = Page.Bank.state.copy(period = allTime, content = Page.Bank.state.content.copy(period = allTime))
 
         // then
         mapOf(
@@ -195,14 +205,16 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
     fun `a category's figure goes by what's in it, and its chart by its line`() {
         // given: Restaurants only spends, less than in October
         val spends = Page.InACategory.state.copy(
-            balance = -450.0,
-            income = 0.0,
-            expenses = 450.0,
-            periodChart = categoryChart(
-                days = nov(1)..nov(30),
-                today = nov(24),
-                flows = listOf(Flow(nov(2), expense = 450.0)),
-                before = October to listOf(Flow(October.start, expense = 500.0)),
+            content = Page.InACategory.state.content.copy(
+                balance = -450.0,
+                income = 0.0,
+                expenses = 450.0,
+                chart = categoryChart(
+                    days = nov(1)..nov(30),
+                    today = nov(24),
+                    flows = listOf(Flow(nov(2), expense = 450.0)),
+                    before = October to listOf(Flow(October.start, expense = 500.0)),
+                ),
             ),
             periodChartExpanded = true,
         )
@@ -222,20 +234,22 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
     fun `where all that came in says a balance, a category's figure and its chart's note hide with it`() {
         // given: an account was added with 2,419.50 EUR, and 3.80 EUR spent
         val state = Page.InACategory.state.copy(
-            balance = 2_415.7,
-            income = 2_419.5,
-            expenses = 3.8,
-            history = persistentListOf(
-                TransactionHistoryDateDivider(nov(24), income = 2_419.5, expenses = 3.8, kind = AmountKind.Mixed),
-                TransactionHistoryEntry(Added),
-                TransactionHistoryEntry(PageSample.Coffee),
+            content = Page.InACategory.state.content.copy(
+                balance = 2_415.7,
+                income = 2_419.5,
+                expenses = 3.8,
+                history = persistentListOf(
+                    TransactionHistoryDateDivider(nov(24), income = 2_419.5, expenses = 3.8, kind = AmountKind.Mixed),
+                    TransactionHistoryEntry(Added),
+                    TransactionHistoryEntry(PageSample.Coffee),
+                ),
+                chart = categoryChart(
+                    days = nov(1)..nov(30),
+                    today = nov(24),
+                    flows = listOf(Flow(nov(24), income = 2_419.5, expense = 3.8)),
+                    before = October to listOf(Flow(October.start, income = 20.0)),
+                )?.copy(incomeKind = AmountKind.Mixed),
             ),
-            periodChart = categoryChart(
-                days = nov(1)..nov(30),
-                today = nov(24),
-                flows = listOf(Flow(nov(24), income = 2_419.5, expense = 3.8)),
-                before = October to listOf(Flow(October.start, income = 20.0)),
-            )?.copy(incomeKind = AmountKind.Mixed),
             periodChartExpanded = true,
         )
 
@@ -250,8 +264,9 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
     fun `a category's figure of both hides with either, also over all time`() {
         // given
         val allTime = TimePeriod.allTime(PageSample.Today24)
-        val state = Page.InACategory.state
-            .copy(period = allTime, contentPeriod = allTime, balance = -350.0, income = 100.0, expenses = 450.0)
+        val content = Page.InACategory.state.content
+            .copy(period = allTime, balance = -350.0, income = 100.0, expenses = 450.0)
+        val state = Page.InACategory.state.copy(period = allTime, content = content)
 
         // then
         mapOf(
@@ -267,13 +282,15 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
     fun `the page of the transfers between accounts is spending, what came in too`() {
         // given
         val state = PageSample.State.copy(
-            account = null,
-            category = previewCategory("Account transfers"),
-            balance = 100.0,
-            income = 300.0,
-            expenses = 200.0,
-            history = persistentListOf(),
-            periodChart = null,
+            content = PageSample.Content.copy(
+                account = null,
+                category = previewCategory("Account transfers"),
+                balance = 100.0,
+                income = 300.0,
+                expenses = 200.0,
+                history = persistentListOf(),
+                chart = null,
+            ),
         )
         fun left(hidden: AmountGroup) = amountsLeftOn(hiding = setOf(hidden)) {
             Sheet { SamplePage(state, transactions = listOf(ToSavings)) }
@@ -474,9 +491,9 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
             if (event is TransactionsEvent.OnEditAccountClick) {
                 state = state.copy(
                     accountModalData = AccountModalData(
-                        account = state.account,
-                        baseCurrency = state.currency,
-                        balance = state.balance,
+                        account = state.content.account,
+                        baseCurrency = state.content.currency,
+                        balance = state.content.balance,
                         adjustBalanceMode = event.adjustBalance,
                         autoFocusKeyboard = false,
                     )

@@ -30,11 +30,13 @@ class EmptyPeriodPaparazziTest(
                     SamplePage(
                         PageSample.State.copy(
                             period = october,
-                            contentPeriod = october,
-                            income = 0.0,
-                            expenses = 0.0,
-                            history = persistentListOf(),
-                            periodChart = null,
+                            content = PageSample.Content.copy(
+                                period = october,
+                                income = 0.0,
+                                expenses = 0.0,
+                                history = persistentListOf(),
+                                chart = null,
+                            ),
                         )
                     )
                 }

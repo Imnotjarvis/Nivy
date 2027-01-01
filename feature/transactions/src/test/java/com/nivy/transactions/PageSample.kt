@@ -47,39 +47,29 @@ internal object PageSample {
         ),
     )!!
 
-    val State = TransactionsState(
+    val Content = PageContent(
         period = November,
-        contentPeriod = November,
         baseCurrency = "EUR",
         currency = "EUR",
-        categories = persistentListOf(),
         accounts = persistentListOf(Bank),
         account = Bank,
-        category = null,
         balance = 2_419.5,
-        balanceBaseCurrency = null,
         income = 1_910.0,
         expenses = 1_255.59,
-        initWithTransactions = false,
-        treatTransfersAsIncomeExpense = false,
         history = persistentListOf(
             TransactionHistoryDateDivider(LocalDate.of(2026, 11, 24), income = 0.0, expenses = 3.8),
             TransactionHistoryEntry(Coffee),
         ),
-        upcoming = persistentListOf(),
+        chart = AccountChart,
+    )
+
+    val State = TransactionsState(
+        period = November,
+        content = Content,
         upcomingExpanded = true,
-        upcomingIncome = 0.0,
-        upcomingExpenses = 0.0,
-        overdue = persistentListOf(),
         overdueExpanded = true,
-        overdueIncome = 0.0,
-        overdueExpenses = 0.0,
-        enableDeletionButton = true,
-        skipAllModalVisible = false,
         deleteModalVisible = false,
-        choosePeriodModal = null,
         showAccountColorsInTransactions = false,
-        periodChart = AccountChart,
         periodChartExpanded = false,
     )
 
@@ -102,8 +92,8 @@ internal fun BoxWithConstraintsScope.SamplePage(
 ) {
     UI(
         screen = TransactionsScreen(
-            accountId = state.account?.id?.value,
-            categoryId = state.category?.id?.value,
+            accountId = state.content.account?.id?.value,
+            categoryId = state.content.category?.id?.value,
             transactions = transactions,
             withoutPeriod = withoutPeriod,
         ),

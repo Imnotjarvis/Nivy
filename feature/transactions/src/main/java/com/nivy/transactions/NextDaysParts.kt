@@ -2,7 +2,6 @@ package com.nivy.transactions
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,15 +18,16 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.shapes.AppCornerRadius
+import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ContextNote
@@ -67,72 +67,51 @@ internal fun DayStrip(ahead: DaysAhead, held: Int? = null, onHold: ((Int?) -> Un
     val radius = AppCornerRadius.value
     val hold by rememberUpdatedState(onHold)
     val haptics = LocalHapticFeedback.current
-    Layout(
-        modifier = Modifier
+    Canvas(
+        Modifier
             .fillMaxWidth()
             .height(StripHeight)
+            // A finger a little past either end holds the day there.
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints.offset(2 * Reach.roundToPx()))
+                layout(constraints.maxWidth, placeable.height) { placeable.place(-Reach.roundToPx(), 0) }
+            }
+            .thenIf(onHold != null) { holdPoints(Middles, haptics, before = Reach, after = Reach) { hold?.invoke(it) } }
+            .padding(horizontal = Reach)
             .testTag("next_days_strip"),
-        content = {
-            Canvas(Modifier) {
-                val gap = CellGap.toPx()
-                val cell = cellWidth(size.width, gap)
-                val height = CellHeight.toPx()
-                val corner = minOf(cell * (radius / CornerScale), cell / 2)
-                ahead.closes.forEachIndexed { index, close ->
-                    val left = index * (cell + gap)
-                    val below = showsBelowZero(close)
-                    drawRoundRect(
-                        color = if (below) red else calm,
-                        topLeft = Offset(left, 0f),
-                        size = Size(cell, height),
-                        cornerRadius = CornerRadius(corner),
-                    )
-                    if (index in ahead.marked) {
-                        drawCircle(
-                            color = if (below) red else dot,
-                            radius = DotSize.toPx() / 2,
-                            center = Offset(left + cell / 2, height + DotGap.toPx() + DotSize.toPx() / 2),
-                        )
-                    }
-                }
-                // Inside its cell, clear of the next.
-                val stroke = OutlineWidth.toPx()
-                drawRoundRect(
-                    color = outline,
-                    topLeft = Offset((held ?: 0) * (cell + gap) + stroke / 2, stroke / 2),
-                    size = Size(cell - stroke, height - stroke),
-                    cornerRadius = CornerRadius((corner - stroke / 2).coerceAtLeast(0f)),
-                    style = Stroke(stroke),
+    ) {
+        val gap = CellGap.toPx()
+        val cell = (size.width - gap * (NextDaysCount - 1)) / NextDaysCount
+        val height = CellHeight.toPx()
+        val corner = minOf(cell * (radius / CornerScale), cell / 2)
+        ahead.closes.forEachIndexed { index, close ->
+            val left = index * (cell + gap)
+            val below = showsBelowZero(close)
+            drawRoundRect(
+                color = if (below) red else calm,
+                topLeft = Offset(left, 0f),
+                size = Size(cell, height),
+                cornerRadius = CornerRadius(corner),
+            )
+            if (index in ahead.marked) {
+                drawCircle(
+                    color = if (below) red else dot,
+                    radius = DotSize.toPx() / 2,
+                    center = Offset(left + cell / 2, height + DotGap.toPx() + DotSize.toPx() / 2),
                 )
             }
-            // Where a finger holds a day: the strip and its reach past each end ([stripReach]).
-            if (onHold != null) {
-                Box(Modifier.holdPoints(NextDaysCount + 2, 1..NextDaysCount, haptics) { hold?.invoke(it?.minus(1)) })
-            }
-        },
-    ) { measurables, constraints ->
-        val width = constraints.maxWidth
-        val height = StripHeight.roundToPx()
-        val reach = stripReach(width.toFloat(), CellGap.toPx())
-        val strip = measurables[0].measure(Constraints.fixed(width, height))
-        val touch = measurables.getOrNull(1)?.measure(Constraints.fixed(width + 2 * reach, height))
-        layout(width, height) {
-            strip.place(0, 0)
-            touch?.place(-reach, 0)
         }
+        // Inside its cell, clear of the next.
+        val stroke = OutlineWidth.toPx()
+        drawRoundRect(
+            color = outline,
+            topLeft = Offset((held ?: 0) * (cell + gap) + stroke / 2, stroke / 2),
+            size = Size(cell - stroke, height - stroke),
+            cornerRadius = CornerRadius((corner - stroke / 2).coerceAtLeast(0f)),
+            style = Stroke(stroke),
+        )
     }
 }
-
-// A cell's width on a strip [width] wide, its cells [gap] apart, in pixels.
-private fun cellWidth(width: Float, gap: Float): Float = (width - gap * (NextDaysCount - 1)) / NextDaysCount
-
-/**
- * How far past each of its ends a strip [width] wide, its cells [gap] apart, takes a finger, in
- * pixels: half a cell and a gap. Over the strip and that reach, the points a finger holds, two more
- * than the days and spread evenly, are then the cells' middles, and one past each end, which holds
- * the end's day: a finger holds the cell it's on, to the end cells' outer edges.
- */
-internal fun stripReach(width: Float, gap: Float): Int = (cellWidth(width, gap) / 2 + gap).roundToInt()
 
 /**
  * The labels under the strip of the days [ahead], [past] or not, as [stripLabels] has them: the two in
@@ -156,6 +135,7 @@ internal fun stripLabels(ahead: DaysAhead, past: Boolean = false): List<Pair<Flo
     return listOf(middle(0) to first) + spread.map { middle(it) to dayLabel(ahead.day(it)) }
 }
 
+// The middle of a day's cell across the strip, from 0 to 1. It's the nearest to a finger anywhere on that cell.
 private fun middle(index: Int): Float = (index + CellMiddle) / NextDaysCount
 
 /**
@@ -276,10 +256,12 @@ private fun overdueInNote(overdueIn: OverdueIn, currency: String, lent: Boolean)
 
 private const val LabelsAhead = 3
 private const val CellMiddle = 0.5f
+private val Middles = List(NextDaysCount, ::middle)
 private val CellHeight = 24.dp
 private val CellGap = 2.dp
 private val DotGap = 4.dp
 private val DotSize = 4.dp
+private val Reach = 6.dp
 private val StripHeight = CellHeight + DotGap + DotSize
 private val OutlineWidth = 2.dp
 private val NotesApart = 4.dp

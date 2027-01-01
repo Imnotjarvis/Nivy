@@ -8,7 +8,6 @@ import com.nivy.data.model.Transaction
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.transactions.investment.ValueRange
-import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 
 /** What's done on the page that's open, which the view model knows. */
 sealed interface TransactionsEvent {
@@ -44,8 +43,5 @@ sealed interface TransactionsEvent {
     data class PayOrGet(val transaction: Transaction) : TransactionsEvent
     data class SkipTransaction(val transaction: Transaction) : TransactionsEvent
     data class SkipTransactions(val transactions: List<Transaction>) : TransactionsEvent
-    data class UpdateAccountDeletionState(val confirmationText: String) : TransactionsEvent
-    data class SetSkipAllModalVisible(val visible: Boolean) : TransactionsEvent
     data class OnDeleteModalVisible(val delete: Boolean) : TransactionsEvent
-    data class OnChoosePeriodModalData(val data: ChoosePeriodModalData?) : TransactionsEvent
 }

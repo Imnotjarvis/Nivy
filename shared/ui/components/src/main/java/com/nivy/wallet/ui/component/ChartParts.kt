@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -65,6 +66,22 @@ fun GroupTitle(text: String, modifier: Modifier = Modifier, top: Dp = 32.dp) {
 fun LegendText(text: String, modifier: Modifier = Modifier) {
     Text(modifier = modifier, text = text, style = MaterialTheme.typography.labelMedium.copy(color = Gray))
 }
+
+/** The [reading] of what a finger holds on a chart, in the legend's place: the legend's type in the text's color. */
+@Composable
+fun HeldText(reading: AnnotatedString, modifier: Modifier = Modifier) {
+    Text(
+        modifier = modifier,
+        text = reading,
+        style = MaterialTheme.typography.labelMedium.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.ExtraBold,
+        ),
+    )
+}
+
+@Composable
+fun HeldText(reading: String, modifier: Modifier = Modifier) = HeldText(AnnotatedString(reading), modifier)
 
 /**
  * Labels under a chart, each centered on its place across it, from 0 to 1, and kept inside it. The

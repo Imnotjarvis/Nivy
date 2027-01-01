@@ -20,22 +20,24 @@ import java.util.UUID
 class TransactionsBackTest : BackToPageTest() {
     private val food = previewCategory("Food")
     private val bankPage = PageSample.State.copy(
-        history = (1L..12L).map { id ->
-            TransactionHistoryEntry(
-                previewTransaction(
-                    type = TransactionType.EXPENSE,
-                    account = PageSample.Bank,
-                    amount = 3.8,
-                    time = Instant.parse("2026-11-24T08:00:00Z"),
-                    title = "Coffee",
-                    category = food.id,
-                    id = UUID(1, id),
+        content = PageSample.Content.copy(
+            history = (1L..12L).map { id ->
+                TransactionHistoryEntry(
+                    previewTransaction(
+                        type = TransactionType.EXPENSE,
+                        account = PageSample.Bank,
+                        amount = 3.8,
+                        time = Instant.parse("2026-11-24T08:00:00Z"),
+                        title = "Coffee",
+                        category = food.id,
+                        id = UUID(1, id),
+                    )
                 )
-            )
-        }.toImmutableList(),
-        categories = persistentListOf(food),
+            }.toImmutableList(),
+            categories = persistentListOf(food),
+        ),
     )
-    private val foodPage = bankPage.copy(account = null, category = food)
+    private val foodPage = bankPage.copy(content = bankPage.content.copy(account = null, category = food))
 
     @Test
     fun `back from an editor, then from the account it's in, the category's page is where it was left`() {

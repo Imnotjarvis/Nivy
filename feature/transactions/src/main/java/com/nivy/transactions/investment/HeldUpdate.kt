@@ -1,14 +1,12 @@
 package com.nivy.transactions.investment
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import com.nivy.base.time.localDate
 import com.nivy.design.system.colors.expenseRed
@@ -47,16 +45,4 @@ internal fun longestReading(updates: List<GraphUpdate>, currency: String): Annot
     val parts = updates.map { updateReading(it, currency).text.split(' ') }
     val longest = List(parts.maxOf { it.size }) { part -> parts.mapNotNull { it.getOrNull(part) }.maxBy { it.length } }
     return AnnotatedString(longest.joinToString(" "))
-}
-
-/** A held update's [reading], in the legend's place. */
-@Composable
-internal fun HeldUpdate(reading: AnnotatedString) {
-    Text(
-        text = reading,
-        style = MaterialTheme.typography.labelMedium.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.ExtraBold,
-        ),
-    )
 }

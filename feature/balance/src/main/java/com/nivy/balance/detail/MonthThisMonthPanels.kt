@@ -39,6 +39,7 @@ import com.nivy.wallet.ui.component.AmountLink
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.EndsLine
+import com.nivy.wallet.ui.component.HeldText
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LegendDot
@@ -251,7 +252,7 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String, held: Int? = n
         ),
         legend = {
             if (shown != null) {
-                HeldReading(heldReading(detail, shown, spansYears, currency))
+                HeldText(heldReading(detail, shown, spansYears, currency))
             } else {
                 BalanceLegend(planned = planned, forecast = detail.outlook != null)
             }
@@ -260,7 +261,7 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String, held: Int? = n
         widestLegend = {
             Box {
                 Row { BalanceLegend(planned = planned, forecast = detail.outlook != null) }
-                HeldReading(
+                HeldText(
                     detail.points.indices.map { heldReading(detail, it, spansYears, currency) }.maxBy { it.length }
                 )
             }
@@ -304,18 +305,6 @@ private fun heldReading(detail: MonthDetail, index: Int, spansYears: Boolean, cu
         if (reading.planned) R.string.chart_reading_planned else R.string.chart_reading,
         pointLabel(reading.point, detail.step, spansYears),
         amountAndCode(reading.balance, currency, detail.balanceKind(index)),
-    )
-}
-
-// A held point's [reading], in the legend's place: the legend's type in the text's color.
-@Composable
-private fun HeldReading(reading: String) {
-    Text(
-        text = reading,
-        style = MaterialTheme.typography.labelMedium.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.ExtraBold,
-        ),
     )
 }
 
