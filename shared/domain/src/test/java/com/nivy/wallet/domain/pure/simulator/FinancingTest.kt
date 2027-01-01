@@ -3,8 +3,6 @@ package com.nivy.wallet.domain.pure.simulator
 import com.nivy.wallet.domain.pure.simulator.SimulatorSample.Car
 import io.kotest.assertions.withClue
 import io.kotest.matchers.doubles.plusOrMinus
-import io.kotest.matchers.doubles.shouldBeGreaterThan
-import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -72,7 +70,27 @@ class FinancingTest {
     }
 
     @Test
-    fun `the largest price whose monthly payment fits is found to the cent`() {
+    fun `an interest-free loan's TAEG is 0, whatever its payment rounds to`() {
+        // given 100 in 3 and 700 in 12, whose payments come to some cents less, and 200 in 3, to one more
+        listOf(100.0 to 3, 700.0 to 12, 200.0 to 3).forEach { (price, payments) ->
+            val phone = Financing(price = price, downPayment = 0.0, payments = payments, rate = 0.0)
+
+            // then
+            withClue("$price in $payments") { phone.effectiveRate shouldBe 0.0 }
+        }
+    }
+
+    @Test(timeout = 5_000)
+    fun `a loan's TAEG is there at once, even with millions typed for its payments`() {
+        // given the car, whose payments then only pay the interest
+        val slip = Car.copy(payments = 3_000_000)
+
+        // then 11,000 less the 316 of costs at the start is worth those payments for good
+        slip.effectiveRate.shouldNotBeNull() shouldBe ((1 + slip.monthly / 10_684).pow(12) - 1 plusOrMinus Rate)
+    }
+
+    @Test
+    fun `the largest price for a monthly payment is the one that leaves it each month`() {
         // given the car, with a final payment, and at no interest without costs
         val loans = listOf(
             Car,
@@ -85,22 +103,20 @@ class FinancingTest {
                 // when
                 val price = loan.largestPriceFor(most).shouldNotBeNull()
 
-                // then it fits, a cent more doesn't, and it's in whole cents
-                loan.copy(price = price).monthly shouldBeLessThanOrEqual most
-                loan.copy(price = price + 0.01).monthly shouldBeGreaterThan most
-                price * 100 shouldBe (Math.rint(price * 100) plusOrMinus 1e-6)
+                // then, to the cent a payment is rounded to
+                loan.copy(price = price).monthly shouldBe (most plusOrMinus Cent)
             }
         }
-        // 31,000 is 513.57 a month
+        // The car's own price for its own payment, to half a cent in each of the 60; 31,000 is 513.57 a month
+        Car.largestPriceFor(Car.monthly).shouldNotBeNull() shouldBe (Car.price plusOrMinus 60 * Cent)
         Car.copy(price = 31_000.0).monthly shouldBe 513.57
     }
 
     @Test
     fun `no price fits a monthly payment under what leaves at the down payment's`() {
-        // At its down payment nothing's borrowed: what leaves each month is the payment's cost, 3.50,
-        // and up to 25 cents more borrowed still rounds to no payment
+        // At its down payment nothing's borrowed: what leaves each month is the payment's cost, 3.50
         Car.largestPriceFor(3.49).shouldBeNull()
-        Car.largestPriceFor(3.5) shouldBe (4_900.25 plusOrMinus Cent)
+        Car.largestPriceFor(3.5) shouldBe (4_900.0 plusOrMinus Cent)
     }
 
     @Test
@@ -144,21 +160,28 @@ class FinancingTest {
     }
 
     @Test
-    fun `at the effective rate, the payments discounted are worth what was received`() {
-        // given 1,000 received, then 12 monthly payments of 90
-        val flows = (1..12).map { it to 90.0 }
-
-        // when
-        val rate = effectiveRate(received = 1_000.0, flows = flows).shouldNotBeNull()
+    fun `at the TAEG, the payments discounted are worth what was received, as the EU's formula has it`() {
+        // given 1,000 in 12 payments of 90, whose cost is all they pay back over the 1,000; then the car, 316 of
+        // costs taken off its 11,000, with a final payment too
+        val loan = Financing(price = 1_000.0, downPayment = 0.0, payments = 12, rate = 0.0, paymentCost = 90 - 83.33)
+        val withFinal = Car.copy(payments = 35, finalPayment = 6_500.0)
 
         // then
-        rate shouldBe (0.154489 plusOrMinus Rate)
-        flows.sumOf { (month, amount) -> amount / (1 + rate).pow(month / 12.0) } shouldBe (1_000.0 plusOrMinus 1e-6)
+        loan.effectiveRate.shouldNotBeNull() shouldBe (0.154489 plusOrMinus Rate)
+        worth(loan, List(12) { 90.0 }) shouldBe (1_000.0 plusOrMinus 1e-6)
+        worth(Car, List(60) { 218.47 }) shouldBe (10_684.0 plusOrMinus 1e-6)
+        worth(withFinal, List(35) { 180.73 } + 6_500.0) shouldBe (10_684.0 plusOrMinus 1e-6)
     }
 
     @Test
-    fun `nothing to pay back has no effective rate`() {
-        effectiveRate(received = 1_000.0, flows = emptyList()).shouldBeNull()
+    fun `a loan whose costs at the start take all that's borrowed has no TAEG`() {
+        Car.copy(startCosts = 11_000.0).effectiveRate.shouldBeNull()
+    }
+
+    // What [flows], one a month from the first after the loan, are worth at the start at the [loan]'s TAEG.
+    private fun worth(loan: Financing, flows: List<Double>): Double {
+        val rate = loan.effectiveRate.shouldNotBeNull()
+        return flows.withIndex().sumOf { (index, amount) -> amount / (1 + rate).pow((index + 1) / 12.0) }
     }
 
     private companion object {

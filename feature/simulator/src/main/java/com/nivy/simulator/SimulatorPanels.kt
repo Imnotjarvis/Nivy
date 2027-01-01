@@ -41,6 +41,7 @@ import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.simulator.Financing
+import com.nivy.wallet.domain.pure.simulator.LowPressureShare
 import com.nivy.wallet.domain.pure.simulator.SimulatedMonth
 import com.nivy.wallet.domain.pure.simulator.WhatIf
 import com.nivy.wallet.ui.component.ChartPanel
@@ -485,10 +486,8 @@ internal fun footnoteLines(
     stringResource(
         if (datedAhead) R.string.simulator_footnote_spending_charged else R.string.simulator_footnote_spending
     ),
-    stringResource(R.string.simulator_footnote_pressure, sharePercent(LowShare), sharePercent(1.0)),
+    stringResource(R.string.simulator_footnote_pressure, sharePercent(LowPressureShare), sharePercent(1.0)),
 )
-
-internal const val LowShare = 0.8
 
 // What banks lend up to, of the income, for a loan's payments: a third.
 private const val BanksShare = 1.0 / 3

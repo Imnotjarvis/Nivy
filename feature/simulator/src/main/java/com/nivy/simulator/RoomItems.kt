@@ -77,20 +77,14 @@ internal fun itemRoom(
     projectionOf: (SimulatorRange) -> Projection?,
 ): ItemRoom? {
     val explorable = roomItems(items, ahead, range)
-    val explored = exploredItem(explorable, chosen, ahead)
-    val projection = explored?.let { projectionOf(it.range) }
-    val runs = projection?.savings?.runs
-    val under = if (explored != null && projection != null && runs != null) {
-        underFloor(explored.whatIf, projection.months.map { it.month }, runs.ends, floor)
-    } else {
-        null
-    }
-    return if (explored != null && under != null) {
-        ItemRoom(explorable.toImmutableList(), explored, under, floor)
-    } else {
-        null
-    }
+    val explored = exploredItem(explorable, chosen, ahead) ?: return null
+    return projectionOf(explored.range)?.underFloor(explored.whatIf, floor)
+        ?.let { ItemRoom(explorable.toImmutableList(), explored, it, floor) }
 }
+
+/** How many of the savings' runs go under [floor] at each value of [whatIf], an expense this projection has. */
+internal fun Projection.underFloor(whatIf: WhatIf, floor: Double): UnderFloor? =
+    underFloor(whatIf, months.map { it.month }, savings.runs, floor)
 
 // The months of [range] from the first ahead.
 private fun MonthsAhead.monthsOver(range: SimulatorRange): List<YearMonth> =

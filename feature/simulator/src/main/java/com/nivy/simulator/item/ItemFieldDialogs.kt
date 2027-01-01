@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.simulator.MonthsPerYear
+import com.nivy.simulator.SimulatorRange
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.ChoiceGrid
 import com.nivy.wallet.ui.theme.components.ChoicePill
@@ -61,7 +62,7 @@ internal fun BoxWithConstraintsScope.FieldDialogs(
         title = monthField?.let { fieldLabel(it) }.orEmpty(),
         selected = if (monthField == Field.Until) draft.until else draft.month,
         first = if (monthField == Field.Until) draft.month else first,
-        last = first.plusMonths(MonthsAhead - 1L),
+        last = first.plusMonths(SimulatorRange.FiveYears.months - 1L),
         never = monthField == Field.Until,
         dismiss = close,
     ) { month ->
@@ -233,6 +234,5 @@ private val Optional = setOf(Field.DownPayment, Field.StartCosts, Field.PaymentC
 
 private val EveryOptions = listOf(1, 2, 3, 4, 6, 12)
 
-private const val MonthsAhead = 60
 private const val OptionsInRow = 3
 private const val Hundred = 100.0

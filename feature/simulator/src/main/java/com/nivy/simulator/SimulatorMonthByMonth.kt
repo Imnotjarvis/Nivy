@@ -41,6 +41,7 @@ import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.simulator.Financing
+import com.nivy.wallet.domain.pure.simulator.LowPressureShare
 import com.nivy.wallet.domain.pure.simulator.SimulatedMonth
 import com.nivy.wallet.domain.pure.simulator.UsualMonth
 import com.nivy.wallet.ui.component.ChartLabel
@@ -120,7 +121,7 @@ internal fun PressureBars(
     val measurer = rememberTextMeasurer()
     val guideStyle = MaterialTheme.typography.labelSmall.copy(color = Gray)
     val all = measurer.measure(sharePercent(1.0), guideStyle)
-    val fifth = measurer.measure(sharePercent(LowShare), guideStyle)
+    val fifth = measurer.measure(sharePercent(LowPressureShare), guideStyle)
     val overStyle = MaterialTheme.typography.labelSmall.copy(
         color = expenseRed(panel),
         fontWeight = FontWeight.ExtraBold,
@@ -144,7 +145,7 @@ internal fun PressureBars(
             fun y(share: Double) = size.height - (share.coerceAtMost(Cap) / Cap).toFloat() * chart
             if (selected != null) pickedSlot(selected, months.size, slotColor)
             guide(all, y(1.0), beside) { from, to -> drawLine(Gray, from, to, 1.dp.toPx()) }
-            guide(fifth, y(LowShare), beside) { from, to -> dashedLine(Gray, from, to) }
+            guide(fifth, y(LowPressureShare), beside) { from, to -> dashedLine(Gray, from, to) }
             val over = mutableListOf<Pair<Int, TextLayoutResult>>()
             months.forEachIndexed { index, month ->
                 val left = index * slot + (slot - bar) / 2

@@ -9,12 +9,12 @@ import com.nivy.simulator.largestWithinLimit
 import com.nivy.simulator.project
 import com.nivy.simulator.roomScale
 import com.nivy.simulator.runsOut
+import com.nivy.simulator.underFloor
 import com.nivy.simulator.usecase.MonthsAhead
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.domain.pure.simulator.SimulatedMonth
 import com.nivy.wallet.domain.pure.simulator.UsualMonth
 import com.nivy.wallet.domain.pure.simulator.WhatIf
-import com.nivy.wallet.domain.pure.simulator.underFloor
 import kotlinx.serialization.Serializable
 import java.time.YearMonth
 import kotlin.math.abs
@@ -175,9 +175,7 @@ internal fun roomShown(
     val keep = floor ?: 0.0
     val purchase = WhatIf.Once(price ?: 0.0, ahead.first)
     val projection = project(ahead, listOf(purchase), SimulatorRange.OneYear, random)
-    val under = projection?.savings?.runs?.let { runs ->
-        underFloor(purchase, projection.months.map { it.month }, runs.ends, keep)
-    } ?: return null
+    val under = projection?.underFloor(purchase, keep) ?: return null
     val largest = under.largestWithinLimit
     // Without a price, the axis goes as far as for one of a usual month's money, or further: where every run
     // goes under whatever the price, the line has no climb for the axis to end past.

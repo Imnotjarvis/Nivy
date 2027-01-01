@@ -173,6 +173,7 @@ class SavingsTextTest {
                 without = List(Months) { without },
                 lowest = LowestSavings(months[lowest].month, likely[lowest], low),
                 backBy = null,
+                runs = emptyList(),
             ),
         )
     }

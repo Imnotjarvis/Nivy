@@ -4,8 +4,6 @@ import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.model.AccountType
-import com.nivy.base.resource.TestResourceProvider
-import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
@@ -27,9 +25,7 @@ import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.navigation.SimulatorScreen
 import com.nivy.simulator.item.ItemDraft
-import com.nivy.simulator.usecase.AddAsPlannedPaymentsUseCase
 import com.nivy.simulator.usecase.SimulatorUseCase
-import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.doubles.plusOrMinus
@@ -103,18 +99,7 @@ class SimulatorViewModelTest {
 
     private fun viewModel(dispatchers: DispatchersProvider) = SimulatorViewModel(
         simulatorUseCase = simulatorUseCase,
-        addAsPlannedPayments = AddAsPlannedPaymentsUseCase(
-            plannedPaymentRuleRepository = rules,
-            plannedPaymentsGenerator = mockk(relaxed = true),
-            simulationRepository = repository,
-            databaseTransaction = object : DatabaseTransaction(mockk(), mockk()) {
-                override suspend fun <R> run(block: suspend () -> R): R = block()
-            },
-            resourceProvider = TestResourceProvider().apply {
-                putString(R.string.simulator_plan_down_payment, "%1\$s, down payment")
-            },
-            timeConverter = TestTimeConverter(),
-        ),
+        addAsPlannedPayments = SimulatorSample.addAsPlannedPayments(rules, mockk(relaxed = true), repository),
         simulationRepository = repository,
         deleteWithUndo = deleteWithUndo,
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(Bank) },
