@@ -19,8 +19,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.Theme
+import com.nivy.ui.testing.after
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
+import com.nivy.ui.testing.same
 import com.nivy.wallet.NivyPreview
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -147,20 +149,11 @@ class ChartPanelFoldTest {
     }
 
     // Whether this frame is [other], pixel for pixel, on its first half: the arrow lies on the second.
-    private fun BufferedImage.same(other: BufferedImage): Boolean {
-        val columns = width / 2
-        return getRGB(0, 0, columns, height, null, 0, columns)
-            .contentEquals(other.getRGB(0, 0, columns, height, null, 0, columns))
-    }
-
-    // The frame [millis] after the one at [index].
-    private fun List<BufferedImage>.after(index: Int, millis: Int) =
-        this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
+    private fun BufferedImage.same(other: BufferedImage) = same(other, columns = 0 until width / 2)
 }
 
 // 20 ms a frame, over most of a second.
 private const val Fps = 50
-private const val FrameMillis = 1000 / Fps
 private const val Duration = 600L
 
 // The page, the chart and the mark under the panel: colors drawn nowhere else.

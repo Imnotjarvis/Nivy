@@ -31,6 +31,7 @@ import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.ui.testing.PxPerDp
 import com.nivy.ui.testing.colorDistance
+import com.nivy.ui.testing.hex
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.AppBaseData
@@ -352,8 +353,6 @@ class AddMenuLayoutTest {
         listOf(16, 8, 0).fold(0) { color, shift ->
             color or (((this shr shift and 0xFF) * (1 - CoveredDimAlpha)).toInt() shl shift)
         }
-
-    private fun Int.hex() = "#%06X".format(this and 0xFFFFFF)
 
     private fun Placed.covers(other: Placed) =
         left <= other.left && top <= other.top && right >= other.right && bottom >= other.bottom

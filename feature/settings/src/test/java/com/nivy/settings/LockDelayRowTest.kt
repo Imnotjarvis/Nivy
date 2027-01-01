@@ -11,8 +11,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalContext
 import com.nivy.base.model.Theme
+import com.nivy.ui.testing.after
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
+import com.nivy.ui.testing.same
 import com.nivy.wallet.NivyPreview
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -183,17 +185,11 @@ class LockDelayRowTest {
     private fun BufferedImage.row(y: Int): IntArray = getRGB(0, y, width / 2, 1, null, 0, width / 2)
 
     // Whether this frame is [other], pixel for pixel, on its left half.
-    private fun BufferedImage.same(other: BufferedImage): Boolean =
-        (0 until height).all { row(it).contentEquals(other.row(it)) }
-
-    // The frame [millis] after the one at [index].
-    private fun List<BufferedImage>.after(index: Int, millis: Int) =
-        this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
+    private fun BufferedImage.same(other: BufferedImage) = same(other, columns = 0 until width / 2)
 }
 
 // 20 ms a frame, over most of a second.
 private const val Fps = 50
-private const val FrameMillis = 1000 / Fps
 private const val Duration = 600L
 
 // A screen 800 dp tall, in px: both sections show whole.

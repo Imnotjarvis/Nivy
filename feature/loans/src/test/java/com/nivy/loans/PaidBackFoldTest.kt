@@ -11,8 +11,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.toArgb
 import com.nivy.base.model.Theme
 import com.nivy.loans.loan.LoansOneList
-import com.nivy.ui.testing.colorDistance
+import com.nivy.ui.testing.after
+import com.nivy.ui.testing.ink
 import com.nivy.ui.testing.measuringPaparazzi
+import com.nivy.ui.testing.same
 import com.nivy.wallet.NivyPreview
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -73,7 +75,7 @@ class PaidBackFoldTest {
         assertTrue("the list is drawn as at rest as it shows", frames.first().same(first))
         val change = frames.indexOfFirst { !it.same(frames.first()) }
         assertTrue("the list changes", change > 0)
-        val shown = frames.after(change, 80).ink(rows) / unfolded.ink(rows)
+        val shown = frames.after(change, 80).ink(rows, page) / unfolded.ink(rows, page)
         assertTrue("80 ms in, the rows are partly drawn: %.2f".format(shown), shown in Partly)
         assertTrue("300 ms in, the list is drawn as at rest", frames.after(change, 300).same(rest))
     }
@@ -122,25 +124,12 @@ class PaidBackFoldTest {
     // The last row the panels' color is drawn on, down the middle.
     private fun BufferedImage.panelBottom(): Int = (height - 1 downTo 0).first { getRGB(width / 2, it) == panel }
 
-    // The most ink among [rows]: the color furthest from the page's.
-    private fun BufferedImage.ink(rows: IntRange): Double =
-        rows.maxOf { y -> (0 until width).maxOf { x -> colorDistance(getRGB(x, y), page) } }.toDouble()
-
     // Whether this frame is [other], pixel for pixel, on its first half: the arrow lies on the second.
-    private fun BufferedImage.same(other: BufferedImage): Boolean {
-        val columns = width / 2
-        return getRGB(0, 0, columns, height, null, 0, columns)
-            .contentEquals(other.getRGB(0, 0, columns, height, null, 0, columns))
-    }
-
-    // The frame [millis] after the one at [index].
-    private fun List<BufferedImage>.after(index: Int, millis: Int) =
-        this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
+    private fun BufferedImage.same(other: BufferedImage) = same(other, columns = 0 until width / 2)
 }
 
 // 20 ms a frame, over most of a second.
 private const val Fps = 50
-private const val FrameMillis = 1000 / Fps
 private const val Duration = 600L
 
 // How much of the ink counts as part of it.

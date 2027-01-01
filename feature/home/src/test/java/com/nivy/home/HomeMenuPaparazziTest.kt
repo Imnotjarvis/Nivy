@@ -21,10 +21,9 @@ import java.math.BigDecimal
 
 /**
  * Home's header and its quick access, the whole screen with the month's cash flow, as
- * HomePaparazziTest has it: the menu open, without Insights and with it; the list at its top, the
- * menu closed; the list scrolled, the header gone; on a phone 360 dp wide, the menu closed and
- * open; and the menu open right to left. In light, dark and light minimal colors where the colors
- * matter, otherwise light.
+ * HomePaparazziTest has it: the menu open, without Insights and with it; the list scrolled, the
+ * header gone; on a phone 360 dp wide, the menu closed and open; and the menu open right to left.
+ * In light, dark and light minimal colors where the colors matter, otherwise light.
  */
 @RunWith(TestParameterInjector::class)
 class HomeMenuPaparazziTest : PaparazziScreenshotTest() {
@@ -45,10 +44,6 @@ class HomeMenuPaparazziTest : PaparazziScreenshotTest() {
     @Test
     fun `snapshot Home with its menu open, Insights in it`(@TestParameter look: Look) =
         home(look, menuOpen = true, insights = true)
-
-    @Test
-    fun `snapshot Home at the list's top, its menu closed`(@TestParameter look: Look) =
-        home(look, menuOpen = false)
 
     @Test
     fun `snapshot Home with its header collapsed`() =

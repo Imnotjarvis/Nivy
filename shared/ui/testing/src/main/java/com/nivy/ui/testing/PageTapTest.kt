@@ -48,6 +48,9 @@ abstract class PageTapTest {
         onFrame(root)
     }
 
+    /** How many frames a step has: as long as a sheet takes to open or close, and more where a test needs it. */
+    protected open val stepFrames = 4
+
     /** What a kind of these tests reads on each frame besides, of the page and the sheet over it in [root]. */
     internal open fun onFrame(root: RootForTest) = Unit
 
@@ -68,11 +71,11 @@ abstract class PageTapTest {
         page: @Composable () -> Unit,
     ) {
         paparazzi.unsafeUpdateConfig(deviceConfig = phone)
-        paparazzi.gif(start = 0, end = (steps.size + 1) * StepMillis, fps = Fps) {
+        paparazzi.gif(start = 0, end = 1_000L * (steps.size + 1) * stepFrames / Fps, fps = Fps) {
             root = LocalView.current as RootForTest
             LaunchedEffect(Unit) {
                 steps.forEach { step ->
-                    repeat(StepFrames) { withFrameNanos {} }
+                    repeat(stepFrames) { withFrameNanos {} }
                     step()
                 }
             }
@@ -161,9 +164,7 @@ abstract class PageTapTest {
         listOfNotNull(config.getOrNull(SemanticsProperties.EditableText)?.text)
 
     private companion object {
-        // A step has the time a sheet takes to open or close.
-        const val Fps = 25
-        const val StepFrames = 10
-        const val StepMillis = 1_000L * StepFrames / Fps
+        // Nobody looks at these frames, so there are no more than it takes.
+        const val Fps = 10
     }
 }

@@ -19,6 +19,9 @@ import org.junit.Test
 
 /** What Skip all asks as the payments it's about change under it. */
 class SkipAllModalTapTest : PageTapTest() {
+    // It closes by itself a moment after the last payment is gone.
+    override val stepFrames = 10
+
     private val bank = previewAccount("Bank", color = Palette.Blue)
     private val rent = previewTransaction(TransactionType.EXPENSE, bank, amount = 650.0, settled = false)
 

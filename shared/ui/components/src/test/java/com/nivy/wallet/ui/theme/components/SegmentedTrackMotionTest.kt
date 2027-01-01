@@ -20,7 +20,9 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import com.nivy.ui.testing.PxPerDp
+import com.nivy.ui.testing.after
 import com.nivy.ui.testing.colorDistance
+import com.nivy.ui.testing.hex
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
 import org.junit.Assert.assertEquals
@@ -164,10 +166,6 @@ class SegmentedTrackMotionTest {
         return selected
     }
 
-    // The frame [millis] after the one at [index].
-    private fun List<BufferedImage>.after(index: Int, millis: Int) =
-        this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
-
     // Where the fill is along a row of it over the labels, clear of its corners: its first pixel to its last.
     private fun BufferedImage.fill(): IntRange {
         val y = height / 2 - px(OverLabel)
@@ -206,8 +204,6 @@ class SegmentedTrackMotionTest {
         val ends = listOf(one shr shift and 0xFF, other shr shift and 0xFF)
         (this shr shift and 0xFF) in ends.min() - Rounding..ends.max() + Rounding
     }
-
-    private fun Int.hex() = "#%06X".format(this and 0xFFFFFF)
 
     private fun px(dp: Double) = (dp * PxPerDp).toInt()
 }

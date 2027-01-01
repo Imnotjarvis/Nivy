@@ -14,8 +14,10 @@ import com.nivy.data.model.QuickAdd
 import com.nivy.design.system.colors.Palette
 import com.nivy.quickadd.list.QuickAddsState
 import com.nivy.ui.testing.PxPerDp
+import com.nivy.ui.testing.after
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
+import com.nivy.ui.testing.same
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.ui.previewAccount
@@ -151,14 +153,6 @@ class QuickAddRowMotionTest {
     // The page's color, above the title.
     private fun BufferedImage.page(): Int = getRGB(0, 0)
 
-    // Whether this frame is [other], pixel for pixel.
-    private fun BufferedImage.same(other: BufferedImage): Boolean =
-        getRGB(0, 0, width, height, null, 0, width).contentEquals(other.getRGB(0, 0, width, height, null, 0, width))
-
-    // The frame [millis] after the one at [index].
-    private fun List<BufferedImage>.after(index: Int, millis: Int) =
-        this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
-
     private companion object {
         val Bank = previewAccount("Main Bank", Palette.Blue3, icon = "bank", currency = "EUR", id = UUID(0, 10))
         val Cash = previewAccount("Cash", Palette.Green, icon = "cash", currency = "EUR", id = UUID(0, 11))
@@ -184,7 +178,6 @@ class QuickAddRowMotionTest {
 
 // 20 ms a frame, over most of a second.
 private const val Fps = 50
-private const val FrameMillis = 1000 / Fps
 private const val Duration = 600L
 
 // The column, in px, the icons are measured on: in their circles, left of the symbols in them.

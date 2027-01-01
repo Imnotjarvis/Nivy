@@ -25,11 +25,16 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.design.system.colors.Palette
 import com.nivy.home.customerjourney.CustomerJourneyCardsProvider
 import com.nivy.navigation.NivyMaterial3Preview
+import com.nivy.ui.testing.after
+import com.nivy.ui.testing.assertRowsFadeInPlace
 import com.nivy.ui.testing.assertTurnsInPlace
-import com.nivy.ui.testing.colorDistance
+import com.nivy.ui.testing.come
 import com.nivy.ui.testing.firstChange
+import com.nivy.ui.testing.ink
+import com.nivy.ui.testing.lastInk
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.ui.testing.runs
+import com.nivy.ui.testing.same
 import com.nivy.ui.testing.sameRow
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.Month
@@ -100,7 +105,7 @@ class HomeMonthChangeTest {
         assertTrue("the balance stays as it was", frames.firstChange(label.last + 1..balance.last) < 0)
         val totals = balance.last + 1 until history.first
         frames.assertTurnsInPlace(rest, rows = totals)
-        frames.assertRowsFadeInPlace(rest, rows = history.first until rest.height, beside = totals)
+        frames.assertRowsFadeInPlace(rest, page, rows = history.first until rest.height, beside = totals)
         assertTrue("it ends as at rest", frames.last().same(rest, 0 until rest.height))
     }
 
@@ -115,14 +120,14 @@ class HomeMonthChangeTest {
         animate(to = Longer)
 
         // then
-        frames.assertRowsFadeInPlace(rest, rows = history.first until rest.height, beside = totals)
+        frames.assertRowsFadeInPlace(rest, page, rows = history.first until rest.height, beside = totals)
 
         // when
         val back = atRest(January)
         animate(from = Longer, to = January)
 
         // then
-        frames.assertRowsFadeInPlace(back, rows = history.first until rest.height, beside = totals)
+        frames.assertRowsFadeInPlace(back, page, rows = history.first until rest.height, beside = totals)
     }
 
     @Test
@@ -136,7 +141,7 @@ class HomeMonthChangeTest {
         animate(to = Later, then = January, after = OvertakenMillis)
 
         // then
-        val come = frames.map { it.come(rest, other, below) }
+        val come = frames.map { it.come(rest, other, page, below) }
         assertTrue("the other month comes in: $come", come.max() > 0.5)
         assertTrue("it never jumps: $come", come.zipWithNext().all { (before, after) -> abs(after - before) < Jump })
         assertTrue("it ends as it was", frames.last().same(rest, 0 until rest.height))
@@ -155,7 +160,7 @@ class HomeMonthChangeTest {
 
         // then
         assertTrue("it starts scrolled down", frames.first().same(old, 0 until old.height))
-        frames.assertRowsFadeInPlace(rest, rows = 0 until rest.height)
+        frames.assertRowsFadeInPlace(rest, page, rows = 0 until rest.height)
     }
 
     @Test
@@ -171,7 +176,7 @@ class HomeMonthChangeTest {
         animate(from, to)
 
         // then
-        frames.assertRowsFadeInPlace(rest, rows = label.last + 1 until rest.height)
+        frames.assertRowsFadeInPlace(rest, page, rows = label.last + 1 until rest.height)
     }
 
     @Test
@@ -193,7 +198,7 @@ class HomeMonthChangeTest {
         animate(from, to)
 
         // then
-        frames.assertRowsFadeInPlace(rest, rows = label.last + 1 until rest.height)
+        frames.assertRowsFadeInPlace(rest, page, rows = label.last + 1 until rest.height)
     }
 
     @Test
@@ -221,11 +226,11 @@ class HomeMonthChangeTest {
         }
 
         // then
-        val down = frames[pulled].lastInk() - old.lastInk()
+        val down = frames[pulled].lastInk(page) - old.lastInk(page)
         assertTrue("the bar is part way: $down px", down in 1 until SearchSlot)
         val rows = history.first + down until old.height
         val totals = label.last + 1 + down until rows.first
-        frames.drop(pulled).assertRowsFadeInPlace(rest = frames.last(), rows = rows, beside = totals)
+        frames.drop(pulled).assertRowsFadeInPlace(frames.last(), page, rows = rows, beside = totals)
     }
 
     @Test
@@ -288,7 +293,7 @@ class HomeMonthChangeTest {
             .let { at -> at + frames.drop(at).indexOfFirst { !it.same(settled, added) } }
         assertTrue("the row is added", change > 0)
         val adding = frames.after(change, 60)
-        val shown = adding.ink(added) / rest.ink(added)
+        val shown = adding.ink(added, page) / rest.ink(added, page)
         assertTrue("60 ms in, the row is fading in: %.2f".format(shown), shown in Partly)
         assertTrue("the rest of the list is whole", adding.same(rest, 0 until added.first))
     }
@@ -307,68 +312,6 @@ class HomeMonthChangeTest {
         assertTrue("the content changes", change > 0)
         assertTrue("the frame it changes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
     }
-
-    // Checks that the list's [rows] turn into [rest]'s where they are, one month's fading out over the page
-    // as the other's fade in over it, so that no color is drawn but between theirs and the page's. A tenth of
-    // a second in they've come as far as what changes [beside] them, no frame taking them most of the way, and
-    // within 300 ms they're as at rest.
-    private fun List<BufferedImage>.assertRowsFadeInPlace(
-        rest: BufferedImage,
-        rows: IntRange,
-        beside: IntRange = rows,
-    ) {
-        val old = first()
-        val change = firstChange(rows)
-        assertTrue("the rows change", change > 0)
-        val astray = subList(change, change + 300 / FrameMillis).map { it.astray(old, rest, rows) }
-        val edges = rows.count() * rest.width / EdgePixelsIn
-        assertTrue("pixels drawn where neither month has them: $astray", astray.all { it <= edges })
-        val steps = subList(change - 1, change + 300 / FrameMillis).map { it.come(old, rest, rows) }
-        assertTrue("they never jump: $steps", steps.zipWithNext().all { (before, after) -> after - before < Jump })
-        val midway = after(change, 100)
-        val come = midway.come(old, rest, rows)
-        assertTrue("100 ms in, the rows are on their way: %.2f".format(come), come in Partly)
-        val others = midway.come(old, rest, beside)
-        assertTrue("they're as far as what's beside them: %.2f, %.2f".format(come, others), abs(come - others) < Alike)
-        val left = rows.firstOrNull { y -> !after(change, 300).sameRow(rest, y) }
-        assertTrue("300 ms in, the rows are drawn as at rest, but for row $left", left == null)
-    }
-
-    // How many pixels of [rows] have a color that isn't between [old]'s, [rest]'s and the page's.
-    private fun BufferedImage.astray(old: BufferedImage, rest: BufferedImage, rows: IntRange): Int =
-        rows.sumOf { y ->
-            val from = old.row(y)
-            val to = rest.row(y)
-            val pixels = row(y)
-            pixels.indices.count { x -> pixels[x] != to[x] && pixels[x].astray(from[x], to[x], page) }
-        }
-
-    // Whether this color is out of the way between three others, in any of its channels.
-    private fun Int.astray(a: Int, b: Int, c: Int): Boolean = Channels.any { shift ->
-        fun Int.channel() = this shr shift and 0xFF
-        channel() < minOf(a.channel(), b.channel(), c.channel()) - Rounding ||
-            channel() > maxOf(a.channel(), b.channel(), c.channel()) + Rounding
-    }
-
-    // How far [rows] have come from [old] to [rest], of the whole way, over the pixels where one of the two
-    // months has nothing on the page.
-    private fun BufferedImage.come(old: BufferedImage, rest: BufferedImage, rows: IntRange): Double {
-        var come = 0L
-        var way = 0L
-        rows.forEach { y ->
-            val from = old.row(y)
-            val to = rest.row(y)
-            row(y).forEachIndexed { x, pixel ->
-                if (from[x] != to[x] && (from[x] == page || to[x] == page)) {
-                    come += colorDistance(pixel, from[x])
-                    way += colorDistance(to[x], from[x])
-                }
-            }
-        }
-        return come.toDouble() / way
-    }
-
-    private fun BufferedImage.row(y: Int): IntArray = getRGB(0, y, width, 1, null, 0, width)
 
     // The rows of the month's label.
     private fun labelRows(): IntRange = rowsChangedBy(January.copy(period = February, contentPeriod = February))
@@ -448,25 +391,6 @@ class HomeMonthChangeTest {
             }
         }
     }
-
-    // The last row anything is drawn on.
-    private fun BufferedImage.lastInk(): Int =
-        (height - 1 downTo 0).first { y -> (0 until width).any { x -> getRGB(x, y) != page } }
-
-    // The most ink among [rows]: the color furthest from the page's.
-    private fun BufferedImage.ink(rows: IntRange): Double =
-        rows.maxOf { y -> (0 until width).maxOf { x -> colorDistance(getRGB(x, y), page) } }.toDouble()
-
-    // Whether this frame's [rows] are [other]'s, pixel for pixel.
-    private fun BufferedImage.same(other: BufferedImage, rows: IntRange): Boolean {
-        val height = rows.last - rows.first + 1
-        return getRGB(0, rows.first, width, height, null, 0, width)
-            .contentEquals(other.getRGB(0, rows.first, width, height, null, 0, width))
-    }
-
-    // The frame [millis] after the one at [index].
-    private fun List<BufferedImage>.after(index: Int, millis: Int) =
-        this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
 }
 
 // 20 ms a frame, over most of a second.
@@ -554,12 +478,3 @@ private val Partly = 0.05..0.95
 
 // How much of the way is more than a frame takes at the change's fastest.
 private const val Jump = 0.35
-
-// A pixel's channels, how far a color made of two shares can be off in one of them, in its levels, and how
-// many pixels there are to each on a curve's edge, which a layer smooths a little differently.
-private val Channels = listOf(16, 8, 0)
-private const val Rounding = 4
-private const val EdgePixelsIn = 20_000
-
-// How far apart two parts' shares of their ink can be and still be as visible.
-private const val Alike = 0.1

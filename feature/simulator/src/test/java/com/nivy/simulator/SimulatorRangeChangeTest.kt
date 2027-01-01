@@ -16,6 +16,7 @@ import com.nivy.ui.testing.assertTurnsInPlace
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.firstChange
 import com.nivy.ui.testing.measuringPaparazzi
+import com.nivy.ui.testing.same
 import com.nivy.wallet.NivyPreview
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -219,13 +220,6 @@ class SimulatorRangeChangeTest {
     // Whether there's nothing on these [rows]: they're the page's own color.
     private fun BufferedImage.blank(rows: IntRange): Boolean = rows.all { y ->
         (0 until width).all { x -> getRGB(x, y) == getRGB(0, height - 1) }
-    }
-
-    // Whether this frame's [rows] are [other]'s, pixel for pixel.
-    private fun BufferedImage.same(other: BufferedImage, rows: IntRange): Boolean {
-        val height = rows.last - rows.first + 1
-        return getRGB(0, rows.first, width, height, null, 0, width)
-            .contentEquals(other.getRGB(0, rows.first, width, height, null, 0, width))
     }
 }
 

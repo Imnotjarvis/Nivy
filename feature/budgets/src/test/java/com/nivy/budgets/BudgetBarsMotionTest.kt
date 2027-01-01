@@ -9,9 +9,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.ui.testing.after
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.ui.testing.runs
+import com.nivy.ui.testing.same
 import com.nivy.wallet.NivyPreview
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
@@ -148,22 +150,10 @@ class BudgetBarsMotionTest {
         val fill = getRGB(probe, row)
         return (probe until width).firstOrNull { x -> colorDistance(getRGB(x, row), fill) > Tolerance }
     }
-
-    // Whether this frame's [rows] are [other]'s, pixel for pixel.
-    private fun BufferedImage.same(other: BufferedImage, rows: IntRange): Boolean {
-        val height = rows.last - rows.first + 1
-        return getRGB(0, rows.first, width, height, null, 0, width)
-            .contentEquals(other.getRGB(0, rows.first, width, height, null, 0, width))
-    }
-
-    // The frame [millis] after the one at [index].
-    private fun List<BufferedImage>.after(index: Int, millis: Int) =
-        this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
 }
 
 // 20 ms a frame, over most of a second.
 private const val Fps = 50
-private const val FrameMillis = 1000 / Fps
 private const val Duration = 800L
 
 // How far past a panel's edge, in px, its color is sampled, clear of its blending.

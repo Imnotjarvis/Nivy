@@ -11,7 +11,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.toArgb
 import com.nivy.base.model.Theme
 import com.nivy.navigation.NivyMaterial3Preview
+import com.nivy.ui.testing.after
+import com.nivy.ui.testing.lastInk
 import com.nivy.ui.testing.measuringPaparazzi
+import com.nivy.ui.testing.same
 import com.nivy.wallet.NivyPreview
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -54,8 +57,8 @@ class PeriodChartFoldTest {
         val change = frames.indexOfFirst { !it.same(frames.first()) }
         assertTrue("the page changes", change > 0)
         // The history's last row is the last thing drawn on the page.
-        val (from, to) = open.lastInk() to rest.lastInk()
-        val now = frames.after(change, 80).lastInk()
+        val (from, to) = open.lastInk(page) to rest.lastInk(page)
+        val now = frames.after(change, 80).lastInk(page)
         assertTrue(
             "80 ms in, the history's row lies between its places: $to < $now < $from",
             now in to + 1 until from,
@@ -82,10 +85,6 @@ class PeriodChartFoldTest {
         }
     }
 
-    // The last row anything is drawn on.
-    private fun BufferedImage.lastInk(): Int =
-        (height - 1 downTo 0).first { y -> (0 until width).any { x -> getRGB(x, y) != page } }
-
     // The rows of page between the panel and the history under it, down the middle.
     private fun BufferedImage.gap(): Int {
         val x = width / 2
@@ -96,20 +95,11 @@ class PeriodChartFoldTest {
 
     // Whether this frame is [other], pixel for pixel, on its first half: the panel's arrow, which turns
     // at its own pace, lies on the second.
-    private fun BufferedImage.same(other: BufferedImage): Boolean {
-        val columns = width / 2
-        return getRGB(0, 0, columns, height, null, 0, columns)
-            .contentEquals(other.getRGB(0, 0, columns, height, null, 0, columns))
-    }
-
-    // The frame [millis] after the one at [index].
-    private fun List<BufferedImage>.after(index: Int, millis: Int) =
-        this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
+    private fun BufferedImage.same(other: BufferedImage) = same(other, columns = 0 until width / 2)
 }
 
 // 20 ms a frame, over most of a second.
 private const val Fps = 50
-private const val FrameMillis = 1000 / Fps
 private const val Duration = 600L
 
 // Taller than the phone's screen, in px, so the page ends on it with its chart open.

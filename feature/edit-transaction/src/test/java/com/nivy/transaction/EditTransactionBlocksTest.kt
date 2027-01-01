@@ -11,8 +11,10 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
+import com.nivy.ui.testing.after
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
+import com.nivy.ui.testing.same
 import com.nivy.wallet.domain.data.CustomExchangeRateState
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -227,18 +229,12 @@ class EditTransactionBlocksTest {
     private fun BufferedImage.row(y: Int): IntArray =
         (width - 2 * PanelSide).let { getRGB(PanelSide, y, it, 1, null, 0, it) }
 
-    // Whether this frame is [other], pixel for pixel.
-    private fun BufferedImage.same(other: BufferedImage): Boolean =
-        (0 until height).all { row(it).contentEquals(other.row(it)) }
-
-    // What the frame [millis] after the one at [index] has.
-    private fun <T> List<T>.after(index: Int, millis: Int): T =
-        this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
+    // Whether this frame is [other], pixel for pixel, as far as the panel goes.
+    private fun BufferedImage.same(other: BufferedImage) = same(other, columns = PanelSide until width - PanelSide)
 }
 
 // 20 ms a frame, over most of a second.
 private const val Fps = 50
-private const val FrameMillis = 1000 / Fps
 private const val Duration = 600L
 
 // The panel is 16 dp from the screen's sides.

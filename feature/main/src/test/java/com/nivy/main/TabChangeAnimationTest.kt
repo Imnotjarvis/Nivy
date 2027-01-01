@@ -18,7 +18,9 @@ import com.nivy.base.model.Theme
 import com.nivy.design.system.colors.Nivy
 import com.nivy.home.MoreMenu
 import com.nivy.ui.testing.PxPerDp
+import com.nivy.ui.testing.after
 import com.nivy.ui.testing.colorDistance
+import com.nivy.ui.testing.hex
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.MainTab
@@ -195,10 +197,6 @@ class TabChangeAnimationTest {
         return tab
     }
 
-    // The frame [millis] after the one at [index].
-    private fun List<BufferedImage>.after(index: Int, millis: Int) =
-        this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
-
     private fun BufferedImage.middle() = getRGB(width / 2, height / 2)
 
     // Where Home's menu button is darkest: its lines' ink, in the header's row at the screen's start.
@@ -224,8 +222,6 @@ class TabChangeAnimationTest {
     }
 
     private class Icon(val width: Int, val ink: Int)
-
-    private fun Int.hex() = "#%06X".format(this and 0xFFFFFF)
 
     private fun px(dp: Double) = (dp * PxPerDp).toInt()
 }

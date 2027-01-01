@@ -8,7 +8,15 @@ const val PxPerDp = 3.5
 
 /** The sum of the red, green and blue channels' differences of two pixels. */
 fun colorDistance(a: Int, b: Int): Int =
-    listOf(Red, Green, Blue).sumOf { shift -> abs((a shr shift and Channel) - (b shr shift and Channel)) }
+    abs(a.channel(Red) - b.channel(Red)) +
+        abs(a.channel(Green) - b.channel(Green)) +
+        abs(a.channel(Blue) - b.channel(Blue))
+
+/** A pixel's [Red], [Green] or [Blue], by where it sits in its int. */
+internal fun Int.channel(shift: Int): Int = this shr shift and Channel
+
+/** A pixel's color as it's written, #RRGGBB. */
+fun Int.hex(): String = "#%06X".format(this and Rgb)
 
 /** The runs of consecutive numbers in this ascending list. */
 fun List<Int>.runs(): List<IntRange> {
@@ -49,8 +57,9 @@ private fun area(polygon: List<Pair<Int, Int>>): Double = abs(
     }
 ) / 2.0
 
-// A pixel's channels: where each sits in its int, and its bits.
-private const val Red = 16
-private const val Green = 8
-private const val Blue = 0
+// A pixel's channels: where each sits in its int, and its bits; the bits of all three.
+internal const val Red = 16
+internal const val Green = 8
+internal const val Blue = 0
 private const val Channel = 0xFF
+private const val Rgb = 0xFFFFFF
