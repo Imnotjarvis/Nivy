@@ -1,17 +1,12 @@
 package com.nivy.wallet.ui.theme.components
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.unit.dp
 import com.nivy.ui.testing.FingerTest
 import com.nivy.ui.testing.TestLock
 import com.nivy.wallet.NivyPreview
@@ -170,7 +165,7 @@ class ReorderModalTest : FingerTest() {
     @Test
     fun `a finger that goes on up past the list's end, then down, is the list's, not the sheet's`() {
         // given: a few more rows than fit
-        names = "ABCDEFGHIJKLMNOP"
+        names = "ABCDEFGHIJKLMNOPQRSTU"
 
         // when
         touches({ Rows() }) {
@@ -218,7 +213,7 @@ class ReorderModalTest : FingerTest() {
             initialItems = names.map { Row(name = it, amount = amount) },
             dismiss = { open = false },
             onReordered = { saved += it },
-        ) { _, _ -> Box(Modifier.fillMaxWidth().height(RowHeight.dp)) }
+        ) { it.name.toString() }
     }
 
     // The middle of the handle of the [row]-th from the top, at 2 pixels a dp: it's 24 dp in and 24 dp
@@ -234,6 +229,8 @@ class ReorderModalTest : FingerTest() {
 
     private companion object {
         const val Title = "Reorder"
-        const val RowHeight = 56
+
+        // A name's line, 20 sp of the app's font, and 8 dp over and under it.
+        const val RowHeight = 42.5f
     }
 }

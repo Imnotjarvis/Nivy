@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,27 +21,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.shapes.outline
 import com.nivy.design.utils.isKeyboardVisible
 import com.nivy.design.utils.keyboardHeight
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
+import com.nivy.wallet.ui.SearchInput
 import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
-import com.nivy.design.system.shapes.PillShape
-import com.nivy.design.system.shapes.SoftOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -91,7 +84,11 @@ fun CurrencyPicker(
             Spacer(Modifier.height(20.dp))
         }
 
-        SearchInput(searchTextFieldValue = searchTextFieldValue) {
+        SearchInput(
+            searchQueryTextFieldValue = searchTextFieldValue,
+            hint = stringResource(R.string.rates_search),
+            focus = false,
+        ) {
             searchTextFieldValue = it
         }
 
@@ -110,53 +107,6 @@ fun CurrencyPicker(
             selectedCurrency = it
             onSelectedCurrencyChanged(it)
         }
-    }
-}
-
-@Composable
-private fun SearchInput(
-    searchTextFieldValue: TextFieldValue,
-    onSetSearchTextFieldValue: (TextFieldValue) -> Unit
-) {
-    val inputFocus = remember { FocusRequester() }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(PillShape)
-            .outline(SoftOutline, PillShape)
-            .clickable {
-                inputFocus.requestFocus()
-            },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(Modifier.width(16.dp))
-
-        NivyIcon(
-            modifier = Modifier.padding(vertical = 8.dp),
-            icon = R.drawable.ic_search
-        )
-
-        Spacer(Modifier.width(8.dp))
-
-        NivyTextField(
-            textModifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 16.dp)
-                .focusRequester(inputFocus),
-            value = searchTextFieldValue,
-            hint = stringResource(R.string.search_currency),
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-            hintStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            hintColor = MaterialTheme.colorScheme.onSurface,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Words,
-                imeAction = ImeAction.Done,
-            ),
-            onValueChange = { onSetSearchTextFieldValue(it.copy(it.text.trim())) },
-        )
     }
 }
 

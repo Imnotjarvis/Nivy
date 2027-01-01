@@ -1,8 +1,8 @@
 package com.nivy.loans.loandetails
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -31,7 +31,6 @@ import com.nivy.design.system.colors.isDarkColor
 import com.nivy.design.system.colors.onTint
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.toComposeColor
-import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.nestedShape
 import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.design.system.typography.numberTitleLarge
@@ -47,9 +46,9 @@ import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.humanReadableType
 import com.nivy.wallet.ui.component.ItemStatisticToolbar
 import com.nivy.wallet.ui.component.percent
+import com.nivy.wallet.ui.component.transaction.TransactionBadge
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
-import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.ProgressBar
 import com.nivy.wallet.ui.theme.wallet.figureAndCode
@@ -251,25 +250,35 @@ private fun PaidBackPanel(
             .background(panel)
             .padding(top = 16.dp, bottom = 8.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
+        // A long name goes on onto another line. Where a word of it has no room beside the label, it goes under.
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            PanelLabel(
-                modifier = Modifier.weight(1f),
-                text = stringResource(R.string.loan_paid_back_label),
-            )
+            PanelLabel(text = stringResource(R.string.loan_paid_back_label))
 
             if (selectedLoanAccount != null) {
-                Spacer(Modifier.width(8.dp))
-
-                AccountChip(account = selectedLoanAccount) {
-                    nav.navigateTo(
-                        TransactionsScreen(
-                            accountId = selectedLoanAccount.id.value,
-                            categoryId = null
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    // In the panels' neutral color, not the account's or the loan's.
+                    TransactionBadge(
+                        modifier = Modifier.testTag("loan_account"),
+                        text = selectedLoanAccount.name.value,
+                        color = null,
+                        icon = selectedLoanAccount.icon?.id,
+                        defaultIcon = R.drawable.ic_custom_account_s,
+                        plainFill = MaterialTheme.colorScheme.surfaceVariant,
+                    ) {
+                        nav.navigateTo(
+                            TransactionsScreen(
+                                accountId = selectedLoanAccount.id.value,
+                                categoryId = null
+                            )
                         )
-                    )
+                    }
                 }
             }
         }
@@ -383,45 +392,4 @@ private fun PanelFigure(amount: Double, currency: String, kind: AmountKind, modi
             fontWeight = FontWeight.Normal
         )
     )
-}
-
-/**
- * The loan's account as a plain pill, as a transaction row's account is, in the panels' neutral
- * color, not the loan's: its icon and name. It opens the account's transactions.
- */
-@Composable
-private fun AccountChip(account: Account, onClick: () -> Unit) {
-    val fill = MaterialTheme.colorScheme.surfaceVariant
-    val content = readableOn(fill)
-    Row(
-        modifier = Modifier
-            .clip(PillShape)
-            .background(fill, PillShape)
-            .clickable(onClick = onClick)
-            .testTag("loan_account"),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(Modifier.width(8.dp))
-
-        ItemIconSDefaultIcon(
-            iconName = account.icon?.id,
-            defaultIcon = R.drawable.ic_custom_account_s,
-            tint = content
-        )
-
-        Spacer(Modifier.width(4.dp))
-
-        Text(
-            text = account.name.value,
-            maxLines = 1,
-            style = MaterialTheme.typography.labelMedium.copy(
-                color = content,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-
-        // As much room after the text as before the icon's drawing, which sits a few dp inside its
-        // box.
-        Spacer(Modifier.width(14.dp))
-    }
 }

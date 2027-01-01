@@ -2,6 +2,7 @@ package com.nivy.wallet.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +33,7 @@ import com.nivy.design.system.shapes.SoftOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -53,13 +56,23 @@ fun SearchInput(
     onBack: (() -> Unit)? = null,
     onSetSearchQueryTextField: (TextFieldValue) -> Unit
 ) {
+    val searchFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = sides)
             .clip(PillShape)
             .background(MaterialTheme.colorScheme.surface)
-            .outline(SoftOutline, PillShape),
+            .outline(SoftOutline, PillShape)
+            // A tap anywhere on the bar types in it: the field itself is only as wide as its text. The
+            // field keeps the focus once the keyboard is closed, so the keyboard is asked for too.
+            .pointerInput(keyboard) {
+                detectTapGestures {
+                    searchFocus.requestFocus()
+                    keyboard?.show()
+                }
+            },
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
@@ -76,7 +89,6 @@ fun SearchInput(
             NivyIcon(icon = R.drawable.ic_search, modifier = Modifier.weight(1f))
         }
 
-        val searchFocus = remember { FocusRequester() }
         val view = LocalView.current
         // The clear icon shows at the end of the text's place, so that the lens and the text stay
         // where they are once it does.

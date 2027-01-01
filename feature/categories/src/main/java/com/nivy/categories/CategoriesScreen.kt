@@ -162,20 +162,9 @@ internal fun BoxWithConstraintsScope.UI(
         },
         onReordered = {
             onEvent(CategoriesScreenEvent.OnReorder(it.numberedByPlace()))
-        }
-    ) { _, item ->
-        Text(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(end = 24.dp)
-                .padding(vertical = 8.dp),
-            text = item.category.name.value,
-            style = MaterialTheme.typography.titleLarge.copy(
-                color = categoryColor(item.category.color.value),
-                fontWeight = FontWeight.Bold
-            )
-        )
-    }
+        },
+        color = { categoryColor(it.category.color.value) },
+    ) { it.category.name.value }
 
     CategoryModal(
         modal = state.categoryModalData,

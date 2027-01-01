@@ -24,10 +24,10 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * The Budget tab's page, also with transactions left out of the statistics, and the buckets' sheet on
- * a phone 360 dp wide, as many are, and the sheet's month picker on one 320 dp wide too, with amounts
- * in the thousands: the longest names, amounts and notes all keep their room. Drawn at twice the size
- * of a dp, as the whole page is.
+ * The Budget tab's page, also with transactions left out of the statistics and on the month's 4th, and
+ * the buckets' sheet on a phone 360 dp wide, as many are, and the sheet's month picker on one 320 dp
+ * wide too, with amounts in the thousands: the longest names, amounts and notes all keep their room.
+ * Drawn at twice the size of a dp, as the whole page is.
  */
 class BudgetNarrowPaparazziTest {
     @get:Rule
@@ -83,6 +83,18 @@ class BudgetNarrowPaparazziTest {
         paparazzi.snapshot {
             NivyMaterial3Theme(dark = false) {
                 BudgetScreenUiTest(isDark = false, state = fromIncome)
+            }
+        }
+    }
+
+    // On the 4th "Today" is where the month's first date would be, which gives way to it.
+    @Test
+    fun `snapshot the fourth of the month on a narrow phone`() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = narrowPhone(height = 1600))
+        val fourth = SampleSplit.copy(spentByDay = SampleSplit.spentByDay.take(4).toImmutableList())
+        paparazzi.snapshot {
+            NivyMaterial3Theme(dark = false) {
+                BudgetScreenUiTest(isDark = false, state = SampleBudgetState.copy(split = fourth))
             }
         }
     }

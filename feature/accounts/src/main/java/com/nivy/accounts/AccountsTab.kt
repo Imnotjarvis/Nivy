@@ -239,20 +239,9 @@ internal fun BoxWithConstraintsScope.UI(
         },
         onReordered = {
             onEvent(AccountsEvent.OnReorder(reorderedList = it))
-        }
-    ) { _, item ->
-        Text(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(end = 24.dp)
-                .padding(vertical = 8.dp),
-            text = item.account.name.value,
-            style = MaterialTheme.typography.titleLarge.copy(
-                color = accountColor(item.account.color.value),
-                fontWeight = FontWeight.Bold
-            )
-        )
-    }
+        },
+        color = { accountColor(it.account.color.value) },
+    ) { it.account.name.value }
 }
 
 @Composable

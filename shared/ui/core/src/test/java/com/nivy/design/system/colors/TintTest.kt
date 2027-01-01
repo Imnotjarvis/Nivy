@@ -107,6 +107,17 @@ class TintTest {
     }
 
     @Test
+    fun `an icon in its color on that color, as the color picker's, stands out on every one, light or dark`() {
+        for (color in ItemColors) {
+            // when
+            val icon = color.onTint(color)
+
+            // then
+            withClue(color) { contrast(icon, color) shouldBeGreaterThanOrEqual IconContrast }
+        }
+    }
+
+    @Test
     fun `text on a tint is the color itself where it already reads`() {
         // given a deep color on its light tint
         val tint = Palette.NivyDark.tintOver(MediumWhite)
@@ -289,6 +300,9 @@ class TintTest {
 
     private companion object {
         const val HueTolerance = 10.0
+
+        // White or black comes to this at least on any color, and an icon needs no more than 3.
+        const val IconContrast = 4.2
 
         // A header stands this far off the page at least, and comes no further than a hundredth past it.
         const val HeaderContrast = 1.15

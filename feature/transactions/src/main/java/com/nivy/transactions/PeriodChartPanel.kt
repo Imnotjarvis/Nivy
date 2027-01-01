@@ -146,7 +146,9 @@ internal fun PeriodChartPanel(
 private fun AddedUp(chart: PeriodChart, lines: List<AddedUpLine>, currency: String?) {
     val count = maxOf(chart.points.size, chart.before?.points?.size ?: 0)
     AddedUpLines(count, lines, currency, before = chart.before?.addedUp)
-    AxisLabels(addedUpAxis(chart.points, chart.step, reached = chart.points.indexOfLast { it <= chart.through }, count))
+    val axis = addedUpAxis(chart.points, chart.step, reached = chart.points.indexOfLast { it <= chart.through }, count)
+    // How far the lines got gives way to the period's ends, where it comes near one of them.
+    AxisLabels(axis, optional = (1 until axis.lastIndex).toSet())
 }
 
 /** The period's name and the period before's, short for the legend, and the latter whole for the title. */

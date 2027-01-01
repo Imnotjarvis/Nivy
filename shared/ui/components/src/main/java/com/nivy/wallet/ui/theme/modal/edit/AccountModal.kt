@@ -43,7 +43,7 @@ import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Palette
 import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
-import com.nivy.wallet.ui.theme.components.NivyOutlinedButtonFillMaxWidth
+import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.components.SectionTitle
 import com.nivy.wallet.ui.theme.modal.ChooseIconModal
 import com.nivy.wallet.ui.theme.modal.CurrencyModal
@@ -471,12 +471,14 @@ private fun CreditCardsSection(
         Spacer(Modifier.height(12.dp))
     }
 
-    NivyOutlinedButtonFillMaxWidth(
+    NivyOutlinedButton(
         modifier = Modifier
             .padding(horizontal = 16.dp)
+            .fillMaxWidth()
             .testTag("account_modal_add_credit_card"),
         text = stringResource(R.string.add_credit_card),
         iconStart = R.drawable.ic_plus,
+        padding = 16.dp,
         onClick = onAddCard,
     )
 }

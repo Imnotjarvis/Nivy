@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -31,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.shapes.outline
 import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
-import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.MaterialTheme
 import kotlin.math.ceil
 
@@ -166,50 +164,4 @@ fun ClearIcon(
         tint = tint,
         contentDescription = label,
     )
-}
-
-@Composable
-fun NivyOutlinedButtonFillMaxWidth(
-    text: String,
-    @DrawableRes iconStart: Int,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(PillShape)
-            .outline(2.dp, MaterialTheme.colorScheme.surfaceVariant, PillShape)
-            .clickable(
-                onClick = onClick,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Spacer(Modifier.width(12.dp))
-
-        NivyIcon(
-            icon = iconStart,
-            tint = MaterialTheme.colorScheme.onSurface,
-        )
-
-        Spacer(Modifier.weight(1f))
-
-        Text(
-            modifier = Modifier.padding(vertical = 16.dp),
-            text = text,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold
-            ),
-        )
-
-        Spacer(Modifier.weight(1f))
-
-        Spacer(Modifier.width(12.dp))
-
-        NivyIcon(
-            icon = iconStart,
-            tint = Color.Transparent,
-        )
-    }
 }

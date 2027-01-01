@@ -4,10 +4,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
-import io.kotest.assertions.withClue
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
-import io.kotest.matchers.floats.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import org.junit.After
 import org.junit.Test
@@ -117,33 +115,12 @@ class ColorModeTest {
         ColorMode.minimal = true
 
         readableOn(Green) shouldBe White
-        Green.dynamicContrast() shouldBe White
         readableOn(White) shouldBe Black
         readableOn(Black) shouldBe White
 
         ColorMode.dark = true
 
         readableOn(Green) shouldBe Black
-    }
-
-    @Test
-    fun `a grey's shade that stands out on it stays grey, white on a dark one and darker on a light one`() {
-        val greys = (0..10).map { wheelGrey(it / 10f) } + Color(0xFF4E4E4E) + Color(0xFF808080)
-        for (grey in greys) {
-            // when
-            val shade = grey.dynamicContrast()
-
-            // then
-            withClue(grey) {
-                shade.isGrey() shouldBe true
-                if (readableOn(grey) == White) {
-                    shade shouldBe Color.White
-                } else {
-                    shade.luminance() shouldBeLessThan grey.luminance()
-                }
-                contrast(shade, grey) shouldBeGreaterThanOrEqual ShadeContrast
-            }
-        }
     }
 
     @Test
@@ -221,9 +198,6 @@ class ColorModeTest {
     private companion object {
         const val Tolerance = 0.01
         const val Degree = 1.0
-
-        // A grey's shade stands this far off it at least: about as far as a vivid color's own does.
-        const val ShadeContrast = 2.4
 
         // Where light-theme text sits: the page, White, and the cards' grey.
         val LightBackgrounds = listOf(White, MediumWhite, BackgroundLight)

@@ -165,22 +165,24 @@ internal fun getTransactionDescription(transaction: Transaction): String? {
 }
 
 /**
- * A pill naming a transaction's category or account. With the item's [color], a light tint of it
- * with the name and icon in the color itself, deepened until they read; without, a plain pill.
+ * A pill naming a category or an account, a transaction's or a loan's. With the item's [color], a light
+ * tint of it with the name and icon in the color itself, deepened until they read; without, a plain
+ * pill, in [plainFill].
  */
 @Composable
-private fun TransactionBadge(
+fun TransactionBadge(
     text: String,
     color: Color?,
     icon: String?,
     @DrawableRes
     defaultIcon: Int,
-
+    modifier: Modifier = Modifier,
+    plainFill: Color = MaterialTheme.colorScheme.surface,
     onClick: () -> Unit
 ) {
-    val colors = chipColors(color)
+    val colors = chipColors(color, plainFill)
     IconAndName(
-        modifier = Modifier
+        modifier = modifier
             // Not a pill's: as tall as wide, with a long name in large text, it would be a circle.
             .clip(MaterialTheme.shapes.large)
             .background(colors.fill, MaterialTheme.shapes.large)
@@ -271,11 +273,12 @@ private fun TransferHalf(account: Account?, tinted: Boolean, end: @Composable (C
     }
 }
 
-// An item's [own] color as its chip has it on a row's panel, or a plain chip's without one.
+// An item's [own] color as its chip has it on a row's panel, or a plain chip's without one, in [plainFill].
 @Composable
 @ReadOnlyComposable
-private fun chipColors(own: Color?): Tinted = own?.tinted(MaterialTheme.colorScheme.surfaceVariant)
-    ?: Tinted(fill = MaterialTheme.colorScheme.surface, content = MaterialTheme.colorScheme.onSurface)
+private fun chipColors(own: Color?, plainFill: Color = MaterialTheme.colorScheme.surface): Tinted =
+    own?.tinted(MaterialTheme.colorScheme.surfaceVariant)
+        ?: Tinted(fill = plainFill, content = MaterialTheme.colorScheme.onSurface)
 
 // What a chip and each half of a transfer's read: an [icon] and a [name] in one [color], then the [end].
 @Composable

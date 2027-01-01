@@ -36,13 +36,18 @@ abstract class LaidOutTest {
     /** The texts that lose some of what they say. */
     protected fun cut(): List<String> = texts.filter { it.isCut }.map { it.words }
 
-    /** The texts that are over one another, two by two: of those drawn, not of one only measured. */
+    /** The texts drawn, without one that's only measured, as a date left out under a chart. */
+    protected fun drawn(): List<String> = drawnTexts().map { it.words }
+
+    /** The texts that are over one another, two by two, of those [drawn]. */
     protected fun overlapping(): List<Pair<String, String>> {
-        val drawn = texts.filter { it.isDrawn && it.words.isNotBlank() }
+        val drawn = drawnTexts()
         return drawn.flatMapIndexed { index, text ->
             drawn.drop(index + 1).filter { it.box.overlaps(text.box) }.map { text.words to it.words }
         }
     }
+
+    private fun drawnTexts() = texts.filter { it.isDrawn && it.words.isNotBlank() }
 
     private fun laidText(node: SemanticsNode): LaidText? {
         val laid = mutableListOf<TextLayoutResult>()

@@ -19,19 +19,6 @@ private const val ContrastOffset = 0.05
 // A color whose channels differ by less than this is a grey: also the near-neutral Black (#111114).
 private const val GreyTolerance = 0.02f
 
-// dynamicContrast() sorts a color by its HSV saturation (s) and value (v): vivid colors, pale
-// colors and deep colors, and lightens or darkens it to stand out against itself.
-private const val VividMinSaturation = 0.5f
-private const val VividMinValue = 0.4f
-private const val PaleMaxSaturation = 0.5f
-private const val PaleMinValue = 0.8f
-private const val DeepMinSaturation = 0.1f
-private const val DeepMaxValue = 0.6f
-private const val LightenedSaturation = 0.3f
-private const val DarkenedSaturation = 0.6f
-private const val DarkenedValue = 0.5f
-private const val HsvComponents = 3
-
 /** True for the light Nivy theme, false for the dark one. */
 fun ColorScheme.isLight(): Boolean = surface.luminance() > DarkLuminance
 
@@ -70,88 +57,6 @@ fun isDarkColor(color: Color): Boolean {
 
 fun isDarkColor(@ColorInt color: Int): Boolean {
     return ColorUtils.calculateLuminance(color) <= DarkLuminance
-}
-
-/**
- * A shade of this color that stands out on it, for secondary text and icons on a fill: lighter
- * where [readableOn] puts white text on it, darker where it puts black, so both lean the same way.
- * A grey has no hue to keep, so its shade stays grey: white, or the grey half as light.
- */
-fun Color.dynamicContrast(): Color {
-    if (ColorMode.minimal) return readableOn(this)
-    val lightContent = readableOn(this) == White
-    if (isGrey()) return Color.hsv(0f, 0f, if (lightContent) 1f else maxOf(red, green, blue) * DarkenedValue)
-    val pickedColor = this.toHSVSpec()
-
-    return when {
-        pickedColor.s >= VividMinSaturation && pickedColor.v >= VividMinValue -> {
-            // Primary
-            if (lightContent) {
-                lighten()
-            } else {
-                darken()
-            }
-        }
-
-        pickedColor.s <= PaleMaxSaturation && pickedColor.v >= PaleMinValue -> {
-            // Light
-            darken()
-        }
-
-        pickedColor.s >= DeepMinSaturation && pickedColor.v <= DeepMaxValue -> {
-            // Dark
-            lighten()
-        }
-
-        else -> {
-            if (lightContent) {
-                lighten()
-            } else {
-                darken()
-            }
-        }
-    }
-}
-
-private fun Color.lighten(): Color {
-    return this.hsv(
-        s = LightenedSaturation,
-        v = 1f
-    )
-}
-
-private fun Color.darken(): Color {
-    return this.hsv(
-        s = DarkenedSaturation,
-        v = DarkenedValue
-    )
-}
-
-private fun Color.toHSVSpec(): HSVSpec {
-    val hsv = FloatArray(HsvComponents)
-    val color: Int = this.toArgb()
-    android.graphics.Color.colorToHSV(color, hsv)
-    return HSVSpec(s = hsv[1], v = hsv[2])
-}
-
-data class HSVSpec(
-    val s: Float,
-    val v: Float
-)
-
-// This color with its hue kept and the saturation and value given.
-private fun Color.hsv(
-    s: Float,
-    v: Float
-): Color {
-    val hsv = FloatArray(HsvComponents)
-    val color: Int = this.toArgb()
-    android.graphics.Color.colorToHSV(color, hsv)
-
-    hsv[1] = s
-    hsv[2] = v
-
-    return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
 /**
