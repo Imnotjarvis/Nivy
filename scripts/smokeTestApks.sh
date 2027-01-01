@@ -3,13 +3,14 @@
 # new user does: from the welcome screen through every onboarding step (Get started, Start fresh,
 # the currency, skipping accounts and categories, which adds the starter ones) to Home,
 # allowing the notifications Home asks for. From there it opens Cash's page, from Accounts, and
-# swipes it down, which goes back to Accounts. Then it asks the open app for a transaction to add
-# (straight on the add-transaction screen, waiting for its keypad) and presses back twice, which
-# goes through the OnBackPressedDispatcher: Android 16 no longer calls Activity.onBackPressed()
-# for apps targeting it. It asks for one again as the widgets do, which starts the app anew, and
-# opens the app by its icon: it has to be as it was left, not a second one over it. Last it sets up
-# the payments from notifications and tries them out. It fails if the app process dies, the crash
-# log names the app, or a screen it waits for doesn't show.
+# swipes it down, which goes back to Accounts. Then it asks the open app for an expense to add
+# (straight on the add-transaction screen, waiting for its keypad), types an amount, adds it, and
+# sees Home's balance go down by it. It asks for another and presses back twice, which goes through
+# the OnBackPressedDispatcher: Android 16 no longer calls Activity.onBackPressed() for apps targeting
+# it. It asks for one again as the widgets do, which starts the app anew, and opens the app by its
+# icon: it has to be as it was left, not a second one over it. Last it sets up the payments from
+# notifications and tries them out. It fails if the app process dies, the crash log names the app,
+# or a screen it waits for doesn't show.
 # Screenshots of each step go to build/smoke/ for a visual check.
 # Usage: scripts/smokeTestApks.sh path/to/app-debug.apk [more.apk ...]
 set -u
@@ -45,10 +46,10 @@ check() {
 
 # The first element in this screen dump showing exactly this text, in any case (system dialogs
 # show their buttons in capitals), or else described so: an icon without a label, such as a tab
-# not selected, as TalkBack reads it.
+# not selected, as TalkBack reads it. With tail as $3, the last one showing the text.
 node_with_text() {
     local node
-    node=$(grep -io "<node [^>]*text=\"$2\"[^>]*>" <<< "$1" | head -1)
+    node=$(grep -io "<node [^>]*text=\"$2\"[^>]*>" <<< "$1" | "${3:-head}" -1)
     [ -n "$node" ] || node=$(grep -io "<node [^>]*content-desc=\"$2\"[^>]*>" <<< "$1" | head -1)
     printf '%s\n' "$node"
 }
@@ -66,14 +67,14 @@ dump_screen() {
 # The bounds of the first element on screen showing this text, as UI Automator sees the screen.
 # Waits up to 30 seconds for it. Another app's "isn't responding" dialog (a freshly booted
 # emulator's launcher can stall) is told to wait; the app's own would be a failure, and stays.
-# The last screen UI Automator could read is left in $OUT/screen.xml.
+# The last screen UI Automator could read is left in $OUT/screen.xml. With tail as $2, the last element.
 find_text() {
-    local text=$1 start=$SECONDS screen node x1 y1 x2 y2
+    local text=$1 which=${2:-head} start=$SECONDS screen node x1 y1 x2 y2
     while (( SECONDS - start < 30 )); do
         screen=$(dump_screen)
         if [[ "$screen" == *"<hierarchy"* ]]; then
             printf '%s\n' "$screen" > "$OUT/screen.xml"
-            node=$(node_with_text "$screen" "$text")
+            node=$(node_with_text "$screen" "$text" "$which")
             if [ -n "$node" ]; then
                 bounds "$node"
                 return 0
@@ -122,10 +123,10 @@ scroll_to() {
 }
 
 # Waits for the screen showing $3, screenshots it as $OUT/<apk>-$2.png and checks the app, then
-# taps the element showing $4, when given. When the screen doesn't come, what UI Automator saw
-# of it is kept beside its screenshot.
+# taps the element showing $4, when given: the last one, with tail as $5. When the screen doesn't
+# come, what UI Automator saw of it is kept beside its screenshot.
 step() {
-    local name=$1 step=$2 shows=$3 tap=${4:-} x1 y1 x2 y2
+    local name=$1 step=$2 shows=$3 tap=${4:-} which=${5:-head} x1 y1 x2 y2
     if ! find_text "$shows" >/dev/null; then
         adb exec-out screencap -p > "$OUT/$name-$step.png"
         cp "$OUT/screen.xml" "$OUT/$name-$step.xml" 2>/dev/null
@@ -136,11 +137,33 @@ step() {
     adb exec-out screencap -p > "$OUT/$name-$step.png"
     check "$name" "$step" || return 1
     [ -z "$tap" ] && return 0
-    if ! read -r x1 y1 x2 y2 < <(find_text "$tap"); then
+    if ! read -r x1 y1 x2 y2 < <(find_text "$tap" "$which"); then
         echo "FAIL [$name] $step: no \"$tap\" to tap"
         return 1
     fi
     adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
+}
+
+# Asks the open app for an expense to add; with --activity-clear-task it starts anew, as its widgets
+# and shortcuts do.
+ask_for_expense() {
+    adb shell am start -W -n "$PACKAGE/$ACTIVITY" -a "$ADD_TRANSACTION_ACTION" \
+        --es add_transaction_type_extra EXPENSE "$@"
+}
+
+# Adds an expense of 7.00 in the editor, which takes Home's balance from 0.00 to -7.00.
+add_expense() {
+    local name=$1 balance
+    # The expense and its day read -7.00 on Home too: the balance is the first text after its name.
+    balance='Active balance"[^>]*>\(<node [^>]*text=""[^>]*>\)*<node [^>]*text="-7\.00 [^"]*'
+    step "$name" 7e-amount "Enter" "7" || return 1
+    # Back closes the keypad and keeps the amount. Enter would go on to the title, and the phone's
+    # keyboard would push the button up as it's tapped.
+    adb shell input keyevent KEYCODE_BACK
+    # The rows without a category or a tag say Add too: the button comes after them.
+    step "$name" 7f-save "Add" "Add" tail \
+        && step "$name" 7g-home "Home" "Home" \
+        && step "$name" 7h-balance "$balance"
 }
 
 # Whether Android lets the process $1 go online: 3003 is the group of those it does.
@@ -219,8 +242,10 @@ for apk in "$@"; do
         && step "$name" 7d-swiped-back "Accounts" \
         || { fail=1; continue; }
 
-    adb shell am start -W -n "$PACKAGE/$ACTIVITY" -a "$ADD_TRANSACTION_ACTION" \
-        --es add_transaction_type_extra EXPENSE
+    ask_for_expense
+    add_expense "$name" || { fail=1; continue; }
+
+    ask_for_expense
     # A new transaction opens on its keypad, and only the keypad shows Enter: the editor opened,
     # not just an app that didn't crash.
     step "$name" 8-add-transaction "Enter" || { fail=1; continue; }
@@ -232,8 +257,7 @@ for apk in "$@"; do
     check "$name" back || { fail=1; continue; }
 
     # Only the page the widget opened has the keypad: a second copy of the app would be on Home.
-    adb shell am start -W -n "$PACKAGE/$ACTIVITY" -a "$ADD_TRANSACTION_ACTION" \
-        --es add_transaction_type_extra EXPENSE --activity-clear-task
+    ask_for_expense --activity-clear-task
     step "$name" 8a-from-a-widget "Enter" || { fail=1; continue; }
     adb shell am start -W -n "$PACKAGE/$ACTIVITY" -a android.intent.action.MAIN \
         -c android.intent.category.LAUNCHER
