@@ -48,7 +48,6 @@ import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
-import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.domain.pure.transaction.netKind
 import com.nivy.design.system.colors.Gray
@@ -81,7 +80,6 @@ internal fun BoxWithConstraintsScope.UI(
 ) {
     val context = LocalContext.current
 
-    val listState = rememberScrollPositionListState(key = "reports")
     var skipAllModalVisible by remember { mutableStateOf(false) }
 
     if (state.loading) {
@@ -118,7 +116,6 @@ internal fun BoxWithConstraintsScope.UI(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = WindowInsets.navigationBars.asPaddingValues(),
-        state = listState
     ) {
         stickyHeader {
             ReportHeader(

@@ -18,7 +18,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -29,6 +31,8 @@ import com.nivy.wallet.ui.component.transaction.SkipAllModal
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.wallet.ui.theme.components.PageHeaderTop
 import com.nivy.wallet.utils.AmountKind
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.navigation.screenScopedViewModel
@@ -90,9 +94,13 @@ internal fun BoxWithConstraintsScope.SearchUi(
             }
         )
 
-        LaunchedEffect(uiState.searchQuery) {
-            // Another search's results show from their top; the same one's, read again, where they are.
-            listState.animateScrollToItem(index = 0, scrollOffset = 0)
+        val searched by rememberUpdatedState(uiState.searchQuery)
+        LaunchedEffect(Unit) {
+            // Another search's results show from their top; the same one's, read again or come back to, where
+            // they are.
+            snapshotFlow { searched }.drop(1).collectLatest {
+                listState.animateScrollToItem(index = 0, scrollOffset = 0)
+            }
         }
 
         Spacer(Modifier.height(16.dp))

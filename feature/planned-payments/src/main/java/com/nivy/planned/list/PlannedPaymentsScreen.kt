@@ -13,7 +13,6 @@ import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
-import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.ui.theme.components.MainActionBar
 import com.nivy.wallet.ui.theme.components.NivyButton
 
@@ -57,7 +56,6 @@ internal fun BoxWithConstraintsScope.UI(
         setRecurringExpanded = {
             onEvent(PlannedPaymentsScreenEvent.OnRecurringPaymentsExpanded(it))
         },
-        listState = rememberScrollPositionListState(key = "plannedPayments")
     )
 
     MainActionBar {

@@ -101,6 +101,11 @@ class SettingsViewModel @Inject constructor(
     private val showNotifications = appPreferences.dailyReminder.kept(until = null)
     private val countTransfers = appPreferences.countTransfers.kept(until = false)
     private val startDay = appPreferences.monthStartDay.kept(until = 1)
+    private val addsPayments = appPreferences.paymentsFromNotifications.kept(until = false)
+    private val insightsKeyAdded = insightsSettings.keyAdded.kept(until = false)
+    private val insightsModel = insightsSettings.model.kept(until = InsightsSettings.DefaultModel)
+    private val weeklyBackup = backupSettings.weekly.kept(until = null)
+    private val lastBackupAt = backupSettings.lastBackupAt.kept(until = null)
 
     // What Insights' key was charged this month, as last told, and the asking for it.
     private val insightsSpent = mutableStateOf<InsightsSpent>(InsightsSpent.Asked)
@@ -117,7 +122,7 @@ class SettingsViewModel @Inject constructor(
             onStart()
             opened = true
         }
-        val keyAdded by insightsSettings.keyAdded.collectAsState(initial = false)
+        val keyAdded by insightsKeyAdded.collectAsState()
         val locks by lockApp.collectAsState()
         val reminds by showNotifications.collectAsState()
 
@@ -140,23 +145,24 @@ class SettingsViewModel @Inject constructor(
             // With the lock and the reminder that are drawn: a row that comes after would slide in.
             loaded = opened && locks != null && reminds != null,
             insightsKeyAdded = keyAdded,
-            insightsModel = insightsSettings.model.collectAsState(initial = InsightsSettings.DefaultModel).value,
+            insightsModel = insightsModel.collectAsState().value,
             insightsSpent = if (keyAdded) insightsSpent.value else InsightsSpent.NoKey,
-            weeklyBackup = backupSettings.weekly.collectAsState(initial = null).value,
-            lastBackupAt = backupSettings.lastBackupAt.collectAsState(initial = null).value,
+            weeklyBackup = weeklyBackup.collectAsState().value,
+            lastBackupAt = lastBackupAt.collectAsState().value,
             paymentsFromNotifications = paymentsFromNotifications(),
             hasScreenLock = hasScreenLock.value,
             showsReminder = showsReminder.value,
         )
     }
 
-    // Followed from the first time Settings shows, so that the next times have it from their first frame.
+    // Followed from the first time Settings shows, so that the next times have it from their first frame: a row
+    // that came after would push down what Back finds.
     private fun <T> Flow<T>.kept(until: T): StateFlow<T> = stateIn(viewModelScope, SharingStarted.Lazily, until)
 
     @Composable
     private fun paymentsFromNotifications(): PaymentsFromNotifications? {
         if (!paymentReader.available) return null
-        val on by appPreferences.paymentsFromNotifications.collectAsState(initial = false)
+        val on by addsPayments.collectAsState()
         return when {
             !on -> PaymentsFromNotifications.Off
             notificationsAllowed.value -> PaymentsFromNotifications.On

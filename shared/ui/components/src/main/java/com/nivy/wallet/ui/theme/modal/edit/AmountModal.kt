@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.theme.modal.edit
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -10,13 +11,13 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -149,7 +150,7 @@ internal fun BoxScope.AmountSheet(
                 .weight(1f, fill = false)
                 // The first lines of a sum too long for the screen go up out of it, so that the keys stay
                 // where they are, under the finger.
-                .verticalScroll(rememberScrollState(), reverseScrolling = true)
+                .verticalScroll(remember { ScrollState(0) }, reverseScrolling = true)
         ) {
             Spacer(Modifier.height(32.dp))
 

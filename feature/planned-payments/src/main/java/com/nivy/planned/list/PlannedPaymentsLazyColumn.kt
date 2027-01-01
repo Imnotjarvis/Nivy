@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -61,14 +59,12 @@ internal fun PlannedPaymentsLazyColumn(
     recurringExpanded: Boolean,
     setOneTimeExpanded: (Boolean) -> Unit,
     setRecurringExpanded: (Boolean) -> Unit,
-    listState: LazyListState = rememberLazyListState(),
 ) {
     val nav = navigation()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = WindowInsets.systemBars.asPaddingValues(),
-        state = listState
     ) {
         item(key = "header") {
             Animated {

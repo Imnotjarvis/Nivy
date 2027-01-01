@@ -1,17 +1,14 @@
 package com.nivy.transactions
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -34,10 +31,10 @@ import com.nivy.domain.usecase.account.AccountIncomeExpenseUseCase
 import com.nivy.domain.usecase.account.AccountTransactionsUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.navigation.Navigation
+import com.nivy.navigation.NavigationRoot
 import com.nivy.navigation.NivyMaterial3Preview
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.transactions.insights.LentSample
-import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.ui.testing.firstChange
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.ui.testing.sameRow
@@ -140,27 +137,35 @@ class PageOpeningTest {
         val top = frames.last()
         frames.clear()
 
-        // when: left further down, then gone back to from another, and read once that one is gone
-        val bank = TransactionsScreen(accountId = PageSample.Bank.id.value)
+        // when: left further down for another, then gone back to, and read once that one is gone
         reads = List(Reads) { CompletableDeferred() }
-        var step by mutableIntStateOf(0)
-        show {
+        var left = -1
+        show(duration = 2 * Duration) {
+            val root = LocalView.current as RootForTest
             LaunchedEffect(Unit) {
-                repeat(LastStep) {
-                    repeat(FramesARead) { withFrameNanos {} }
-                    step++
-                }
+                withFrameNanos {}
+                root.scrollToEnd()
+                repeat(FramesAScroll) { withFrameNanos {} }
+                left = frames.lastIndex
+                nav.navigateTo(TransactionsScreen(accountId = Savings.id.value))
+                repeat(FramesARead) { withFrameNanos {} }
+                nav.back()
                 repeat(FramesARead) { withFrameNanos {} }
                 reads.forEach { it.complete(Unit) }
             }
-            if (step == 0) ListOf(bank, at = 2)
-            if (step in 1..2) ListOf(TransactionsScreen(accountId = Savings.id.value), at = 0)
-            if (step >= 2) Page(bank)
+            NavigationRoot(nav) { Page(it as TransactionsScreen) }
         }
 
         // then
-        assertTrue("the page is back", frames.last().colors().size > 1)
-        assertTrue("its list isn't at the top", !frames.last().same(top))
+        assertTrue("its list was left further down", !frames[left].same(top))
+        assertTrue("it's where it was left", frames.last().same(frames[left]))
+    }
+
+    private fun RootForTest.scrollToEnd() {
+        val list = semanticsOwner.getAllSemanticsNodes(mergingEnabled = false).single {
+            SemanticsProperties.VerticalScrollAxisRange in it.config && SemanticsActions.ScrollBy in it.config
+        }
+        checkNotNull(list.config[SemanticsActions.ScrollBy].action)(0f, list.size.height.toFloat())
     }
 
     // The frames are blank, then the page as it stays.
@@ -192,8 +197,8 @@ class PageOpeningTest {
         }
     }
 
-    private fun show(content: @Composable Pages.() -> Unit) {
-        paparazzi.gif(start = 0, end = Duration, fps = Fps) {
+    private fun show(duration: Long = Duration, content: @Composable Pages.() -> Unit) {
+        paparazzi.gif(start = 0, end = duration, fps = Fps) {
             NivyPreview(theme = Theme.LIGHT, timeProvider = PageSample.Today24) {
                 NivyMaterial3Preview {
                     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
@@ -207,14 +212,6 @@ class PageOpeningTest {
     private fun interface Pages {
         @Composable
         fun Page(screen: TransactionsScreen)
-    }
-
-    // A list in the place of [screen]'s, left as that one would be: with its item [at] at the top.
-    @Composable
-    private fun ListOf(screen: TransactionsScreen, at: Int) {
-        val list = rememberScrollPositionListState(key = "item_stats_lazy_column", screen = screen)
-        LazyColumn(state = list) { items(10) { Spacer(Modifier.height(400.dp)) } }
-        LaunchedEffect(Unit) { list.scrollToItem(at) }
     }
 
     private fun BufferedImage.same(other: BufferedImage) = (0 until height).all { y -> sameRow(other, y) }
@@ -311,5 +308,5 @@ private const val Duration = 400L
 private const val Reads = 5
 private const val FramesARead = 2
 
-// A page left, another opened, back to the first, which is behind the other at first, then alone.
-private const val LastStep = 3
+// The frames a scroll takes to come to rest.
+private const val FramesAScroll = 25

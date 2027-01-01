@@ -1,5 +1,6 @@
 package com.nivy.transactions
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.nivy.design.system.colors.headerTintOver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -53,7 +54,6 @@ import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.PageLoadEffect
 import com.nivy.ui.R
-import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
@@ -94,10 +94,9 @@ internal fun BoxWithConstraintsScope.UI(
     // What the page shows is the last content that was whole: while another month's is on its way, the
     // one before stays, then turns into it where it is. The same month read again changes at once.
     val whole = rememberLastWhole(state) { state.contentPeriod != null }
-    // Where Back left the list, taken as the page comes: the one it goes back from then leaves its own.
-    val listState = rememberScrollPositionListState(key = "item_stats_lazy_column", screen = screen)
     // Before any was whole, nothing: a part that came later would push down those already under it.
     if (whole.contentPeriod == null) return
+    val listState = rememberLazyListState()
     val month = rememberChangeInPlace(target = whole, contentKey = { it.contentPeriod })
     // The latest state says the rest: the month picked, what's open or folded, and the dialogs.
     val shown = month.shown

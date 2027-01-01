@@ -35,11 +35,9 @@ import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.motion.InPlace
 import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.design.system.motion.rememberLastWhole
-import com.nivy.navigation.BalanceScreen
 import com.nivy.navigation.Screen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
-import com.nivy.ui.rememberPageScrollState
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.PageEnd
@@ -59,13 +57,10 @@ import kotlin.math.abs
 fun BoxWithConstraintsScope.BalanceScreen() {
     val viewModel: BalanceViewModel = viewModel()
     val uiState = viewModel.uiState()
-    val nav = navigation()
 
     UI(
         state = uiState,
         onEvent = viewModel::onEvent,
-        // Back from an amount's transactions, the page is where it was left.
-        scrollState = rememberPageScrollState(key = "balance", covered = { nav.isOpen(BalanceScreen) }),
     )
 }
 

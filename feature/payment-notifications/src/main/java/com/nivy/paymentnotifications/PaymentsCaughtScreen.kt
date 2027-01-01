@@ -13,12 +13,10 @@ import com.nivy.domain.notification.NotAddedFromNotification
 import com.nivy.domain.notification.Why
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.Navigation
-import com.nivy.navigation.PaymentsCaughtScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.paymentreader.MoneyWay
 import com.nivy.ui.R
-import com.nivy.ui.rememberPageListState
 import com.nivy.wallet.ui.component.PanelPage
 import com.nivy.wallet.ui.component.PanelRow
 import com.nivy.wallet.ui.component.PanelSectionTitle
@@ -42,8 +40,6 @@ fun BoxWithConstraintsScope.PaymentsCaughtScreen() {
 @Composable
 internal fun PaymentsCaughtUI(state: PaymentsCaughtState, onEvent: (PaymentsCaughtEvent) -> Unit) {
     val nav = navigation()
-    // Back from the editor, the page is where it was left.
-    val listState = rememberPageListState(key = "payments_caught", covered = { nav.isOpen(PaymentsCaughtScreen) })
     val page = state.page
     if (page == null) {
         PanelPage(title = stringResource(R.string.payments_last_days)) {}
@@ -53,7 +49,6 @@ internal fun PaymentsCaughtUI(state: PaymentsCaughtState, onEvent: (PaymentsCaug
     PanelPage(
         title = stringResource(R.string.payments_last_days),
         note = stringResource(R.string.payments_title),
-        listState = listState,
     ) {
         if (page.notAdded.isEmpty() && page.added.isEmpty()) {
             item {

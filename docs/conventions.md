@@ -603,6 +603,14 @@ One that looks smaller than those around it gives way to another drawing, as
   showed when it was last open. Back finds a page as it was left from the first frame; read again, it
   changes at once, or in place to a month picked meanwhile. An editor is there to type in before its item
   is read (`EditorReading`).
+- **Where a page was left:** Back finds a page as far down as it was left, with what was folded or picked
+  on it, and one opened anew starts at its top. A page keeps that with `rememberLazyListState`,
+  `rememberScrollState` and `rememberSaveable`, and nothing of its own: it stays for as long as the page
+  is open, whatever covers it, while the app is locked and as Android recreates the page
+  (`NavigationRoot`). Its scroll state is made only once what it shows is there: drawn without that, it
+  would go to its top. After another tab, Home and Accounts are where they were left too; Budget and
+  Trends start at their top (`TabPages`). How far a sheet or a menu is scrolled is `remember`ed or
+  `retain`ed, never saved, so that it opens at its top each time.
 - **Changes in place:** another month, another range or the same money split another way takes the
   place of what's shown where it is: one picture turns into the other in 200 ms
   (`rememberChangeInPlace`, `InPlace`), with no slide and nothing blank between, so that all that's

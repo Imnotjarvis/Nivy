@@ -30,7 +30,6 @@ import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
-import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.ui.component.BreakdownToggle
 import com.nivy.wallet.ui.component.PickedPart
 import com.nivy.wallet.ui.component.transaction.RowsMotion
@@ -59,7 +58,6 @@ fun BoxWithConstraintsScope.BudgetPageScreen(screen: BudgetPageScreen) {
 
     UI(
         state = uiState.on(screen),
-        listState = rememberScrollPositionListState(key = "budget_page_lazy_column", screen = screen),
         onEvent = viewModel::onEvent,
     )
 }

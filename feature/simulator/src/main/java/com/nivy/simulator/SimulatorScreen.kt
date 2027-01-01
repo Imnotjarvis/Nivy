@@ -64,7 +64,8 @@ fun BoxWithConstraintsScope.SimulatorScreen(screen: SimulatorScreen) {
 internal fun BoxWithConstraintsScope.SimulatorUi(
     state: SimulatorState,
     onEvent: (SimulatorEvent) -> Unit,
-    scrollState: ScrollState = rememberScrollState(),
+    // Made once the page is loaded: drawn with its title alone, it would go to its top.
+    scrollState: ScrollState = key(state.loaded) { rememberScrollState() },
 ) {
     val nav = navigation()
     // What the page shows under the range's selector is the last state that was whole: while another

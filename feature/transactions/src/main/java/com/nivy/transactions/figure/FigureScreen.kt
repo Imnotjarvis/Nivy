@@ -31,7 +31,6 @@ import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
-import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.domain.pure.spending.FigureCategories
 import com.nivy.wallet.domain.pure.spending.FigureKind
 import com.nivy.wallet.domain.pure.spending.Flow
@@ -84,7 +83,6 @@ internal fun FigureUi(screen: FigureScreen, state: FigureState) {
     // The list is composed once it has its rows, so that back from one of them it's where it was.
     LazyColumn(
         modifier = page.testTag("figure_transactions"),
-        state = rememberScrollPositionListState(key = "figure_lazy_column", screen = screen),
         contentPadding = WindowInsets.navigationBars.asPaddingValues(),
     ) {
         item(key = "heading") {

@@ -1,5 +1,6 @@
 package com.nivy.accounts
 
+import androidx.compose.runtime.key
 import com.nivy.design.system.colors.headerTintOver
 import com.nivy.design.system.motion.appearTween
 import androidx.compose.ui.graphics.graphicsLayer
@@ -61,7 +62,6 @@ import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
-import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
@@ -104,10 +104,8 @@ internal fun BoxWithConstraintsScope.UI(
     // Until the accounts are loaded, the totals keep their place, empty; then they fade in.
     val totalsShown = animateFloatAsState(if (state.loaded) 1f else 0f, appearTween(), label = "totals")
     val monthRow = state.showsMonthRow()
-    var listState = rememberLazyListState()
-    if (!state.accountsData.isEmpty()) {
-        listState = rememberScrollPositionListState(key = "accounts_lazy_column")
-    }
+    // Made once its rows are there: drawn without them, it would go to its top.
+    val listState = key(state.accountsData.isEmpty()) { rememberLazyListState() }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = WindowInsets.systemBars.asPaddingValues(),

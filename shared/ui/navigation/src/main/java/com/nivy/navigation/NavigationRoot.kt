@@ -8,6 +8,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
 import androidx.lifecycle.ViewModel
@@ -20,16 +22,23 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 
 private val LocalNavigation = compositionLocalOf<Navigation> { error("No LocalNavigation") }
 
+/**
+ * The pages of [navigation], each drawn by [navGraph]. What a page saves, as how far it's scrolled, is kept in
+ * [saved] for as long as the page is open: hold it above what takes the pages off the screen, as the lock does.
+ */
 @Composable
 fun NavigationRoot(
     navigation: Navigation,
+    saved: SaveableStateHolder = rememberSaveableStateHolder(),
     navGraph: @Composable (screen: Screen?) -> Unit
 ) {
     val kept = LocalViewModelStoreOwner.current?.let { activity -> viewModel(activity) { KeptPages() } }
-    if (kept != null) {
-        // A page left while another covers it, as going home does, isn't composed to say so itself.
-        LaunchedEffect(navigation, kept) {
-            snapshotFlow { navigation.openPages }.collect(kept::clearLeft)
+    // A page left while another covers it, as going home does, isn't composed to say so itself. Nor is one that
+    // was open as Android closed the app: what it saved is there again, but not the page.
+    LaunchedEffect(navigation, kept, saved) {
+        snapshotFlow { navigation.openPages }.collect { open ->
+            kept?.clearLeft(open)
+            (saved.keys - open.map(Page::hashCode).toSet()).forEach(saved::removeState)
         }
     }
     CompositionLocalProvider(
@@ -37,11 +46,14 @@ fun NavigationRoot(
     ) {
         AnimatedScreens(navigation) { page ->
             val screen = page.screen
-            when {
-                // Legacy screens keep their view models in the activity's store, for its lifetime.
-                screen == null || screen.isLegacy -> navGraph(screen)
-                screen.keptWhileCovered -> KeptScope(page, navigation, kept) { navGraph(screen) }
-                else -> ScreenScope(screen) { navGraph(screen) }
+            // By its hash: Android can't save a page itself.
+            saved.SaveableStateProvider(page.hashCode()) {
+                when {
+                    // Legacy screens keep their view models in the activity's store, for its lifetime.
+                    screen == null || screen.isLegacy -> navGraph(screen)
+                    screen.keptWhileCovered -> KeptScope(page, navigation, kept) { navGraph(screen) }
+                    else -> ScreenScope(screen) { navGraph(screen) }
+                }
             }
         }
     }

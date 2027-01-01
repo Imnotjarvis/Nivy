@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +58,7 @@ internal fun BoxWithConstraintsScope.FilterSheet(
     onClose: () -> Unit,
     onSetFilter: (ReportFilter?) -> Unit,
     onTagSearch: (String) -> Unit,
-    scrollState: ScrollState = rememberScrollState(),
+    scrollState: ScrollState = retain(dialogOpening(visible)) { ScrollState(0) },
 ) {
     // A new id each time the sheet opens, kept as it closes: it starts again from the page's
     // filter, and shows what it showed while it goes.
