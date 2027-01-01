@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,16 +67,12 @@ fun BoxWithConstraintsScope.ChoosePeriodModal(
 ) {
     // Closing clears the data: the dialog keeps showing the last while it fades out.
     val shown = dialogData(modal)
-    var period by remember(shown) {
-        mutableStateOf(shown?.period)
-    }
+    var period by retainState(shown) { shown?.period }
 
     // The year whose months are in sight: the period's as the sheet opens, or this one.
     val timeProvider = LocalTimeProvider.current
     val thisYear = timeProvider.localDateNow().year
-    var year by remember(shown) {
-        mutableIntStateOf(shown?.period?.year ?: thisYear)
-    }
+    var year by retainState(shown) { shown?.period?.year ?: thisYear }
 
     val modalScrollState = remember(shown) { ScrollState(0) }
 

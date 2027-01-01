@@ -13,10 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +43,8 @@ import com.nivy.design.system.haptics.stopPassed
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import com.nivy.wallet.ui.theme.modal.dialogOpening
+import com.nivy.wallet.ui.theme.modal.retainState
 
 /**
  * The dialog that puts a page's [initialItems] in another order, each row moved by its handle. Done tells
@@ -62,10 +61,9 @@ fun <T> BoxScope.ReorderModal(
     itemContent: @Composable (Int, T) -> Unit
 ) {
     // The order the list shows once a row has moved, for Done to save. The page may load its items
-    // again meanwhile: the list doesn't show those, so they don't change it.
-    var reordered by remember { mutableStateOf<List<T>?>(null) }
-    // Each opening starts from the current list: an earlier one's order must not be sent again.
-    LaunchedEffect(visible) { reordered = null }
+    // again meanwhile: the list doesn't show those, so they don't change it. Each opening starts from
+    // the current list: an earlier one's order must not be sent again.
+    var reordered: List<T>? by retainState(dialogOpening(visible)) { null }
 
     NivyModal(
         modifier = modifier,
@@ -101,7 +99,9 @@ fun <T> BoxScope.ReorderModal(
             factory = {
                 SheetRows(it).apply {
                     val itemTouchHelper = itemTouchHelper(colorMedium, haptics)
-                    adapter = Adapter(initialItems, itemTouchHelper, itemContent) { items -> reordered = items }
+                    adapter = Adapter(reordered ?: initialItems, itemTouchHelper, itemContent) { items ->
+                        reordered = items
+                    }
                     layoutManager = LinearLayoutManager(it)
                     itemTouchHelper.attachToRecyclerView(this)
                 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.unit.dp
 import com.nivy.ui.testing.FingerTest
+import com.nivy.ui.testing.TestLock
 import com.nivy.wallet.NivyPreview
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -119,6 +120,27 @@ class ReorderModalTest : FingerTest() {
 
         // then
         saved.names() shouldBe listOf("BCADE")
+    }
+
+    @Test
+    fun `a row moved stays there as the app is locked and unlocked, for the next move to go on from`() {
+        // given
+        val lock = TestLock()
+
+        // when: the first row past the next two, then the one that's first by then past its next
+        touches({ lock.Under { Rows() } }) {
+            touch(listOf(handle(row = 0f), handle(row = 2.2f)), legFrames = 5)
+            for (step in lock.steps) {
+                step()
+                rest()
+            }
+            touch(listOf(handle(row = 0f), handle(row = 1.2f)), legFrames = 5)
+            rest()
+            touch(listOf(done()))
+        }
+
+        // then
+        saved.names() shouldBe listOf("CBADE")
     }
 
     @Test

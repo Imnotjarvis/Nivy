@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +37,7 @@ import com.nivy.wallet.ui.theme.modal.ModalAmountSection
 import com.nivy.wallet.ui.theme.modal.ModalDelete
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
+import com.nivy.wallet.ui.theme.modal.retainState
 import com.nivy.wallet.utils.AmountKind
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
@@ -73,24 +72,20 @@ internal fun BoxWithConstraintsScope.BudgetModal(
     // Closing clears the data: the dialog keeps showing the last while it fades out.
     val shown = dialogData(modal)
     val initialBudget = shown?.budget
-    var nameTextFieldValue by remember(shown) {
-        mutableStateOf(selectEndTextFieldValue(initialBudget?.name?.value))
-    }
-    var amount by remember(shown) {
-        mutableDoubleStateOf(initialBudget?.amount?.value ?: 0.0)
-    }
+    var nameTextFieldValue by retainState(shown) { selectEndTextFieldValue(initialBudget?.name?.value) }
+    var amount by retainState(shown) { initialBudget?.amount?.value ?: 0.0 }
     // Without the ones deleted since, which older versions left in their budgets: they're not among
     // the ones to pick, so they couldn't be unpicked.
-    var categoryIds by remember(shown) {
+    var categoryIds by retainState(shown) {
         val there = shown?.categories.orEmpty().map { it.id }
-        mutableStateOf(initialBudget?.categories.orEmpty().filter { it in there })
+        initialBudget?.categories.orEmpty().filter { it in there }
     }
-    var accountIds by remember(shown) {
+    var accountIds by retainState(shown) {
         val there = shown?.accounts.orEmpty().map { it.id }
-        mutableStateOf(initialBudget?.accounts.orEmpty().filter { it in there })
+        initialBudget?.accounts.orEmpty().filter { it in there }
     }
 
-    var amountModalVisible by remember(shown) { mutableStateOf(false) }
+    var amountModalVisible by retainState(shown) { false }
 
     NivyModal(
         visible = modal != null,
@@ -193,9 +188,7 @@ internal fun BoxWithConstraintsScope.BudgetModal(
         }
     }
 
-    val amountModalId = remember(shown, amount) {
-        UUID.randomUUID()
-    }
+    val amountModalId = retain(shown, amount) { UUID.randomUUID() }
     AmountModal(
         id = amountModalId,
         visible = amountModalVisible,

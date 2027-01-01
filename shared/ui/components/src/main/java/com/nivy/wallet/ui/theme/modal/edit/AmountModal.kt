@@ -17,8 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,11 +38,12 @@ import com.nivy.wallet.ui.component.amount.AmountRules
 import com.nivy.wallet.ui.component.amount.NumberKeys
 import com.nivy.wallet.ui.component.amount.TypedAmount
 import com.nivy.wallet.ui.component.amount.formatAmount
+import com.nivy.wallet.ui.component.amount.numbersWritten
 import com.nivy.wallet.ui.theme.modal.ModalPositiveButton
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogOpening
-import com.nivy.wallet.utils.AppNumberFormat
+import com.nivy.wallet.ui.theme.modal.retainState
 import java.util.UUID
 
 /**
@@ -77,9 +76,9 @@ fun BoxWithConstraintsScope.AmountModal(
 ) {
     val rules = AmountRules(currency, decimalCountMax, canBeBelowZero, asText)
     // Each time it opens, and on a new id while it's open, it starts from the amount it's given. On another
-    // number format too: what's typed is text, and 1234.5 read with a decimal comma would be entered as 1.2345.
-    var typed by remember(dialogOpening(visible, id), AppNumberFormat.chosen) {
-        mutableStateOf(TypedAmount.of(initialAmount, rules))
+    // number format too.
+    var typed by retainState(dialogOpening(visible, id), numbersWritten()) {
+        TypedAmount.of(initialAmount, rules)
     }
 
     AmountSheet(

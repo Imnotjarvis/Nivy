@@ -20,15 +20,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -205,11 +209,34 @@ private class Kept<T>(var value: T)
 /**
  * One opening of a dialog, to remember what's typed or chosen in it by: another each time it opens, and
  * on another [id] while it's open, so that it starts anew; the same while it fades out, so that it stays
- * as it was left.
+ * as it was left. It's the same too once the page is drawn anew under a dialog that's still open, as the app
+ * is unlocked or Android recreates the page: what such a dialog has is still there with [retainState].
  */
 @Composable
 fun dialogOpening(visible: Boolean, id: UUID? = null): UUID =
-    dialogData(remember(visible, id) { UUID.randomUUID() }, visible)
+    dialogData(retain(visible, id) { UUID.randomUUID() }, visible)
+
+/**
+ * What's typed or chosen in a dialog, or whether its page has it open: [initial] at first, and again on other
+ * [keys], and still there once the page is drawn anew.
+ */
+@Composable
+fun <T> retainState(vararg keys: Any?, initial: () -> T): MutableState<T> = retain(*keys) { stateOf(initial()) }
+
+private fun <T> stateOf(value: T): MutableState<T> = mutableStateOf(value)
+
+/**
+ * Puts the cursor in a dialog's [field] as it opens, which brings the keyboard up: once, and not again as the
+ * dialog is drawn anew ([dialogOpening]).
+ */
+@Composable
+internal fun FocusAsOpened(field: FocusRequester) {
+    var done by retainState { false }
+    LaunchedEffect(Unit) {
+        if (!done) field.requestFocus()
+        done = true
+    }
+}
 
 /**
  * Scrolls a dialog to its end once the keyboard is open, for the field there, which the keyboard would
