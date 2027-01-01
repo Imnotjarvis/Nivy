@@ -164,7 +164,7 @@ class WalletBalanceWidgetNumbers @Inject constructor(
 
     private class MonthName(val name: String, val inSentence: String, val inShortSentence: String)
 
-    // As Home's month chip names this month (TimePeriod.toDisplayShort): its name when months
+    // As Home's month chip names this month (TimePeriod.toDisplay): its name when months
     // start on the 1st, otherwise its first and last days, as the app writes a range in the format
     // the settings choose: the last with its year whenever the first has its own. In a sentence it's
     // the month the name says, or the days since the first: short, without a year that goes without saying.

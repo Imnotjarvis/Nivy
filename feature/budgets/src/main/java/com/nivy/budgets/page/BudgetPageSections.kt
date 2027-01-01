@@ -178,11 +178,12 @@ internal fun Shares(
 @Composable
 @ReadOnlyComposable
 internal fun periodName(content: BudgetPageContent): String = if (content.period.run { month != null || isAllTime }) {
-    content.period.toDisplayLong(
+    content.period.toDisplay(
         startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
         timeProvider = LocalTimeProvider.current,
         timeConverter = LocalTimeConverter.current,
         timeFormatter = LocalTimeFormatter.current,
+        inSentence = true,
     )
 } else {
     FromToTimeRange(content.range.from, content.range.to).toDisplay(LocalTimeFormatter.current)

@@ -22,7 +22,7 @@ import java.util.Locale
 /** The [period]'s words, as its chip names it: "Last 12 months", "November", "All time". */
 @Composable
 @ReadOnlyComposable
-internal fun periodWords(period: TimePeriod): String = period.toDisplayShort(
+internal fun periodWords(period: TimePeriod): String = period.toDisplay(
     startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
     timeConverter = LocalTimeConverter.current,
     timeProvider = LocalTimeProvider.current,
@@ -75,7 +75,7 @@ private val CalendarNames: Set<String> = listOf(TextStyle.FULL, TextStyle.SHORT)
 internal fun askedWords(at: Instant): String {
     val formatter = LocalTimeFormatter.current
     val converter = LocalTimeConverter.current
-    val day = with(formatter) { at.formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = false)) }
+    val day = with(formatter) { at.formatLocal(TimeFormatter.Style(includeWeekDay = false)) }
     val time = with(formatter) { with(converter) { at.toLocalTime() }.format() }
     return stringResource(R.string.insights_asked, day, time)
 }

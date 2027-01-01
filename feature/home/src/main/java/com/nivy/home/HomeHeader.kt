@@ -53,7 +53,6 @@ import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.horizontalSwipeListener
 import com.nivy.wallet.utils.keptAmount
 import com.nivy.wallet.utils.plusSign
-import com.nivy.wallet.utils.rememberSwipeListenerState
 import kotlin.math.absoluteValue
 
 @Composable
@@ -87,7 +86,6 @@ internal fun HomeHeader(
             NivyOutlinedButton(
                 modifier = Modifier.horizontalSwipeListener(
                     sensitivity = 75,
-                    state = rememberSwipeListenerState(),
                     onSwipeLeft = onSelectNextMonth,
                     onSwipeRight = onSelectPreviousMonth,
                 ),

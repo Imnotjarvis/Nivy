@@ -50,7 +50,6 @@ import com.nivy.wallet.ui.component.transaction.SectionDivider
 import com.nivy.wallet.ui.component.transaction.SkipAllModal
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.wallet.utils.horizontalSwipeListener
-import com.nivy.wallet.utils.rememberSwipeListenerState
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.PageLoadEffect
@@ -139,7 +138,6 @@ internal fun BoxWithConstraintsScope.UI(
     val setUpcomingExpanded = { expanded: Boolean -> onEvent(TransactionsEvent.SetUpcomingExpanded(expanded)) }
     val setOverdueExpanded = { expanded: Boolean -> onEvent(TransactionsEvent.SetOverdueExpanded(expanded)) }
 
-    val swipeListenerState = rememberSwipeListenerState()
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -147,7 +145,6 @@ internal fun BoxWithConstraintsScope.UI(
             .thenIf(!content.initWithTransactions) {
                 horizontalSwipeListener(
                     sensitivity = 150,
-                    state = swipeListenerState,
                     onSwipeLeft = { onEvent(TransactionsEvent.NextMonth) },
                     onSwipeRight = { onEvent(TransactionsEvent.PreviousMonth) },
                 )
@@ -408,11 +405,12 @@ private fun emptyText(screen: TransactionsScreen, period: TimePeriod): String = 
 } else {
     stringResource(
         R.string.no_transactions_for_period,
-        period.toDisplayLong(
+        period.toDisplay(
             startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
             timeProvider = LocalTimeProvider.current,
             timeConverter = LocalTimeConverter.current,
             timeFormatter = LocalTimeFormatter.current,
+            inSentence = true,
         )
     )
 }

@@ -196,10 +196,11 @@ private fun periodName(period: TimePeriod): String {
     val startDay = LocalPeriodState.current.startDayOfMonth
     val named = if (period.month != null) startDay == 1 else period.lastNRange != null || period.isAllTime
     if (!named) return stringResource(R.string.piechart_this_period)
-    return period.toDisplayLong(
+    return period.toDisplay(
         startDateOfMonth = startDay,
         timeProvider = LocalTimeProvider.current,
         timeConverter = LocalTimeConverter.current,
         timeFormatter = LocalTimeFormatter.current,
+        inSentence = true,
     )
 }

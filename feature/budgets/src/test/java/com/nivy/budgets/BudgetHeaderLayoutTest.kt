@@ -51,7 +51,7 @@ class BudgetHeaderLayoutTest {
         // when: the bar's label, and the tab
         paparazzi.snapshot {
             NivyPreview(timeProvider = SampleToday) {
-                label = october.toDisplayShort(
+                label = october.toDisplay(
                     startDateOfMonth = 25,
                     timeConverter = LocalTimeConverter.current,
                     timeProvider = LocalTimeProvider.current,

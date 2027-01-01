@@ -400,7 +400,7 @@ internal fun YourDataSection(
 private fun backUpNow(lastBackupAt: Instant?): String {
     if (lastBackupAt == null) return stringResource(R.string.back_up_now_description)
     val day = with(LocalTimeFormatter.current) {
-        lastBackupAt.formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = false))
+        lastBackupAt.formatLocal(TimeFormatter.Style(includeWeekDay = false))
     }
     return stringResource(R.string.last_backup_on, day)
 }

@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -33,7 +34,6 @@ import androidx.compose.ui.zIndex
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.motion.leaveTween
 import com.nivy.design.utils.PageDim
-import com.nivy.design.utils.colorLerp
 import com.nivy.design.utils.thenIf
 import com.nivy.navigation.CategoriesScreen
 import com.nivy.navigation.InsightsScreen
@@ -221,7 +221,7 @@ private fun MenuButton(
                 // Read as it's drawn, so that turning doesn't recompose the button. The circle turns
                 // too, which shows only in its lines.
                 .graphicsLayer { rotationZ = turn * progress.value },
-            backgroundColor = colorLerp(
+            backgroundColor = lerp(
                 MaterialTheme.colorScheme.surfaceVariant,
                 MaterialTheme.colorScheme.surface,
                 progress.value

@@ -284,7 +284,7 @@ private fun IntervalFromToDate(
 
         Text(
             text = dateTime?.let {
-                with(LocalTimeFormatter.current) { it.format(TimeFormatter.Style.DateOnly(includeWeekDay = false)) }
+                with(LocalTimeFormatter.current) { it.format(TimeFormatter.Style(includeWeekDay = false)) }
             }
                 ?: stringResource(R.string.add_date),
             style = MaterialTheme.typography.numberBodyLarge.copy(

@@ -53,7 +53,7 @@ data class FromToTimeRange(
     fun toDisplay(
         timeFormatter: TimeFormatter
     ): String = with(timeFormatter) {
-        val style = TimeFormatter.Style.DateOnly(includeWeekDay = false)
+        val style = TimeFormatter.Style(includeWeekDay = false)
         when {
             from != null && to != null -> {
                 val first = from.formatLocal(style)

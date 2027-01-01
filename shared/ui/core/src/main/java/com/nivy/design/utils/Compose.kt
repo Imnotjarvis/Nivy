@@ -44,9 +44,6 @@ fun Modifier.clickableNoIndication(
 }
 
 @Composable
-fun Int.toDensityDp() = densityScope { toDp() }
-
-@Composable
 fun Float.toDensityDp() = densityScope { toDp() }
 
 @Composable

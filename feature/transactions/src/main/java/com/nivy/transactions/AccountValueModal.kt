@@ -154,7 +154,7 @@ fun BoxWithConstraintsScope.AccountValueModal(
         AccountSettingRow(
             label = stringResource(R.string.value_date),
             value = with(timeFormatter) {
-                date.atStartOfDay().format(TimeFormatter.Style.DateOnly(includeWeekDay = true))
+                date.atStartOfDay().format(TimeFormatter.Style(includeWeekDay = true))
             },
             testTag = "account_value_date",
             // A value can't be from the future.

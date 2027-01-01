@@ -1,8 +1,8 @@
 package com.nivy.design.system.colors
 
-import androidx.annotation.ColorInt
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -51,13 +51,7 @@ fun readableTint(background: Color, tint: Color): Color = when {
 fun Color.isGrey(): Boolean =
     maxOf(red, green, blue) - minOf(red, green, blue) < GreyTolerance
 
-fun isDarkColor(color: Color): Boolean {
-    return isDarkColor(color.toArgb())
-}
-
-fun isDarkColor(@ColorInt color: Int): Boolean {
-    return ColorUtils.calculateLuminance(color) <= DarkLuminance
-}
+fun isDarkColor(color: Color): Boolean = color.luminance() <= DarkLuminance
 
 /**
  * A saved color (an account's, a category's, a loan's) as drawn: softer than picked, or in minimal
@@ -189,15 +183,14 @@ fun Color.onTint(tint: Color): Color {
     return shade
 }
 
-/** The WCAG contrast ratio of two colors, from 1:1 for two alike to 21:1 for black and white. */
-fun contrastOf(a: Color, b: Color): Double = contrastOf(a.luminance().toDouble(), b.luminance().toDouble())
-
 /**
- * The WCAG contrast ratio of two colors whose relative luminances are [a] and [b]: the lighter's
- * over the darker's, each plus 0.05, from 1:1 for two alike to 21:1 for black and white.
+ * The WCAG contrast ratio of two colors: the lighter's relative luminance over the darker's, each plus
+ * 0.05, from 1:1 for two alike to 21:1 for black and white.
  */
-internal fun contrastOf(a: Double, b: Double): Double =
-    (maxOf(a, b) + ContrastOffset) / (minOf(a, b) + ContrastOffset)
+fun contrastOf(a: Color, b: Color): Double {
+    val (darker, lighter) = listOf(a.luminance(), b.luminance()).sorted()
+    return (lighter + ContrastOffset) / (darker + ContrastOffset)
+}
 
 // A saved color keeps this much of its saturation.
 private const val ItemSaturation = 0.6f
@@ -231,19 +224,10 @@ private const val HeaderHalvings = 12
  * The grey as light as this color, its luminance kept: the color in black and white, at the same
  * contrast against anything as the color itself.
  */
-fun Color.greyscale(): Color {
-    val linear = luminance()
-    val value = if (linear <= LinearToSrgbKnee) {
-        linear * LinearToSrgbSlope
-    } else {
-        SrgbScale * linear.pow(1 / SrgbGamma) - SrgbOffset
-    }
-    return Color(value, value, value, alpha)
-}
+fun Color.greyscale(): Color = greyOf(luminance()).copy(alpha = alpha)
 
-// sRGB's transfer function, from linear light to the stored value.
-private const val LinearToSrgbKnee = 0.0031308f
-private const val LinearToSrgbSlope = 12.92f
-private const val SrgbScale = 1.055f
-private const val SrgbOffset = 0.055f
-private const val SrgbGamma = 2.4f
+/** The grey of this relative [luminance], which sRGB's curve turns into what its channels store. */
+internal fun greyOf(luminance: Float): Color {
+    val channel = ColorSpaces.Srgb.oetf(luminance.toDouble()).toFloat()
+    return Color(channel, channel, channel)
+}

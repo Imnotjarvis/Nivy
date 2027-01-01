@@ -75,7 +75,7 @@ internal fun ColumnScope.MonthSections(
     if (detail.days.isNotEmpty()) {
         GroupTitle(
             when {
-                month == null -> period.toDisplayShort(
+                month == null -> period.toDisplay(
                     startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
                     timeConverter = timeConverter,
                     timeProvider = LocalTimeProvider.current,

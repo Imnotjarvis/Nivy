@@ -81,11 +81,12 @@ internal fun reportScope(
 /** [period] as the filter's period row writes it: "December", "Oct 1 - Dec 31". */
 @Composable
 @ReadOnlyComposable
-internal fun periodInWords(period: TimePeriod): String = period.toDisplayLong(
+internal fun periodInWords(period: TimePeriod): String = period.toDisplay(
     startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
     timeProvider = LocalTimeProvider.current,
     timeConverter = LocalTimeConverter.current,
     timeFormatter = LocalTimeFormatter.current,
+    inSentence = true,
 ).capitalizeLocal()
 
 @Composable

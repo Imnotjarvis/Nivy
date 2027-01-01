@@ -49,79 +49,79 @@ class NivyTimeFormatterTest {
 
     enum class DateOnlyTestCases(
         val date: LocalDateTime,
-        val style: Style.DateOnly,
+        val style: Style,
         val today: LocalDate,
         val expectedFormatted: String
     ) {
         WITH_WEEK_DAY__TODAY(
             date = LocalDateTime.of(2021, 1, 1, 0, 0),
-            style = Style.DateOnly(includeWeekDay = true),
+            style = Style(includeWeekDay = true),
             today = LocalDate.of(2021, 1, 1),
             expectedFormatted = "Today, Jan 1"
         ),
         WITH_WEEK_DAY__YESTERDAY(
             date = LocalDateTime.of(2021, 2, 23, 0, 0),
-            style = Style.DateOnly(includeWeekDay = true),
+            style = Style(includeWeekDay = true),
             today = LocalDate.of(2021, 2, 24),
             expectedFormatted = "Yesterday, Feb 23"
         ),
         WITH_WEEK_DAY__TOMORROW(
             date = LocalDateTime.of(2021, 9, 8, 0, 0),
-            style = Style.DateOnly(includeWeekDay = true),
+            style = Style(includeWeekDay = true),
             today = LocalDate.of(2021, 9, 7),
             expectedFormatted = "Tomorrow, Sep 8"
         ),
         WITH_WEEK_DAY__NON_RELATIVE(
             date = LocalDateTime.of(2024, 8, 29, 0, 0),
-            style = Style.DateOnly(includeWeekDay = true),
+            style = Style(includeWeekDay = true),
             today = LocalDate.of(2024, 8, 7),
             expectedFormatted = "Thu, Aug 29"
         ),
         WITH_WEEK_DAY__DIFFERENT_YEAR(
             date = LocalDateTime.of(2024, 8, 29, 0, 0),
-            style = Style.DateOnly(includeWeekDay = true),
+            style = Style(includeWeekDay = true),
             today = LocalDate.of(2023, 8, 7),
             expectedFormatted = "Thu, Aug 29, 2024"
         ),
         WITH_WEEK_DAY__YESTERDAY_LAST_YEAR(
             date = LocalDateTime.of(2021, 12, 31, 23, 59),
-            style = Style.DateOnly(includeWeekDay = true),
+            style = Style(includeWeekDay = true),
             today = LocalDate.of(2022, 1, 1),
             expectedFormatted = "Yesterday, Dec 31, 2021"
         ),
         NO_WEEK_DAY__TODAY(
             date = LocalDateTime.of(2021, 1, 1, 0, 0),
-            style = Style.DateOnly(includeWeekDay = false),
+            style = Style(includeWeekDay = false),
             today = LocalDate.of(2021, 1, 1),
             expectedFormatted = "Jan 1"
         ),
         NO_WEEK_DAY__YESTERDAY(
             date = LocalDateTime.of(2021, 2, 23, 0, 0),
-            style = Style.DateOnly(includeWeekDay = false),
+            style = Style(includeWeekDay = false),
             today = LocalDate.of(2021, 2, 24),
             expectedFormatted = "Feb 23"
         ),
         NO_WEEK_DAY__TOMORROW(
             date = LocalDateTime.of(2021, 9, 8, 0, 0),
-            style = Style.DateOnly(includeWeekDay = false),
+            style = Style(includeWeekDay = false),
             today = LocalDate.of(2021, 9, 7),
             expectedFormatted = "Sep 8"
         ),
         NO_WEEK_DAY__NON_RELATIVE(
             date = LocalDateTime.of(2024, 8, 29, 0, 0),
-            style = Style.DateOnly(includeWeekDay = false),
+            style = Style(includeWeekDay = false),
             today = LocalDate.of(2024, 8, 7),
             expectedFormatted = "Aug 29"
         ),
         NO_WEEK_DAY__DIFFERENT_YEAR(
             date = LocalDateTime.of(2024, 8, 29, 0, 0),
-            style = Style.DateOnly(includeWeekDay = false),
+            style = Style(includeWeekDay = false),
             today = LocalDate.of(2023, 8, 7),
             expectedFormatted = "Aug 29, 2024"
         ),
         NO_WEEK_DAY__CURRENT_YEAR_WITH_ITS_YEAR(
             date = LocalDateTime.of(2024, 8, 29, 0, 0),
-            style = Style.DateOnly(includeWeekDay = false, withYear = true),
+            style = Style(includeWeekDay = false, withYear = true),
             today = LocalDate.of(2024, 8, 7),
             expectedFormatted = "Aug 29, 2024"
         ),
@@ -252,7 +252,7 @@ class NivyTimeFormatterTest {
 
         // When
         val formatted = with(formatter) {
-            LocalDateTime.of(2024, 8, 29, 14, 30).format(Style.DateOnly(includeWeekDay = true))
+            LocalDateTime.of(2024, 8, 29, 14, 30).format(Style(includeWeekDay = true))
         }
 
         // Then
@@ -271,7 +271,7 @@ class NivyTimeFormatterTest {
         try {
             // When
             val date = with(formatter) {
-                LocalDateTime.of(2024, 8, 29, 14, 30).format(Style.DateOnly(includeWeekDay = true))
+                LocalDateTime.of(2024, 8, 29, 14, 30).format(Style(includeWeekDay = true))
             }
             val time = with(formatter) { LocalTime.of(14, 30).format() }
 

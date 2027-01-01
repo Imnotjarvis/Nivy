@@ -160,7 +160,7 @@ internal fun Header(
                 text = stringResource(
                     R.string.last_value_update,
                     with(LocalTimeFormatter.current) {
-                        latest.value.time.formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = true))
+                        latest.value.time.formatLocal(TimeFormatter.Style(includeWeekDay = true))
                     }
                 ),
                 style = MaterialTheme.typography.bodyMedium.copy(

@@ -41,7 +41,7 @@ fun DateRow(dateTime: LocalDateTime, modifier: Modifier = Modifier, onPick: () -
     // The short weekday name, then the date in the format the user chose, which stays on
     // one line when the two don't fit on one.
     val weekdayAndDate = date.formatLocal("EEE") + ", " + with(LocalTimeFormatter.current) {
-        dateTime.format(TimeFormatter.Style.DateOnly(includeWeekDay = false)).unbroken()
+        dateTime.format(TimeFormatter.Style(includeWeekDay = false)).unbroken()
     }
     PickRow(
         text = nearDay ?: weekdayAndDate,

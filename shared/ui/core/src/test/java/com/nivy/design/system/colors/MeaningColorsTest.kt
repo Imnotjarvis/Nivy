@@ -1,6 +1,7 @@
 package com.nivy.design.system.colors
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import com.nivy.base.model.ColorPalette
 import io.kotest.assertions.withClue
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
@@ -108,8 +109,9 @@ class MeaningColorsTest {
     }
 
     private fun distance(one: Color, other: Color): Double {
-        val (a, b) = listOf(one, other).map { it.toSrgb().toOkLab() }
-        return sqrt((a.l - b.l).pow(2) + (a.a - b.a).pow(2) + (a.b - b.b).pow(2))
+        val (l, a, b) = one.convert(ColorSpaces.Oklab)
+        val (otherL, otherA, otherB) = other.convert(ColorSpaces.Oklab)
+        return sqrt((l - otherL).pow(2) + (a - otherA).pow(2) + (b - otherB).pow(2)).toDouble()
     }
 
     @Test

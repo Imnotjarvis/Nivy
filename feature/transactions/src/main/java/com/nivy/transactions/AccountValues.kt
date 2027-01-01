@@ -95,7 +95,7 @@ internal fun ValueEntryRow(
             Column {
                 Text(
                     text = with(LocalTimeFormatter.current) {
-                        entry.value.time.formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = true))
+                        entry.value.time.formatLocal(TimeFormatter.Style(includeWeekDay = true))
                     },
                     style = MaterialTheme.typography.bodyLarge.copy(
                         color = MaterialTheme.colorScheme.onSurface,

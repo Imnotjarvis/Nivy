@@ -2,6 +2,7 @@ package com.nivy.wallet.ui.component
 
 import androidx.compose.runtime.withCompositionLocals
 import app.cash.paparazzi.Paparazzi
+import com.nivy.base.model.IntervalType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.ui.testing.wordsOn
 import com.nivy.ui.time.LocalTimeConverter
@@ -9,6 +10,7 @@ import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.FromToTimeRange
+import com.nivy.wallet.data.model.LastNTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import io.kotest.matchers.shouldBe
@@ -58,8 +60,18 @@ class PeriodNameTest {
         name(TimePeriod(fromToRange = lastDay)) shouldBe "To Nov 20"
     }
 
+    @Test
+    fun `the last of some months goes by how many, and no period picked is custom`() {
+        val lastMonths = TimePeriod(lastNRange = LastNTimeRange(periodN = 3, periodType = IntervalType.MONTH))
+
+        name(lastMonths) shouldBe "Last 3 months"
+        inSentence(lastMonths) shouldBe "the last 3 months"
+        name(TimePeriod()) shouldBe "Custom"
+        inSentence(TimePeriod()) shouldBe "Nov 1 - Nov 30"
+    }
+
     private fun inSentence(period: TimePeriod): String = wordsOn(November15, paparazzi.context) {
-        period.toDisplayLong(1, November15, LocalTimeConverter.current, LocalTimeFormatter.current)
+        period.toDisplay(1, LocalTimeConverter.current, November15, LocalTimeFormatter.current, inSentence = true)
     }
 
     private fun name(period: TimePeriod, startDay: Int = 1): String = wordsOn(November15, paparazzi.context) {

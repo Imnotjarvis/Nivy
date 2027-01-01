@@ -43,11 +43,8 @@ fun Color.wheelPosition(): WheelPosition {
  * picked: 0 a light grey, 1 a near black, evenly apart in lightness, L* 88 to 12, as the greys the
  * picker offered before.
  */
-fun wheelGrey(share: Float): Color {
-    val lightness = LightestGrey - (LightestGrey - DarkestGrey) * share.coerceIn(0f, 1f)
-    val channel = srgb(luminanceOf(lightness))
-    return Color(channel, channel, channel)
-}
+fun wheelGrey(share: Float): Color =
+    greyOf(luminanceOf(LightestGrey - (LightestGrey - DarkestGrey) * share.coerceIn(0f, 1f)))
 
 /** Where this color's grey, as light as it, sits on that ring or slider, 0 to 1. */
 fun Color.wheelGreyShare(): Float =
@@ -106,10 +103,6 @@ private fun lightnessOf(luminance: Float): Float =
 private fun luminanceOf(lightness: Float): Float =
     if (lightness > LabKappa * LabEpsilon) ((lightness + LabOffset) / LabScale).pow(LabCube) else lightness / LabKappa
 
-// A linear channel in sRGB's gamma.
-private fun srgb(linear: Float): Float =
-    if (linear <= SrgbKnee) linear * SrgbSlope else SrgbScale * linear.pow(1 / SrgbGamma) - SrgbOffset
-
 // Tone, saturation, value.
 private val ToneAnchors = listOf(
     Triple(0f, 0.06f, 1f),
@@ -132,11 +125,6 @@ private const val LabKappa = 903.3f
 private const val LabScale = 116f
 private const val LabOffset = 16f
 private const val LabCube = 3
-private const val SrgbKnee = 0.0031308f
-private const val SrgbSlope = 12.92f
-private const val SrgbScale = 1.055f
-private const val SrgbOffset = 0.055f
-private const val SrgbGamma = 2.4f
 private const val RgbMask = 0xFFFFFF
 private const val OpaqueAlpha = -0x1000000
 private const val CodeDigits = 6

@@ -273,7 +273,7 @@ private fun RowNotes(transaction: Transaction) {
         Text(
             text = stringResource(
                 R.string.due_on,
-                with(timeFormatter) { dueDate.formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = true)) }
+                with(timeFormatter) { dueDate.formatLocal(TimeFormatter.Style(includeWeekDay = true)) }
             ),
             style = if (dueDate.isAfter(LocalTimeProvider.current.utcNow())) {
                 style.copy(color = upcomingOrange(MaterialTheme.colorScheme.surfaceVariant))
@@ -290,7 +290,7 @@ private fun RowNotes(transaction: Transaction) {
             modifier = Modifier.testTag("transaction_purchase_date"),
             text = stringResource(
                 R.string.purchased_on,
-                with(timeFormatter) { purchaseDate.formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = true)) }
+                with(timeFormatter) { purchaseDate.formatLocal(TimeFormatter.Style(includeWeekDay = true)) }
             ),
             style = style
         )

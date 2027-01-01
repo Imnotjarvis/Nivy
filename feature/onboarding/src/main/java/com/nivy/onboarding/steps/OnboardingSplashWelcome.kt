@@ -37,8 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import androidx.compose.ui.util.lerp
 import com.nivy.design.utils.LocalScreenSize
-import com.nivy.design.utils.lerp
 import com.nivy.wallet.utils.springBounceSlow
 import com.nivy.design.utils.toDensityDp
 import com.nivy.design.utils.toDensityPx

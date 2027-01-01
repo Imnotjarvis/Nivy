@@ -182,7 +182,7 @@ internal fun <T> samplesOf(values: List<T>, count: Int, write: (T) -> String): S
 private const val ValuesShown = 3
 private const val DatesShown = 2
 
-private val DateWritten = TimeFormatter.Style.DateOnly(includeWeekDay = false, withYear = true)
+private val DateWritten = TimeFormatter.Style(includeWeekDay = false, withYear = true)
 
 /** [amount] as the app groups it, with two decimals or, as a coin's can have, up to nine. */
 internal fun amountText(amount: Double): String = numberFormat("#,##0.00#######").format(amount)

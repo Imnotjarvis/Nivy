@@ -247,7 +247,7 @@ private fun RepeatsLine(
 @Composable
 @ReadOnlyComposable
 private fun Instant.dateText(): String = with(LocalTimeFormatter.current) {
-    formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = false)).unbroken()
+    formatLocal(TimeFormatter.Style(includeWeekDay = false)).unbroken()
 }
 
 /**

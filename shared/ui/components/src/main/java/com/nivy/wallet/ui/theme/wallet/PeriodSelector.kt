@@ -195,7 +195,7 @@ private val NoCalendarRoom = 6.dp
  */
 @Composable
 @ReadOnlyComposable
-fun periodLabel(period: TimePeriod, shortMonth: Boolean = false): String = period.toDisplayShort(
+fun periodLabel(period: TimePeriod, shortMonth: Boolean = false): String = period.toDisplay(
     startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
     timeConverter = LocalTimeConverter.current,
     timeProvider = LocalTimeProvider.current,
