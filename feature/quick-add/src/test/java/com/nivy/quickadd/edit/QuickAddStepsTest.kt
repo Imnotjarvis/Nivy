@@ -1,11 +1,13 @@
 package com.nivy.quickadd.edit
 
 import com.nivy.navigation.EditQuickAddScreen
+import com.nivy.wallet.ui.edit.core.ItemFormState
 import com.nivy.wallet.ui.edit.core.NewItemStep
 import com.nivy.wallet.ui.edit.core.NewItemStep.Amount
 import com.nivy.wallet.ui.edit.core.NewItemStep.Category
 import com.nivy.wallet.ui.edit.core.NewItemStep.Title
 import com.nivy.wallet.ui.edit.core.NewItemStep.Type
+import com.nivy.wallet.ui.edit.core.lacks
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 
@@ -29,8 +31,10 @@ class QuickAddStepsTest {
     }
 
     private fun lackedBy(
-        quickAdd: EditQuickAddState,
+        quickAdd: ItemFormState,
         opened: EditQuickAddScreen,
         title: String = quickAdd.initialTitle.orEmpty(),
-    ): List<NewItemStep> = NewItemStep.entries.filter { quickAdd.lacks(it, opened, title) }
+    ): List<NewItemStep> = NewItemStep.entries.filter {
+        quickAdd.lacks(it, opened.quickAddId, typeGiven = opened.accountId != null, scheduled = true, title)
+    }
 }

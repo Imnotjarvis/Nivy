@@ -13,7 +13,6 @@ import com.nivy.base.model.AmountGroup.INCOME
 import com.nivy.base.model.AmountGroup.SPENDING
 import com.nivy.base.model.TransactionType
 import com.nivy.design.system.colors.Palette
-import com.nivy.quickadd.edit.EditQuickAddEvent
 import com.nivy.quickadd.edit.Editor
 import com.nivy.quickadd.edit.OnPhone
 import com.nivy.quickadd.edit.SampleCoffee
@@ -23,6 +22,7 @@ import com.nivy.quickadd.list.QuickAddsState
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.AppBaseData
+import com.nivy.wallet.ui.edit.core.ItemFormEvent
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewQuickAdd
 import com.nivy.wallet.utils.AmountPrivacy
@@ -133,7 +133,7 @@ class QuickAddsHiddenAmountsTest : HiddenAmountsTest() {
         var amount by remember { mutableDoubleStateOf(SampleCoffee.amount) }
         Editor(
             state = SampleCoffee.copy(amount = amount),
-            onEvent = { if (it is EditQuickAddEvent.OnAmountChanged) amount = it.amount },
+            onEvent = { if (it is ItemFormEvent.OnAmountChanged) amount = it.amount },
         )
     }
 

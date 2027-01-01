@@ -3,7 +3,6 @@ package com.nivy.planned
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -22,10 +21,12 @@ import com.nivy.planned.edit.OnPhone
 import com.nivy.planned.edit.PlanOfTransaction
 import com.nivy.planned.edit.SampleRent
 import com.nivy.planned.edit.SavedPlan
+import com.nivy.planned.edit.withForm
 import com.nivy.planned.list.PlannedPaymentsScreenState
 import com.nivy.planned.list.listed
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.ui.edit.core.ItemFormEvent
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.previewPlannedPaymentRule
@@ -103,7 +104,7 @@ class PlannedPaymentsHiddenAmountsTest : HiddenAmountsTest() {
         var plan by mutableStateOf(SampleRent)
 
         // when
-        amountsLeftOn({ plan = plan.copy(transactionType = TransactionType.INCOME) }, hiding = setOf(INCOME)) {
+        amountsLeftOn({ plan = plan.withForm { copy(type = TransactionType.INCOME) } }, hiding = setOf(INCOME)) {
             OnPhone { Editor(plan, screen = SavedPlan) }
         }
 
@@ -136,10 +137,13 @@ class PlannedPaymentsHiddenAmountsTest : HiddenAmountsTest() {
     // The editor of the saved rent, which takes another amount typed in it.
     @Composable
     private fun BoxWithConstraintsScope.RentEditor() {
-        var amount by remember { mutableDoubleStateOf(SampleRent.amount) }
+        var plan by remember { mutableStateOf(SampleRent) }
         Editor(
-            state = SampleRent.copy(amount = amount),
-            onEvent = { if (it is EditPlannedScreenEvent.OnAmountChanged) amount = it.newAmount },
+            state = plan,
+            onEvent = {
+                val typed = (it as? EditPlannedScreenEvent.OnForm)?.event as? ItemFormEvent.OnAmountChanged
+                if (typed != null) plan = plan.withForm { copy(amount = typed.amount) }
+            },
         )
     }
 

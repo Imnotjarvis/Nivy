@@ -1,5 +1,7 @@
 package com.nivy.quickadd.edit
 
+import android.database.sqlite.SQLiteException
+import androidx.compose.ui.graphics.Color
 import com.nivy.base.SaveHaptics
 import com.nivy.base.Toaster
 import com.nivy.base.model.AccountType
@@ -29,6 +31,13 @@ import com.nivy.navigation.Navigation
 import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
+import com.nivy.wallet.domain.logic.AccountCreator
+import com.nivy.wallet.domain.logic.CategoryCreator
+import com.nivy.wallet.domain.logic.model.CreateAccountData
+import com.nivy.wallet.domain.logic.model.CreateCategoryData
+import com.nivy.wallet.ui.edit.core.ItemFormEvent
+import com.nivy.wallet.ui.edit.core.ItemFormNeeds
+import com.nivy.wallet.ui.edit.core.ItemFormState
 import io.kotest.matchers.shouldBe
 import io.mockk.Called
 import io.mockk.coEvery
@@ -89,6 +98,10 @@ class EditQuickAddViewModelTest {
         coEvery { findById(coffee.id) } returns coffee
         coEvery { save(any()) } answers { saved += firstArg<QuickAdd>() }
     }
+    private var accounts = listOf(bank, savings)
+    private var categories = listOf(transport)
+    private val categoryCreator = mockk<CategoryCreator>()
+    private val accountCreator = mockk<AccountCreator>()
     private val deleteWithUndo = mockk<DeleteWithUndoUseCase>(relaxUnitFun = true)
     private val nav = mockk<Navigation>(relaxed = true)
     private val toaster = mockk<Toaster>(relaxed = true)
@@ -97,26 +110,25 @@ class EditQuickAddViewModelTest {
     // Made once setUp has set the main dispatcher: what it reads on its scope runs on that.
     private val viewModel by lazy {
         EditQuickAddViewModel(
-            accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(bank, savings) },
-            categoryRepository = mockk<CategoryRepository> {
-                coEvery { findAll() } returns listOf(transport)
-                coEvery { findById(transport.id) } returns transport
-            },
-            mostUsedCategoriesUseCase = mockk<MostUsedCategoriesUseCase> {
-                coEvery { mostUsed(TransactionType.EXPENSE) } returns listOf(transport)
-                coEvery { mostUsed(TransactionType.INCOME) } returns listOf(salary)
-                coEvery { mostUsed(TransactionType.TRANSFER) } returns emptyList()
-            },
-            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(visaCard) },
+            formNeeds = ItemFormNeeds(
+                accountRepository = mockk<AccountRepository> { coEvery { findAll() } answers { accounts } },
+                categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } answers { categories } },
+                creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(visaCard) },
+                mostUsedCategories = mockk<MostUsedCategoriesUseCase> {
+                    coEvery { mostUsed(TransactionType.EXPENSE) } returns listOf(transport)
+                    coEvery { mostUsed(TransactionType.INCOME) } returns listOf(salary)
+                    coEvery { mostUsed(TransactionType.TRANSFER) } returns emptyList()
+                },
+                shownBalances = mockk<ShownBalancesUseCase> {
+                    coEvery { shownBalances(any()) } answers { firstArg<List<Account>>().associate { it.id to 64.0 } }
+                },
+                categoryCreator = categoryCreator,
+                accountCreator = accountCreator,
+                nav = nav,
+                userWrites = UserWrites(toaster, saveHaptics),
+            ),
             quickAddRepository = quickAddRepository,
             deleteWithUndo = deleteWithUndo,
-            categoryCreator = mockk(relaxed = true),
-            accountCreator = mockk(relaxed = true),
-            shownBalancesUseCase = mockk<ShownBalancesUseCase> {
-                coEvery { shownBalances(any()) } answers { firstArg<List<Account>>().associate { it.id to 64.0 } }
-            },
-            nav = nav,
-            userWrites = UserWrites(toaster, saveHaptics),
         )
     }
 
@@ -147,7 +159,7 @@ class EditQuickAddViewModelTest {
         viewModel.start(EditQuickAddScreen(quickAddId = coffee.id.value, type = TransactionType.EXPENSE))
 
     /** Opens the editor on the coffee, sends [events] and checks what it shows then with [verify]. */
-    private fun openCoffee(vararg events: EditQuickAddEvent, verify: EditQuickAddState.() -> Unit) =
+    private fun openCoffee(vararg events: ItemFormEvent, verify: ItemFormState.() -> Unit) =
         runComposeTest(
             present = { viewModel.uiState() },
             actions = {
@@ -201,7 +213,7 @@ class EditQuickAddViewModelTest {
         openCoffee()
 
         // when
-        viewModel.onEvent(EditQuickAddEvent.OnAmountChanged(1.5))
+        viewModel.onEvent(ItemFormEvent.OnAmountChanged(1.5))
         saved shouldBe emptyList()
         read.complete(Unit)
 
@@ -215,9 +227,9 @@ class EditQuickAddViewModelTest {
         val screen = EditQuickAddScreen(quickAddId = null, type = TransactionType.EXPENSE)
         viewModel.start(screen)
         listOf(
-            EditQuickAddEvent.OnAmountChanged(1.5),
-            EditQuickAddEvent.OnTitleChanged("Espresso"),
-            EditQuickAddEvent.OnCategoryChanged(transport),
+            ItemFormEvent.OnAmountChanged(1.5),
+            ItemFormEvent.OnTitleChanged("Espresso"),
+            ItemFormEvent.OnCategoryChanged(transport),
         ).forEach(viewModel::onEvent)
 
         // when
@@ -246,7 +258,7 @@ class EditQuickAddViewModelTest {
 
         // then
         viewModel.runTest { mostUsedCategories shouldBe listOf(transport) }
-        viewModel.runTest(events = listOf(EditQuickAddEvent.OnTypeChanged(TransactionType.INCOME))) {
+        viewModel.runTest(events = listOf(ItemFormEvent.OnTypeChanged(TransactionType.INCOME))) {
             mostUsedCategories shouldBe listOf(salary)
         }
     }
@@ -257,7 +269,7 @@ class EditQuickAddViewModelTest {
         newQuickAdd()
 
         // when
-        viewModel.runTest(events = listOf(EditQuickAddEvent.OnSave)) {}
+        viewModel.runTest(events = listOf(ItemFormEvent.OnSave)) {}
 
         // then
         val quickAdd = saved.single()
@@ -285,7 +297,7 @@ class EditQuickAddViewModelTest {
         newQuickAdd()
 
         // when
-        repeat(2) { viewModel.onEvent(EditQuickAddEvent.OnSave) }
+        repeat(2) { viewModel.onEvent(ItemFormEvent.OnSave) }
         written.complete(Unit)
 
         // then
@@ -299,7 +311,7 @@ class EditQuickAddViewModelTest {
         newQuickAdd(amount = null)
 
         // when
-        viewModel.runTest(events = listOf(EditQuickAddEvent.OnSave)) {
+        viewModel.runTest(events = listOf(ItemFormEvent.OnSave)) {
             amount shouldBe 0.0
         }
 
@@ -313,7 +325,7 @@ class EditQuickAddViewModelTest {
         newQuickAdd()
 
         // when
-        viewModel.runTest(events = listOf(EditQuickAddEvent.OnAmountChanged(0.0), EditQuickAddEvent.OnSave)) {}
+        viewModel.runTest(events = listOf(ItemFormEvent.OnAmountChanged(0.0), ItemFormEvent.OnSave)) {}
 
         // then
         saved.single().amount shouldBe null
@@ -323,7 +335,7 @@ class EditQuickAddViewModelTest {
     fun `a transfer goes to an account other than its own, and Add says so`() {
         // given
         newQuickAdd(type = TransactionType.TRANSFER)
-        val save = EditQuickAddEvent.OnSave
+        val save = ItemFormEvent.OnSave
 
         // when: none to go to
         viewModel.runTest(events = listOf(save)) { canSave shouldBe true }
@@ -332,7 +344,7 @@ class EditQuickAddViewModelTest {
         coVerify(exactly = 1) { toaster.show(R.string.msg_select_account_to_transfer) }
 
         // when: its own
-        viewModel.runTest(events = listOf(EditQuickAddEvent.OnToAccountChanged(bank), save)) { canSave shouldBe true }
+        viewModel.runTest(events = listOf(ItemFormEvent.OnToAccountChanged(bank), save)) { canSave shouldBe true }
 
         // then
         coVerify(exactly = 1) { toaster.show(R.string.msg_source_account_destination_account_same_for_transfer) }
@@ -341,7 +353,7 @@ class EditQuickAddViewModelTest {
         verify(exactly = 0) { nav.back() }
 
         // when: another one
-        viewModel.runTest(events = listOf(EditQuickAddEvent.OnToAccountChanged(savings), save)) {}
+        viewModel.runTest(events = listOf(ItemFormEvent.OnToAccountChanged(savings), save)) {}
 
         // then
         saved.single().toAccount shouldBe savings.id
@@ -350,14 +362,14 @@ class EditQuickAddViewModelTest {
     @Test
     fun `a saved one turned into a transfer waits for the account it goes to, and only Save says so`() {
         // when
-        openCoffee(EditQuickAddEvent.OnTypeChanged(TransactionType.TRANSFER)) {}
+        openCoffee(ItemFormEvent.OnTypeChanged(TransactionType.TRANSFER)) {}
 
         // then
         verify { toaster wasNot Called }
         verify { saveHaptics wasNot Called }
 
         // when
-        viewModel.runTest(events = listOf(EditQuickAddEvent.OnSave)) { canSave shouldBe true }
+        viewModel.runTest(events = listOf(ItemFormEvent.OnSave)) { canSave shouldBe true }
 
         // then
         coVerify(exactly = 1) { toaster.show(R.string.msg_select_account_to_transfer) }
@@ -372,7 +384,7 @@ class EditQuickAddViewModelTest {
 
         // when
         viewModel.runTest(
-            events = listOf(EditQuickAddEvent.OnPayWithChanged(bank, visaCard), EditQuickAddEvent.OnSave)
+            events = listOf(ItemFormEvent.OnPayWithChanged(bank, visaCard), ItemFormEvent.OnSave)
         ) {
             // then
             account shouldBe bank
@@ -383,7 +395,7 @@ class EditQuickAddViewModelTest {
 
         // when: a saved one is moved to an account without a card
         saved.clear()
-        openCoffee(EditQuickAddEvent.OnPayWithChanged(savings, creditCard = null)) {
+        openCoffee(ItemFormEvent.OnPayWithChanged(savings, creditCard = null)) {
             // then
             account shouldBe savings
             creditCard shouldBe null
@@ -399,9 +411,9 @@ class EditQuickAddViewModelTest {
         // when
         viewModel.runTest(
             events = listOf(
-                EditQuickAddEvent.OnPayWithChanged(bank, visaCard),
-                EditQuickAddEvent.OnTypeChanged(TransactionType.INCOME),
-                EditQuickAddEvent.OnSave,
+                ItemFormEvent.OnPayWithChanged(bank, visaCard),
+                ItemFormEvent.OnTypeChanged(TransactionType.INCOME),
+                ItemFormEvent.OnSave,
             )
         ) {
             // then
@@ -423,7 +435,7 @@ class EditQuickAddViewModelTest {
                 creditCardId = visaCard.id.value,
             )
         )
-        viewModel.runTest(events = listOf(EditQuickAddEvent.OnSave)) {
+        viewModel.runTest(events = listOf(ItemFormEvent.OnSave)) {
             creditCard shouldBe visaCard
         }
 
@@ -437,7 +449,7 @@ class EditQuickAddViewModelTest {
         openCoffee()
 
         // when
-        viewModel.runTest(events = listOf(EditQuickAddEvent.OnTitleChanged("Espresso"))) {
+        viewModel.runTest(events = listOf(ItemFormEvent.OnTitleChanged("Espresso"))) {
             initialTitle shouldBe "Coffee"
         }
 
@@ -452,7 +464,7 @@ class EditQuickAddViewModelTest {
         openCoffee()
 
         // when
-        viewModel.runTest(events = listOf(EditQuickAddEvent.OnDelete, EditQuickAddEvent.OnDelete)) {}
+        viewModel.runTest(events = listOf(ItemFormEvent.OnDelete, ItemFormEvent.OnDelete)) {}
 
         // then
         coVerifyOrder {
@@ -471,8 +483,8 @@ class EditQuickAddViewModelTest {
         openCoffee()
 
         // when
-        viewModel.onEvent(EditQuickAddEvent.OnTitleChanged("Espresso"))
-        viewModel.onEvent(EditQuickAddEvent.OnDelete)
+        viewModel.onEvent(ItemFormEvent.OnTitleChanged("Espresso"))
+        viewModel.onEvent(ItemFormEvent.OnDelete)
 
         // then
         coVerify(exactly = 0) { deleteWithUndo.quickAdd(any()) }
@@ -488,12 +500,117 @@ class EditQuickAddViewModelTest {
     }
 
     @Test
+    fun `nothing is saved once it's deleted`() {
+        // given
+        openCoffee()
+
+        // when
+        viewModel.onEvent(ItemFormEvent.OnDelete)
+        viewModel.onEvent(ItemFormEvent.OnTitleChanged("Espresso"))
+
+        // then
+        saved shouldBe emptyList()
+    }
+
+    @Test
+    fun `one that can't be deleted stays in the editor, still saved as it changes`() {
+        // given
+        coEvery { deleteWithUndo.quickAdd(coffee.id) } throws SQLiteException("disk I/O error") andThen Unit
+        openCoffee()
+
+        // when
+        viewModel.onEvent(ItemFormEvent.OnDelete)
+
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved) }
+        verify(exactly = 0) { nav.back() }
+
+        // when
+        viewModel.onEvent(ItemFormEvent.OnTitleChanged("Espresso"))
+        viewModel.onEvent(ItemFormEvent.OnDelete)
+
+        // then
+        saved.single() shouldBe coffee.copy(title = NotBlankTrimmedString.unsafe("Espresso"))
+        verify(exactly = 1) { nav.back() }
+    }
+
+    @Test
+    fun `a new one that can't be saved stays in the editor, to be saved again`() {
+        // given
+        coEvery { quickAddRepository.save(any()) } throws SQLiteException("disk I/O error") andThen Unit
+        newQuickAdd()
+
+        // when
+        viewModel.onEvent(ItemFormEvent.OnSave)
+
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved) }
+        verify(exactly = 0) { nav.back() }
+
+        // when
+        viewModel.onEvent(ItemFormEvent.OnSave)
+
+        // then
+        verify(exactly = 1) { nav.back() }
+    }
+
+    @Test
+    fun `a category made in the editor is the quick add's, one changed there is listed so`() {
+        // given
+        val cafes = transport.copy(id = CategoryId(UUID.randomUUID()), name = NotBlankTrimmedString.unsafe("Cafes"))
+        val trains = transport.copy(name = NotBlankTrimmedString.unsafe("Trains"))
+        coEvery { categoryCreator.createCategory(any(), any()) } coAnswers {
+            categories = listOf(transport, cafes)
+            secondArg<suspend (Category) -> Unit>()(cafes)
+        }
+        coEvery { categoryCreator.editCategory(any(), any()) } coAnswers {
+            categories = listOf(trains, cafes)
+            secondArg<suspend (Category) -> Unit>()(trains)
+        }
+
+        // when
+        openCoffee(ItemFormEvent.OnCreateCategory(CreateCategoryData("Cafes", Color.Red, icon = null))) {
+            // then
+            category shouldBe cafes
+            categories shouldBe listOf(transport, cafes)
+        }
+        saved.single() shouldBe coffee.copy(category = cafes.id)
+
+        // when
+        viewModel.runTest(events = listOf(ItemFormEvent.OnEditCategory(trains))) {
+            // then
+            category shouldBe cafes
+            categories shouldBe listOf(trains, cafes)
+        }
+        saved.size shouldBe 1
+    }
+
+    @Test
+    fun `an account made in the editor is there to choose, with what it holds`() {
+        // given
+        val cash = account("Cash", AccountType.CASH)
+        coEvery { accountCreator.createAccount(any(), any()) } coAnswers {
+            accounts = accounts + cash
+            secondArg<suspend () -> Unit>()()
+        }
+
+        // when
+        openCoffee(ItemFormEvent.OnCreateAccount(CreateAccountData("Cash", "EUR", Color.Red, null, balance = 64.0))) {
+            // then
+            account shouldBe bank
+            accountChoices.map { it.account } shouldBe listOf(bank, savings, cash)
+            accountChoices.last().balance shouldBe 64.0
+        }
+        saved shouldBe emptyList()
+    }
+
+    @Test
     fun `the phone clicks once for a quick add its button saves`() {
         // given
         newQuickAdd()
 
         // when
-        viewModel.runTest(events = listOf(EditQuickAddEvent.OnSave)) {}
+        viewModel.runTest(events = listOf(ItemFormEvent.OnSave)) {}
 
         // then
         verify(exactly = 1) { saveHaptics.ended(saved = true) }
@@ -505,7 +622,7 @@ class EditQuickAddViewModelTest {
         openCoffee()
 
         // when
-        viewModel.runTest(events = listOf(EditQuickAddEvent.OnTitleChanged("Espresso"), EditQuickAddEvent.OnDelete)) {}
+        viewModel.runTest(events = listOf(ItemFormEvent.OnTitleChanged("Espresso"), ItemFormEvent.OnDelete)) {}
 
         // then
         saved.size shouldBe 1

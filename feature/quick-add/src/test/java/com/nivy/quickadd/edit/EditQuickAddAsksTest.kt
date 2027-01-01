@@ -1,12 +1,12 @@
 package com.nivy.quickadd.edit
 
 import com.nivy.base.model.TransactionType
-import com.nivy.quickadd.edit.EditQuickAddEvent.OnAmountChanged
-import com.nivy.quickadd.edit.EditQuickAddEvent.OnCategoryChanged
-import com.nivy.quickadd.edit.EditQuickAddEvent.OnDelete
-import com.nivy.quickadd.edit.EditQuickAddEvent.OnSave
-import com.nivy.quickadd.edit.EditQuickAddEvent.OnTitleChanged
-import com.nivy.quickadd.edit.EditQuickAddEvent.OnTypeChanged
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnAmountChanged
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnCategoryChanged
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnDelete
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnSave
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnTitleChanged
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnTypeChanged
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
@@ -136,6 +136,28 @@ class EditQuickAddAsksTest : QuickAddTapTest() {
 
         // then
         asked shouldBe listOf("title")
+    }
+
+    @Test
+    fun `no title at all is an answer too, not asked for again as something else changes`() {
+        // when
+        open(
+            SampleCoffee.copy(initialTitle = null),
+            check,
+            pressDone(Title),
+            check,
+            tap("3.50 EUR"),
+            *keys("7"),
+            tap("Enter"),
+            check,
+            tap("Category"),
+            tap("Eating out"),
+            check,
+            screen = QuickAddOfTransaction.copy(title = null),
+        )
+
+        // then
+        asked shouldBe listOf("title", null, null, null)
     }
 
     @Test

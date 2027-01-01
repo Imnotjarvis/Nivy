@@ -1,8 +1,9 @@
 package com.nivy.quickadd.edit
 
 import com.nivy.base.model.TransactionType
-import com.nivy.quickadd.edit.EditQuickAddEvent.OnPayWithChanged
-import com.nivy.quickadd.edit.EditQuickAddEvent.OnToAccountChanged
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnPayWithChanged
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnToAccountChanged
+import com.nivy.wallet.ui.edit.core.ItemFormState
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
@@ -108,7 +109,7 @@ class QuickAddRowsTest : QuickAddTapTest() {
     }
 
     // The panel's rows from the top, each "Its name: what it has", as they're read after the title.
-    private fun rowsOf(state: EditQuickAddState): List<String> {
+    private fun rowsOf(state: ItemFormState): List<String> {
         open(state)
         val account = when (state.type) {
             TransactionType.EXPENSE -> "Pay with"

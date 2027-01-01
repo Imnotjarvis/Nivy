@@ -5,6 +5,7 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.design.system.colors.Palette
 import com.nivy.navigation.EditQuickAddScreen
 import com.nivy.wallet.ui.edit.core.AccountChoice
+import com.nivy.wallet.ui.edit.core.ItemFormState
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.previewCreditCard
@@ -34,7 +35,7 @@ internal val QuickAddOfTransaction = BlankQuickAdd.copy(
     title = "Coffee",
 )
 
-internal val SampleCoffee = EditQuickAddState(
+internal val SampleCoffee = ItemFormState(
     type = TransactionType.EXPENSE,
     amount = 3.5,
     initialTitle = "Coffee",

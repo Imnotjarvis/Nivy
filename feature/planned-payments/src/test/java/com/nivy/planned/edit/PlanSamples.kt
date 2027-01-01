@@ -6,6 +6,7 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.design.system.colors.Palette
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.wallet.ui.edit.core.AccountChoice
+import com.nivy.wallet.ui.edit.core.ItemFormState
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.previewCreditCard
@@ -41,61 +42,66 @@ internal val PlanOfTransaction = BlankPlan.copy(
 )
 
 internal val SampleRent = EditPlannedScreenState(
-    transactionType = TransactionType.EXPENSE,
-    amount = 950.0,
-    initialTitle = "Rent",
-    description = null,
-    currency = "EUR",
-    accountChoices = persistentListOf(
-        AccountChoice(SampleBank, balance = 1_284.3, cards = persistentListOf(SampleVisa)),
-        AccountChoice(SampleSavings, balance = 5_400.0),
+    form = ItemFormState(
+        type = TransactionType.EXPENSE,
+        amount = 950.0,
+        initialTitle = "Rent",
+        currency = "EUR",
+        accountChoices = persistentListOf(
+            AccountChoice(SampleBank, balance = 1_284.3, cards = persistentListOf(SampleVisa)),
+            AccountChoice(SampleSavings, balance = 5_400.0),
+        ),
+        account = SampleBank,
+        categories = persistentListOf(SampleFun, SampleHousing),
+        category = SampleHousing,
+        canSave = true,
+        loaded = true,
     ),
-    account = SampleBank,
-    categories = persistentListOf(SampleFun, SampleHousing),
-    category = SampleHousing,
+    description = null,
     startDate = December1,
     intervalN = 1,
     intervalType = IntervalType.MONTH,
-    canSave = true,
-    loaded = true,
 )
+
+/** This plan with a [change] to what it shares with a quick add. */
+internal fun EditPlannedScreenState.withForm(change: ItemFormState.() -> ItemFormState) = copy(form = form.change())
 
 // Everything set but when it's paid.
 internal val WithoutSchedule =
-    SampleRent.copy(startDate = null, intervalN = null, intervalType = null, canSave = false)
+    SampleRent.copy(startDate = null, intervalN = null, intervalType = null).withForm { copy(canSave = false) }
 
 // Nothing set yet: the account is the first there is.
-internal val NewPlan = WithoutSchedule.copy(amount = 0.0, initialTitle = null, category = null)
+internal val NewPlan = WithoutSchedule.withForm { copy(amount = 0.0, initialTitle = null, category = null) }
 
 // Paid by card, with an end, and added by itself: every row an expense can have, with its note.
 internal val PaidByCard = SampleRent.copy(
     description = "The flat on Rue Oberkampf",
-    creditCard = SampleVisa,
     endDate = November30,
     automatic = true,
-)
+).withForm { copy(creditCard = SampleVisa) }
 
 // The same with long names.
-internal val PaidByLongCard = PaidByCard.copy(
-    account = SampleBank.copy(name = NotBlankTrimmedString.unsafe("Joint household account")),
-    creditCard = previewCreditCard("Family Mastercard Gold", SampleBank),
-    category = previewCategory("Rent and running costs", Palette.Orange, "house"),
-    intervalN = 6,
-)
+internal val PaidByLongCard = PaidByCard.copy(intervalN = 6).withForm {
+    copy(
+        account = SampleBank.copy(name = NotBlankTrimmedString.unsafe("Joint household account")),
+        creditCard = previewCreditCard("Family Mastercard Gold", SampleBank),
+        category = previewCategory("Rent and running costs", Palette.Orange, "house"),
+    )
+}
 
 internal val Deposit = SampleRent.copy(
-    initialTitle = "Deposit",
-    amount = 1_500.0,
     startDate = LocalDateTime.of(2026, 11, 20, 12, 0),
     intervalN = null,
     intervalType = null,
     oneTime = true,
-)
+).withForm { copy(initialTitle = "Deposit", amount = 1_500.0) }
 
-internal val ToSavings = SampleRent.copy(
-    transactionType = TransactionType.TRANSFER,
-    initialTitle = "Savings",
-    amount = 200.0,
-    category = null,
-    toAccount = SampleSavings,
-)
+internal val ToSavings = SampleRent.withForm {
+    copy(
+        type = TransactionType.TRANSFER,
+        initialTitle = "Savings",
+        amount = 200.0,
+        category = null,
+        toAccount = SampleSavings,
+    )
+}

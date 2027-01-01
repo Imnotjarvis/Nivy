@@ -1,5 +1,6 @@
 package com.nivy.planned.edit
 
+import android.database.sqlite.SQLiteException
 import com.nivy.base.SaveHaptics
 import com.nivy.base.Toaster
 import com.nivy.base.model.AccountType
@@ -38,9 +39,12 @@ import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.domain.usecase.planned.PlannedPaymentsGenerator
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.Navigation
+import com.nivy.planned.edit.EditPlannedScreenEvent.OnForm
 import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
+import com.nivy.wallet.ui.edit.core.ItemFormEvent
+import com.nivy.wallet.ui.edit.core.ItemFormNeeds
 import com.nivy.wallet.ui.theme.modal.PlanSchedule
 import io.kotest.matchers.shouldBe
 import io.mockk.Called
@@ -128,32 +132,33 @@ class EditPlannedViewModelTest {
     // Made once setUp has set the main dispatcher: what it reads on its scope runs on that.
     private val viewModel by lazy {
         EditPlannedViewModel(
-            accountRepository = mockk<AccountRepository> {
-                coEvery { findAll() } answers { accounts }
-            },
-            categoryRepository = mockk<CategoryRepository> {
-                coEvery { findAll() } returns listOf(rent)
-                coEvery { findById(rent.id) } returns rent
-            },
-            mostUsedCategoriesUseCase = mockk<MostUsedCategoriesUseCase> {
-                coEvery { mostUsed(TransactionType.EXPENSE) } returns listOf(rent)
-                coEvery { mostUsed(TransactionType.INCOME) } returns listOf(salary)
-                coEvery { mostUsed(TransactionType.TRANSFER) } returns emptyList()
-            },
-            nav = nav,
+            formNeeds = ItemFormNeeds(
+                accountRepository = mockk<AccountRepository> {
+                    coEvery { findAll() } answers { accounts }
+                },
+                categoryRepository = mockk<CategoryRepository> {
+                    coEvery { findAll() } returns listOf(rent)
+                },
+                creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(visaCard) },
+                mostUsedCategories = mockk<MostUsedCategoriesUseCase> {
+                    coEvery { mostUsed(TransactionType.EXPENSE) } returns listOf(rent)
+                    coEvery { mostUsed(TransactionType.INCOME) } returns listOf(salary)
+                    coEvery { mostUsed(TransactionType.TRANSFER) } returns emptyList()
+                },
+                shownBalances = mockk<ShownBalancesUseCase> {
+                    coEvery { shownBalances(any()) } answers { firstArg<List<Account>>().associate { it.id to 64.0 } }
+                },
+                categoryCreator = mockk(),
+                accountCreator = mockk(),
+                nav = nav,
+                userWrites = UserWrites(toaster, saveHaptics),
+            ),
             plannedPaymentRuleRepository = ruleRepository,
             deleteWithUndo = deleteWithUndo,
             plannedPaymentsGenerator = generator,
-            categoryCreator = mockk(relaxed = true),
-            accountCreator = mockk(relaxed = true),
             transactionRepository = transactionRepository,
             databaseTransaction = databaseTransaction,
             timeConverter = TestTimeConverter(),
-            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(visaCard) },
-            shownBalancesUseCase = mockk<ShownBalancesUseCase> {
-                coEvery { shownBalances(any()) } answers { firstArg<List<Account>>().associate { it.id to 64.0 } }
-            },
-            userWrites = UserWrites(toaster, saveHaptics),
         )
     }
 
@@ -203,12 +208,12 @@ class EditPlannedViewModelTest {
 
         // then
         viewModel.runTest {
-            account shouldBe bank
-            currency shouldBe "EUR"
-            amount shouldBe 50.0
-            initialTitle shouldBe "Rent"
+            form.account shouldBe bank
+            form.currency shouldBe "EUR"
+            form.amount shouldBe 50.0
+            form.initialTitle shouldBe "Rent"
             startDate shouldBe null
-            accountChoices.map { it.account } shouldBe listOf(bank, visa)
+            form.accountChoices.map { it.account } shouldBe listOf(bank, visa)
         }
     }
 
@@ -218,7 +223,7 @@ class EditPlannedViewModelTest {
         newPlan()
 
         // then
-        viewModel.runTest { accountChoices.map { it.balance } shouldBe listOf(64.0, 64.0) }
+        viewModel.runTest { form.accountChoices.map { it.balance } shouldBe listOf(64.0, 64.0) }
     }
 
     @Test
@@ -227,10 +232,10 @@ class EditPlannedViewModelTest {
         newPlan()
 
         // then: opened again, it still has the last plan until the next is read
-        viewModel.runTest { loaded shouldBe false }
+        viewModel.runTest { form.loaded shouldBe false }
         openGym {
-            loaded shouldBe true
-            amount shouldBe 30.0
+            form.loaded shouldBe true
+            form.amount shouldBe 30.0
         }
     }
 
@@ -247,7 +252,7 @@ class EditPlannedViewModelTest {
         openGym()
 
         // when
-        viewModel.onEvent(EditPlannedScreenEvent.OnAmountChanged(45.0))
+        viewModel.onEvent(OnForm(ItemFormEvent.OnAmountChanged(45.0)))
         saved shouldBe emptyList()
         read.complete(Unit)
 
@@ -273,8 +278,8 @@ class EditPlannedViewModelTest {
             intervalType shouldBe null
             oneTime shouldBe false
             endDate shouldBe null
-            category shouldBe null
-            creditCard shouldBe null
+            form.category shouldBe null
+            form.creditCard shouldBe null
         }
     }
 
@@ -284,30 +289,30 @@ class EditPlannedViewModelTest {
         val screen = EditPlannedScreen(plannedPaymentRuleId = null, type = TransactionType.EXPENSE)
         viewModel.start(screen)
         listOf(
-            EditPlannedScreenEvent.OnAmountChanged(45.0),
-            EditPlannedScreenEvent.OnTitleChanged("Gym"),
-            EditPlannedScreenEvent.OnCategoryChanged(rent),
+            OnForm(ItemFormEvent.OnAmountChanged(45.0)),
+            OnForm(ItemFormEvent.OnTitleChanged("Gym")),
+            OnForm(ItemFormEvent.OnCategoryChanged(rent)),
             monthly,
         ).forEach(viewModel::onEvent)
 
         // when
         runComposeTest(present = { viewModel.uiState() }, actions = { viewModel.start(screen) }) {
             // then
-            amount shouldBe 45.0
-            initialTitle shouldBe "Gym"
-            category shouldBe rent
+            form.amount shouldBe 45.0
+            form.initialTitle shouldBe "Gym"
+            form.category shouldBe rent
             startDate shouldBe firstOfDecember
-            loaded shouldBe true
+            form.loaded shouldBe true
         }
 
         // when: another one, whose screen reads the same
         runComposeTest(present = { viewModel.uiState() }, actions = { viewModel.start(screen.copy()) }) {
             // then
-            amount shouldBe 0.0
-            initialTitle shouldBe null
-            category shouldBe null
+            form.amount shouldBe 0.0
+            form.initialTitle shouldBe null
+            form.category shouldBe null
             startDate shouldBe null
-            loaded shouldBe true
+            form.loaded shouldBe true
         }
     }
 
@@ -317,9 +322,9 @@ class EditPlannedViewModelTest {
         newPlan()
 
         // then
-        viewModel.runTest { mostUsedCategories shouldBe listOf(rent) }
-        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnSetTransactionType(TransactionType.INCOME))) {
-            mostUsedCategories shouldBe listOf(salary)
+        viewModel.runTest { form.mostUsedCategories shouldBe listOf(rent) }
+        viewModel.runTest(events = listOf(OnForm(ItemFormEvent.OnTypeChanged(TransactionType.INCOME)))) {
+            form.mostUsedCategories shouldBe listOf(salary)
         }
     }
 
@@ -330,7 +335,7 @@ class EditPlannedViewModelTest {
 
         // when
         viewModel.runTest(
-            events = listOf(monthly, EditPlannedScreenEvent.OnCategoryChanged(rent), EditPlannedScreenEvent.OnSave)
+            events = listOf(monthly, OnForm(ItemFormEvent.OnCategoryChanged(rent)), OnForm(ItemFormEvent.OnSave))
         ) {}
 
         // then
@@ -361,7 +366,7 @@ class EditPlannedViewModelTest {
         openGym()
 
         // when
-        viewModel.onEvent(EditPlannedScreenEvent.OnAmountChanged(45.0))
+        viewModel.onEvent(OnForm(ItemFormEvent.OnAmountChanged(45.0)))
 
         // then
         writes shouldBe listOf(true, true)
@@ -379,7 +384,7 @@ class EditPlannedViewModelTest {
         viewModel.onEvent(monthly)
 
         // when
-        repeat(2) { viewModel.onEvent(EditPlannedScreenEvent.OnSave) }
+        repeat(2) { viewModel.onEvent(OnForm(ItemFormEvent.OnSave)) }
         written.complete(Unit)
 
         // then
@@ -399,7 +404,7 @@ class EditPlannedViewModelTest {
         )
 
         // when
-        viewModel.runTest(events = listOf(once, EditPlannedScreenEvent.OnSave)) {}
+        viewModel.runTest(events = listOf(once, OnForm(ItemFormEvent.OnSave))) {}
 
         // then
         saved.single().interval shouldBe null
@@ -411,9 +416,9 @@ class EditPlannedViewModelTest {
         newPlan()
 
         // when
-        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnSave)) {}
+        viewModel.runTest(events = listOf(OnForm(ItemFormEvent.OnSave))) {}
         viewModel.runTest(
-            events = listOf(monthly, EditPlannedScreenEvent.OnAmountChanged(0.0), EditPlannedScreenEvent.OnSave)
+            events = listOf(monthly, OnForm(ItemFormEvent.OnAmountChanged(0.0)), OnForm(ItemFormEvent.OnSave))
         ) {}
 
         // then
@@ -428,13 +433,13 @@ class EditPlannedViewModelTest {
 
         // then: no schedule, then an amount of 0, then everything
         viewModel.runTest {
-            canSave shouldBe false
+            form.canSave shouldBe false
         }
-        viewModel.runTest(events = listOf(monthly, EditPlannedScreenEvent.OnAmountChanged(0.0))) {
-            canSave shouldBe false
+        viewModel.runTest(events = listOf(monthly, OnForm(ItemFormEvent.OnAmountChanged(0.0)))) {
+            form.canSave shouldBe false
         }
-        viewModel.runTest(events = listOf(monthly, EditPlannedScreenEvent.OnAmountChanged(25.0))) {
-            canSave shouldBe true
+        viewModel.runTest(events = listOf(monthly, OnForm(ItemFormEvent.OnAmountChanged(25.0)))) {
+            form.canSave shouldBe true
         }
     }
 
@@ -442,17 +447,17 @@ class EditPlannedViewModelTest {
     fun `a transfer is planned to the account it goes to, one other than its own, and Save says so`() {
         // given
         newPlan(type = TransactionType.TRANSFER)
-        val save = EditPlannedScreenEvent.OnSave
+        val save = OnForm(ItemFormEvent.OnSave)
 
         // when: no account to go to
-        viewModel.runTest(events = listOf(monthly, save)) { canSave shouldBe true }
+        viewModel.runTest(events = listOf(monthly, save)) { form.canSave shouldBe true }
 
         // then
         coVerify(exactly = 1) { toaster.show(R.string.msg_select_account_to_transfer) }
 
         // when: its own
-        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnToAccountChanged(bank), save)) {
-            canSave shouldBe true
+        viewModel.runTest(events = listOf(OnForm(ItemFormEvent.OnToAccountChanged(bank)), save)) {
+            form.canSave shouldBe true
         }
 
         // then
@@ -462,7 +467,7 @@ class EditPlannedViewModelTest {
         verify(exactly = 0) { nav.back() }
 
         // when: another one
-        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnToAccountChanged(visa), save)) {}
+        viewModel.runTest(events = listOf(OnForm(ItemFormEvent.OnToAccountChanged(visa)), save)) {}
 
         // then
         val rule = saved.single()
@@ -475,12 +480,12 @@ class EditPlannedViewModelTest {
     fun `a transfer with no account to go to can't be saved without its amount or its schedule either`() {
         // given
         newPlan(type = TransactionType.TRANSFER)
-        val noAmount = EditPlannedScreenEvent.OnAmountChanged(0.0)
+        val noAmount = OnForm(ItemFormEvent.OnAmountChanged(0.0))
 
         // then
-        viewModel.runTest { canSave shouldBe false }
-        viewModel.runTest(events = listOf(monthly, noAmount, EditPlannedScreenEvent.OnSave)) {
-            canSave shouldBe false
+        viewModel.runTest { form.canSave shouldBe false }
+        viewModel.runTest(events = listOf(monthly, noAmount, OnForm(ItemFormEvent.OnSave))) {
+            form.canSave shouldBe false
         }
         verify { toaster wasNot Called }
     }
@@ -488,7 +493,7 @@ class EditPlannedViewModelTest {
     @Test
     fun `a saved plan turned into a transfer waits for the account it goes to, and only Save says so`() {
         // given
-        val transfer = EditPlannedScreenEvent.OnSetTransactionType(TransactionType.TRANSFER)
+        val transfer = OnForm(ItemFormEvent.OnTypeChanged(TransactionType.TRANSFER))
 
         // when
         openGym(transfer) {}
@@ -498,7 +503,7 @@ class EditPlannedViewModelTest {
         verify { saveHaptics wasNot Called }
 
         // when
-        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnSave)) { canSave shouldBe true }
+        viewModel.runTest(events = listOf(OnForm(ItemFormEvent.OnSave))) { form.canSave shouldBe true }
 
         // then
         coVerify(exactly = 1) { toaster.show(R.string.msg_select_account_to_transfer) }
@@ -516,13 +521,13 @@ class EditPlannedViewModelTest {
         viewModel.runTest(
             events = listOf(
                 schedule(firstOfDecember, oneTime = false, intervalN = 1, intervalType = IntervalType.MONTH, end),
-                EditPlannedScreenEvent.OnSave,
+                OnForm(ItemFormEvent.OnSave),
             )
         ) {}
         viewModel.runTest(
             events = listOf(
                 schedule(firstOfDecember, oneTime = true, intervalN = 1, intervalType = IntervalType.MONTH, end),
-                EditPlannedScreenEvent.OnSave,
+                OnForm(ItemFormEvent.OnSave),
             )
         ) {}
 
@@ -566,7 +571,7 @@ class EditPlannedViewModelTest {
         // Its date is the one the schedule starts on, which isn't set yet.
         viewModel.runTest {
             startDate shouldBe LocalDateTime.of(2026, 11, 3, 17, 30)
-            canSave shouldBe false
+            form.canSave shouldBe false
         }
         val fromItsDate = schedule(
             LocalDateTime.of(2026, 11, 3, 17, 30),
@@ -576,7 +581,7 @@ class EditPlannedViewModelTest {
         )
 
         // when
-        viewModel.runTest(events = listOf(fromItsDate, EditPlannedScreenEvent.OnSave)) {}
+        viewModel.runTest(events = listOf(fromItsDate, OnForm(ItemFormEvent.OnSave))) {}
 
         // then: in the plan, paid for its own day, before the plan's payments are generated
         val rule = saved.single()
@@ -590,7 +595,7 @@ class EditPlannedViewModelTest {
         }
 
         // when: another plan is opened and changed
-        openGym(EditPlannedScreenEvent.OnAmountChanged(45.0)) {}
+        openGym(OnForm(ItemFormEvent.OnAmountChanged(45.0))) {}
 
         // then: the transaction stays the first one's
         saved.size shouldBe 2
@@ -603,14 +608,14 @@ class EditPlannedViewModelTest {
         newPlan(account = visa)
 
         viewModel.runTest {
-            creditCard shouldBe visaCard
-            accountChoices.single { it.account == visa }.cards shouldBe listOf(visaCard)
+            form.creditCard shouldBe visaCard
+            form.accountChoices.single { it.account == visa }.cards shouldBe listOf(visaCard)
         }
         // when
-        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnSetTransactionType(TransactionType.INCOME))) {
+        viewModel.runTest(events = listOf(OnForm(ItemFormEvent.OnTypeChanged(TransactionType.INCOME)))) {
             // then
-            creditCard shouldBe null
-            accountChoices.flatMap { it.cards } shouldBe emptyList()
+            form.creditCard shouldBe null
+            form.accountChoices.flatMap { it.cards } shouldBe emptyList()
         }
     }
 
@@ -623,24 +628,24 @@ class EditPlannedViewModelTest {
         viewModel.runTest(
             events = listOf(
                 monthly,
-                EditPlannedScreenEvent.OnPayWithChanged(visa, visaCard),
-                EditPlannedScreenEvent.OnSave,
+                OnForm(ItemFormEvent.OnPayWithChanged(visa, visaCard)),
+                OnForm(ItemFormEvent.OnSave),
             )
         ) {
             // then
-            account shouldBe visa
-            creditCard shouldBe visaCard
-            currency shouldBe "EUR"
+            form.account shouldBe visa
+            form.creditCard shouldBe visaCard
+            form.currency shouldBe "EUR"
         }
         saved.single().account shouldBe visa.id
         saved.single().creditCard shouldBe visaCard.id
 
         // when: a saved plan is moved to an account without a card
         saved.clear()
-        openGym(EditPlannedScreenEvent.OnPayWithChanged(bank, creditCard = null)) {
+        openGym(OnForm(ItemFormEvent.OnPayWithChanged(bank, creditCard = null))) {
             // then
-            account shouldBe bank
-            creditCard shouldBe null
+            form.account shouldBe bank
+            form.creditCard shouldBe null
         }
         saved.single() shouldBe gym.copy(account = bank.id, creditCard = null)
     }
@@ -651,9 +656,9 @@ class EditPlannedViewModelTest {
         openGym()
 
         viewModel.runTest {
-            account shouldBe visa
-            creditCard shouldBe visaCard
-            amount shouldBe 30.0
+            form.account shouldBe visa
+            form.creditCard shouldBe visaCard
+            form.amount shouldBe 30.0
             oneTime shouldBe false
             intervalN shouldBe 2
             intervalType shouldBe IntervalType.WEEK
@@ -661,7 +666,7 @@ class EditPlannedViewModelTest {
         }
 
         // when
-        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnAmountChanged(45.0))) {}
+        viewModel.runTest(events = listOf(OnForm(ItemFormEvent.OnAmountChanged(45.0)))) {}
 
         // then
         val rule = saved.single()
@@ -681,7 +686,7 @@ class EditPlannedViewModelTest {
         openGym()
 
         // when
-        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnAmountChanged(45.0))) {}
+        viewModel.runTest(events = listOf(OnForm(ItemFormEvent.OnAmountChanged(45.0)))) {}
 
         // then: saved before its payments are planned again
         saved.single() shouldBe planned.copy(amount = PositiveDouble.unsafe(45.0))
@@ -695,7 +700,7 @@ class EditPlannedViewModelTest {
 
         // when
         viewModel.runTest(
-            events = listOf(EditPlannedScreenEvent.OnAmountChanged(45.0), EditPlannedScreenEvent.OnAmountChanged(46.0))
+            events = listOf(OnForm(ItemFormEvent.OnAmountChanged(45.0)), OnForm(ItemFormEvent.OnAmountChanged(46.0)))
         ) {}
 
         // then
@@ -710,7 +715,7 @@ class EditPlannedViewModelTest {
 
         // when
         viewModel.runTest(
-            events = listOf(monthly, EditPlannedScreenEvent.OnAutomaticChanged(true), EditPlannedScreenEvent.OnSave)
+            events = listOf(monthly, EditPlannedScreenEvent.OnAutomaticChanged(true), OnForm(ItemFormEvent.OnSave))
         ) {}
 
         // then
@@ -738,7 +743,7 @@ class EditPlannedViewModelTest {
         openGym()
 
         // when
-        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnDelete, EditPlannedScreenEvent.OnDelete)) {}
+        viewModel.runTest(events = listOf(OnForm(ItemFormEvent.OnDelete), OnForm(ItemFormEvent.OnDelete))) {}
 
         // then
         coVerifyOrder {
@@ -756,8 +761,8 @@ class EditPlannedViewModelTest {
         openGym()
 
         // when
-        viewModel.onEvent(EditPlannedScreenEvent.OnAmountChanged(45.0))
-        viewModel.onEvent(EditPlannedScreenEvent.OnDelete)
+        viewModel.onEvent(OnForm(ItemFormEvent.OnAmountChanged(45.0)))
+        viewModel.onEvent(OnForm(ItemFormEvent.OnDelete))
 
         // then
         coVerify(exactly = 0) { deleteWithUndo.plannedPayment(any()) }
@@ -773,12 +778,81 @@ class EditPlannedViewModelTest {
     }
 
     @Test
+    fun `nothing is saved once the plan is deleted`() {
+        // given
+        openGym()
+
+        // when
+        viewModel.onEvent(OnForm(ItemFormEvent.OnDelete))
+        viewModel.onEvent(OnForm(ItemFormEvent.OnAmountChanged(45.0)))
+
+        // then
+        saved shouldBe emptyList()
+    }
+
+    @Test
+    fun `a plan that can't be deleted stays in the editor, still saved as it changes`() {
+        // given
+        coEvery { deleteWithUndo.plannedPayment(gym.id) } throws SQLiteException("disk I/O error") andThen Unit
+        openGym()
+
+        // when
+        viewModel.onEvent(OnForm(ItemFormEvent.OnDelete))
+
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved) }
+        verify(exactly = 0) { nav.back() }
+
+        // when
+        viewModel.onEvent(OnForm(ItemFormEvent.OnAmountChanged(45.0)))
+        viewModel.onEvent(OnForm(ItemFormEvent.OnDelete))
+
+        // then
+        saved.single() shouldBe gym.copy(amount = PositiveDouble.unsafe(45.0))
+        verify(exactly = 1) { nav.back() }
+    }
+
+    @Test
+    fun `a new plan that can't be saved stays in the editor, to be saved again`() {
+        // given
+        coEvery { ruleRepository.save(any()) } throws SQLiteException("disk I/O error") andThen Unit
+        newPlan()
+        viewModel.onEvent(monthly)
+
+        // when
+        viewModel.onEvent(OnForm(ItemFormEvent.OnSave))
+
+        // then
+        coVerify(exactly = 1) { toaster.show(R.string.msg_change_not_saved) }
+        verify(exactly = 0) { nav.back() }
+
+        // when
+        viewModel.onEvent(OnForm(ItemFormEvent.OnSave))
+
+        // then
+        verify(exactly = 1) { nav.back() }
+    }
+
+    @Test
+    fun `a saved plan's description is saved as it changes, and once it's taken away`() {
+        // given
+        openGym()
+
+        // when
+        viewModel.onEvent(EditPlannedScreenEvent.OnDescriptionChanged("Two evenings a week"))
+        viewModel.onEvent(EditPlannedScreenEvent.OnDescriptionChanged(""))
+
+        // then
+        saved shouldBe listOf(gym.copy(description = NotBlankTrimmedString.unsafe("Two evenings a week")), gym)
+    }
+
+    @Test
     fun `the phone clicks once for a plan its button saves`() {
         // given
         newPlan()
 
         // when
-        viewModel.runTest(events = listOf(monthly, EditPlannedScreenEvent.OnSave)) {}
+        viewModel.runTest(events = listOf(monthly, OnForm(ItemFormEvent.OnSave))) {}
 
         // then
         verify(exactly = 1) { saveHaptics.ended(saved = true) }
@@ -791,7 +865,7 @@ class EditPlannedViewModelTest {
 
         // when
         viewModel.runTest(
-            events = listOf(EditPlannedScreenEvent.OnAmountChanged(45.0), EditPlannedScreenEvent.OnDelete)
+            events = listOf(OnForm(ItemFormEvent.OnAmountChanged(45.0)), OnForm(ItemFormEvent.OnDelete))
         ) {}
 
         // then

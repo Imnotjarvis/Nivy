@@ -5,8 +5,8 @@ enum class NewItemStep { Type, Amount, Category, Schedule, Title }
 
 /**
  * What a new item's editor asks for, one thing after the other in the steps' order: only what the item
- * lacks. A step that's done isn't asked for again, though it was left empty, as a category or a quick add's
- * amount can be; one that was only closed is, after the next that's done.
+ * lacks. A step that's done isn't asked for again, though it was left empty, as a category, a title or a quick
+ * add's amount can be; one that was only closed is, after the next that's done.
  */
 class NewItemSteps {
     private val done = mutableSetOf<NewItemStep>()

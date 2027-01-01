@@ -13,14 +13,16 @@ import com.nivy.navigation.Navigation
 import com.nivy.navigation.NavigationRoot
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.ui.testing.TestBack
+import com.nivy.wallet.ui.edit.core.ItemFormEvent
+import com.nivy.wallet.ui.edit.core.ItemFormState
 
 /**
  * A test that taps through the editor's real page, opened from the main one: what it sends ([events]),
  * with the page showing what that changes, and what it reads after.
  */
 abstract class PlanTapTest : PageTapTest() {
-    /** What the page sent, in turn. */
-    internal val events = mutableListOf<EditPlannedScreenEvent>()
+    /** What the page sent, in turn, what the form sends as it is. */
+    internal val events = mutableListOf<Any>()
 
     internal var state by mutableStateOf(SampleRent)
 
@@ -66,14 +68,9 @@ abstract class PlanTapTest : PageTapTest() {
 
     // What the view model makes of an event, for the page to show it.
     private fun onEvent(event: EditPlannedScreenEvent) {
-        events += event
+        events += if (event is EditPlannedScreenEvent.OnForm) event.event else event
         state = when (event) {
-            is EditPlannedScreenEvent.OnSetTransactionType -> state.copy(transactionType = event.newTransactionType)
-            is EditPlannedScreenEvent.OnAmountChanged -> state.copy(amount = event.newAmount)
-            is EditPlannedScreenEvent.OnCategoryChanged -> state.copy(category = event.newCategory)
-            is EditPlannedScreenEvent.OnPayWithChanged ->
-                state.copy(account = event.account, creditCard = event.creditCard)
-            is EditPlannedScreenEvent.OnToAccountChanged -> state.copy(toAccount = event.newAccount)
+            is EditPlannedScreenEvent.OnForm -> state.withForm { after(event.event) }
             is EditPlannedScreenEvent.OnAutomaticChanged -> state.copy(automatic = event.automatic)
             is EditPlannedScreenEvent.OnRuleChanged -> state.copy(
                 startDate = event.schedule.startDate,
@@ -84,6 +81,15 @@ abstract class PlanTapTest : PageTapTest() {
             )
             else -> state
         }
+    }
+
+    private fun ItemFormState.after(event: ItemFormEvent): ItemFormState = when (event) {
+        is ItemFormEvent.OnTypeChanged -> copy(type = event.type)
+        is ItemFormEvent.OnAmountChanged -> copy(amount = event.amount)
+        is ItemFormEvent.OnCategoryChanged -> copy(category = event.category)
+        is ItemFormEvent.OnPayWithChanged -> copy(account = event.account, creditCard = event.creditCard)
+        is ItemFormEvent.OnToAccountChanged -> copy(toAccount = event.account)
+        else -> this
     }
 
     protected companion object {

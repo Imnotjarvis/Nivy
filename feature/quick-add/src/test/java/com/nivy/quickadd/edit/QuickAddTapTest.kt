@@ -13,6 +13,8 @@ import com.nivy.navigation.Navigation
 import com.nivy.navigation.NavigationRoot
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.ui.testing.TestBack
+import com.nivy.wallet.ui.edit.core.ItemFormEvent
+import com.nivy.wallet.ui.edit.core.ItemFormState
 
 /**
  * A test that taps through the editor's real page, opened from the main one: what it sends ([events]),
@@ -20,7 +22,7 @@ import com.nivy.ui.testing.TestBack
  */
 abstract class QuickAddTapTest : PageTapTest() {
     /** What the page sent, in turn. */
-    internal val events = mutableListOf<EditQuickAddEvent>()
+    internal val events = mutableListOf<ItemFormEvent>()
 
     internal var state by mutableStateOf(SampleCoffee)
 
@@ -35,7 +37,7 @@ abstract class QuickAddTapTest : PageTapTest() {
 
     /** Opens the page on [state], on a new quick add with [screen], and does [steps] in turn. */
     internal fun open(
-        state: EditQuickAddState,
+        state: ItemFormState,
         vararg steps: () -> Unit,
         screen: EditQuickAddScreen = SavedQuickAdd,
     ) {
@@ -65,15 +67,15 @@ abstract class QuickAddTapTest : PageTapTest() {
     protected fun lock(lock: Boolean): () -> Unit = { locked = lock }
 
     // What the view model makes of an event, for the page to show it.
-    private fun onEvent(event: EditQuickAddEvent) {
+    private fun onEvent(event: ItemFormEvent) {
         events += event
         state = when (event) {
-            is EditQuickAddEvent.OnTypeChanged -> state.copy(type = event.type)
-            is EditQuickAddEvent.OnAmountChanged -> state.copy(amount = event.amount)
-            is EditQuickAddEvent.OnCategoryChanged -> state.copy(category = event.category)
-            is EditQuickAddEvent.OnPayWithChanged ->
+            is ItemFormEvent.OnTypeChanged -> state.copy(type = event.type)
+            is ItemFormEvent.OnAmountChanged -> state.copy(amount = event.amount)
+            is ItemFormEvent.OnCategoryChanged -> state.copy(category = event.category)
+            is ItemFormEvent.OnPayWithChanged ->
                 state.copy(account = event.account, creditCard = event.creditCard)
-            is EditQuickAddEvent.OnToAccountChanged -> state.copy(toAccount = event.account)
+            is ItemFormEvent.OnToAccountChanged -> state.copy(toAccount = event.account)
             else -> state
         }
     }

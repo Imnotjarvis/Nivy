@@ -28,7 +28,7 @@ internal fun OnPhone(theme: Theme = Theme.LIGHT, content: @Composable BoxWithCon
 @NonRestartableComposable
 internal fun BoxWithConstraintsScope.Editor(
     state: EditPlannedScreenState,
-    screen: EditPlannedScreen = SavedPlan.copy(type = state.transactionType),
+    screen: EditPlannedScreen = SavedPlan.copy(type = state.form.type),
     scrollState: ScrollState = rememberScrollState(),
     onEvent: (EditPlannedScreenEvent) -> Unit = {},
 ) {
