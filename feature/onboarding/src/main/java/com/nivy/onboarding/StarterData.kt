@@ -1,6 +1,8 @@
 package com.nivy.onboarding
 
 import com.nivy.base.model.AccountType
+import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import arrow.core.raise.either
 import com.nivy.base.resource.ResourceProvider
@@ -22,7 +24,6 @@ import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateCategoryData
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 import java.util.UUID
 import javax.inject.Inject
 import com.nivy.design.system.colors.Palette
@@ -42,17 +43,14 @@ class StarterData @Inject constructor(
     /** Makes the accounts of a wallet started without any, in the base currency, and returns them. */
     suspend fun preloadAccounts(): List<Account> = databaseTransaction.run {
         val baseCurrency = currencyRepository.getBaseCurrency()
-        listOf(
-            Triple(R.string.cash, Palette.Green, "cash"),
-            Triple(R.string.bank, Palette.NivyDark, "bank"),
-        ).mapIndexedNotNull { index, (name, color, icon) ->
+        accountSuggestions(baseCurrency.code).take(StarterAccounts).mapIndexedNotNull { index, suggestion ->
             either {
                 Account(
                     id = AccountId(UUID.randomUUID()),
-                    name = NotBlankTrimmedString.from(resourceProvider.getString(name)).bind(),
+                    name = NotBlankTrimmedString.from(suggestion.name).bind(),
                     asset = baseCurrency,
-                    color = ColorInt(color.toArgb()),
-                    icon = IconAsset.from(icon).getOrNull(),
+                    color = ColorInt(suggestion.color.toArgb()),
+                    icon = suggestion.icon?.let(IconAsset::from)?.getOrNull(),
                     includeInBalance = true,
                     type = AccountType.OTHER,
                     archived = false,
@@ -62,212 +60,65 @@ class StarterData @Inject constructor(
         }
     }.also { dataObserver.post(DataWriteEvent.AccountsChanged) }
 
-    fun accountSuggestions(baseCurrency: String): ImmutableList<CreateAccountData> =
-        persistentListOf(
-            CreateAccountData(
-                name = resourceProvider.getString(R.string.cash),
-                currency = baseCurrency,
-                color = Palette.Green,
-                icon = "cash",
-                balance = 0.0
-            ),
-            CreateAccountData(
-                name = resourceProvider.getString(R.string.bank),
-                currency = baseCurrency,
-                color = Palette.NivyDark,
-                icon = "bank",
-                balance = 0.0
-            ),
-            CreateAccountData(
-                name = resourceProvider.getString(R.string.revoult),
-                currency = baseCurrency,
-                color = Palette.Blue,
-                icon = "revolut",
-                balance = 0.0
-            ),
-        )
+    /** The first [StarterAccounts] are those [preloadAccounts] makes. */
+    fun accountSuggestions(baseCurrency: String): ImmutableList<CreateAccountData> {
+        fun account(@StringRes name: Int, color: Color, icon: String) =
+            CreateAccountData(resourceProvider.getString(name), baseCurrency, color, icon, balance = 0.0)
 
-    suspend fun preloadCategories() {
-        databaseTransaction.run {
-            preloadCategoriesCreateData().forEachIndexed { index, createData ->
-                preloadCategory(createData, orderNum = index.toDouble())
-            }
+        return persistentListOf(
+            account(R.string.cash, Palette.Green, "cash"),
+            account(R.string.bank, Palette.NivyDark, "bank"),
+            account(R.string.revoult, Palette.Blue, "revolut"),
+        )
+    }
+
+    /** Makes the categories of a wallet started without any. */
+    suspend fun preloadCategories() = databaseTransaction.run {
+        categorySuggestions().take(StarterCategories).forEachIndexed { index, suggestion ->
+            either {
+                Category(
+                    name = NotBlankTrimmedString.from(suggestion.name).bind(),
+                    color = ColorInt(suggestion.color.toArgb()),
+                    icon = suggestion.icon?.let(IconAsset::from)?.getOrNull(),
+                    orderNum = index.toDouble(),
+                    id = CategoryId(UUID.randomUUID()),
+                )
+            }.getOrNull()?.also { categoryRepository.save(it) }
         }
     }
 
-    private fun preloadCategoriesCreateData() = listOf(
-        CreateCategoryData(
-            name = resourceProvider.getString(R.string.food_drinks),
-            color = Palette.Green,
-            icon = "fooddrink"
-        ),
-
-        CreateCategoryData(
-            name = resourceProvider.getString(R.string.bills_fees),
-            color = Palette.Red,
-            icon = "bills"
-        ),
-
-        CreateCategoryData(
-            name = resourceProvider.getString(R.string.transport),
-            color = Palette.YellowLight,
-            icon = "transport"
-        ),
-
-        CreateCategoryData(
-            name = resourceProvider.getString(R.string.groceries),
-            color = Palette.GreenLight,
-            icon = "groceries"
-        ),
-
-        CreateCategoryData(
-            name = resourceProvider.getString(R.string.entertainment),
-            color = Palette.Orange,
-            icon = "game"
-        ),
-
-        CreateCategoryData(
-            name = resourceProvider.getString(R.string.shopping),
-            color = Palette.Nivy,
-            icon = "shopping"
-        ),
-
-        CreateCategoryData(
-            name = resourceProvider.getString(R.string.gifts),
-            color = Palette.RedLight,
-            icon = "gift"
-        ),
-
-        CreateCategoryData(
-            name = resourceProvider.getString(R.string.health),
-            color = Palette.NivyLight,
-            icon = "health"
-        ),
-
-        CreateCategoryData(
-            name = resourceProvider.getString(R.string.investments),
-            color = Palette.NivyDark,
-            icon = "leaf"
-        ),
-
-        CreateCategoryData(
-            name = resourceProvider.getString(R.string.loans),
-            color = Palette.BlueDark,
-            icon = "loan"
-        ),
+    /** The first [StarterCategories] are those [preloadCategories] makes. */
+    fun categorySuggestions(): ImmutableList<CreateCategoryData> = persistentListOf(
+        category(R.string.food_drinks, Palette.Green, "fooddrink"),
+        category(R.string.bills_fees, Palette.Red, "bills"),
+        category(R.string.transport, Palette.YellowLight, "transport"),
+        category(R.string.groceries, Palette.GreenLight, "groceries"),
+        category(R.string.entertainment, Palette.Orange, "game"),
+        category(R.string.shopping, Palette.Nivy, "shopping"),
+        category(R.string.gifts, Palette.RedLight, "gift"),
+        category(R.string.health, Palette.NivyLight, "health"),
+        category(R.string.investments, Palette.NivyDark, "leaf"),
+        category(R.string.loans, Palette.BlueDark, "loan"),
+        category(R.string.car, Palette.Blue3, "vehicle"),
+        category(R.string.work, Palette.Blue2Light, "work"),
+        category(R.string.home_category, Palette.Green2, "house"),
+        category(R.string.restaurant, Palette.Orange3, "restaurant"),
+        category(R.string.family, Palette.Red3Light, "family"),
+        category(R.string.social_life, Palette.Blue2, "people"),
+        category(R.string.order_food, Palette.Orange2, "orderfood2"),
+        category(R.string.travel, Palette.BlueLight, "travel"),
+        category(R.string.fitness, Palette.Purple2, "fitness"),
+        category(R.string.self_development, Palette.Yellow, "selfdevelopment"),
+        category(R.string.clothes, Palette.Green2Light, "clothes2"),
+        category(R.string.beauty, Palette.Red3, "makeup"),
+        category(R.string.education, Palette.Blue, "education"),
+        category(R.string.pet, Palette.Orange3Light, "pet"),
+        category(R.string.sports, Palette.Purple1, "sports"),
     )
 
-    private suspend fun preloadCategory(
-        data: CreateCategoryData,
-        orderNum: Double,
-    ) {
-        val category: Category? = either {
-            Category(
-                name = NotBlankTrimmedString.from(data.name).bind(),
-                color = ColorInt(data.color.toArgb()),
-                icon = data.icon?.let(IconAsset::from)?.getOrNull(),
-                orderNum = orderNum,
-                id = CategoryId(UUID.randomUUID()),
-            )
-        }.getOrNull()
-
-        if (category != null) {
-            categoryRepository.save(category)
-        }
-    }
-
-    fun categorySuggestions(): ImmutableList<CreateCategoryData> = preloadCategoriesCreateData()
-        .plus(
-            listOf(
-                CreateCategoryData(
-                    name = resourceProvider.getString(R.string.car),
-                    color = Palette.Blue3,
-                    icon = "vehicle"
-                ),
-
-                CreateCategoryData(
-                    name = resourceProvider.getString(R.string.work),
-                    color = Palette.Blue2Light,
-                    icon = "work"
-                ),
-
-                CreateCategoryData(
-                    name = resourceProvider.getString(R.string.home_category),
-                    color = Palette.Green2,
-                    icon = "house"
-                ),
-
-                CreateCategoryData(
-                    name = resourceProvider.getString(R.string.restaurant),
-                    color = Palette.Orange3,
-                    icon = "restaurant"
-                ),
-
-                CreateCategoryData(
-                    name = resourceProvider.getString(R.string.family),
-                    color = Palette.Red3Light,
-                    icon = "family"
-                ),
-
-                CreateCategoryData(
-                    name = resourceProvider.getString(R.string.social_life),
-                    color = Palette.Blue2,
-                    icon = "people"
-                ),
-
-                CreateCategoryData(
-                    name = resourceProvider.getString(R.string.order_food),
-                    color = Palette.Orange2,
-                    icon = "orderfood2"
-                ),
-
-                CreateCategoryData(
-                    name = resourceProvider.getString(R.string.travel),
-                    color = Palette.BlueLight,
-                    icon = "travel"
-                ),
-
-                CreateCategoryData(
-                    name = resourceProvider.getString(R.string.fitness),
-                    color = Palette.Purple2,
-                    icon = "fitness"
-                ),
-
-                CreateCategoryData(
-                    name = resourceProvider.getString(R.string.self_development),
-                    color = Palette.Yellow,
-                    icon = "selfdevelopment"
-                ),
-
-                CreateCategoryData(
-                    name = resourceProvider.getString(R.string.clothes),
-                    color = Palette.Green2Light,
-                    icon = "clothes2"
-                ),
-
-                CreateCategoryData(
-                    name = resourceProvider.getString(R.string.beauty),
-                    color = Palette.Red3,
-                    icon = "makeup"
-                ),
-
-                CreateCategoryData(
-                    name = resourceProvider.getString(R.string.education),
-                    color = Palette.Blue,
-                    icon = "education"
-                ),
-
-                CreateCategoryData(
-                    name = resourceProvider.getString(R.string.pet),
-                    color = Palette.Orange3Light,
-                    icon = "pet"
-                ),
-
-                CreateCategoryData(
-                    name = resourceProvider.getString(R.string.sports),
-                    color = Palette.Purple1,
-                    icon = "sports"
-                ),
-            )
-        ).toImmutableList()
+    private fun category(@StringRes name: Int, color: Color, icon: String) =
+        CreateCategoryData(resourceProvider.getString(name), color, icon)
 }
+
+private const val StarterAccounts = 2
+private const val StarterCategories = 10

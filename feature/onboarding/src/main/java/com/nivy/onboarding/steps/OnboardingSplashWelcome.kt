@@ -1,6 +1,7 @@
 package com.nivy.onboarding.steps
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.updateTransition
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +34,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import com.nivy.design.utils.LocalScreenSize
@@ -57,58 +60,21 @@ internal fun BoxWithConstraintsScope.OnboardingSplashWelcome(
     )
 
     // The mark is square: 96 dp as the app starts (the splash's size, splash_mark), then 64 dp.
-    val logoSize by transition.animateDp(
-        transitionSpec = {
-            springBounceSlow()
-        },
-        label = "logoSize"
-    ) {
-        when (it) {
-            OnboardingState.SPLASH -> 96.dp
-            else -> 64.dp
-        }
-    }
+    val logoSize by transition.animateSize("logoSize", splash = 96.dp, welcome = 64.dp)
 
     val screenSize = LocalScreenSize.current
 
-    val spacerTop by transition.animateDp(
-        transitionSpec = {
-            springBounceSlow()
-        },
-        label = "spacerTop"
-    ) {
-        when (it) {
-            OnboardingState.SPLASH -> {
-                (screenSize.height / 2f - logoSize.toDensityPx() / 2f).toDensityDp()
-            }
+    val spacerTop by transition.animateSize(
+        label = "spacerTop",
+        splash = (screenSize.height / 2f - logoSize.toDensityPx() / 2f).toDensityDp(),
+        welcome = 56.dp,
+    )
 
-            else -> 56.dp
-        }
+    val percentTransition by transition.animateFloat({ springBounceSlow() }, label = "percentTransition") {
+        if (it == OnboardingState.SPLASH) 0f else 1f
     }
 
-    val percentTransition by transition.animateFloat(
-        transitionSpec = {
-            springBounceSlow()
-        },
-        label = "percentTransition"
-    ) {
-        when (it) {
-            OnboardingState.SPLASH -> 0f
-            else -> 1f
-        }
-    }
-
-    val marginTextTop by transition.animateDp(
-        transitionSpec = {
-            springBounceSlow()
-        },
-        label = "marginTextTop"
-    ) {
-        when (it) {
-            OnboardingState.SPLASH -> 64.dp
-            else -> 40.dp
-        }
-    }
+    val marginTextTop by transition.animateSize("marginTextTop", splash = 64.dp, welcome = 40.dp)
 
     Column(
         modifier = Modifier
@@ -174,6 +140,12 @@ internal fun BoxWithConstraintsScope.OnboardingSplashWelcome(
         )
     }
 }
+
+// A size isn't worked out from percentTransition: that spring stops within 1% of its end, and the mark would jump
+// its last 3 dp.
+@Composable
+private fun Transition<OnboardingState>.animateSize(label: String, splash: Dp, welcome: Dp): State<Dp> =
+    animateDp({ springBounceSlow() }, label) { if (it == OnboardingState.SPLASH) splash else welcome }
 
 private fun Modifier.animateXCenterToLeft(
     screenWidth: Int,
