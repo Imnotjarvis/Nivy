@@ -130,7 +130,16 @@ One that looks smaller than those around it gives way to another drawing, as
   to one time has a payment on its day, unless that day's is paid. An end brought forward takes the
   payments after it away and forgets their dates, so that they come back if it moves on again: one
   moved to another day is taken for the nearest date with none. A day with a payment made isn't
-  planned again, whatever the hour: a start picked again is at noon.
+  planned again, whatever the hour: a start picked again is at noon. Nor does one paid or skipped
+  come back as the start moves, or the plan repeats more or less often: the next is more than half
+  the shorter interval after the last. With November's paid on the 1st, a start moved from June 1 to
+  June 5 has December 5 next, and one moved to May 28 November 28. A plan moved to a later day and
+  repeating as often has nothing due that wasn't, as an automatic one would pay it at once, unless
+  the start picked is itself after that half; one made weekly on November 15 goes on from the 16th.
+  A start still to come has its payment even if the one before it was skipped, and a month after the
+  last one paid is enough for it: an insurance paid on July 10 can start again on January 5. With
+  none of its dates handled, as after a start moved ahead or a plan made one-time, it goes on after
+  the last payment made, and one skipped since then comes back, as it left no trace.
 - **A planned payment changed by hand:** what was changed on its page stays when its plan is saved,
   and the rest follows the plan: each field is compared with what the plan gave it, the account and
   its card as one (`PlannedPaymentsGenerator`). So a plan and its payments change in one database
