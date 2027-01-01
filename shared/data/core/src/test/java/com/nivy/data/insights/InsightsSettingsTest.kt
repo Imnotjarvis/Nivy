@@ -324,6 +324,7 @@ class InsightsSettingsTest {
                             start = mapOf("set/shopping" to 300.0),
                             data = mapOf("set/shopping" to 120.0),
                             stops = mapOf("set/shopping" to SavedStops(least = 0.0, most = 600.0, step = 20.0)),
+                            sliderless = setOf("set/groceries"),
                         ),
                     ),
                 ),

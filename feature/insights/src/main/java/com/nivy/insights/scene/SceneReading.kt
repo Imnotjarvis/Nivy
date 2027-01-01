@@ -85,7 +85,8 @@ internal class SceneReading(
         val answer = SavedScene(asked.askedAt, reply.partsOf(own, own).values.toList(), start = start)
         val anew = mutableMapOf<String, Double>()
         val changed = surfaces.filterKeys { it != own }.mapNotNull { (surface, turn) ->
-            before.sceneNow(turn.askedAt)?.let { scene ->
+            // A slider the last change to it left out may be on the page again.
+            before.sceneNow(turn.askedAt)?.copy(sliderless = emptySet())?.let { scene ->
                 val data = scene.anewIn(reply.dataOf(surface, own)).also(anew::putAll)
                 scene.changedBy(reply.partsOf(surface, own), data)
             }
@@ -105,7 +106,11 @@ internal class SceneReading(
         if (reading(all).read().scene.sentences.isEmpty()) return null
 
         val stops = SliderStops(::reading)
-        val complete = stops.every(withPanels(all))
+        // The amounts that may have no slider on the page: all the answer's own, and an earlier one's set anew or with
+        // none so far. Any other had one, and stands where that was.
+        val unsure = listOf(answer.data.keys) +
+            changed.map { anew.keys + before.sceneNow(it.answers)?.sliderless.orEmpty() }
+        val complete = stops.withSliderless(stops.every(withPanels(all)), unsure)
         // An earlier answer's with nothing on the page of what was changed isn't one it changed.
         val drawn = reading(complete).read().scene.panels.mapTo(mutableSetOf(0)) { it.scene }
         val shown = complete.filterIndexed { index, _ -> index in drawn }.withAmountsOf(anew)

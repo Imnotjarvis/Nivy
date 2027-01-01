@@ -21,7 +21,7 @@ internal interface Totals {
     /** The day of the month months start on. */
     val monthStartDay: Int
 
-    /** The names and dates in them with a number, which an answer may hold as they are, the longest first. */
+    /** The names and dates in them with a number, in words too, which an answer may hold as is, the longest first. */
     val numberedNames: List<String>
 
     /** What [id] stands for; null when it's none of theirs. */
@@ -38,7 +38,7 @@ internal class SentTotals(private val payload: InsightsPayload) : Totals {
         val texts = payload.figures.values.mapNotNull { (it.value as? FigureValue.Text)?.value }
         val budgets = payload.budgets?.items.orEmpty().map { it.name }
         (payload.categories.map { it.name } + budgets + payload.buckets.map { it.name } + texts)
-            .filter { name -> name.any { it.isDigit() } && name.any { it.isLetter() } }
+            .filter { name -> numbersIn(name).any() && name.any { it.isLetter() } }
             .distinct()
             .sortedByDescending { it.length }
     }

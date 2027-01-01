@@ -356,6 +356,23 @@ class AnswerReaderTest {
     }
 
     @Test
+    fun `an amount spelled out in words goes too, but in a name of the totals'`() {
+        // given: Shopping named Hundred Acres
+        val categories = payload.categories.map { if (it.id == "c.3") it.copy(name = "Hundred Acres") else it }
+        val sentences = listOf(
+            sentence("In {2026-11} rent was about seven hundred euros"),
+            sentence("In two months, Hundred Acres took {calc:c.3.avg*12/52}"),
+            sentence("One hundred percent of rent was paid in {2026-11}"),
+        )
+
+        // then
+        readSentences(replyOf(sentences), payload.copy(categories = categories), "And over two years?") shouldBe listOf(
+            "In two months, Hundred Acres took 62.41\u00A0EUR",
+            "One hundred percent of rent was paid in November",
+        )
+    }
+
+    @Test
     fun `a number in a name or a date of the totals' stays as it's typed, and no other`() {
         // given: Shopping named Car 2, and its biggest purchase on Nov 28
         val categories = payload.categories.map { if (it.id == "c.3") it.copy(name = "Car 2") else it }

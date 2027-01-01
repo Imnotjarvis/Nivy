@@ -104,6 +104,29 @@ class InsightsPayloadBudgetsTest : InsightsPayloadFixture() {
     }
 
     @Test
+    fun `each budget's months over go by the day the person's months start on`() = runTest {
+        // given: months from the 10th, and two budgets
+        val bank = numbers.account("Bank")
+        val groceries = category("Groceries")
+        budget("Food", 100.0, listOf(groceries), order = 0.0)
+        budget("Everything", 115.0, emptyList(), order = 1.0)
+        numbers.income(bank, 3_000.0, on = at("2026-08-10"))
+        numbers.expense(bank, 110.0, on = at("2026-09-09"), category = groceries)
+        numbers.expense(bank, 60.0, on = at("2026-09-10"), category = groceries)
+        numbers.expense(bank, 50.0, on = at("2026-10-09"), category = groceries)
+        numbers.expense(bank, 90.0, on = at("2026-10-10"), category = groceries)
+        numbers.expense(bank, 40.0, on = at("2026-11-09"))
+
+        // when: the three months from August 10 to November 9
+        val payload = payload(from = at("2026-08-10"), to = at("2026-11-09"), startDayOfMonth = 10)
+
+        // then: groceries of 110 twice and 90, and everything at 110 twice and 130
+        val budgets = payload.budgets!!
+        budgets.months shouldBe 3
+        budgets.items.map { it.overMonths } shouldBe listOf(2, 1)
+    }
+
+    @Test
     fun `a budget's amount a month is today's, which every month of the period is set against`() = runTest {
         // given: a groceries budget of 125.50 a month
         val bank = numbers.account("Bank")

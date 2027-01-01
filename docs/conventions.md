@@ -333,9 +333,10 @@ One that looks smaller than those around it gives way to another drawing, as
   with `keptAmount`, on a line with its code. A number in a sentence's words is allowed only when a
   question of the chat holds it, however it was typed (`TypedNumbers`: "5,000", "5.000", "5 000",
   "5k" and "five thousand" are one), or as part of a name or a date in the payload ("Car 2", "Nov
-  28"). It may be a percent only when it was typed as one, or bare beside one or right after it, as
-  "And 30?" after "What if I set aside 20%?", and never when it was money. One spelled otherwise
-  than the person typed it has the app's separators.
+  28"). One in words is checked from a hundred up, but where it's the whole that shares are of ("one
+  hundred percent", "every hundred"). A number may be a percent only when it was typed as one, or
+  bare beside one or right after it, as "And 30?" after "What if I set aside 20%?", and never when
+  it was money. One spelled otherwise than the person typed it has the app's separators.
 - **An answer comes as A2UI:** messages of version 0.9, one JSON object a line, that say which of
   Nivy's own parts to put together, never how they look: `Answer`, `Sentence`, `Panel`, `Figures`,
   `Flow`, `Bridge`, `Course`, `Hundred`, `Compare`, `Slider`, `Choice`, `Link` and `NivyPanel`, one
@@ -379,9 +380,10 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Sliders are worked out on the phone:** a `Slider` sets an amount the answer's formulas read
   (`{set.shopping}`), and everything that follows from it, sentences and charts, is worked out again
   at each stop, with nothing asked. It stops only where all that the answer shows can still be
-  worked out, and nothing said in words turns below zero (`SliderStops`). Where it's left is kept
-  with the chat and goes with the next question, which says so under it: "Last 12 months, shopping a
-  month at 120.00 EUR".
+  worked out, and nothing said in words turns below zero (`SliderStops`). With the slider not on the
+  page, as its panel was left out, its amount is one the model came up with, and what reads it is
+  left out. Where it's left is kept with the chat and goes with the next question, which says so
+  under it: "Last 12 months, shopping a month at 120.00 EUR".
 - **Sample answers are read, never typed:** the pictures' answers go through the reader from
   sentences and panels as a model writes them, over a sample payload, and a test checks their
   figures against ones worked out by hand, so a calculation that goes wrong can't move its own

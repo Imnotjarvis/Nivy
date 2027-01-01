@@ -7,7 +7,6 @@ import com.nivy.insights.answer.LeftOut
 import com.nivy.insights.answer.MaxLines
 import com.nivy.insights.answer.Measure
 import com.nivy.insights.answer.Sentence
-import com.nivy.insights.answer.TypedNumbers
 import com.nivy.insights.answer.leadFirst
 import com.nivy.insights.answer.leftOut
 import kotlinx.serialization.json.JsonArray
@@ -27,7 +26,7 @@ internal class SceneReader(
     private val set: List<SavedSet>,
 ) {
     private val parts = scenes.map { SceneParts(it.parts) }
-    private val amounts = SetAmounts(scenes, words.typed)
+    private val sliders = scenes.flatMapTo(mutableSetOf()) { it.sliders }
 
     /** What writes each of the scenes. */
     val written: List<SceneWords.Written> = scenes.indices.map(::writer)
@@ -125,26 +124,23 @@ internal class SceneReader(
     private fun reader(index: Int) = PartReader(scenes[index], parts[index], written[index])
 
     // What writes the scene at [index]: a slider's amount is that scene's own, or another's of the turn, or, where
-    // the turn set none, where the slider was as it was asked. One it set that doesn't count is none, never where the
-    // slider was: that would tell the old amount as the new one.
+    // the turn set none, where the slider was as it was asked. One it set counts where a slider sets it, or where the
+    // person typed it: any other is the model's own, as a number it typed is, and is none, never where the slider was,
+    // as that would tell the old amount as the new one.
     private fun writer(index: Int): SceneWords.Written = words.with { name ->
-        val others = scenes.asSequence().filterIndexed { other, _ -> other != index }
-        val own = (sequenceOf(scenes[index]) + others).firstNotNullOfOrNull { it.data[SetPath + name] }
-        if (own == null) set.firstOrNull { it.id == name }?.amount else own.takeIf { amounts.counts(name, it) }
+        val path = SetPath + name
+        val from = (sequenceOf(scenes[index]) + scenes).firstOrNull { path in it.data }
+        when {
+            from == null -> set.firstOrNull { it.id == name }?.amount
+            name in sliders && path !in from.sliderless -> from.data[path]
+            else -> from.data[path]?.takeIf { Measure.Amount in words.typed.measuresOf(it) }
+        }
     }
 }
 
-/**
- * Which of the amounts the [scenes] of a turn set, for {set.shopping} to stand for, count: those a slider in one of
- * them sets, and those the person [typed]. Any other is the model's own, as a number it typed is.
- */
-internal class SetAmounts(scenes: List<SavedScene>, private val typed: TypedNumbers) {
-    private val sliders: Set<String> = scenes.flatMapTo(mutableSetOf()) { scene -> scene.parts.mapNotNull { it.sets } }
-
-    /** Whether the [amount] set by this [name] is one of those. */
-    fun counts(name: String, amount: Double): Boolean =
-        name in sliders || Measure.Amount in typed.measuresOf(amount)
-}
+/** The names of the amounts this scene's sliders set, those not on the page left out. */
+internal val SavedScene.sliders: List<String>
+    get() = parts.filter { it.path !in sliderless }.mapNotNull { it.sets }
 
 /**
  * A turn as it's drawn: its [scene]; of its sentences the ones there are, as the model wrote them ([sentences]),

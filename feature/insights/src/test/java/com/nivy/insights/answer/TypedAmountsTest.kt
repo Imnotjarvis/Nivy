@@ -50,6 +50,12 @@ class TypedAmountsTest {
     }
 
     @Test
+    fun `the larger of two in words is hidden where the answer repeats it`() {
+        TypedAmounts("Can I spend between two and three thousand?", "EUR").hiddenIn("Yes, 3,000 leaves 5,000") shouldBe
+            "Yes, **** leaves 5,000"
+    }
+
+    @Test
     fun `it can be in the phone's own digits`() {
         "Can I spend \u0665\u066C\u0660\u0660\u0660 a month, or \u0665\u0660 EGP?".hidden(currency = "EGP") shouldBe
             "Can I spend **** a month, or **** EGP?"

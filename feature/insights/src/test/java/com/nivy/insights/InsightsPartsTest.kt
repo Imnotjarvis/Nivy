@@ -1,10 +1,11 @@
 package com.nivy.insights
 
+import com.nivy.ui.R
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 
-/** How words of an answer's are written after others, in the grey line under a question. */
+/** How words of an answer's are written after others, in the grey line under a question, and what a failure says. */
 class InsightsPartsTest {
     @Test
     fun `after other words a slider's name starts small`() {
@@ -28,6 +29,11 @@ class InsightsPartsTest {
             "Sat takeaway",
             "TV a month",
         ).forEach { name -> withClue(name) { name.withinWords() shouldBe name } }
+    }
+
+    @Test
+    fun `where OpenRouter couldn't answer, another model may, as one it doesn't know never does`() {
+        InsightsFailure.Failed.words() shouldBe (R.string.insights_failed to R.string.insights_unreadable_text)
     }
 
     @Test

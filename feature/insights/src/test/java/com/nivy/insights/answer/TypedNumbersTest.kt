@@ -11,6 +11,7 @@ import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.Test
+import java.util.Locale
 
 /** What the person typed in a question, however they typed it. */
 class TypedNumbersTest {
@@ -182,6 +183,111 @@ class TypedNumbersTest {
         typed.holdAllOf("5,000, 300 and \u0663\u0660\u0660") shouldBe true
         typed.holdAllOf("It was \u0667\u0665\u0660") shouldBe false
         TypedNumbers(emptyList()).holdAllOf("It was \u0667\u0665\u0660") shouldBe false
+    }
+
+    @Test
+    fun `an amount is of millions, or in words, as people say it`() {
+        mapOf(
+            "1.5 million" to 1_500_000.0,
+            "1,5 million" to 1_500_000.0,
+            "1.5M" to 1_500_000.0,
+            "\u0661\u066B\u0665 million" to 1_500_000.0,
+            "8.2 million" to 8_200_000.0,
+            "3 mln" to 3_000_000.0,
+            "2 bn" to 2_000_000_000.0,
+            "20 grand" to 20_000.0,
+            "2 lakh" to 200_000.0,
+            "1.5 crore" to 15_000_000.0,
+            "12,34,567" to 1_234_567.0,
+            "fifty" to 50.0,
+            "seventy-five" to 75.0,
+            "a hundred" to 100.0,
+            "twelve hundred" to 1_200.0,
+            "twenty-five hundred" to 2_500.0,
+            "two hundred and fifty thousand" to 250_000.0,
+            "five hundred thousand" to 500_000.0,
+            "a million" to 1_000_000.0,
+            "one million two hundred thousand" to 1_200_000.0,
+            "One crore twenty lakh" to 12_000_000.0,
+        ).forEach { (amount, value) ->
+            withClue(amount) {
+                TypedNumbers(listOf("How long until I've saved $amount EUR?")).run {
+                    measuresOf(value) shouldBe setOf(Typed, Amount, Count)
+                    holdAllOf("Saving $amount, or ${"%,.0f".format(Locale.US, value)}") shouldBe true
+                    holdAllOf("Saving ${"%,.0f".format(Locale.US, value + 1)}") shouldBe false
+                }
+            }
+        }
+        TypedNumbers(listOf("What if I set aside twenty percent?")).run {
+            measuresOf(0.2) shouldBe setOf(Typed, Share)
+            holdAllOf("At 20%") shouldBe true
+        }
+        // the first of two in one breath too
+        TypedNumbers(listOf("Should I set aside ten or twenty percent?")).holdAllOf("At 10%") shouldBe true
+    }
+
+    @Test
+    fun `an m may be for millions, or for meters, minutes or months`() {
+        listOf("5 m", "5m").forEach { typed ->
+            TypedNumbers(listOf("What of $typed?")).run {
+                listOf(5.0, 5_000_000.0).map(::measuresOf) shouldBe List(2) { setOf(Typed, Amount, Count) }
+                holdAllOf("In 5 months, or 5 m") shouldBe true
+            }
+        }
+    }
+
+    @Test
+    fun `numbers in words beside each other stay as many as they are`() {
+        mapOf(
+            "between two and three hundred" to listOf(2.0, 300.0),
+            "between two and three thousand" to listOf(2.0, 3_000.0),
+            "two five hundred EUR phones" to listOf(2.0, 500.0),
+            "twenty and five hundred" to listOf(20.0, 500.0),
+            // one or two, as with a gap
+            "between one hundred and two hundred" to listOf(100.0, 200.0),
+            "between one thousand and twenty five thousand" to listOf(1_000.0, 25_000.0),
+            "five hundred and two thousand" to listOf(500.0, 2_000.0, 502_000.0),
+        ).forEach { (amounts, values) ->
+            withClue(amounts) {
+                TypedNumbers(listOf("Can I pay $amounts?")).run {
+                    values.map(::measuresOf) shouldBe values.map { setOf(Typed, Amount, Count) }
+                    listOf(5.0, 500.0, 700.0, 2_500.0, 5_000.0)
+                        .filter { Amount in measuresOf(it) && it !in values }.shouldBeEmpty()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `an amount an answer spells out is checked from a hundred up, as one in digits is`() {
+        // given: numbers in words of the person's own, and none
+        val typed = TypedNumbers(listOf("What did I pay for two cars over three years?"))
+
+        // then
+        listOf(
+            "about seven hundred euros",
+            "a thousand",
+            "Seven Hundred and Fifty",
+            "two hundred",
+            "one million",
+        ).forEach { amount ->
+            withClue(amount) {
+                listOf(typed, TypedNumbers(emptyList())).map { it.holdAllOf("Rent was $amount") } shouldBe
+                    List(2) { false }
+            }
+        }
+        // but a smaller one is a count more often than not, and a whole that shares are of is no amount
+        listOf(
+            "In twelve months, or twenty-four",
+            "One hundred percent of rent",
+            "Every hundred",
+            "9 of each hundred",
+        ).forEach { withClue(it) { TypedNumbers(listOf("And 9?")).holdAllOf(it) shouldBe true } }
+        // one the person gave stays, however they typed it
+        listOf("700", "seven hundred", "0.7k").forEach { amount ->
+            TypedNumbers(listOf("Is $amount a lot for rent?")).holdAllOf("Yes, seven hundred is") shouldBe true
+        }
+        TypedNumbers(listOf("Is 500 or 2000 a lot?")).holdAllOf("Between five hundred and two thousand") shouldBe true
     }
 
     @Test
