@@ -17,13 +17,12 @@ import com.nivy.wallet.ui.edit.core.CardCharge
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
+import java.time.LocalDateTime
 import java.util.UUID
 
 /**
@@ -286,12 +285,10 @@ class EditTransactionAccountsTest : EditTransactionViewModelFixture() {
     fun `a purchase made on another day is charged by the card's days as they are now`() {
         // given
         openCharged()
-        every { dateTimePicker.pickDate(any<Instant>(), any()) } answers {
-            secondArg<(LocalDate) -> Unit>()(LocalDate.of(2026, 10, 27))
-        }
+        val dayBefore = EditTransactionViewEvent.OnDateTimeChanged(LocalDateTime.of(2026, 10, 27, 12, 0))
 
         // then
-        viewModel.runTest(events = listOf(EditTransactionViewEvent.OnChangeDate)) {
+        viewModel.runTest(events = listOf(dayBefore)) {
             charge shouldBe CardCharge(December5, canMoveEarlier = true)
         }
         saved().time shouldBe Instant.parse("2026-12-05T12:00:00Z")
@@ -301,12 +298,9 @@ class EditTransactionAccountsTest : EditTransactionViewModelFixture() {
     fun `a purchase made at another time of the same day is still charged on the day it was`() {
         // given
         openCharged()
-        every { dateTimePicker.pickTime(any(), any()) } answers {
-            secondArg<(LocalTime) -> Unit>()(LocalTime.of(18, 30))
-        }
 
         // when
-        viewModel.onEvent(EditTransactionViewEvent.OnChangeTime)
+        viewModel.onEvent(EditTransactionViewEvent.OnDateTimeChanged(LocalDateTime.of(2026, 10, 28, 18, 30)))
 
         // then
         saved().time shouldBe Instant.parse("2026-11-05T18:30:00Z")

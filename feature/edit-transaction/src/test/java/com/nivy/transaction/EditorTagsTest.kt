@@ -7,18 +7,21 @@ import com.nivy.data.model.Tag
 import com.nivy.data.model.TagId
 import com.nivy.data.model.primitive.AssociationId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.data.repository.TagRepository
 import com.nivy.domain.UserWrites
 import com.nivy.transaction.EditTransactionViewEvent.TagEvent
 import com.nivy.ui.R
+import io.kotest.matchers.collections.shouldBeUnique
 import io.kotest.matchers.shouldBe
 import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.just
 import io.mockk.mockk
+import io.mockk.runs
 import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -34,29 +37,29 @@ class EditorTagsTest {
     private val transaction = UUID.randomUUID()
     private val holiday = tag("Holiday")
     private val work = tag("Work")
-    private val transactionTags = mockk<TransactionTags>()
+    private val tagRepository = mockk<TagRepository>(relaxUnitFun = true) {
+        coEvery { findAll() } returns listOf(holiday, work)
+        coEvery { findByAssociatedId(any<AssociationId>()) } returns emptyList()
+    }
     private val toaster = mockk<Toaster>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
-    private var tagsAdded = 0
 
     private fun TestScope.editorTags(stored: Boolean = true) = EditorTags(
-        transactionTags = transactionTags,
+        tagRepository = tagRepository,
         userWrites = UserWrites(toaster, saveHaptics),
         scope = this,
         transactionId = { transaction },
         stored = { stored },
-        afterTagAdd = { tagsAdded++ },
-        io = StandardTestDispatcher(testScheduler),
     )
 
     @Test
     fun `the dialog lists all tags, the transaction's own among them`() = runTest {
         // given
-        coEvery { transactionTags.associatedTagIds(AssociationId(transaction)) } returns persistentListOf(holiday.id)
+        coEvery { tagRepository.findByAssociatedId(AssociationId(transaction)) } returns listOf(holiday)
         val tags = editorTags()
 
         // when
-        tags.show(all = persistentListOf(holiday, work), transaction = transaction)
+        tags.show(transaction)
 
         // then
         tags.all shouldBe persistentListOf(holiday, work)
@@ -64,12 +67,27 @@ class EditorTagsTest {
     }
 
     @Test
+    fun `a new tag has its name, and an id of its own`() = runTest {
+        // given
+        val saved = mutableListOf<Tag>()
+        coEvery { tagRepository.save(capture(saved)) } just runs
+        val tags = editorTags()
+
+        // when
+        repeat(2) { tags.onEvent(TagEvent.SaveTag("Trip")) }
+        advanceUntilIdle()
+
+        // then
+        saved.map { it.name.value } shouldBe listOf("trip", "trip")
+        saved.map { it.id }.shouldBeUnique()
+    }
+
+    @Test
     fun `a tag the database refuses shows that it failed, and the list stays`() = runTest {
         // given
-        coEvery { transactionTags.associatedTagIds(AssociationId(transaction)) } returns persistentListOf()
-        coEvery { transactionTags.saveTag("trip") } throws SQLiteFullException("database or disk is full")
+        coEvery { tagRepository.save(any()) } throws SQLiteFullException("database or disk is full")
         val tags = editorTags()
-        tags.show(all = persistentListOf(holiday, work), transaction = transaction)
+        tags.show(transaction)
 
         // when
         tags.onEvent(TagEvent.SaveTag("trip"))
@@ -77,7 +95,6 @@ class EditorTagsTest {
 
         // then
         tags.all shouldBe persistentListOf(holiday, work)
-        tagsAdded shouldBe 0
         coVerify { toaster.show(R.string.msg_change_not_saved) }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
     }
@@ -85,7 +102,7 @@ class EditorTagsTest {
     @Test
     fun `selecting a tag links it to the transaction`() = runTest {
         // given
-        coEvery { transactionTags.associateTag(AssociationId(transaction), work) } returns persistentListOf(work.id)
+        coEvery { tagRepository.findByAssociatedId(AssociationId(transaction)) } returns listOf(work)
         val tags = editorTags()
 
         // when
@@ -93,30 +110,33 @@ class EditorTagsTest {
         advanceUntilIdle()
 
         // then
+        coVerify { tagRepository.associateTagToEntity(AssociationId(transaction), work.id) }
         tags.associated shouldBe persistentListOf(work.id)
     }
 
     @Test
     fun `unselecting a tag unlinks it from the transaction`() = runTest {
         // given
-        coEvery { transactionTags.associatedTagIds(AssociationId(transaction)) } returns persistentListOf(holiday.id)
-        coEvery { transactionTags.removeTagAssociation(AssociationId(transaction), holiday) } returns persistentListOf()
+        coEvery {
+            tagRepository.findByAssociatedId(AssociationId(transaction))
+        } returns listOf(holiday) andThen emptyList()
         val tags = editorTags()
-        tags.show(all = persistentListOf(holiday, work), transaction = transaction)
+        tags.show(transaction)
 
         // when
         tags.onEvent(TagEvent.OnTagDeSelect(holiday))
         advanceUntilIdle()
 
         // then
+        coVerify { tagRepository.removeTagAssociation(AssociationId(transaction), holiday.id) }
         tags.associated shouldBe persistentListOf()
     }
 
     @Test
     fun `a search typed quickly runs once, for what was typed last`() = runTest {
         // given
-        coEvery { transactionTags.searchTags("w") } returns persistentListOf(holiday, work)
-        coEvery { transactionTags.searchTags("wo") } returns persistentListOf(work)
+        coEvery { tagRepository.findByText("w") } returns listOf(holiday, work)
+        coEvery { tagRepository.findByText("wo") } returns listOf(work)
         val tags = editorTags()
 
         // when "w", then "wo" before the search waits out
@@ -126,15 +146,14 @@ class EditorTagsTest {
         advanceUntilIdle()
 
         // then
-        coVerify(exactly = 0) { transactionTags.searchTags("w") }
-        coVerify(exactly = 1) { transactionTags.searchTags("wo") }
+        coVerify(exactly = 0) { tagRepository.findByText("w") }
+        coVerify(exactly = 1) { tagRepository.findByText("wo") }
         tags.all shouldBe persistentListOf(work)
     }
 
     @Test
-    fun `an added tag is saved and listed, then what follows an added tag runs`() = runTest {
+    fun `an added tag is saved and listed`() = runTest {
         // given
-        coEvery { transactionTags.saveTag("Work") } returns persistentListOf(holiday, work)
         val tags = editorTags()
 
         // when
@@ -142,16 +161,15 @@ class EditorTagsTest {
         advanceUntilIdle()
 
         // then
+        coVerify(exactly = 1) { tagRepository.save(match { it.name.value == "work" }) }
         tags.all shouldBe persistentListOf(holiday, work)
-        tagsAdded shouldBe 1
     }
 
     @Test
     fun `an edited or deleted tag lists the tags as they are then`() = runTest {
         // given
         val office = work.copy(name = NotBlankTrimmedString.unsafe("Office"))
-        coEvery { transactionTags.updateTag(office) } returns persistentListOf(holiday, office)
-        coEvery { transactionTags.deleteTag(holiday) } returns persistentListOf(office)
+        coEvery { tagRepository.findAll() } returns listOf(holiday, office) andThen listOf(office)
         val tags = editorTags()
 
         // when
@@ -159,6 +177,7 @@ class EditorTagsTest {
         advanceUntilIdle()
 
         // then
+        coVerify { tagRepository.save(office) }
         tags.all shouldBe persistentListOf(holiday, office)
 
         // when
@@ -166,17 +185,13 @@ class EditorTagsTest {
         advanceUntilIdle()
 
         // then
+        coVerify { tagRepository.deleteById(holiday.id) }
         tags.all shouldBe persistentListOf(office)
     }
 
     @Test
     fun `the phone clicks for a tag added and one renamed, not for one linked, unlinked or deleted`() = runTest {
         // given
-        coEvery { transactionTags.associateTag(any(), any()) } returns persistentListOf(work.id)
-        coEvery { transactionTags.removeTagAssociation(any(), any()) } returns persistentListOf()
-        coEvery { transactionTags.deleteTag(any()) } returns persistentListOf(work)
-        coEvery { transactionTags.saveTag("Work") } returns persistentListOf(holiday, work)
-        coEvery { transactionTags.updateTag(any()) } returns persistentListOf(holiday, work)
         val tags = editorTags()
 
         // when
@@ -207,15 +222,14 @@ class EditorTagsTest {
         advanceUntilIdle()
 
         // then
-        tagsAdded shouldBe 0
-        coVerify(exactly = 0) { transactionTags.saveTag(any()) }
+        coVerify(exactly = 0) { tagRepository.save(any()) }
         verify { saveHaptics wasNot Called }
     }
 
     @Test
     fun `a search lists the tags it matches, half a second after it's typed`() = runTest {
         // given
-        coEvery { transactionTags.searchTags("ho") } returns persistentListOf(holiday)
+        coEvery { tagRepository.findByText("ho") } returns listOf(holiday)
         val tags = editorTags()
 
         // when
@@ -224,7 +238,7 @@ class EditorTagsTest {
         runCurrent()
 
         // then
-        coVerify(exactly = 0) { transactionTags.searchTags(any()) }
+        coVerify(exactly = 0) { tagRepository.findByText(any()) }
 
         // when
         advanceTimeBy(2)
@@ -238,29 +252,25 @@ class EditorTagsTest {
     fun `a copy of the transaction has its tags once the copying is done`() = runTest {
         // given
         val copy = UUID.randomUUID()
-        coEvery { transactionTags.associatedTagIds(AssociationId(transaction)) } returns persistentListOf(holiday.id)
-        coEvery { transactionTags.findByIds(listOf(holiday.id)) } returns listOf(holiday)
-        coEvery { transactionTags.associateTag(AssociationId(copy), holiday) } returns persistentListOf(holiday.id)
+        coEvery { tagRepository.findByAssociatedId(AssociationId(transaction)) } returns listOf(holiday)
+        coEvery { tagRepository.findByIds(listOf(holiday.id)) } returns listOf(holiday)
         val tags = editorTags()
-        tags.show(all = persistentListOf(holiday, work), transaction = transaction)
+        tags.show(transaction)
 
         // when
         tags.linkTo(copy)
 
         // then
-        coVerify(exactly = 1) { transactionTags.associateTag(AssociationId(copy), holiday) }
-        coVerify(exactly = 0) { transactionTags.associateTag(AssociationId(transaction), any()) }
+        coVerify(exactly = 1) { tagRepository.associateTagToEntity(AssociationId(copy), holiday.id) }
+        coVerify(exactly = 0) { tagRepository.associateTagToEntity(AssociationId(transaction), any()) }
     }
 
     @Test
     fun `a new transaction's tags are kept until it's saved, then linked to it`() = runTest {
         // given
-        coEvery { transactionTags.associatedTagIds(AssociationId(transaction)) } returns persistentListOf()
-        coEvery { transactionTags.associateTag(any(), any()) } returns persistentListOf()
-        coEvery { transactionTags.removeTagAssociation(any(), any()) } returns persistentListOf()
-        coEvery { transactionTags.findByIds(listOf(work.id)) } returns listOf(work)
+        coEvery { tagRepository.findByIds(listOf(work.id)) } returns listOf(work)
         val tags = editorTags(stored = false)
-        tags.show(all = persistentListOf(holiday, work), transaction = transaction)
+        tags.show(transaction)
 
         // when
         tags.onEvent(TagEvent.OnTagSelect(holiday))
@@ -270,26 +280,24 @@ class EditorTagsTest {
 
         // then
         tags.associated shouldBe persistentListOf(work.id)
-        coVerify(exactly = 0) { transactionTags.associateTag(any(), any()) }
-        coVerify(exactly = 0) { transactionTags.removeTagAssociation(any(), any()) }
+        coVerify(exactly = 0) { tagRepository.associateTagToEntity(any(), any()) }
+        coVerify(exactly = 0) { tagRepository.removeTagAssociation(any(), any()) }
 
         // when
         tags.linkTo(transaction)
 
         // then
-        coVerify(exactly = 1) { transactionTags.associateTag(AssociationId(transaction), work) }
-        coVerify(exactly = 0) { transactionTags.associateTag(any(), holiday) }
+        coVerify(exactly = 1) { tagRepository.associateTagToEntity(AssociationId(transaction), work.id) }
+        coVerify(exactly = 0) { tagRepository.associateTagToEntity(any(), holiday.id) }
     }
 
     @Test
     fun `a deleted tag is no longer one of the transaction's`() = runTest {
         // given
-        coEvery {
-            transactionTags.associatedTagIds(AssociationId(transaction))
-        } returns persistentListOf(holiday.id, work.id)
-        coEvery { transactionTags.deleteTag(holiday) } returns persistentListOf(work)
+        coEvery { tagRepository.findByAssociatedId(AssociationId(transaction)) } returns listOf(holiday, work)
+        coEvery { tagRepository.findAll() } returns listOf(holiday, work) andThen listOf(work)
         val tags = editorTags()
-        tags.show(all = persistentListOf(holiday, work), transaction = transaction)
+        tags.show(transaction)
 
         // when
         tags.onEvent(TagEvent.OnTagDelete(holiday))
@@ -303,12 +311,11 @@ class EditorTagsTest {
     @Test
     fun `the transaction's tags are named in the list's order, whatever a search leaves of it`() = runTest {
         // given
-        coEvery {
-            transactionTags.associatedTagIds(AssociationId(transaction))
-        } returns persistentListOf(work.id, holiday.id)
-        coEvery { transactionTags.searchTags("ho") } returns persistentListOf(holiday)
+        coEvery { tagRepository.findAll() } returns listOf(holiday, tag("Home"), work)
+        coEvery { tagRepository.findByAssociatedId(AssociationId(transaction)) } returns listOf(work, holiday)
+        coEvery { tagRepository.findByText("ho") } returns listOf(holiday)
         val tags = editorTags()
-        tags.show(all = persistentListOf(holiday, tag("Home"), work), transaction = transaction)
+        tags.show(transaction)
 
         // then
         tags.names shouldBe listOf("Holiday", "Work")
@@ -326,12 +333,14 @@ class EditorTagsTest {
     fun `a tag chosen, renamed or deleted is named as it is then`() = runTest {
         // given
         val office = work.copy(name = NotBlankTrimmedString.unsafe("Office"))
-        coEvery { transactionTags.associatedTagIds(any()) } returns persistentListOf(holiday.id)
-        coEvery { transactionTags.associateTag(any(), work) } returns persistentListOf(holiday.id, work.id)
-        coEvery { transactionTags.updateTag(office) } returns persistentListOf(holiday, office)
-        coEvery { transactionTags.deleteTag(holiday) } returns persistentListOf(office)
+        coEvery {
+            tagRepository.findByAssociatedId(any<AssociationId>())
+        } returns listOf(holiday) andThen listOf(holiday, work)
+        coEvery {
+            tagRepository.findAll()
+        } returns listOf(holiday, work) andThen listOf(holiday, office) andThen listOf(office)
         val tags = editorTags()
-        tags.show(all = persistentListOf(holiday, work), transaction = transaction)
+        tags.show(transaction)
 
         listOf(
             TagEvent.OnTagSelect(work) to listOf("Holiday", "Work"),

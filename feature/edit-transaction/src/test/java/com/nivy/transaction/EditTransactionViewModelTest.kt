@@ -35,6 +35,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -700,11 +701,8 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
     @Test
     fun `a transfer whose card was removed leaves and arrives on the date it's moved to`() {
         val transfer = onRemovedCard()
-        every { dateTimePicker.pickDate(any<Instant>(), any()) } answers {
-            secondArg<(LocalDate) -> Unit>()(LocalDate.of(2026, 11, 12))
-        }
 
-        viewModel.onEvent(EditTransactionViewEvent.OnChangeDate)
+        viewModel.onEvent(EditTransactionViewEvent.OnDateTimeChanged(LocalDateTime.of(2026, 11, 12, 12, 0)))
 
         saved() shouldBe transfer.copy(
             time = Instant.parse("2026-11-12T12:00:00Z"),

@@ -21,10 +21,12 @@ import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.design.utils.LocalScreenSize
 import com.nivy.design.utils.WithStatusBarShade
 import com.nivy.domain.RootScreen
+import com.nivy.ui.time.LocalDateTimePicker
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.ui.time.TimeFormatter
+import com.nivy.ui.time.impl.DateTimePicker
 
 val LocalPeriodState = staticCompositionLocalOf<PeriodState> { error("No PeriodState") }
 
@@ -53,6 +55,7 @@ fun NivyTheme(
     timeConverter: TimeConverter,
     timeProvider: TimeProvider,
     timeFormatter: TimeFormatter,
+    dateTimePicker: DateTimePicker,
     modifier: Modifier = Modifier,
     includeSurface: Boolean = true,
     content: @Composable BoxWithConstraintsScope.() -> Unit
@@ -64,6 +67,7 @@ fun NivyTheme(
         LocalTimeConverter provides timeConverter,
         LocalTimeProvider provides timeProvider,
         LocalTimeFormatter provides timeFormatter,
+        LocalDateTimePicker provides dateTimePicker,
     ) {
         NivyMaterial3Theme(dark = dark) {
             WrapWithSurface(includeSurface = includeSurface) {

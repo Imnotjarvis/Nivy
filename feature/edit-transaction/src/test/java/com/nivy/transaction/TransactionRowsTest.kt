@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.Role
 import com.nivy.base.model.TransactionType
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.transaction.EditTransactionViewEvent.OnAmountChanged
+import com.nivy.transaction.EditTransactionViewEvent.OnDateTimeChanged
 import com.nivy.transaction.EditTransactionViewEvent.OnDueDateChanged
 import com.nivy.transaction.EditTransactionViewEvent.OnLeftOutChanged
 import com.nivy.wallet.domain.data.CustomExchangeRateState
@@ -114,6 +115,18 @@ class TransactionRowsTest : EditorTapTest() {
         // then
         events shouldBe listOf(OnAmountChanged(9.0), OnDueDateChanged(LocalDateTime.of(2026, 11, 21, 12, 0)))
         words shouldNotContain "Enter"
+    }
+
+    @Test
+    fun `a day or a time picked for a new one, which has none until it's saved, goes with the other part of now`() {
+        // when
+        open(NewExpense, tap("Today"), tap("12:00 PM"), screen = New)
+
+        // then
+        events shouldBe listOf(
+            OnDateTimeChanged(LocalDateTime.of(2026, 11, 8, 12, 0)),
+            OnDateTimeChanged(LocalDateTime.of(2026, 11, 7, 18, 45)),
+        )
     }
 
     @Test

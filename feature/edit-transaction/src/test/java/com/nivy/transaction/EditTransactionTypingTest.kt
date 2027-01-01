@@ -3,6 +3,7 @@ package com.nivy.transaction
 import com.nivy.base.model.TransactionType
 import com.nivy.transaction.EditTransactionViewEvent.OnAmountChanged
 import com.nivy.transaction.EditTransactionViewEvent.OnCategoryChanged
+import com.nivy.transaction.EditTransactionViewEvent.OnDateTimeChanged
 import com.nivy.transaction.EditTransactionViewEvent.OnLeftOutChanged
 import com.nivy.transaction.EditTransactionViewEvent.OnTitleChanged
 import io.kotest.assertions.withClue
@@ -12,6 +13,7 @@ import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import org.junit.Test
+import java.time.LocalDateTime
 
 /**
  * The amount typed in the editor's page, on the number keys at its foot: when they come up, what Enter
@@ -270,8 +272,8 @@ class EditTransactionTypingTest : EditorTapTest() {
     fun `so do the rows without a sheet, Delete, and the toolbar's menu`() {
         mapOf(
             tapNamed("Delete") to listOf(EditTransactionViewEvent.Delete),
-            tap("Nov 3") to listOf(EditTransactionViewEvent.OnChangeDate),
-            tap("5:30 PM") to listOf(EditTransactionViewEvent.OnChangeTime),
+            tap("Nov 3") to listOf(OnDateTimeChanged(LocalDateTime.of(2026, 11, 4, 17, 30))),
+            tap("5:30 PM") to listOf(OnDateTimeChanged(LocalDateTime.of(2026, 11, 3, 18, 45))),
             tap("Leave out of statistics") to listOf(OnLeftOutChanged(true)),
             tapNamed("More options") to emptyList(),
         ).forEach { (step, sent) ->

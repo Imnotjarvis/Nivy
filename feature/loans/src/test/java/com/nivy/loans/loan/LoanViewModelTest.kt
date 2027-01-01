@@ -8,7 +8,6 @@ import com.nivy.base.model.AccountType
 import com.nivy.base.model.LoanRecordType
 import com.nivy.base.model.LoanType
 import com.nivy.base.time.impl.FixedTimeProvider
-import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Loan
@@ -29,18 +28,15 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
-import com.nivy.ui.time.impl.DateTimePicker
 import io.kotest.matchers.shouldBe
 import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Test
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -97,14 +93,6 @@ class LoanViewModelTest {
                 Some(PositiveValue(PositiveDouble.unsafe(50.0), Eur))
         },
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(bank, oldDollars) },
-        timeConverter = TestTimeConverter(),
-        timeProvider = FixedTime,
-        // November 20 is picked, as soon as the picker opens.
-        dateTimePicker = mockk<DateTimePicker> {
-            every { pickDate(any<Instant>(), any()) } answers {
-                secondArg<(LocalDate) -> Unit>()(LocalDate.of(2026, 11, 20))
-            }
-        },
         dispatchers = TestDispatchersProvider,
         userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
     )
@@ -175,24 +163,6 @@ class LoanViewModelTest {
     }
 
     @Test
-    fun `a date picked for a new loan stays as the page loads again under its dialog`() {
-        // given
-        viewModel.runTest(events = listOf(LoanScreenEvent.OnAddLoan, LoanScreenEvent.OnChangeDate)) {}
-
-        // when
-        viewModel.runTest {
-            // then
-            dateTime shouldBe Instant.parse("2026-11-20T12:00:00Z")
-        }
-
-        // when: closed
-        viewModel.runTest(events = listOf(LoanScreenEvent.OnLoanModalDismiss)) {
-            // then
-            dateTime shouldBe FixedTime.utcNow()
-        }
-    }
-
-    @Test
     fun `the phone clicks for a new loan, not for a new order`() {
         // when
         viewModel.runTest(events = listOf(LoanScreenEvent.OnReordered(emptyList()))) {}
@@ -228,10 +198,9 @@ class LoanViewModelTest {
         coEvery { loanTransactionsUseCase.saveLoan(any(), any(), any()) } throws SQLiteFullException()
 
         // when
-        viewModel.runTest(events = listOf(LoanScreenEvent.OnAddLoan, LoanScreenEvent.OnChangeDate, addBike)) {
+        viewModel.runTest(events = listOf(LoanScreenEvent.OnAddLoan, addBike)) {
             // then
             (loanModalData != null) shouldBe true
-            dateTime shouldBe Instant.parse("2026-11-20T12:00:00Z")
         }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
 
@@ -242,7 +211,6 @@ class LoanViewModelTest {
         viewModel.runTest(events = listOf(addBike)) {
             // then
             loanModalData shouldBe null
-            dateTime shouldBe FixedTime.utcNow()
         }
     }
 

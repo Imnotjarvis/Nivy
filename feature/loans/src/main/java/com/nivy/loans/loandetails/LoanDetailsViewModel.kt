@@ -7,8 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
 import com.nivy.base.model.LoanType
 import com.nivy.base.threading.DispatchersProvider
-import com.nivy.base.time.TimeConverter
-import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Account
 import com.nivy.data.model.Loan
 import com.nivy.data.model.LoanId
@@ -34,7 +32,6 @@ import com.nivy.navigation.LoanDetailsScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.R
-import com.nivy.ui.time.impl.DateTimePicker
 import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.sayWhy
@@ -46,8 +43,6 @@ import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.LocalDateTime
 import java.util.UUID
 import javax.inject.Inject
 
@@ -62,9 +57,6 @@ class LoanDetailsViewModel @Inject constructor(
     private val deleteWithUndo: DeleteWithUndoUseCase,
     private val nav: Navigation,
     private val accountRepository: AccountRepository,
-    private val timeConverter: TimeConverter,
-    private val timeProvider: TimeProvider,
-    private val dateTimePicker: DateTimePicker,
     private val dispatchers: DispatchersProvider,
     private val userWrites: UserWrites,
 ) : ComposeViewModel<LoanDetailsScreenState, LoanDetailsScreenEvent>() {
@@ -79,7 +71,6 @@ class LoanDetailsViewModel @Inject constructor(
     private val loanRecordModalData = mutableStateOf<LoanRecordModalData?>(null)
     private val waitModalVisible = mutableStateOf(false)
     private val isDeleteModalVisible = mutableStateOf(false)
-    private var dateTime = mutableStateOf<Instant>(timeProvider.utcNow())
     lateinit var screen: LoanDetailsScreen
 
     @Composable
@@ -99,8 +90,7 @@ class LoanDetailsViewModel @Inject constructor(
             loanModalData = loanModalData.value,
             loanRecordModalData = loanRecordModalData.value,
             waitModalVisible = waitModalVisible.value,
-            isDeleteModalVisible = isDeleteModalVisible.value,
-            dateTime = dateTime.value
+            isDeleteModalVisible = isDeleteModalVisible.value
         )
     }
 
@@ -142,9 +132,6 @@ class LoanDetailsViewModel @Inject constructor(
             LoanRecordModalEvent.OnDismissLoanRecord -> {
                 closeDialog()
             }
-
-            is LoanRecordModalEvent.OnChangeDate -> changeDate()
-            is LoanRecordModalEvent.OnChangeTime -> changeTime()
         }
     }
 
@@ -162,10 +149,6 @@ class LoanDetailsViewModel @Inject constructor(
                 // With no save to come, nothing would hide it.
                 if (canSave()) waitModalVisible.value = true
             }
-
-            LoanModalEvent.OnChangeDate -> changeDate()
-
-            LoanModalEvent.OnChangeTime -> changeTime()
         }
     }
 
@@ -218,11 +201,6 @@ class LoanDetailsViewModel @Inject constructor(
         loading?.cancel()
         val screen = screen
         loading = viewModelScope.launch {
-            // The date picked in a dialog that's open stays.
-            if (loanModalData.value == null && loanRecordModalData.value == null) {
-                dateTime.value = timeProvider.utcNow()
-            }
-
             val all = accountRepository.findAll().toImmutableList()
             accounts.value = all
             content.value = withContext(dispatchers.io) { read(screen, all) }
@@ -263,7 +241,6 @@ class LoanDetailsViewModel @Inject constructor(
     private fun closeDialog() {
         loanModalData.value = null
         loanRecordModalData.value = null
-        dateTime.value = timeProvider.utcNow()
     }
 
     // A second tap on Save, while the first one's save runs or as it closes the dialog, does nothing.
@@ -343,34 +320,6 @@ class LoanDetailsViewModel @Inject constructor(
                 deleteWithUndo.loanPayment(loanRecord.id, currency, kind)
             }
             if (deleted) load()
-        }
-    }
-
-    // The date of the loan or the payment whose dialog is open: its own, or the one picked for a new
-    // payment.
-    private fun shownDateTime(): LocalDateTime = loanModalData.value?.loan?.dateTime
-        ?: with(timeConverter) {
-            (loanRecordModalData.value?.loanRecord?.dateTime ?: dateTime.value).toLocalDateTime()
-        }
-
-    private fun changeDate() = dateTimePicker.pickDate(initialDate = shownDateTime().toLocalDate()) { date ->
-        setDateTime(shownDateTime().with(date))
-    }
-
-    private fun changeTime() = dateTimePicker.pickTime(initialTime = shownDateTime().toLocalTime()) { time ->
-        setDateTime(shownDateTime().with(time))
-    }
-
-    // A dialog closed meanwhile takes no date: the next one starts from now.
-    private fun setDateTime(picked: LocalDateTime) {
-        val utc = with(timeConverter) { picked.toUTC() }
-        loanModalData.value?.let {
-            loanModalData.value = it.copy(loan = it.loan?.copy(dateTime = picked))
-            dateTime.value = utc
-        }
-        loanRecordModalData.value?.let {
-            loanRecordModalData.value = it.copy(loanRecord = it.loanRecord?.copy(dateTime = utc))
-            dateTime.value = utc
         }
     }
 

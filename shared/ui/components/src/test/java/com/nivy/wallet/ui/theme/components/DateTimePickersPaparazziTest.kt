@@ -29,7 +29,7 @@ class DateTimePickersPaparazziTest(
 ) : PaparazziScreenshotTest() {
     enum class Colors { Default, Minimal }
 
-    private val pickers = AndroidDateTimePicker(timeProvider = mockk(), timeConverter = mockk())
+    private val pickers = AndroidDateTimePicker(timeProvider = mockk())
 
     @Test
     fun `snapshot a date to pick`() {

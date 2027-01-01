@@ -70,8 +70,7 @@ sealed interface EditTransactionViewEvent {
     data class OnPayWithChanged(val account: Account, val creditCard: CreditCard?) : EditTransactionViewEvent
     data class OnToAccountChanged(val newAccount: Account) : EditTransactionViewEvent
     data class OnDueDateChanged(val newDueDate: LocalDateTime) : EditTransactionViewEvent
-    data object OnChangeDate : EditTransactionViewEvent
-    data object OnChangeTime : EditTransactionViewEvent
+    data class OnDateTimeChanged(val newDateTime: LocalDateTime) : EditTransactionViewEvent
     data class OnMoveCharge(val months: Int) : EditTransactionViewEvent
     data class OnSetTransactionType(val newTransactionType: TransactionType) :
         EditTransactionViewEvent

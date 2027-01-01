@@ -13,6 +13,8 @@ import com.nivy.data.model.LoanRecord
 import com.nivy.loans.loandetails.LoanRecordModal
 import com.nivy.loans.loandetails.LoanRecordModalData
 import com.nivy.ui.testing.PageTapTest
+import com.nivy.ui.testing.TestDateTimePicker
+import com.nivy.ui.time.LocalDateTimePicker
 import com.nivy.wallet.NivyPreview
 import io.kotest.assertions.assertSoftly
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -21,25 +23,21 @@ import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
+import java.util.UUID
 
 /**
- * The date picked for a new loan, and for a new payment, stays until its dialog's gone, though the page
- * goes back to now as it closes. A loan being edited keeps its own, and one that has none keeps none.
+ * A new loan and a new payment are of the day and the time their dialog opened, or those picked in it, which stay
+ * until it's gone. A loan being edited keeps its own, and one that has none keeps none.
  */
 class LoanDialogsTapTest : PageTapTest() {
-    private var time by mutableStateOf(October1)
+    private val picker = TestDateTimePicker(time = LocalTime.of(18, 45)) { LocalDate.of(2026, 11, 20) }
     private var loan by mutableStateOf<LoanModalData?>(
         LoanModalData(loan = null, baseCurrency = "EUR", selectedAccount = LoanSamples.Bank)
     )
-    private var payment by mutableStateOf<LoanRecordModalData?>(
-        LoanRecordModalData(
-            loanRecord = null,
-            loanType = LoanType.BORROW,
-            baseCurrency = "EUR",
-            selectedAccount = LoanSamples.Bank,
-        )
-    )
+    private var payment by mutableStateOf<LoanRecordModalData?>(NewPayment)
 
     /** The loans and the payments the dialogs saved. */
     private val loans = mutableListOf<Loan>()
@@ -52,31 +50,74 @@ class LoanDialogsTapTest : PageTapTest() {
     @Test
     fun `a new loan keeps its date as its dialog closes`() {
         // when
-        on({ LoanDialog() }, look, closeSheet())
+        on({ LoanDialog() }, tap("Today"), look, closeSheet())
 
         // then
+        seen shouldContain "Fri, Nov\u00A020"
         lastOf("New loan") shouldBe seen
     }
 
     @Test
     fun `a new payment keeps its date as its dialog closes`() {
         // when: the amount pad, which opens over it, closed first
-        on({ NewPayment() }, closeSheet(), look, closeSheet())
+        on({ NewPayment() }, closeSheet(), tap("Today"), look, closeSheet())
 
         // then
+        seen shouldContain "Fri, Nov\u00A020"
         lastOf("New payment") shouldBe seen
     }
 
     @Test
-    fun `a new loan is saved with the page's date`() {
+    fun `a new loan is saved with the date and the time picked`() {
         // given: it starts at its amount
         loan = loan?.copy(autoOpenAmountModal = true)
 
         // when
-        on({ LoanDialog() }, *keys("50"), tap("Enter"), type("Car", field = 0), tap("Add"))
+        on(
+            { LoanDialog() },
+            *keys("50"),
+            tap("Enter"),
+            type("Car", field = 0),
+            tap("Today"),
+            tap("12:00 PM"),
+            tap("Add"),
+        )
 
         // then
-        loans.map { it.dateTime } shouldBe listOf(LocalDateTime.of(2026, 10, 1, 9, 30))
+        loans.map { it.dateTime } shouldBe listOf(LocalDateTime.of(2026, 11, 20, 18, 45))
+    }
+
+    @Test
+    fun `a new payment has the date and the time picked, and the next one is from now again`() {
+        // when
+        on(
+            { NewPayment() },
+            *keys("50"), tap("Enter"), tap("Today"), tap("12:00 PM"), tap("Add"), closeSheet(),
+            { payment = NewPayment.copy(id = UUID.randomUUID()) },
+            *keys("50"), tap("Enter"), look, tap("Add"),
+        )
+
+        // then
+        payments.map { it.dateTime } shouldBe
+            listOf("2026-11-20T18:45:00Z", "2026-11-07T12:00:00Z").map(Instant::parse)
+        seen shouldContainAll listOf("Today", "12:00 PM")
+    }
+
+    @Test
+    fun `a date picked for a payment keeps its time, and a time picked keeps its date`() {
+        // given
+        val paid = LoanSamples.CarPayment.copy(dateTime = Instant.parse("2026-11-01T10:00:00Z"))
+
+        // when
+        listOf("Sun, Nov\u00A01", "10:00 AM").forEach { row ->
+            payment = NewPayment.copy(loanRecord = paid, id = UUID.randomUUID())
+            on({ NewPayment() }, tap(row), tap("Save"))
+        }
+
+        // then
+        payments shouldBe listOf("2026-11-20T10:00:00Z", "2026-11-01T18:45:00Z")
+            .map { paid.copy(dateTime = Instant.parse(it)) }
+        picker.openedOn shouldBe listOf(LocalDate.of(2026, 11, 1), LocalTime.of(10, 0))
     }
 
     @Test
@@ -102,10 +143,11 @@ class LoanDialogsTapTest : PageTapTest() {
         val dated = undated.copy(dateTime = LocalDateTime.of(2026, 11, 20, 12, 0))
         loan = edit(undated)
 
-        // when: the page puts the day picked in the loan
-        on({ LoanDialog() }, { loan = loan?.copy(loan = dated) }, look, tap("Save"))
+        // when
+        on({ LoanDialog() }, tap("No date"), look, tap("Save"))
 
-        // then
+        // then: the picker opened on today
+        picker.openedOn shouldBe listOf(LocalDate.of(2026, 11, 7))
         dateRow() shouldBe listOf("Fri, Nov\u00A020", "12:00 PM")
         loans shouldBe listOf(dated)
     }
@@ -173,29 +215,17 @@ class LoanDialogsTapTest : PageTapTest() {
     @Composable
     private fun BoxWithConstraintsScope.LoanDialog() = LoanModal(
         modal = loan,
-        dateTime = time,
-        onSetDate = {},
-        onSetTime = {},
         onSave = { loan, _ -> loans += loan },
         accounts = LoanSamples.Accounts,
-        dismiss = {
-            loan = null
-            time = LoanSamples.FixedTime.utcNow()
-        },
+        dismiss = { loan = null },
     )
 
     @Composable
     private fun BoxWithConstraintsScope.NewPayment() = LoanRecordModal(
         modal = payment,
-        dateTime = time,
-        onSetDate = {},
-        onSetTime = {},
         onSave = { payment, _, _ -> payments += payment },
         onDelete = {},
-        dismiss = {
-            payment = null
-            time = LoanSamples.FixedTime.utcNow()
-        },
+        dismiss = { payment = null },
         accounts = LoanSamples.Accounts,
     )
 
@@ -203,12 +233,19 @@ class LoanDialogsTapTest : PageTapTest() {
         tapThrough(*steps) {
             NivyPreview(timeProvider = LoanSamples.FixedTime) {
                 // The keypad asks the app for a setting of its own, which a preview doesn't have.
-                CompositionLocalProvider(LocalInspectionMode provides true) { dialog() }
+                CompositionLocalProvider(
+                    LocalInspectionMode provides true,
+                    LocalDateTimePicker provides picker,
+                ) { dialog() }
             }
         }
 
     private companion object {
-        /** October 1, 2026, 9:30 in UTC: more than a month before the samples' now. */
-        val October1: Instant = Instant.parse("2026-10-01T09:30:00Z")
+        val NewPayment = LoanRecordModalData(
+            loanRecord = null,
+            loanType = LoanType.BORROW,
+            baseCurrency = "EUR",
+            selectedAccount = LoanSamples.Bank,
+        )
     }
 }

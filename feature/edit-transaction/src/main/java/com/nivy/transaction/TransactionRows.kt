@@ -1,11 +1,10 @@
 package com.nivy.transaction
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.nivy.base.model.TransactionType
-import com.nivy.domain.RootScreen
 import com.nivy.ui.R
+import com.nivy.ui.time.LocalDateTimePicker
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
@@ -72,13 +71,11 @@ internal fun TransactionRows(
     }
 
     // When it was made, unless it's a payment to come; a new one's is now until it's saved.
-    val made = state.dateTime ?: LocalTimeProvider.current.utcNow()
-    EditorFold(value = made.takeIf { state.showsDate }, loaded = state.loaded) { dateTime ->
-        DateRow(
-            dateTime = dateTime,
-            onChangeDate = typing.closing { onEvent(EditTransactionViewEvent.OnChangeDate) },
-            onChangeTime = typing.closing { onEvent(EditTransactionViewEvent.OnChangeTime) },
-        )
+    val timeProvider = LocalTimeProvider.current
+    EditorFold(value = Unit.takeIf { state.showsDate }, loaded = state.loaded) {
+        DateRow(made = { state.dateTime ?: timeProvider.utcNow() }, typing) {
+            onEvent(EditTransactionViewEvent.OnDateTimeChanged(it))
+        }
     }
 
     TagsRow(names = state.tagNames, onClick = typing.closing { open.tags = true })
@@ -98,32 +95,41 @@ internal fun TransactionRows(
 /** A planned payment's due date; a tap picks another day, at noon. */
 @Composable
 private fun PlannedForRow(dueDate: Instant, typing: AmountTyping, onChange: (LocalDateTime) -> Unit) {
-    // looked up on tap, so the screenshot tests, without the activity, still draw
-    val context = LocalContext.current
+    val dateTimePicker = LocalDateTimePicker.current
     val day = with(LocalTimeConverter.current) { dueDate.toLocalDate() }
     EditorRow(
         name = stringResource(R.string.planned_for),
         value = dayName(day),
         onClick = typing.closing {
-            (context as RootScreen).pickDate(initialDate = day) { onChange(it.atTime(12, 0)) }
+            dateTimePicker.pickDate(initialDate = day) { onChange(it.atTime(12, 0)) }
         },
     ) {
         RowIcon(R.drawable.ic_planned_payments)
     }
 }
 
-/** The day and the time it was made, each changed with a tap of its own. */
+/** The day and the time it was [made], each changed with a tap of its own, which keeps the other. */
 @Composable
-private fun DateRow(dateTime: Instant, onChangeDate: () -> Unit, onChangeTime: () -> Unit) {
-    val local = with(LocalTimeConverter.current) { dateTime.toLocalDateTime() }
+private fun DateRow(made: () -> Instant, typing: AmountTyping, onChange: (LocalDateTime) -> Unit) {
+    val dateTimePicker = LocalDateTimePicker.current
+    val timeConverter = LocalTimeConverter.current
+    val dateTime = { with(timeConverter) { made().toLocalDateTime() } }
+    val shown = dateTime()
     EditorChipsRow(
         name = stringResource(R.string.date),
         icon = { RowIcon(R.drawable.ic_calendar) },
     ) {
-        PanelChip(text = dayName(local.toLocalDate()), onClick = onChangeDate)
         PanelChip(
-            text = with(LocalTimeFormatter.current) { local.toLocalTime().format() },
-            onClick = onChangeTime,
+            text = dayName(shown.toLocalDate()),
+            onClick = typing.closing {
+                dateTimePicker.pickDate(initialDate = dateTime().toLocalDate()) { onChange(dateTime().with(it)) }
+            },
+        )
+        PanelChip(
+            text = with(LocalTimeFormatter.current) { shown.toLocalTime().format() },
+            onClick = typing.closing {
+                dateTimePicker.pickTime(initialTime = dateTime().toLocalTime()) { onChange(dateTime().with(it)) }
+            },
         )
     }
 }

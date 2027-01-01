@@ -15,7 +15,7 @@ import java.time.LocalDate
 
 /** With the phone's largest text, the date picker still says the whole date at its top, the year too. */
 class DatePickerLargeTextPaparazziTest : PaparazziScreenshotTest() {
-    private val pickers = AndroidDateTimePicker(timeProvider = mockk(), timeConverter = mockk())
+    private val pickers = AndroidDateTimePicker(timeProvider = mockk())
 
     @Test
     fun `snapshot a date to pick`() {

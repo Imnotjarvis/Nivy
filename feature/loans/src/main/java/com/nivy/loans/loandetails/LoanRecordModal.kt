@@ -35,6 +35,7 @@ import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.loans.DateTimeRows
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
+import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.ui.theme.components.AccountsRow
 import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
@@ -76,9 +77,6 @@ data class LoanRecordModalData(
 @Composable
 fun BoxWithConstraintsScope.LoanRecordModal(
     modal: LoanRecordModalData?,
-    dateTime: Instant,
-    onSetDate: () -> Unit,
-    onSetTime: () -> Unit,
     onSave: (LoanRecord, createTransaction: Boolean, recalculate: Boolean) -> Unit,
     onDelete: (LoanRecord) -> Unit,
     dismiss: () -> Unit,
@@ -89,11 +87,9 @@ fun BoxWithConstraintsScope.LoanRecordModal(
     // Closing clears the data: the dialog keeps showing the last while it fades out.
     val shown = dialogData(modal)
     val initialRecord = shown?.loanRecord
-    val form = retain(shown?.id) { PaymentForm(shown) }
+    val timeProvider = LocalTimeProvider.current
+    val form = retain(shown?.id) { PaymentForm(shown, now = timeProvider.utcNow()) }
 
-    // Closing sets the page's date back to now: the dialog keeps the one picked.
-    val pickedTime = dialogData(dateTime, visible = modal != null)
-    val dateTime = shown?.loanRecord?.dateTime ?: pickedTime
     // What's open over the dialog goes with it: a save can end, and close it, under one.
     var amountModalVisible by remember(modal?.id) { mutableStateOf(false) }
     var accountModalData: AccountModalData? by remember(modal?.id) { mutableStateOf(null) }
@@ -112,7 +108,7 @@ fun BoxWithConstraintsScope.LoanRecordModal(
                     loan = initialRecord?.loan ?: LoanId(UUID(0, 0)),
                     amount = amount,
                     note = NotBlankTrimmedString.from(form.note.text).getOrNull(),
-                    dateTime = dateTime,
+                    dateTime = form.dateTime,
                     interest = form.interest,
                     account = form.account?.id,
                     convertedAmount = initialRecord?.convertedAmount,
@@ -271,9 +267,8 @@ fun BoxWithConstraintsScope.LoanRecordModal(
 
         val timeConverter = LocalTimeConverter.current
         DateTimeRows(
-            dateTime = with(timeConverter) { dateTime.toLocalDateTime() },
-            onEditDate = onSetDate,
-            onEditTime = onSetTime,
+            dateTime = with(timeConverter) { form.dateTime.toLocalDateTime() },
+            onPick = { form.dateTime = with(timeConverter) { it.toUTC() } },
         )
 
         Spacer(Modifier.height(24.dp))
@@ -341,12 +336,15 @@ fun BoxWithConstraintsScope.LoanRecordModal(
 }
 
 /** A payment's dialog as it's filled in, from what it opens with: to `retain`, as the page can be drawn anew. */
-private class PaymentForm(data: LoanRecordModalData?) {
+private class PaymentForm(data: LoanRecordModalData?, now: Instant) {
     var amount by mutableDoubleStateOf(data?.loanRecord?.amount?.value ?: 0.0)
     var type by mutableStateOf(data?.loanRecord?.type ?: LoanRecordType.DECREASE)
     var interest by mutableStateOf(data?.isLoanInterest ?: false)
     var note by mutableStateOf(selectEndTextFieldValue(data?.loanRecord?.note?.value))
     var createsTransaction by mutableStateOf(data?.createLoanRecordTransaction ?: false)
+
+    /** A new payment's is when its dialog opened. */
+    var dateTime by mutableStateOf(data?.loanRecord?.dateTime ?: now)
     var account by mutableStateOf(data?.selectedAccount)
 
     /** The account's, or with none, the one the dialog opened in. */

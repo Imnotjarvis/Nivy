@@ -5,7 +5,6 @@ import com.nivy.data.model.Loan
 import com.nivy.wallet.domain.pure.loan.LoanProgress
 import com.nivy.loans.loan.data.DisplayLoanRecord
 import com.nivy.loans.LoanModalData
-import java.time.Instant
 import kotlinx.collections.immutable.ImmutableList
 
 data class LoanDetailsScreenState(
@@ -18,6 +17,5 @@ data class LoanDetailsScreenState(
     val loanModalData: LoanModalData?,
     val loanRecordModalData: LoanRecordModalData?,
     val waitModalVisible: Boolean,
-    val isDeleteModalVisible: Boolean,
-    val dateTime: Instant
+    val isDeleteModalVisible: Boolean
 )

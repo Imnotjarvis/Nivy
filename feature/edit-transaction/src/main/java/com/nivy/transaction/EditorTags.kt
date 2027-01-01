@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import com.nivy.data.model.Tag
 import com.nivy.data.model.TagId
 import com.nivy.data.model.primitive.AssociationId
+import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.data.repository.TagRepository
 import com.nivy.domain.UserWrites
 import com.nivy.transaction.EditTransactionViewEvent.TagEvent
 import com.nivy.ui.R
@@ -18,29 +20,26 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.util.UUID
-import kotlin.coroutines.CoroutineContext
 
 private const val SearchDebounceMillis = 500L
 
 /**
  * The editor's tags: those the tag dialog lists, and the transaction's own. A stored
- * transaction's tags are saved as the dialog changes them, on [io], with [transactionId] the
- * transaction they're linked to. A new one's, which [stored] says it isn't yet, wait here until it's
- * saved, when [onSaved] links them: closed without saving, it leaves nothing behind. What's shown
- * changes on [scope]'s thread. [afterTagAdd] runs after the dialog adds a tag. A change the
- * database refuses shows that it failed, through [userWrites], and what's shown stays.
+ * transaction's tags are saved as the dialog changes them, with [transactionId] the transaction
+ * they're linked to. A new one's, which [stored] says it isn't yet, wait here until it's saved, when
+ * [onSaved] links them: closed without saving, it leaves nothing behind. What's shown changes on
+ * [scope]'s thread. A change the database refuses shows that it failed, through [userWrites], and
+ * what's shown stays.
  */
 @Stable
 internal class EditorTags(
-    private val transactionTags: TransactionTags,
+    private val tagRepository: TagRepository,
     private val userWrites: UserWrites,
     private val scope: CoroutineScope,
     private val transactionId: () -> UUID,
     private val stored: () -> Boolean,
-    private val afterTagAdd: () -> Unit,
-    private val io: CoroutineContext,
 ) {
     /** The tags the dialog lists: all of them, or those its search leaves. */
     var all by mutableStateOf<ImmutableList<Tag>>(persistentListOf())
@@ -58,10 +57,10 @@ internal class EditorTags(
 
     private var searchJob: Job? = null
 
-    /** Lists [all] tags, and those linked to [transaction]. */
-    suspend fun show(all: ImmutableList<Tag>, transaction: UUID) {
-        list(all)
-        associated = transactionTags.associatedTagIds(AssociationId(transaction))
+    /** Lists all tags, and those linked to [transaction]. */
+    suspend fun show(transaction: UUID) {
+        reload()
+        reloadLinked(transaction)
     }
 
     fun onEvent(event: TagEvent) {
@@ -71,15 +70,16 @@ internal class EditorTags(
             is TagEvent.OnTagDeSelect -> removeAssociation(event.selectedTag)
             is TagEvent.OnTagSearch -> search(event.query)
             is TagEvent.OnTagDelete -> delete(event.selectedTag)
-            is TagEvent.OnTagEdit -> update(event.tag)
+            is TagEvent.OnTagEdit -> save(event.tag)
         }
     }
 
     /** Links the transaction's tags to [transaction] too, before it returns: to a copy of it. */
     suspend fun linkTo(transaction: UUID) {
         if (associated.isEmpty()) return
-        transactionTags.findByIds(associated).forEach {
-            transactionTags.associateTag(AssociationId(transaction), it)
+        // One deleted since isn't there to link.
+        tagRepository.findByIds(associated).forEach {
+            tagRepository.associateTagToEntity(AssociationId(transaction), it.id)
         }
     }
 
@@ -88,28 +88,27 @@ internal class EditorTags(
         if (!stored()) linkTo(transaction)
     }
 
-    private fun list(tags: ImmutableList<Tag>) {
-        unsearched = tags
-        all = tags
+    private suspend fun reload() {
+        unsearched = tagRepository.findAll().toImmutableList()
+        all = unsearched
+    }
+
+    private suspend fun reloadLinked(transaction: UUID) {
+        associated = tagRepository.findByAssociatedId(AssociationId(transaction)).map(Tag::id).toImmutableList()
     }
 
     private fun create(name: String) {
         // Spaces alone name no tag: there's nothing to save.
-        if (name.isBlank()) return
-        scope.launch {
-            val saved = userWrites.save(R.string.msg_change_not_saved) {
-                withContext(io) { transactionTags.saveTag(name) }?.let(::list)
-            }
-
-            if (saved) afterTagAdd()
-        }
+        val tagName = NotBlankTrimmedString.from(name.lowercase()).getOrNull() ?: return
+        save(Tag(TagId(UUID.randomUUID()), name = tagName, creationTimestamp = Instant.now()))
     }
 
     private fun associate(tag: Tag) {
         if (stored()) {
-            scope.launch {
-                val associatedId = AssociationId(transactionId())
-                write { associated = withContext(io) { transactionTags.associateTag(associatedId, tag) } }
+            write {
+                val transaction = transactionId()
+                tagRepository.associateTagToEntity(AssociationId(transaction), tag.id)
+                reloadLinked(transaction)
             }
         } else if (tag.id !in associated) {
             associated = (associated + tag.id).toImmutableList()
@@ -118,9 +117,10 @@ internal class EditorTags(
 
     private fun removeAssociation(tag: Tag) {
         if (stored()) {
-            scope.launch {
-                val associatedId = AssociationId(transactionId())
-                write { associated = withContext(io) { transactionTags.removeTagAssociation(associatedId, tag) } }
+            write {
+                val transaction = transactionId()
+                tagRepository.removeTagAssociation(AssociationId(transaction), tag.id)
+                reloadLinked(transaction)
             }
         } else {
             associated = (associated - tag.id).toImmutableList()
@@ -133,28 +133,28 @@ internal class EditorTags(
         searchJob?.cancel()
         searchJob = scope.launch {
             delay(SearchDebounceMillis)
-            all = withContext(io) { transactionTags.searchTags(query) }
+            val text = query.lowercase().trim()
+            all = (if (text.isEmpty()) tagRepository.findAll() else tagRepository.findByText(text)).toImmutableList()
         }
     }
 
-    private fun delete(tag: Tag) {
-        scope.launch {
-            write {
-                list(withContext(io) { transactionTags.deleteTag(tag) })
-                // Deleted, it's on no transaction any more, this one included.
-                associated = (associated - tag.id).toImmutableList()
-            }
-        }
+    private fun delete(tag: Tag) = write {
+        tagRepository.deleteById(tag.id)
+        reload()
+        // Deleted, it's on no transaction any more, this one included.
+        associated = (associated - tag.id).toImmutableList()
     }
 
-    private fun update(tag: Tag) {
+    private fun save(tag: Tag) {
         scope.launch {
             userWrites.save(R.string.msg_change_not_saved) {
-                list(withContext(io) { transactionTags.updateTag(tag) })
+                tagRepository.save(tag)
+                reload()
             }
         }
     }
 
-    private suspend fun write(change: suspend () -> Unit): Boolean =
-        userWrites.run(R.string.msg_change_not_saved, change)
+    private fun write(change: suspend () -> Unit) {
+        scope.launch { userWrites.run(R.string.msg_change_not_saved, change) }
+    }
 }

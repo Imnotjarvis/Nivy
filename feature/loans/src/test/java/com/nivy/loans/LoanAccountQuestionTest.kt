@@ -266,9 +266,6 @@ class LoanAccountQuestionTest : PageTapTest() {
     @Composable
     private fun BoxWithConstraintsScope.Payment() = LoanRecordModal(
         modal = payment,
-        dateTime = LoanSamples.FixedTime.utcNow(),
-        onSetDate = {},
-        onSetTime = {},
         onSave = { payment, _, recalculate ->
             saved += Accounts.find { it.id == payment.account }
             atTodaysRate += recalculate
@@ -281,9 +278,6 @@ class LoanAccountQuestionTest : PageTapTest() {
     @Composable
     private fun BoxWithConstraintsScope.Loan() = LoanModal(
         modal = loan,
-        dateTime = LoanSamples.FixedTime.utcNow(),
-        onSetDate = {},
-        onSetTime = {},
         onSave = { loan, _ -> saved += Accounts.find { it.id == loan.account } },
         accounts = Accounts,
         dismiss = {},

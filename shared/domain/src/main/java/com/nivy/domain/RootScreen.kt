@@ -2,7 +2,6 @@ package com.nivy.domain
 
 import android.content.Intent
 import android.net.Uri
-import java.time.LocalDate
 
 interface RootScreen {
     /**
@@ -19,17 +18,6 @@ interface RootScreen {
     fun shareFile(fileUri: Uri, mimeType: String)
 
     fun <T> pinWidget(widget: Class<T>)
-
-    /**
-     * Shows a date picker on [initialDate] that allows dates from [minDate] to [maxDate];
-     * [onPicked] gets the chosen date. Dismissing it picks nothing.
-     */
-    fun pickDate(
-        initialDate: LocalDate?,
-        minDate: LocalDate? = null,
-        maxDate: LocalDate? = null,
-        onPicked: (LocalDate) -> Unit,
-    )
 
     /** Asks the user where to save a new file called [fileName]. */
     fun createNewFile(fileName: String, onCreated: (Uri) -> Unit)

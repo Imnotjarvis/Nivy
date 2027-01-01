@@ -130,40 +130,25 @@ internal fun BoxWithConstraintsScope.UI(
     }
 
     LoanModal(
-        modal = state.loanModalData, onSave = { loan, createLoanTransaction ->
-        onEventHandler.invoke(LoanModalEvent.OnEditLoanModal(loan, createLoanTransaction))
-    }, dismiss = {
-        onEventHandler.invoke(LoanModalEvent.OnDismissLoanModal)
-    }, onCreateAccount = { createAccountData ->
-        onEventHandler.invoke(LoanDetailsScreenEvent.OnCreateAccount(createAccountData))
-    }, accounts = state.accounts, onPerformCalculations = {
-        onEventHandler.invoke(LoanModalEvent.PerformCalculation)
-    }, dateTime = state.dateTime,
-        onSetDate = {
-            onEventHandler.invoke(LoanModalEvent.OnChangeDate)
+        modal = state.loanModalData,
+        onSave = { loan, createLoanTransaction ->
+            onEventHandler.invoke(LoanModalEvent.OnEditLoanModal(loan, createLoanTransaction))
         },
-        onSetTime = {
-            onEventHandler.invoke(LoanModalEvent.OnChangeTime)
-        },
+        accounts = state.accounts,
+        onCreateAccount = { onEventHandler.invoke(LoanDetailsScreenEvent.OnCreateAccount(it)) },
+        onPerformCalculations = { onEventHandler.invoke(LoanModalEvent.PerformCalculation) },
+        dismiss = { onEventHandler.invoke(LoanModalEvent.OnDismissLoanModal) },
     )
 
     LoanRecordModal(
-        modal = state.loanRecordModalData, onSave = { loanRecord, createTransaction, recalculate ->
-        onEventHandler.invoke(LoanRecordModalEvent.OnSaveLoanRecord(loanRecord, createTransaction, recalculate))
-    }, onDelete = { loanRecord ->
-        onEventHandler.invoke(LoanRecordModalEvent.OnDeleteLoanRecord(loanRecord))
-    }, accounts = state.accounts, dismiss = {
-        onEventHandler.invoke(LoanRecordModalEvent.OnDismissLoanRecord)
-    }, onCreateAccount = { createAccountData ->
-        onEventHandler.invoke(LoanDetailsScreenEvent.OnCreateAccount(createAccountData))
-    },
-        dateTime = state.dateTime,
-        onSetDate = {
-            onEventHandler.invoke(LoanRecordModalEvent.OnChangeDate)
+        modal = state.loanRecordModalData,
+        onSave = { loanRecord, createTransaction, recalculate ->
+            onEventHandler.invoke(LoanRecordModalEvent.OnSaveLoanRecord(loanRecord, createTransaction, recalculate))
         },
-        onSetTime = {
-            onEventHandler.invoke(LoanRecordModalEvent.OnChangeTime)
-        },
+        onDelete = { onEventHandler.invoke(LoanRecordModalEvent.OnDeleteLoanRecord(it)) },
+        dismiss = { onEventHandler.invoke(LoanRecordModalEvent.OnDismissLoanRecord) },
+        accounts = state.accounts,
+        onCreateAccount = { onEventHandler.invoke(LoanDetailsScreenEvent.OnCreateAccount(it)) },
     )
 
     DeleteModal(

@@ -1,7 +1,6 @@
 package com.nivy.transaction
 
 import com.nivy.base.Toaster
-import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.DatabaseTransaction
@@ -18,18 +17,14 @@ import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.domain.usecase.loan.NoLoanExchangeRate
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.ui.R
-import com.nivy.wallet.domain.data.CustomExchangeRateState
 import com.nivy.wallet.domain.logic.sayWhy
-import com.nivy.wallet.ui.edit.core.EditorAccounts
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.UUID
 import javax.inject.Inject
 
-/** Checks and saves what the editor entered, a copy of it, or the payment of a planned one. */
+/** Saves what the editor entered, a copy of it, or the payment of a planned one. */
 class TransactionSaving @Inject constructor(
     private val toaster: Toaster,
     private val transactionRepo: TransactionRepository,
@@ -43,23 +38,6 @@ class TransactionSaving @Inject constructor(
     private val databaseTransaction: DatabaseTransaction,
     private val undoOffers: UndoOffers,
 ) {
-    fun validTransaction(
-        scope: CoroutineScope,
-        transactionType: TransactionType,
-        accounts: EditorAccounts,
-        amount: Double,
-        customExchangeRateState: CustomExchangeRateState,
-    ): Boolean {
-        val rateMissing = transactionType == TransactionType.TRANSFER &&
-            customExchangeRateState.showCard && customExchangeRateState.exchangeRate == null
-        val hasAmount = amount > 0.0
-        // Nothing is said of a missing amount.
-        val why = accounts.refusal(transactionType)
-            ?: R.string.msg_enter_exchange_rate.takeIf { hasAmount && rateMissing }
-        if (why != null) scope.launch { toaster.show(why) }
-        return why == null && hasAmount
-    }
-
     /**
      * Runs [save] in the background; it returns false when it can't save. Then, or when it fails,
      * the screen says so and stays open with what was entered, instead of closing as if saved.

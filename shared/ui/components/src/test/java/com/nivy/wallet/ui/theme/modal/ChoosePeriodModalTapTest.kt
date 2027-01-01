@@ -1,14 +1,12 @@
 package com.nivy.wallet.ui.theme.modal
 
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalContext
 import com.nivy.base.model.IntervalType
 import com.nivy.base.time.impl.FixedTimeProvider
-import com.nivy.domain.RootScreen
 import com.nivy.ui.testing.PageTapTest
+import com.nivy.ui.testing.TestDateTimePicker
 import com.nivy.ui.testing.phoneAt2x
+import com.nivy.ui.time.LocalDateTimePicker
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.LastNTimeRange
@@ -16,7 +14,6 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
-import io.mockk.mockk
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -121,22 +118,12 @@ class ChoosePeriodModalTapTest : PageTapTest() {
     ) {
         val opened = ChoosePeriodModalData(period = period)
         tapThrough(*steps, phone = phoneAt2x(height = 2_400)) {
-            CompositionLocalProvider(LocalContext provides PickingActivity(LocalContext.current)) {
-                NivyPreview(timeProvider = December28) {
+            NivyPreview(timeProvider = December28) {
+                CompositionLocalProvider(LocalDateTimePicker provides TestDateTimePicker { Christmas }) {
                     ChoosePeriodModal(modal = opened, dismiss = {}) { sent += it }
                 }
             }
         }
-    }
-
-    /** The activity, whose date picker picks Christmas, or the day nearest to it that it allows. */
-    private class PickingActivity(base: Context) : ContextWrapper(base), RootScreen by mockk() {
-        override fun pickDate(
-            initialDate: LocalDate?,
-            minDate: LocalDate?,
-            maxDate: LocalDate?,
-            onPicked: (LocalDate) -> Unit,
-        ) = onPicked(Christmas.coerceIn(minDate, maxDate))
     }
 
     private companion object {

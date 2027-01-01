@@ -104,9 +104,6 @@ class LoanNoteTypedTest : FingerTest() {
     private fun BoxWithConstraintsScope.EditLoan() = LoanModal(
         modal = LoanModalData(loan = LoanSamples.Car, baseCurrency = "EUR", selectedAccount = LoanSamples.Bank)
             .takeIf { open },
-        dateTime = LoanSamples.FixedTime.utcNow(),
-        onSetDate = {},
-        onSetTime = {},
         onSave = { _, _ -> },
         accounts = LoanSamples.Accounts,
         dismiss = {},
@@ -120,9 +117,6 @@ class LoanNoteTypedTest : FingerTest() {
             baseCurrency = "EUR",
             selectedAccount = LoanSamples.Bank,
         ),
-        dateTime = LoanSamples.FixedTime.utcNow(),
-        onSetDate = {},
-        onSetTime = {},
         onSave = { _, _, _ -> },
         onDelete = {},
         dismiss = {},

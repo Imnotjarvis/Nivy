@@ -9,8 +9,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import com.nivy.base.model.LoanType
 import com.nivy.base.threading.DispatchersProvider
-import com.nivy.base.time.TimeConverter
-import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Account
 import com.nivy.data.model.Loan
 import com.nivy.data.model.PositiveValue
@@ -30,7 +28,6 @@ import com.nivy.ui.LocalOutsideChanges
 import com.nivy.wallet.domain.pure.loan.progress
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.R
-import com.nivy.ui.time.impl.DateTimePicker
 import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.pure.account.startingAccount
@@ -42,8 +39,6 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.LocalDateTime
 import java.util.UUID
 import javax.inject.Inject
 
@@ -57,9 +52,6 @@ class LoanViewModel @Inject constructor(
     private val loanTransactionsUseCase: LoanTransactionsUseCase,
     private val exchangeUseCase: ExchangeUseCase,
     private val accountRepository: AccountRepository,
-    private val timeConverter: TimeConverter,
-    private val timeProvider: TimeProvider,
-    private val dateTimePicker: DateTimePicker,
     private val dispatchers: DispatchersProvider,
     private val userWrites: UserWrites,
 ) : ComposeViewModel<LoanScreenState, LoanScreenEvent>() {
@@ -71,7 +63,6 @@ class LoanViewModel @Inject constructor(
     private var selectedAccount by mutableStateOf<Account?>(null)
     private var loanModalData by mutableStateOf<LoanModalData?>(null)
     private var reorderModalVisible by mutableStateOf(false)
-    private var dateTime by mutableStateOf<Instant>(timeProvider.utcNow())
 
     /** Contains all loans including both paidOff and pending*/
     private var allLoans: ImmutableList<DisplayLoan> = persistentListOf()
@@ -94,7 +85,6 @@ class LoanViewModel @Inject constructor(
             totalOwed = totals.owed,
             oweCount = totals.oweCount,
             owedCount = totals.owedCount,
-            dateTime = dateTime,
             completedLoans = completedLoans,
             pendingLoans = pendingLoans
         )
@@ -118,7 +108,7 @@ class LoanViewModel @Inject constructor(
             }
 
             is LoanScreenEvent.OnLoanModalDismiss -> {
-                closeDialog()
+                loanModalData = null
             }
 
             is LoanScreenEvent.OnReOrderModalShow -> {
@@ -132,22 +122,11 @@ class LoanViewModel @Inject constructor(
             is LoanScreenEvent.OnCreateAccount -> {
                 createAccount(event.accountData)
             }
-
-            is LoanScreenEvent.OnChangeDate -> {
-                handleChangeDate()
-            }
-
-            is LoanScreenEvent.OnChangeTime -> {
-                handleChangeTime()
-            }
         }
     }
 
     private fun start() {
         viewModelScope.launch(dispatchers.default) {
-            // The date picked in a dialog that's open stays.
-            if (loanModalData == null) dateTime = timeProvider.utcNow()
-
             defaultCurrencyCode = withContext(dispatchers.io) {
                 currencyRepository.getBaseCurrency().code
             }.also {
@@ -196,30 +175,6 @@ class LoanViewModel @Inject constructor(
         }
     }
 
-    // This screen's dialog only adds loans: the date and time it changes are the new loan's.
-    private fun handleChangeDate() {
-        dateTimePicker.pickDate(initialDate = dateTime) { localDate ->
-            updateDateTime(localDate.atTime(with(timeConverter) { dateTime.toLocalTime() }))
-        }
-    }
-
-    private fun handleChangeTime() {
-        dateTimePicker.pickTime(initialTime = with(timeConverter) { dateTime.toLocalTime() }) { localTime ->
-            updateDateTime(with(timeConverter) { dateTime.toLocalDate() }.atTime(localTime))
-        }
-    }
-
-    private fun updateDateTime(newDateTime: LocalDateTime) {
-        if (loanModalData != null) {
-            dateTime = with(timeConverter) { newDateTime.toUTC() }
-        }
-    }
-
-    private fun closeDialog() {
-        loanModalData = null
-        dateTime = timeProvider.utcNow()
-    }
-
     // The dialog closes once its loan is saved: not written, it stays open as typed. A second tap on Add,
     // while the first one's loan is written or as the dialog closes, does nothing.
     private fun createLoan(loan: Loan, createTransaction: Boolean) {
@@ -236,7 +191,7 @@ class LoanViewModel @Inject constructor(
             }
             if (!saved) return@launch
             // Closed meanwhile, with another open since, it's not that one that closes.
-            if (loanModalData?.id == dialog) closeDialog()
+            if (loanModalData?.id == dialog) loanModalData = null
             start()
         }
     }
