@@ -49,10 +49,11 @@ import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -77,6 +78,14 @@ class SettingsViewModelTest {
     // Which ones are.
     private val toHide = MutableStateFlow(AmountGroup.All)
 
+    // Whether the app locks, and whether the daily reminder is on: null while the phone is still reading them.
+    private val lock = MutableStateFlow<Boolean?>(false)
+    private val reminder = MutableStateFlow<Boolean?>(true)
+
+    // Whether transfers count as income and expenses, and the day months start on.
+    private val transfers = MutableStateFlow(false)
+    private val monthStart = MutableStateFlow(1)
+
     // Whether payments are added from notifications.
     private val addsPayments = MutableStateFlow(false)
     private val appPreferences = mockk<AppPreferences>(relaxed = true) {
@@ -85,6 +94,11 @@ class SettingsViewModelTest {
         every { amountsToHide } returns toHide
         coEvery { setAmountsToHide(any()) } answers { toHide.value = firstArg() }
         every { paymentsFromNotifications } returns addsPayments
+        every { appLockEnabled } returns lock.filterNotNull()
+        every { dailyReminder } returns reminder.filterNotNull()
+        every { countTransfers } returns transfers
+        every { monthStartDay } returns monthStart
+        every { appLockDelay } returns flowOf(AppLockDelay.Default)
     }
 
     // The reader of notifications, on a phone that can have it and with Android's access to them.
@@ -98,6 +112,7 @@ class SettingsViewModelTest {
         every { hasScreenLock() } returns true
         every { showsReminder() } returns true
     }
+    private val currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } returns Eur }
     private val syncExchangeRates = mockk<SyncExchangeRatesUseCase> {
         coEvery { sync(any()) } returns Unit.right()
     }
@@ -105,7 +120,7 @@ class SettingsViewModelTest {
     private val exportCsvUseCase = mockk<ExportCsvUseCase>()
     private val deleteAllDataUseCase = mockk<DeleteAllDataUseCase>(relaxed = true)
     private val nav = mockk<Navigation>(relaxed = true)
-    private val themeState = mockk<ThemeState>(relaxed = true)
+    private val themeState = ThemeState()
     private val context = mockk<Context>()
 
     // Each flag stands in for its value in the device's settings file: off, as a relaxed mock reads.
@@ -167,7 +182,7 @@ class SettingsViewModelTest {
     fun setup() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         viewModel = SettingsViewModel(
-            currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } returns Eur },
+            currencyRepository = currencyRepository,
             themeState = themeState,
             deleteAllDataUseCase = deleteAllDataUseCase,
             nav = nav,
@@ -246,7 +261,6 @@ class SettingsViewModelTest {
 
     @Test
     fun `payments from notifications are off until they're turned on, and stopped without Android's access`() {
-        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
         payments() shouldBe PaymentsFromNotifications.Off
 
         // Turned on, on their own page: held back, that one shows Settings before it's at the front.
@@ -264,7 +278,6 @@ class SettingsViewModelTest {
 
     @Test
     fun `a phone that can't have payments from notifications leaves them out`() {
-        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
         every { paymentReader.available } returns false
         addsPayments.value = true
 
@@ -284,7 +297,6 @@ class SettingsViewModelTest {
     @Test
     fun `whether the phone has a screen lock is read again each time Settings is at the front`() {
         // given
-        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
         every { phoneSettings.hasScreenLock() } returns false
 
         // then
@@ -306,7 +318,6 @@ class SettingsViewModelTest {
     @Test
     fun `whether Android shows the daily reminder is read again once Settings is back from its answer`() {
         // given
-        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
         every { phoneSettings.showsReminder() } returns false
 
         // then
@@ -348,28 +359,81 @@ class SettingsViewModelTest {
 
     @Test
     fun `Settings is loaded once its values are read`() {
-        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
-
         viewModel.runTest { loaded shouldBe true }
     }
 
     @Test
     fun `shown again, Settings isn't loaded until its values are read again`() {
         // given: the view model is the same one each time Settings shows, still holding what it showed last
-        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
         viewModel.runTest { loaded shouldBe true }
-        val lock = CompletableDeferred<Boolean>()
-        coEvery { appPreferences.isAppLockEnabled() } coAnswers { lock.await() }
+        coEvery { currencyRepository.getBaseCurrency() } coAnswers { awaitCancellation() }
 
         // then
         viewModel.runTest { loaded shouldBe false }
     }
 
     @Test
-    fun `hiding the amounts saves it, and the switch follows`() {
-        // given
-        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+    fun `as Settings opens it has the lock and the reminder as they're stored, and is loaded only with them`() {
+        // given: a phone with the lock on and the reminder off, that takes a while to read them
+        lock.value = null
+        reminder.value = null
+        val shown = mutableListOf<SettingsState>()
 
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { shown += it } },
+            actions = {
+                lock.value = true
+                reminder.value = false
+            },
+        ) {
+            // then: before it's loaded the rows under the two come and go at once, and from then on they slide
+            loaded shouldBe true
+        }
+        shown.first().loaded shouldBe false
+        shown.filter { it.loaded }.map { it.lockApp to it.showNotifications }.distinct() shouldBe listOf(true to false)
+    }
+
+    @Test
+    fun `shown again, Settings has the lock and the reminder from its first frame`() {
+        // given: the view model is the same one each time Settings shows
+        lock.value = true
+        reminder.value = false
+        viewModel.runTest { loaded shouldBe true }
+        val shown = mutableListOf<SettingsState>()
+
+        // when
+        runComposeTest(present = { viewModel.uiState().also { shown += it } }) {
+            // then
+            loaded shouldBe true
+        }
+        shown.map { it.lockApp to it.showNotifications }.distinct() shouldBe listOf(true to false)
+    }
+
+    @Test
+    fun `Settings follows what's stored while it shows, as a restored backup changes it`() {
+        // when
+        runComposeTest(
+            present = { viewModel.uiState() },
+            actions = {
+                lock.value = true
+                reminder.value = false
+                transfers.value = true
+                monthStart.value = 15
+                themeState.switchTheme(Theme.DARK)
+            },
+        ) {
+            // then
+            lockApp shouldBe true
+            showNotifications shouldBe false
+            treatTransfersAsIncomeExpense shouldBe true
+            startDateOfMonth shouldBe 15
+            currentTheme shouldBe Theme.DARK
+        }
+    }
+
+    @Test
+    fun `hiding the amounts saves it, and the switch follows`() {
         // when
         viewModel.runTest(events = listOf(SettingsEvent.SetHideAmounts(true))) {
             // then
@@ -381,7 +445,6 @@ class SettingsViewModelTest {
     @Test
     fun `the switch follows amounts hidden or shown elsewhere, as by Home's eye`() {
         // given
-        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
         val shown = mutableListOf<Boolean>()
 
         // when
@@ -401,7 +464,6 @@ class SettingsViewModelTest {
     @Test
     fun `with amounts hidden, the switch is on from the first frame`() {
         // given: as the app starts, the root view model hides them
-        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
         hidden.value = true
         AmountPrivacy.hidden = true
         val shown = mutableListOf<Boolean>()
@@ -417,7 +479,6 @@ class SettingsViewModelTest {
     @Test
     fun `choosing which amounts to hide saves them at once, and Settings follows`() {
         // given
-        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
         val balances = setOf(AmountGroup.BALANCES)
 
         // when
@@ -433,7 +494,6 @@ class SettingsViewModelTest {
     @Test
     fun `with some amounts to hide, Settings says which from the first frame`() {
         // given: as the app starts, the root view model sets them
-        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
         val spending = setOf(AmountGroup.SPENDING)
         toHide.value = spending
         AmountPrivacy.groups = spending
@@ -466,7 +526,6 @@ class SettingsViewModelTest {
     @Test
     fun `Settings shows the number format the app writes with`() {
         // given: as the app starts, and as it changes, the root view model sets it
-        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
         AppNumberFormat.chosen = NumberDisplayFormat.POINT
 
         // then
@@ -475,9 +534,6 @@ class SettingsViewModelTest {
 
     @Test
     fun `with every flag off, only the total above the accounts is on, as its flag hides it`() {
-        // given
-        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
-
         // then
         viewModel.runTest { featuresOn shouldBe setOf(SettingFeature.TotalAboveAccounts) }
     }
@@ -688,7 +744,6 @@ class SettingsViewModelTest {
     @Test
     fun `Settings shows the weekly backup's folder and when the last backup was saved`() {
         // given
-        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
         val weekly = WeeklyBackup("content://folder", folderName = "Backups", savedAt = Now, files = emptyList())
         weeklyBackup.value = weekly
         lastBackupAt.value = Now

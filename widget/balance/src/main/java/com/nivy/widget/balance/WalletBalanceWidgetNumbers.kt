@@ -2,10 +2,8 @@ package com.nivy.widget.balance
 
 import android.content.Context
 import com.nivy.base.model.AmountGroup
-import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.NumberDisplayFormat
-import com.nivy.base.model.Theme
 import com.nivy.base.resource.ResourceProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
@@ -32,6 +30,8 @@ import com.nivy.wallet.utils.flowKind
 import com.nivy.wallet.utils.formatLocal
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.Required
+import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -40,11 +40,10 @@ import java.util.Locale
 import javax.inject.Inject
 
 /**
- * What the balance widget shows, and how: whether the app is locked, the balance, this month's
- * income and expenses, the month's name and what's left to spend a day in it, which amounts the
- * settings hide, the format they write numbers in, and the theme and colors they choose. All read
- * from what's stored, not from what the app's screens hold, so it's the same in a process started
- * for the widget alone.
+ * What the balance widget shows: whether the app is locked, the balance, this month's income and
+ * expenses, the month's name and what's left to spend a day in it, which amounts the settings hide,
+ * and the format they write numbers in. All read from what's stored, not from what the app's screens
+ * hold, so it's the same in a process started for the widget alone.
  */
 class WalletBalanceWidgetNumbers @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -61,28 +60,31 @@ class WalletBalanceWidgetNumbers @Inject constructor(
     private val timeConverter: TimeConverter,
     private val resourceProvider: ResourceProvider,
 ) {
+    /**
+     * Kept for the widget to draw, through an update of the app too: a value it was kept without, as one added
+     * since, is as it is here. Not so one that hides amounts: without it nothing that was kept is drawn, as it
+     * could be an amount that should be hidden.
+     */
+    @Serializable
     data class Shown(
-        val appLocked: Boolean,
-        val currency: String,
-        val balance: Double,
-        val income: Double,
-        val expense: Double,
+        @Required val appLocked: Boolean = false,
+        val currency: String = "USD",
+        val balance: Double = 0.0,
+        val income: Double = 0.0,
+        val expense: Double = 0.0,
         // The month the income and expenses are summed over, as Home's month chip names it.
-        val period: String,
+        val period: String = "",
         // The same month in a sentence: "in December", or "since Nov 25" when months start on another day.
-        val inMonth: String,
+        val inMonth: String = "",
         // And with its name or its day short, for where there's less room: "in Dec".
-        val inMonthShort: String,
+        val inMonthShort: String = "",
         // What's left to spend a day, as Home says it; null when Home has no line for it.
-        val leftADay: LeftADay?,
+        val leftADay: LeftADay? = null,
         // The groups of amounts hidden now: none while Hide amounts is off.
-        val hidden: Set<AmountGroup>,
+        @Required val hidden: Set<AmountGroup> = emptySet(),
         // Whether what the income and the expenses come to hides its sign, as they hide.
-        val hidesFlowSign: Boolean,
-        val numberFormat: NumberDisplayFormat,
-        val theme: Theme,
-        val palette: ColorPalette,
-        val minimalColors: Boolean,
+        @Required val hidesFlowSign: Boolean = false,
+        val numberFormat: NumberDisplayFormat = NumberDisplayFormat.Default,
     )
 
     suspend fun load(): Shown {
@@ -113,10 +115,6 @@ class WalletBalanceWidgetNumbers @Inject constructor(
             hidden = hidden(toHide, incomeExpense),
             hidesFlowSign = hidesFlowSign(toHide, incomeExpense),
             numberFormat = appPreferences.numberFormat.first(),
-            // Until onboarding saves a theme, the app follows the phone's light or dark.
-            theme = appPreferences.settings()?.theme ?: Theme.AUTO,
-            palette = appPreferences.colorPalette.first(),
-            minimalColors = appPreferences.minimalColors.first(),
         )
     }
 

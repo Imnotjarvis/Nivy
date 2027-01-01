@@ -17,5 +17,6 @@ dependencies {
     implementation(projects.widget.look)
     implementation(libs.androidx.work)
 
+    testImplementation(projects.shared.data.coreTesting)
     testImplementation(projects.shared.ui.testing)
 }

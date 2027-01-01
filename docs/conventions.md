@@ -1374,13 +1374,14 @@ One that looks smaller than those around it gives way to another drawing, as
   cell wide.
 - **Drawn again:** as the app is left, and at once as a setting changes that both draw with, or that
   hides amounts, locks the app, writes numbers or names the month (`balanceWidgetChanges`). The
-  corner radius, the base currency and what's left a day wait until the app is left. What changes on
-  the phone shows once the widget is next drawn: its font size, and before Android 12 its light or
-  dark, which the launcher follows by itself from there on. The balance widget is drawn again
-  without the app too, as a payment from a notification is added or undone, and as its figures
-  change by themselves (Another day, above). It draws what its worker last read, which Glance keeps,
-  through an update of the app too: a value new to it needs something to go by while it's missing
-  (`shown`), and one that's gone is taken out (`store`).
+  base currency and what's left a day wait until the app is left, and so can the corner radius. What
+  changes on the phone shows once the widget is next drawn: its font size, and before Android 12 its
+  light or dark, which the launcher follows by itself from there on. The balance widget is drawn
+  again without the app too, as a payment from a notification is added or undone, and as its figures
+  change by themselves (Another day, above). It draws what its worker last read, which Glance keeps
+  as one text, through an update of the app too: a value new to it needs a default to go by while
+  it's missing (`Shown`). One that hides amounts is `@Required`: without it nothing kept is drawn.
+  Its look isn't kept, but read as it's drawn, like the add widget's (`WidgetLookSettings`).
 - **The picker's pictures** (`preview_widget_*`, in `shared:ui:core`) are the widgets as they're
   drawn, in light and Nivy's accent, with corners of 16 dp and nothing outside them: four cells by
   two for the balance widget, four by one and two by one for the others. A change to how a widget

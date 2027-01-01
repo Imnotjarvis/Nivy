@@ -1,10 +1,8 @@
 package com.nivy.widget.balance
 
 import com.nivy.base.model.AmountGroup
-import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.NumberDisplayFormat
-import com.nivy.base.model.Theme
 import com.nivy.base.resource.TestResourceProvider
 import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.FixedTimeProvider
@@ -14,7 +12,6 @@ import com.nivy.data.model.BalanceChange
 import com.nivy.data.model.Category
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
@@ -77,9 +74,6 @@ class WalletBalanceWidgetNumbersTest {
                 hidden = emptySet(),
                 hidesFlowSign = false,
                 numberFormat = NumberDisplayFormat.PHONE,
-                theme = Theme.AUTO,
-                palette = ColorPalette.NIVY,
-                minimalColors = false,
             )
             with(timeConverter) {
                 month.captured.from.toLocalDate() shouldBe LocalDate.of(2026, 11, 15)
@@ -155,14 +149,11 @@ class WalletBalanceWidgetNumbersTest {
     }
 
     @Test
-    fun `the widget takes its theme, its colors, its number format and Hide amounts from the settings`() = runTest {
+    fun `the widget takes its lock, its number format and Hide amounts from the settings`() = runTest {
         // given
         val numbers = numbers(
             today = November20,
             startDay = 15,
-            theme = Theme.DARK,
-            palette = ColorPalette.PINK,
-            minimal = true,
             hides = true,
             numbersIn = NumberDisplayFormat.COMMA,
             locked = true,
@@ -175,9 +166,6 @@ class WalletBalanceWidgetNumbersTest {
         shown.appLocked shouldBe true
         shown.hidden shouldBe AmountGroup.All
         shown.numberFormat shouldBe NumberDisplayFormat.COMMA
-        shown.theme shouldBe Theme.DARK
-        shown.palette shouldBe ColorPalette.PINK
-        shown.minimalColors shouldBe true
     }
 
     @Test
@@ -234,12 +222,6 @@ class WalletBalanceWidgetNumbersTest {
             }
         }
     }
-
-    @Test
-    fun `until onboarding saves the settings, the widget follows the phone's light or dark, as the app does`() =
-        runTest {
-            numbers(today = November20, startDay = 15, theme = null).load().theme shouldBe Theme.AUTO
-        }
 
     @Test
     fun `the widget is drawn again when the next month starts, by the person's start day`() = runTest {
@@ -350,10 +332,6 @@ class WalletBalanceWidgetNumbersTest {
         // when what's paid comes into the balance, oldest first
         comesIn: List<String> = emptyList(),
         format: DateDisplayFormat = DateDisplayFormat.Default,
-        // null for no settings saved yet
-        theme: Theme? = Theme.AUTO,
-        palette: ColorPalette = ColorPalette.NIVY,
-        minimal: Boolean = false,
         hides: Boolean = false,
         toHide: Set<AmountGroup> = AmountGroup.All,
         incomeKind: AmountKind = AmountKind.Income,
@@ -365,11 +343,6 @@ class WalletBalanceWidgetNumbersTest {
         appPreferences = mockk<AppPreferences> {
             coEvery { startDayOfMonth() } returns startDay
             coEvery { isAppLockEnabled() } returns locked
-            coEvery { settings() } returns theme?.let {
-                AppSettings(theme = it, baseCurrency = "EUR", bufferAmount = 0.0)
-            }
-            every { colorPalette } returns flowOf(palette)
-            every { minimalColors } returns flowOf(minimal)
             every { hideAmounts } returns flowOf(hides)
             every { amountsToHide } returns flowOf(toHide)
             every { numberFormat } returns flowOf(numbersIn)

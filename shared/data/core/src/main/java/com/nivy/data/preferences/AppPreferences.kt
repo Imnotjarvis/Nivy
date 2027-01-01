@@ -71,7 +71,9 @@ class AppPreferences @Inject constructor(
     }.distinctUntilChanged()
     suspend fun setAppLockDelay(delay: AppLockDelay) = set(LockDelay, delay.name)
 
-    suspend fun startDayOfMonth(): Int = get(StartDayOfMonth, 1)
+    /** The day of the month the user's months start on, as it changes. */
+    val monthStartDay: Flow<Int> = dataStore.data.map { it[StartDayOfMonth] ?: 1 }.distinctUntilChanged()
+    suspend fun startDayOfMonth(): Int = monthStartDay.first()
     suspend fun setStartDayOfMonth(day: Int) = set(StartDayOfMonth, day)
 
     /** How dates are shown, as it changes. */
@@ -113,7 +115,9 @@ class AppPreferences @Inject constructor(
     }.distinctUntilChanged()
     suspend fun setBottomBarStyle(style: BottomBarStyle) = set(BottomBarStyleName, style.name)
 
-    suspend fun showNotifications(): Boolean = get(ShowNotifications, true)
+    /** Whether the daily reminder is on, as it changes: it is until it's turned off. */
+    val dailyReminder: Flow<Boolean> = dataStore.data.map { it[ShowNotifications] ?: true }.distinctUntilChanged()
+    suspend fun showNotifications(): Boolean = dailyReminder.first()
     suspend fun setShowNotifications(show: Boolean) = set(ShowNotifications, show)
 
     /**
@@ -150,7 +154,10 @@ class AppPreferences @Inject constructor(
         .drop(1)
         .map { }
 
-    suspend fun transfersAsIncomeExpense(): Boolean = get(TransfersAsIncomeExpense, false)
+    /** Whether transfers count as income and expenses, as it changes. */
+    val countTransfers: Flow<Boolean> =
+        dataStore.data.map { it[TransfersAsIncomeExpense] ?: false }.distinctUntilChanged()
+    suspend fun transfersAsIncomeExpense(): Boolean = countTransfers.first()
     suspend fun setTransfersAsIncomeExpense(enabled: Boolean) = set(TransfersAsIncomeExpense, enabled)
 
     suspend fun categorySortOrder(default: Int): Int = get(CategorySortOrder, default)

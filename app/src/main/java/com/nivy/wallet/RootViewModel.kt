@@ -34,9 +34,13 @@ import com.nivy.wallet.domain.logic.notification.TransactionReminderScheduler
 import com.nivy.wallet.migrations.MigrationsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -67,7 +71,7 @@ class RootViewModel @Inject constructor(
         const val EXTRA_ADD_TRANSACTION_TYPE = "add_transaction_type_extra"
     }
 
-    // Kept current by the collectors in start(); read by the activity on the main thread.
+    // Kept current from start() on; read by the activity on the main thread.
     private val lockOn = MutableStateFlow(false)
 
     /** Whether the lock is on, as the settings change it. */
@@ -147,98 +151,39 @@ class RootViewModel @Inject constructor(
         }
     }
 
-    fun start(systemDarkMode: Boolean, intent: Intent) {
-        viewModelScope.launch {
-            withContext(dispatchers.io) {
-                val theme = appPreferences.settings()?.theme
-                    ?: if (systemDarkMode) Theme.DARK else Theme.LIGHT
-                themeState.switchTheme(theme)
-
-                appPreferences.startDayOfMonth().also(periodState::setStartDayOfMonth)
-            }
-        }
-
+    fun start(intent: Intent) {
         if (started) return
         started = true
 
-        viewModelScope.launch {
-            // The theme follows the settings, which a restored backup changes too.
-            appPreferences.theme.collect(themeState::switchTheme)
-        }
-
-        viewModelScope.launch {
-            // Settings can turn the lock on or off while the app runs: the activity and the
-            // time away follow it.
-            appPreferences.appLockEnabled.collect { lockOn.value = it }
-        }
-
-        viewModelScope.launch {
-            // How long the app can be away before it locks, as chosen in the settings.
-            appPreferences.appLockDelay.collect { appLockDelay = it }
-        }
-
-        viewModelScope.launch {
-            // Dates follow the format chosen in the settings, from start-up and as it changes.
-            appPreferences.dateFormat.collect { dateFormatState.format = it }
-        }
-
-        viewModelScope.launch {
-            // Blocks and pills follow the corner radius chosen in the settings.
-            appPreferences.cornerRadius.collect { AppCornerRadius.setting = it?.dp }
-        }
-
-        viewModelScope.launch {
-            // The app is drawn in minimal colors when the settings say so.
-            appPreferences.minimalColors.collect { ColorMode.minimal = it }
-        }
-
-        viewModelScope.launch {
-            // Its accent comes from the palette chosen in the settings.
-            appPreferences.colorPalette.collect { ColorMode.palette = it }
-        }
-
-        viewModelScope.launch {
-            // Accounts, categories and loans show as much of their color as the settings say.
-            appPreferences.colorStrength.collect { ColorMode.strength = it }
-        }
-
-        viewModelScope.launch {
-            // Every amount is hidden or shown as the settings change, from Home's eye too.
-            appPreferences.hideAmounts.collect { AmountPrivacy.hidden = it }
-        }
-
-        viewModelScope.launch {
-            // Which ones, as chosen in the settings.
-            appPreferences.amountsToHide.collect { AmountPrivacy.groups = it }
-        }
-
-        viewModelScope.launch {
-            // Numbers are written, and read as they're typed, in the format chosen in the settings.
-            appPreferences.numberFormat.collect { AppNumberFormat.chosen = it }
-        }
-
-        viewModelScope.launch {
-            // The bottom bar is pill-shaped or classic, as chosen in the settings.
-            appPreferences.bottomBarStyle.collect { AppBottomBar.style = it }
-        }
+        // The app follows its settings for as long as it runs, as the person or a restored backup changes them.
+        val settings = listOf(
+            // It says nothing until a theme is stored: until then the app follows the phone's light or dark.
+            appPreferences.theme.onStart { emit(appPreferences.settings()?.theme ?: Theme.AUTO) }
+                .follow(themeState::switchTheme),
+            appPreferences.monthStartDay.follow(periodState::setStartDayOfMonth),
+            appPreferences.appLockEnabled.follow { lockOn.value = it },
+            appPreferences.appLockDelay.follow { appLockDelay = it },
+            appPreferences.dateFormat.follow { dateFormatState.format = it },
+            appPreferences.numberFormat.follow { AppNumberFormat.chosen = it },
+            appPreferences.cornerRadius.follow { AppCornerRadius.setting = it?.dp },
+            appPreferences.minimalColors.follow { ColorMode.minimal = it },
+            appPreferences.colorPalette.follow { ColorMode.palette = it },
+            appPreferences.colorStrength.follow { ColorMode.strength = it },
+            appPreferences.hideAmounts.follow { AmountPrivacy.hidden = it },
+            appPreferences.amountsToHide.follow { AmountPrivacy.groups = it },
+            appPreferences.bottomBarStyle.follow { AppBottomBar.style = it },
+        )
 
         viewModelScope.launch {
             withContext(dispatchers.io) {
                 // initial app locked state
                 _appLocked.value = appPreferences.isAppLockEnabled()
 
-                // Read before the first screen, so screens start from the stored features, not
-                // from their defaults: a compact list doesn't open as cards first.
+                // Before the first screen, so that it starts from what's stored, not from the defaults: a
+                // compact list would open as cards, amounts to hide would show for a moment, and one typed
+                // at once would be read otherwise than it was written, and saved wrong.
                 features.allFeatures.forEach { it.isEnabled(appContext) }
-                // So are the amounts to hide: the first screen would show them for a moment.
-                AmountPrivacy.groups = appPreferences.amountsToHide.first()
-                AmountPrivacy.hidden = appPreferences.hideAmounts.first()
-                // And the number format: an amount typed as soon as the app opens has to be read back
-                // as it was written, or it would be saved wrong.
-                AppNumberFormat.chosen = appPreferences.numberFormat.first()
-                // And the colors: it would open in Nivy's purple.
-                ColorMode.palette = appPreferences.colorPalette.first()
-                ColorMode.minimal = appPreferences.minimalColors.first()
+                settings.joinAll()
 
                 // Navigation is a singleton that outlives activities: a widget's task-clearing
                 // launch would otherwise put the old activity's screens behind the new one.
@@ -268,6 +213,18 @@ class RootViewModel @Inject constructor(
             // What was read from notifications is kept for 30 days: also once nothing is read any more.
             keptNotifications.deleteOld()
         }
+    }
+
+    // Has [use] take each value of a setting, as it changes. The job is done once the first is in use.
+    private fun <T> Flow<T>.follow(use: (T) -> Unit): Job {
+        val first = Job()
+        viewModelScope.launch {
+            collect {
+                use(it)
+                first.complete()
+            }
+        }
+        return first
     }
 
     private suspend fun navigateOnboardedUser(intent: Intent) {

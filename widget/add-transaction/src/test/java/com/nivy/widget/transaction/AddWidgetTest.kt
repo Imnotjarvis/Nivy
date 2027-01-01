@@ -1,7 +1,5 @@
 package com.nivy.widget.transaction
 
-import android.appwidget.AppWidgetManager
-import android.content.Context
 import android.content.Intent
 import android.widget.ImageView
 import android.widget.RemoteViews
@@ -42,7 +40,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalGlanceApi::class)
@@ -110,7 +107,7 @@ class AddWidgetTest {
     private fun drawn(
         widget: GlanceAppWidget = AddWidget(getAppStarter = { appStarter }, getLookSettings = { lookSettings }),
     ): Flow<RemoteViews> = widget.runComposition(
-        PhoneWithWidgets(paparazzi.context, app, files.root),
+        PhoneWithApp(paparazzi.context, app, files.root),
         // As a launcher that turns with the phone has it: upright and on its side.
         sizes = listOf(DpSize(360.dp, 102.dp), DpSize(640.dp, 60.dp)),
     )
@@ -118,13 +115,4 @@ class AddWidgetTest {
     // What the launcher tints the widget's page with, the first picture in it.
     private fun pageColor(widget: RemoteViews): Color =
         paparazzi.inflated(widget).all().filterIsInstance<ImageView>().first().tint()
-
-    // Paparazzi's phone has no service for widgets, which Glance asks for as it draws one, and no folder of
-    // its own for what Glance keeps of it.
-    private class PhoneWithWidgets(phone: Context, app: Any, private val files: File) : PhoneWithApp(phone, app) {
-        override fun getFilesDir(): File = files
-
-        override fun getSystemService(name: String): Any? =
-            if (name == APPWIDGET_SERVICE) mockk<AppWidgetManager>(relaxed = true) else super.getSystemService(name)
-    }
 }

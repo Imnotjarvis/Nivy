@@ -39,13 +39,20 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
 import java.time.LocalDateTime
 
 /** Settings on a phone whose storage is full, which refuses what it's asked to keep. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class SettingsNotSavedTest {
     private val phone = InMemoryPreferencesDataStore()
     private val appPreferences = AppPreferences(phone)
@@ -68,6 +75,11 @@ class SettingsNotSavedTest {
     }
     private val toaster = mockk<Toaster>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
+
+    // What the view model follows, it follows on the main thread.
+    init {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
 
     private val viewModel = SettingsViewModel(
         currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } returns AssetCode.EUR },
@@ -102,6 +114,11 @@ class SettingsNotSavedTest {
         phone.full = true
     }
 
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
     @Test
     fun `each setting that can't be kept says so, and shows as it was`() {
         // given
@@ -133,6 +150,17 @@ class SettingsNotSavedTest {
             this shouldBe before
         }
         coVerify(exactly = chosen.size) { toaster.show(R.string.msg_change_not_saved) }
+
+        // when there's room for them again
+        phone.full = false
+        viewModel.runTest(events = chosen) {
+            // then
+            lockApp shouldBe true
+            lockDelay shouldBe AppLockDelay.FIVE_MINUTES
+            showNotifications shouldBe false
+            treatTransfersAsIncomeExpense shouldBe true
+            startDateOfMonth shouldBe 15
+        }
     }
 
     @Test

@@ -1,13 +1,10 @@
 package com.nivy.widget.balance
 
-import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
@@ -17,6 +14,7 @@ import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.domain.AppStarter
 import com.nivy.domain.usecase.split.LeftADay
+import com.nivy.widget.look.WidgetLook
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
@@ -35,14 +33,17 @@ internal val UsualMonth = WalletBalanceWidgetNumbers.Shown(
     hidden = emptySet(),
     hidesFlowSign = false,
     numberFormat = NumberDisplayFormat.PHONE,
-    theme = Theme.AUTO,
-    palette = ColorPalette.NIVY,
-    minimalColors = false,
 )
 
-/** What the worker keeps for the widget to draw [shown], with corners of [cornerRadius]. */
-internal fun kept(shown: WalletBalanceWidgetNumbers.Shown, cornerRadius: Dp = 28.dp): Preferences =
-    mutablePreferencesOf(floatPreferencesKey(PrefsKey.CORNER_RADIUS) to cornerRadius.value).apply { store(shown) }
+/** How the widget looks before anything is chosen, on a phone whose corners are 28 dp. */
+internal val UsualLook = WidgetLook(Theme.AUTO, ColorPalette.NIVY, minimal = false, cornerRadius = 28.dp)
+
+/** What the worker keeps for the widget to draw [shown]. */
+internal fun kept(shown: WalletBalanceWidgetNumbers.Shown): Preferences =
+    mutablePreferencesOf().apply { store(shown) }
+
+/** What a version of the app kept as [text], by the names it has on phones, which an update must still read. */
+internal fun keptAs(text: String): Preferences = mutablePreferencesOf(ShownKey to text)
 
 /** What the widget's taps open. */
 internal fun starter(): AppStarter = mockk {
@@ -50,12 +51,13 @@ internal fun starter(): AppStarter = mockk {
     every { addTransactionIntent(any()) } returns Intent()
 }
 
-/** The [widget] as Glance hands it to the launcher from what's [kept], [size] large, on [phone]. */
+/** The widget in [look] as Glance hands it to the launcher from what's [kept], [size] large. */
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 internal fun Paparazzi.remoteViews(
     kept: Preferences,
     size: DpSize = DpSize(360.dp, 220.dp),
-    widget: WalletBalanceWidget = WalletBalanceWidget(getAppStarter = { starter() }),
-    phone: Context = context,
-): RemoteViews =
-    runBlocking { GlanceRemoteViews().compose(phone, size, state = kept) { widget.Kept() } }.remoteViews
+    look: WidgetLook = UsualLook,
+): RemoteViews {
+    val widget = WalletBalanceWidget(getAppStarter = { starter() })
+    return runBlocking { GlanceRemoteViews().compose(context, size, state = kept) { widget.Kept(look) } }.remoteViews
+}

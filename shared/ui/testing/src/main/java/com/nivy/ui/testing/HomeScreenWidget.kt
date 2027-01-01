@@ -1,6 +1,7 @@
 package com.nivy.ui.testing
 
 import android.app.Application
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.graphics.Rect
 import android.view.View
@@ -16,6 +17,8 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.LayoutDirection
 import dagger.hilt.internal.GeneratedComponentManager
+import io.mockk.mockk
+import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -86,14 +89,24 @@ fun ImageView.tint(): Color {
 
 /**
  * [phone] with the app running on it, for what asks the app for an entry point of Hilt's: [component] is
- * that entry point, and a GeneratedComponent, as Hilt's own are.
+ * that entry point, and a GeneratedComponent, as Hilt's own are. Paparazzi's phone has no service for widgets,
+ * which Glance asks for as it draws one, and no folder of its own for what Glance keeps of it: here it's [files].
  */
-open class PhoneWithApp(phone: Context, private val component: Any) : Application(), GeneratedComponentManager<Any> {
+class PhoneWithApp(
+    phone: Context,
+    private val component: Any,
+    private val files: File,
+) : Application(), GeneratedComponentManager<Any> {
     init {
         attachBaseContext(phone)
     }
 
     override fun getApplicationContext(): Context = this
+
+    override fun getFilesDir(): File = files
+
+    override fun getSystemService(name: String): Any? =
+        if (name == APPWIDGET_SERVICE) mockk<AppWidgetManager>(relaxed = true) else super.getSystemService(name)
 
     override fun generatedComponent(): Any = component
 }

@@ -5,19 +5,27 @@ import android.graphics.drawable.BitmapDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.RemoteViews
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.glance.ExperimentalGlanceApi
+import androidx.glance.appwidget.runComposition
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
+import app.cash.turbine.test
 import com.ivy.widget.balance.WalletBalanceWidgetReceiver
 import com.nivy.base.model.AmountGroup
 import com.nivy.base.model.NumberDisplayFormat
+import com.nivy.base.model.Theme
+import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.preferences.AppSettings
+import com.nivy.data.preferences.InMemoryPreferencesDataStore
+import com.nivy.design.system.colors.TrueBlack
+import com.nivy.design.system.colors.White
 import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.ui.testing.PhoneWithApp
 import com.nivy.ui.testing.all
@@ -26,7 +34,9 @@ import com.nivy.ui.testing.inflated
 import com.nivy.ui.testing.layOut
 import com.nivy.ui.testing.placeOf
 import com.nivy.ui.testing.read
+import com.nivy.ui.testing.tint
 import com.nivy.widget.look.WidgetCorners
+import com.nivy.widget.look.WidgetLookSettings
 import com.nivy.widget.look.WidgetNeeds
 import dagger.hilt.internal.GeneratedComponent
 import io.kotest.assertions.withClue
@@ -35,14 +45,22 @@ import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
 import io.kotest.matchers.ints.shouldBeInRange
 import io.kotest.matchers.shouldBe
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.util.Locale
+import kotlin.time.Duration.Companion.seconds
 
 /** What the balance widget is drawn with from what the worker kept for it, as TalkBack reads it, in its order. */
 class WalletBalanceWidgetDrawnTest {
@@ -51,6 +69,11 @@ class WalletBalanceWidgetDrawnTest {
     @get:Rule
     val paparazzi = Paparazzi(deviceConfig = Phone, appCompatEnabled = false, supportsRtl = true)
 
+    @get:Rule
+    val files = TemporaryFolder()
+
+    private val preferences = AppPreferences(InMemoryPreferencesDataStore())
+    private val starter = starter()
     private val phoneLanguage = Locale.getDefault()
 
     @Before
@@ -103,21 +126,6 @@ class WalletBalanceWidgetDrawnTest {
 
         // then
         amountsOf(kept) shouldBe listOf("-2.419,50 EUR", "2.500,00 EUR", "80,50 EUR")
-    }
-
-    @Test
-    fun `a widget kept with its amounts, only its balance or only its income hidden is drawn with no amount`() {
-        listOf("hideAmounts", "hideBalance", "hideIncome").forEach { before ->
-            // given: kept before the app was updated, so without which amounts are hidden
-            val kept = mutablePreferencesOf().apply {
-                store(Shown)
-                remove(stringSetPreferencesKey(PrefsKey.HIDDEN_AMOUNTS))
-                this[booleanPreferencesKey(before)] = true
-            }
-
-            // then
-            amountsOf(kept) shouldBe Hidden
-        }
     }
 
     // Each amount once, with its code however many lines it's on, and each button by what it adds.
@@ -198,10 +206,10 @@ class WalletBalanceWidgetDrawnTest {
     @Test
     fun `a widget kept before it said which month its spending is of leaves its sentence out until it's read again`() {
         // given: drawn before the app was updated, and not since
-        val kept = mutablePreferencesOf().apply {
-            store(UsualMonth)
-            listOf(PrefsKey.IN_MONTH, PrefsKey.IN_MONTH_SHORT).forEach { remove(stringPreferencesKey(it)) }
-        }
+        val kept = keptAs(
+            """{"appLocked":false,"currency":"EUR","balance":4812.35,"income":2400.0,"expense":1187.65,""" +
+                """"period":"December","hidden":[],"hidesFlowSign":false}"""
+        )
 
         // then
         readOf(kept, 360, 102) shouldBe listOf("Active balance", "4,812.35 EUR", "Add expense", "Add income")
@@ -282,25 +290,56 @@ class WalletBalanceWidgetDrawnTest {
 
     // As vivo's phones have Glance draw before Android 15: from a receiver that no broadcast ever reached.
     @Test
-    fun `a receiver that Glance makes itself has a widget that draws, with nothing injected`() {
-        // given
-        val starter = starter()
-        val app = mockk<WidgetNeeds>(moreInterfaces = arrayOf(GeneratedComponent::class)) {
-            every { appStarter() } returns starter
-        }
-        val phone = PhoneWithApp(paparazzi.context, app)
-
+    fun `a receiver that Glance makes itself has a widget that draws, with nothing injected`() = runBlocking {
         // when
-        val widget = WalletBalanceWidgetReceiver().glanceAppWidget as WalletBalanceWidget
-        val drawn = paparazzi.remoteViews(kept(UsualMonth), widget = widget, phone = phone)
+        val drawn = drawnByGlance().first()
 
         // then
         paparazzi.inflated(drawn).read() shouldBe PageWithoutLines
         verify { starter.homeIntent() }
     }
 
+    // Glance keeps a widget composed for a while, and doesn't ask it for its content again meanwhile.
+    @Test
+    fun `it's drawn in the settings' theme, and in another as soon as it's chosen, without its worker`() = runBlocking {
+        // given
+        preferences.saveSettings(AppSettings(theme = Theme.DARK, baseCurrency = "EUR", bufferAmount = 0.0))
+
+        // when
+        drawnByGlance().map(::pageColor).distinctUntilChanged().test(timeout = 30.seconds) {
+            // then
+            awaitItem() shouldBe TrueBlack
+
+            // when
+            preferences.setTheme(Theme.LIGHT)
+
+            // then
+            awaitItem() shouldBe White
+        }
+    }
+
+    // The widget of a receiver as Glance keeps it composed, from what the worker kept and what the app has for it.
+    @OptIn(ExperimentalGlanceApi::class)
+    private fun drawnByGlance(): Flow<RemoteViews> {
+        val app = mockk<WidgetNeeds>(moreInterfaces = arrayOf(GeneratedComponent::class)) {
+            every { appStarter() } returns starter
+            every { lookSettings() } returns WidgetLookSettings(preferences, mockk { coEvery { dp() } returns 28f })
+        }
+        return WalletBalanceWidgetReceiver().glanceAppWidget.runComposition(
+            PhoneWithApp(paparazzi.context, app, files.root),
+            // As a launcher that turns with the phone has it, upright and on its side: the smaller is drawn here.
+            sizes = listOf(DpSize(360.dp, 220.dp), DpSize(640.dp, 160.dp)),
+            state = kept(UsualMonth),
+        )
+    }
+
+    // What the launcher tints the widget's page with, the first picture in it.
+    private fun pageColor(widget: RemoteViews): Color =
+        paparazzi.inflated(widget).all().filterIsInstance<ImageView>().first().tint()
+
     private fun laidOut(shown: WalletBalanceWidgetNumbers.Shown, size: DpSize, cornerRadius: Dp = 28.dp): View =
-        paparazzi.inflated(paparazzi.remoteViews(kept(shown, cornerRadius), size)).also { paparazzi.layOut(it, size) }
+        paparazzi.inflated(paparazzi.remoteViews(kept(shown), size, UsualLook.copy(cornerRadius = cornerRadius)))
+            .also { paparazzi.layOut(it, size) }
 
     // What's drawn on it, each line of text as one.
     private fun View.places(): List<Rect> = all().filterIsInstance<ImageView>()

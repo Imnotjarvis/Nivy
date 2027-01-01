@@ -11,6 +11,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.wallet.domain.pure.data.periodMonths
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import javax.inject.Inject
 
 /**
@@ -69,4 +70,5 @@ class LeftADayUseCase @Inject constructor(
  * still to come, or, on the month's [lastDay], in all, for today.
  */
 @Immutable
+@Serializable
 data class LeftADay(val amount: Double, val lastDay: Boolean)
