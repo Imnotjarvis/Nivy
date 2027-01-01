@@ -112,7 +112,7 @@ internal fun BoxWithConstraintsScope.CSVPage(
     val context = LocalContext.current
     val chooseFile = { context.openFile(onEvent) }
     val csv = state.csv
-    val fields = state.fields()
+    val fields = state.fields
     if (csv == null || fields.isEmpty()) {
         BeforeFile(launchedFromOnboarding, chooseFile)
         return
@@ -124,7 +124,6 @@ internal fun BoxWithConstraintsScope.CSVPage(
         csv = csv,
         columns = columns,
         fields = fields,
-        ready = state.continueEnabled,
         onChooseFile = chooseFile,
         onOpen = { opened = it },
         onImport = { onEvent(CSVEvent.Continue) },
@@ -167,7 +166,6 @@ private fun FilePage(
     csv: List<CSVRow>,
     columns: List<FileColumn>,
     fields: List<MappedField>,
-    ready: Boolean,
     onChooseFile: () -> Unit,
     onOpen: (CSVField) -> Unit,
     onImport: () -> Unit,
@@ -184,7 +182,7 @@ private fun FilePage(
         foot = {
             PageAction(
                 text = pluralStringResource(R.plurals.csv_import_rows, rows, count),
-                enabled = ready,
+                enabled = missing.isEmpty(),
                 onClick = onImport,
             )
         },
@@ -266,7 +264,7 @@ private fun Cell(text: String, color: Color, weight: FontWeight) {
 /** A field: what it reads, or what it is while it has no column, and its column at the end. */
 @Composable
 private fun FieldRow(field: MappedField, piece: PanelPiece, onClick: () -> Unit) {
-    val unread = field.mapped && !field.status.success
+    val unread = field.mapped && field.values.isEmpty()
     PanelRow(
         name = stringResource(field.field.title),
         note = when {
@@ -278,7 +276,7 @@ private fun FieldRow(field: MappedField, piece: PanelPiece, onClick: () -> Unit)
         // A line for each value of the sample: a file's texts can be longer.
         noteLines = if (field.mapped && !unread) 3 else Int.MAX_VALUE,
         value = when {
-            field.mapped -> columnName(field.mapping.name, field.mapping.index)
+            field.mapped -> columnName(field.name, field.column.index)
             field.field.needed -> stringResource(R.string.csv_choose)
             else -> stringResource(R.string.csv_none)
         },

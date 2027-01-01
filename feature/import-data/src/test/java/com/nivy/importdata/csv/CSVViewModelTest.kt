@@ -32,6 +32,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -68,9 +69,9 @@ class CSVViewModelTest {
         failedRows = persistentListOf(),
         currencyStated = persistentMapOf(bank to false),
     )
-    private val importedFields = slot<ImportantFields>()
+    private val importedColumns = slot<Map<CSVField, CSVColumn>>()
     private val csvImporter = mockk<CSVImporter> {
-        coEvery { import(any(), capture(importedFields), any(), any(), any()) } returns imported
+        coEvery { import(any(), capture(importedColumns), any()) } returns imported
     }
     private val nav = mockk<Navigation>(relaxed = true)
     private val toaster = mockk<Toaster>(relaxed = true)
@@ -107,14 +108,19 @@ class CSVViewModelTest {
     private fun left(fromOnboarding: Boolean) =
         CSVEvent.Left(launchedFromOnboarding = fromOnboarding, onboardingViewModel = onboarding)
 
+    private fun map(field: CSVField, index: Int) = CSVEvent.MapColumn(field, CSVColumn(index))
+
+    /** What a field reads in the file's first rows. */
+    private fun CSVState.valuesOf(field: CSVField) = fields.single { it.field == field }.values
+
     /** The file, with the four columns an import needs mapped. */
     private val pickedAndMapped
         get() = listOf(
             CSVEvent.FilePicked(uri),
-            CSVEvent.MapDate(0, "Date"),
-            CSVEvent.MapAmount(1, "Amount"),
-            CSVEvent.MapType(2, "Type"),
-            CSVEvent.MapAccount(3, "Account"),
+            map(CSVField.Date, 0),
+            map(CSVField.Amount, 1),
+            map(CSVField.Type, 2),
+            map(CSVField.Account, 3),
         )
 
     @Test
@@ -133,10 +139,10 @@ class CSVViewModelTest {
         file = "Date;Amount;Type;Account\n01/11/2026 10:00;12,50;Expense;Bank\n"
 
         // when
-        csv(CSVEvent.FilePicked(uri), CSVEvent.MapAmount(1, "Amount")) {
+        csv(CSVEvent.FilePicked(uri), map(CSVField.Amount, 1)) {
             // then
             csv?.first() shouldBe CSVRow(listOf("Date", "Amount", "Type", "Account"))
-            important?.amountStatus shouldBe MappingStatus(listOf(12.5), success = true)
+            valuesOf(CSVField.Amount) shouldBe listOf(12.5)
         }
     }
 
@@ -152,11 +158,11 @@ class CSVViewModelTest {
                 file = text
 
                 // when
-                csv(CSVEvent.FilePicked(uri), CSVEvent.MapAmount(1, "Amount")) {
+                csv(CSVEvent.FilePicked(uri), map(CSVField.Amount, 1)) {
                     // then
                     withClue("$format, $text") {
                         csv?.first() shouldBe CSVRow(listOf("Date", "Amount", "Type", "Account"))
-                        important?.amountStatus shouldBe MappingStatus(listOf(1_234.5), success = true)
+                        valuesOf(CSVField.Amount) shouldBe listOf(1_234.5)
                     }
                 }
             }
@@ -173,16 +179,16 @@ class CSVViewModelTest {
         // when
         csv(
             CSVEvent.FilePicked(uri),
-            CSVEvent.MapDate(0, "Date"),
-            CSVEvent.MapAccount(3, "Account"),
-            CSVEvent.MapAmount(4, "Amount"),
-            CSVEvent.MapType(6, "Type"),
+            map(CSVField.Date, 0),
+            map(CSVField.Account, 3),
+            map(CSVField.Amount, 4),
+            map(CSVField.Type, 6),
         ) {
             // then
             csv?.first()?.values?.first() shouldBe "Date"
             csv?.get(1)?.values?.get(1) shouldBe "Coffee, \"to go\""
-            important?.dateStatus shouldBe MappingStatus(listOf(LocalDateTime.of(2026, 11, 1, 10, 0)), success = true)
-            continueEnabled shouldBe true
+            valuesOf(CSVField.Date) shouldBe listOf(LocalDateTime.of(2026, 11, 1, 10, 0))
+            fields.missing() shouldBe emptyList()
         }
     }
 
@@ -241,10 +247,10 @@ class CSVViewModelTest {
         file = "Date,Amount,Type,Account,Title\n01/11/2026 10:00,12.50,Expense,Bank,Cof\u0000fee\n"
 
         // when
-        csv(CSVEvent.FilePicked(uri), CSVEvent.MapAmount(1, "Amount")) {
+        csv(CSVEvent.FilePicked(uri), map(CSVField.Amount, 1)) {
             // then
             csv?.first() shouldBe CSVRow(listOf("Date", "Amount", "Type", "Account", "Title"))
-            important?.amountStatus shouldBe MappingStatus(listOf(12.5), success = true)
+            valuesOf(CSVField.Amount) shouldBe listOf(12.5)
         }
     }
 
@@ -277,28 +283,25 @@ class CSVViewModelTest {
     @Test
     fun `another file picked starts with no column mapped`() {
         // given a file with its columns mapped, and one with other columns picked after it
-        csv(pickedAndMapped + CSVEvent.MapTitle(4, "Title"))
+        csv(pickedAndMapped + map(CSVField.Title, 4))
         file = "Account,Title,Date,Type,Amount\nBank,Coffee,01/11/2026 10:00,Expense,12.50\n"
 
         // when
         csv(CSVEvent.FilePicked(uri)) {
             // then
-            important?.amount?.index shouldBe NoColumn
-            important?.account?.index shouldBe NoColumn
-            optional?.title?.index shouldBe NoColumn
-            continueEnabled shouldBe false
+            fields.map { it.column } shouldBe List(CSVField.entries.size) { CSVColumn(NoColumn) }
+            fields.missing() shouldBe listOf(CSVField.Amount, CSVField.Date, CSVField.Type, CSVField.Account)
         }
     }
 
     @Test
     fun `each mapped column shows what it reads from the sample`() {
         // when
-        csv(pickedAndMapped + CSVEvent.MapTitle(4, "Title")) {
+        csv(pickedAndMapped + map(CSVField.Title, 4)) {
             // then
-            important?.amountStatus shouldBe MappingStatus(listOf(12.5, 1000.0), success = true)
-            important?.typeStatus shouldBe
-                MappingStatus(listOf(TransactionType.EXPENSE, TransactionType.INCOME), success = true)
-            optional?.titleStatus shouldBe MappingStatus(listOf("Coffee, croissant", "Salary"), success = true)
+            valuesOf(CSVField.Amount) shouldBe listOf(12.5, 1000.0)
+            valuesOf(CSVField.Type) shouldBe listOf(TransactionType.EXPENSE, TransactionType.INCOME)
+            valuesOf(CSVField.Title) shouldBe listOf("Coffee, croissant", "Salary")
         }
     }
 
@@ -312,13 +315,11 @@ class CSVViewModelTest {
         """.trimIndent()
 
         // when
-        csv(CSVEvent.FilePicked(uri), CSVEvent.MapAmount(1, "amount"), CSVEvent.MapDate(4, "date")) {
+        csv(CSVEvent.FilePicked(uri), map(CSVField.Amount, 1), map(CSVField.Date, 4)) {
             // then
-            important?.amountStatus shouldBe MappingStatus(listOf(12.0, 4.125), success = true)
-            important?.dateStatus shouldBe MappingStatus(
-                listOf(LocalDateTime.of(2026, 10, 5, 13, 0), LocalDateTime.of(2026, 10, 6, 9, 30)),
-                success = true,
-            )
+            valuesOf(CSVField.Amount) shouldBe listOf(12.0, 4.125)
+            valuesOf(CSVField.Date) shouldBe
+                listOf(LocalDateTime.of(2026, 10, 5, 13, 0), LocalDateTime.of(2026, 10, 6, 9, 30))
         }
     }
 
@@ -331,65 +332,66 @@ class CSVViewModelTest {
         """.trimIndent()
 
         // when: whichever is chosen first
-        csv(CSVEvent.FilePicked(uri), CSVEvent.MapToAmount(5, "To Amount"), CSVEvent.MapAmount(1, "Amount")) {
+        csv(CSVEvent.FilePicked(uri), map(CSVField.ToAmount, 5), map(CSVField.Amount, 1)) {
             // then
-            transfer?.toAmountStatus shouldBe MappingStatus(listOf(1.125), success = true)
+            valuesOf(CSVField.ToAmount) shouldBe listOf(1.125)
         }
-        csv(CSVEvent.MapToAmount(1, "Amount"), CSVEvent.MapAmount(5, "To Amount")) {
-            important?.amountStatus shouldBe MappingStatus(listOf(1.125), success = true)
+        csv(map(CSVField.ToAmount, 1), map(CSVField.Amount, 5)) {
+            valuesOf(CSVField.Amount) shouldBe listOf(1.125)
         }
     }
 
     @Test
     fun `a column that reads nothing shows it, and continuing waits for the four it needs`() {
         // when
-        csv(pickedAndMapped + CSVEvent.MapAmount(3, "Account")) {
+        csv(pickedAndMapped + map(CSVField.Amount, 3)) {
             // then
-            important?.amountStatus?.success shouldBe false
-            continueEnabled shouldBe false
+            valuesOf(CSVField.Amount) shouldBe emptyList()
+            fields.missing() shouldBe listOf(CSVField.Amount)
         }
-        csv(CSVEvent.MapAmount(1, "Amount")) {
-            continueEnabled shouldBe true
+        csv(map(CSVField.Amount, 1)) {
+            fields.missing() shouldBe emptyList()
         }
     }
 
     @Test
     fun `what each field's sheet applies reaches that field, and how it's read`() {
         // given a column for every field, and a way to read the ones that ask for it
-        val drafts = CSVField.entries.mapIndexed { index, field -> ColumnDraft(field, index, name = "Column $index") }
-            .map { draft ->
-                when (draft.field) {
-                    CSVField.Amount -> draft.copy(multiplier = 10)
-                    CSVField.Date -> draft.copy(dateOrder = DateMetadata.MonthFirst)
-                    CSVField.Type -> draft.copy(words = TrnTypeMetadata("Credit", "Debit", "Moved"))
-                    CSVField.ToAmount -> draft.copy(multiplier = -100)
-                    else -> draft
-                }
+        val columns = CSVField.entries.mapIndexed { index, field ->
+            field to when (field) {
+                CSVField.Amount -> CSVColumn(index, multiplier = 10)
+                CSVField.Date -> CSVColumn(index, dateOrder = DateMetadata.MonthFirst)
+                CSVField.Type -> CSVColumn(index, words = TrnTypeMetadata("Credit", "Debit", "Moved"))
+                CSVField.ToAmount -> CSVColumn(index, multiplier = -100)
+                else -> CSVColumn(index)
             }
+        }
 
         // when
-        csv(listOf(CSVEvent.FilePicked(uri)) + drafts.flatMap { it.events() }) {
+        csv(listOf(CSVEvent.FilePicked(uri)) + columns.map { (field, column) -> CSVEvent.MapColumn(field, column) }) {
             // then
-            fields().map { it.draft() } shouldBe drafts
+            fields.map { it.field to it.column } shouldBe columns
         }
     }
 
     @Test
     fun `continuing imports the rows with the mapped columns, and shows the result`() {
+        // given
+        val amount = CSVColumn(1, multiplier = 100)
+
         // when
-        csv(pickedAndMapped + CSVEvent.AmountMultiplier(100) + CSVEvent.Continue) {
+        csv(pickedAndMapped + CSVEvent.MapColumn(CSVField.Amount, amount) + CSVEvent.Continue) {
             // then
             uiState shouldBe UIState.Result(imported)
         }
-        importedFields.captured.amount.index shouldBe 1
-        importedFields.captured.amount.metadata shouldBe 100
-        importedFields.captured.account.index shouldBe 3
-        coVerify(exactly = 1) { csvImporter.import(match { it.size == 3 }, any(), any(), any(), any()) }
+        importedColumns.captured[CSVField.Amount] shouldBe amount
+        importedColumns.captured[CSVField.Account] shouldBe CSVColumn(3)
+        coVerify(exactly = 1) { csvImporter.import(match { it.size == 3 }, any(), any()) }
     }
 
     @Test
     fun `an import that fails says so, and shows the columns again to try once more`() {
-        coEvery { csvImporter.import(any(), any(), any(), any(), any()) } throws SQLiteException("disk I/O error")
+        coEvery { csvImporter.import(any(), any(), any()) } throws SQLiteException("disk I/O error")
 
         csv(pickedAndMapped + CSVEvent.Continue) {
             uiState shouldBe UIState.Idle
@@ -402,7 +404,8 @@ class CSVViewModelTest {
     fun `an import shows its progress from the tap on, and a second tap while it runs does nothing`() {
         // given: an import still opening its transaction
         val running = CompletableDeferred<ImportResult>()
-        coEvery { csvImporter.import(any(), any(), any(), any(), any()) } coAnswers { running.await() }
+        val told = slot<suspend (Double) -> Unit>()
+        coEvery { csvImporter.import(any(), any(), capture(told)) } coAnswers { running.await() }
 
         // when
         csv(pickedAndMapped + CSVEvent.Continue + CSVEvent.Continue) {
@@ -410,19 +413,25 @@ class CSVViewModelTest {
             uiState shouldBe UIState.Processing(0)
         }
 
+        // when it tells how far it is, for every row
+        page(actions = { listOf(0.25, 0.251, 0.257).forEach { runBlocking { told.captured(it) } } }) {
+            // then
+            uiState shouldBe UIState.Processing(26)
+        }
+
         // when it's done
         page(actions = { running.complete(imported) }) {
             // then
             uiState shouldBe UIState.Result(imported)
         }
-        coVerify(exactly = 1) { csvImporter.import(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { csvImporter.import(any(), any(), any()) }
     }
 
     @Test
     fun `a double tap on an import that fails tries once, and a tap after it tries again`() {
         // given
         val running = CompletableDeferred<ImportResult>()
-        coEvery { csvImporter.import(any(), any(), any(), any(), any()) } coAnswers { running.await() } andThen imported
+        coEvery { csvImporter.import(any(), any(), any()) } coAnswers { running.await() } andThen imported
         csv(pickedAndMapped + CSVEvent.Continue + CSVEvent.Continue)
 
         // when
@@ -431,7 +440,7 @@ class CSVViewModelTest {
             uiState shouldBe UIState.Idle
         }
         coVerify(exactly = 1) { toaster.show(R.string.msg_import_failed) }
-        coVerify(exactly = 1) { csvImporter.import(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { csvImporter.import(any(), any(), any()) }
 
         // when
         csv(CSVEvent.Continue) {
@@ -452,7 +461,7 @@ class CSVViewModelTest {
             uiState shouldBe UIState.Idle
             csv shouldBe null
         }
-        coVerify(exactly = 0) { csvImporter.import(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { csvImporter.import(any(), any(), any()) }
     }
 
     @Test
@@ -473,7 +482,7 @@ class CSVViewModelTest {
     @Test
     fun `an import that brought in less than half the rows isn't a success for onboarding either`() {
         // given 1 of 10 rows imported: the result page says it failed
-        coEvery { csvImporter.import(any(), any(), any(), any(), any()) } returns
+        coEvery { csvImporter.import(any(), any(), any()) } returns
             imported.copy(rowsFound = 10, transactionsImported = 1)
         csv(pickedAndMapped + CSVEvent.Continue)
 
@@ -507,7 +516,7 @@ class CSVViewModelTest {
             // then
             uiState shouldBe UIState.Idle
             csv shouldBe null
-            fields() shouldBe emptyList()
+            fields shouldBe emptyList()
         }
         verify(exactly = 0) { onboarding.importFinished(any(), any()) }
 

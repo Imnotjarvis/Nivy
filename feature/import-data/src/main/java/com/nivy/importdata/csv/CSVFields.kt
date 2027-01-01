@@ -6,10 +6,8 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import com.nivy.base.model.TransactionType
-import com.nivy.importdata.csv.domain.SAMPLE_SIZE
-import com.nivy.importdata.csv.domain.decimalSeparatorIn
-import com.nivy.importdata.csv.domain.extractValue
-import com.nivy.importdata.csv.domain.parseAmount
+import com.nivy.importdata.csv.domain.MappedRow
+import com.nivy.importdata.csv.domain.decimalSeparatorsIn
 import com.nivy.importdata.csvimport.flow.BetweenValues
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
@@ -20,7 +18,7 @@ import com.nivy.wallet.utils.unbroken
 import java.time.LocalDateTime
 
 /** The CSV page's sections, in its order: a panel each, of the fields that can come from a column. */
-internal enum class CSVSection(@StringRes val title: Int) {
+enum class CSVSection(@StringRes val title: Int) {
     Needed(R.string.csv_needed),
     Optional(R.string.csv_optional),
     Transfers(R.string.csv_transfers),
@@ -31,7 +29,7 @@ internal enum class CSVSection(@StringRes val title: Int) {
  * [what] it is; its sheet has some [help] on the column to choose, and one that can't be read says so
  * ([unread]).
  */
-internal enum class CSVField(
+enum class CSVField(
     val section: CSVSection,
     @StringRes val title: Int,
     @StringRes val unread: Int,
@@ -106,37 +104,50 @@ internal enum class CSVField(
     val needed: Boolean get() = section == CSVSection.Needed
 }
 
-/** A [field], the column it's read from, and what it reads there. */
-internal data class MappedField(
+/** A [field], its [column] of the file, that one's [name] and the [values] the field reads in its first rows. */
+data class MappedField(
     val field: CSVField,
-    val mapping: ColumnMapping<*>,
-    val status: MappingStatus<*>,
+    val column: CSVColumn,
+    val name: String,
+    val values: List<Any>,
 ) {
     /** Whether a column is chosen for it. */
-    val mapped: Boolean get() = mapping.index != NoColumn
+    val mapped: Boolean get() = column.index != NoColumn
 }
 
-/** The file's fields, in the page's order; none before there's a file, read for all of them. */
-internal fun CSVState.fields(): List<MappedField> {
-    if (important == null || optional == null || transfer == null) return emptyList()
-    return listOf(
-        MappedField(CSVField.Amount, important.amount, important.amountStatus),
-        MappedField(CSVField.Date, important.date, important.dateStatus),
-        MappedField(CSVField.Type, important.type, important.typeStatus),
-        MappedField(CSVField.Account, important.account, important.accountStatus),
-        MappedField(CSVField.Category, optional.category, optional.categoryStatus),
-        MappedField(CSVField.Title, optional.title, optional.titleStatus),
-        MappedField(CSVField.Description, optional.description, optional.descriptionStatus),
-        MappedField(CSVField.AccountCurrency, important.accountCurrency, important.accountCurrencyStatus),
-        MappedField(CSVField.ToAccount, transfer.toAccount, transfer.toAccountStatus),
-        MappedField(CSVField.ToAccountCurrency, transfer.toAccountCurrency, transfer.toAccountCurrencyStatus),
-        MappedField(CSVField.ToAmount, transfer.toAmount, transfer.toAmountStatus),
-    )
+/** The fields of a [csv] file, in the page's order, each read in its column of [columns]. */
+internal fun mappedFields(csv: List<CSVRow>, columns: Map<CSVField, CSVColumn>): List<MappedField> {
+    val rows = firstRows(csv, columns)
+    return CSVField.entries.map { field ->
+        val column = columns.getValue(field)
+        MappedField(
+            field = field,
+            column = column,
+            // The first row names the columns.
+            name = csv.firstOrNull()?.values?.getOrNull(column.index).orEmpty(),
+            values = rows.mapNotNull { row ->
+                when (field) {
+                    CSVField.Amount, CSVField.ToAmount -> row.amount(field)
+                    CSVField.Date -> row.date()
+                    CSVField.Type -> row.type()
+                    else -> row[field]
+                }
+            },
+        )
+    }
 }
+
+/** The [csv]'s rows that the page reads to show what its columns hold, read as the import does. */
+private fun firstRows(csv: List<CSVRow>, columns: Map<CSVField, CSVColumn>): List<MappedRow> {
+    val decimals = decimalSeparatorsIn(csv, columns)
+    return csv.drop(1).take(RowsRead).map { MappedRow(it, columns, decimals) }
+}
+
+private const val RowsRead = 20
 
 /** The needed fields that aren't read yet: they have no column, or one with nothing they can read. */
 internal fun List<MappedField>.missing(): List<CSVField> =
-    filter { it.field.needed && !it.status.success }.map { it.field }
+    filter { it.field.needed && it.values.isEmpty() }.map { it.field }
 
 /** What the field reads in its column's first rows: its first different values, as the app writes them. */
 @Composable
@@ -150,7 +161,7 @@ internal fun MappedField.sample(): String {
     // Not a read-only composable: the lambda would be remembered in the caller's place, not here.
     return remember(this, formatter, types, AppNumberFormat.chosen) {
         samplesOf(
-            values = status.sampleValues,
+            values = values,
             count = if (field == CSVField.Date) DatesShown else ValuesShown,
         ) { value ->
             when (value) {
@@ -198,63 +209,19 @@ internal fun fileColumns(csv: List<CSVRow>): List<FileColumn> {
 internal fun columnName(name: String, index: Int): String =
     name.ifBlank { stringResource(R.string.csv_unnamed_column, index + 1) }
 
-/**
- * What a field's sheet holds until it's applied: the column chosen, and how it's read, where the
- * field asks that: an amount's multiplier, which part of a date comes first, a type's own words.
- */
-internal data class ColumnDraft(
-    val field: CSVField,
-    val index: Int,
-    val name: String,
-    val multiplier: Int = 1,
-    val dateOrder: DateMetadata = DateMetadata.DateFirst,
-    val words: TrnTypeMetadata = TrnTypeMetadata(income = "", expense = "", transfer = null),
-) {
-    /** Whether there's something to apply: a needed field has no "None". */
-    val ready: Boolean get() = index != NoColumn || !this.field.needed
-}
-
-/** The field as it is now, for its sheet to change. */
-internal fun MappedField.draft(): ColumnDraft {
-    val draft = ColumnDraft(field, mapping.index, mapping.name)
-    return when (val how = mapping.metadata) {
-        is Int -> draft.copy(multiplier = how)
-        is DateMetadata -> draft.copy(dateOrder = how)
-        is TrnTypeMetadata -> draft.copy(words = how)
-        else -> draft
-    }
-}
-
-/** What applies the draft. */
-internal fun ColumnDraft.events(): List<CSVEvent> = when (field) {
-    CSVField.Amount -> listOf(CSVEvent.MapAmount(index, name), CSVEvent.AmountMultiplier(multiplier))
-    CSVField.Date -> listOf(CSVEvent.MapDate(index, name), CSVEvent.DataMetaChange(dateOrder))
-    CSVField.Type -> listOf(CSVEvent.MapType(index, name), CSVEvent.TypeMetaChange(words))
-    CSVField.Account -> listOf(CSVEvent.MapAccount(index, name))
-    CSVField.Category -> listOf(CSVEvent.MapCategory(index, name))
-    CSVField.Title -> listOf(CSVEvent.MapTitle(index, name))
-    CSVField.Description -> listOf(CSVEvent.MapDescription(index, name))
-    CSVField.AccountCurrency -> listOf(CSVEvent.MapAccountCurrency(index, name))
-    CSVField.ToAccount -> listOf(CSVEvent.MapToAccount(index, name))
-    CSVField.ToAccountCurrency -> listOf(CSVEvent.MapToAccountCurrency(index, name))
-    CSVField.ToAmount -> listOf(CSVEvent.MapToAmount(index, name), CSVEvent.ToAmountMetaChange(multiplier))
-}
+/** Whether the field can be read from [column]: a needed one has no "None". */
+internal fun CSVField.takes(column: CSVColumn): Boolean = column.index != NoColumn || !needed
 
 /** An amount as the file writes it, and as it's read. */
 internal data class ReadAmount(val written: String, val amount: Double)
 
 /**
- * The first amount above zero the draft reads in the [csv]'s first rows, or one of zero where there's
- * no other: it shows what moving the decimal point does. Null where there's none to read. As the import
- * does, it reads a column that can't tell its decimal sign as the other amount of the file's [fields].
+ * The first amount above zero the [field] reads in the [csv]'s first rows, or one of zero where there's no
+ * other: it shows what moving the decimal point does. Null where there's none to read.
  */
-internal fun ColumnDraft.readAmount(csv: List<CSVRow>, fields: List<MappedField>): ReadAmount? {
-    val column = ColumnMapping(name, index, multiplier)
-    val other = fields.find { it.field == if (field == CSVField.Amount) CSVField.ToAmount else CSVField.Amount }
-    val decimal = decimalSeparatorIn(csv, column, other?.mapping)
-    val amounts = csv.drop(1).take(SAMPLE_SIZE).mapNotNull { row ->
-        val written = row.extractValue(column)
-        parseAmount(written, multiplier, decimal)?.let { ReadAmount(written, it) }
+internal fun readAmount(csv: List<CSVRow>, columns: Map<CSVField, CSVColumn>, field: CSVField): ReadAmount? {
+    val amounts = firstRows(csv, columns).mapNotNull { row ->
+        row.amount(field)?.let { ReadAmount(row.written(field), it) }
     }
     return amounts.firstOrNull { it.amount > 0 } ?: amounts.firstOrNull()
 }

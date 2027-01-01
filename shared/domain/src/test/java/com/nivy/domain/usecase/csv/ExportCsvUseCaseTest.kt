@@ -9,8 +9,12 @@ import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
+import com.nivy.data.model.testing.ArbTime
 import com.nivy.data.model.testing.account
+import com.nivy.data.model.testing.category
+import com.nivy.data.model.testing.expense
 import com.nivy.data.model.testing.income
+import com.nivy.data.model.testing.transfer
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.TransactionRepository
@@ -28,6 +32,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
 import java.io.StringReader
+import java.time.Instant
 import java.util.Locale
 
 class ExportCsvUseCaseTest {
@@ -51,6 +56,37 @@ class ExportCsvUseCaseTest {
     fun restoreNumberFormat() {
         AppNumberFormat.chosen = NumberDisplayFormat.Default
         Locale.setDefault(defaultLocale)
+    }
+
+    @Test
+    fun `each transaction is a row, and what it doesn't have is an empty cell`() = runTest {
+        // given
+        val (bank, savings) = listOf("Bank", "Savings").map {
+            Arb.account().next().copy(name = NotBlankTrimmedString.unsafe(it))
+        }
+        val food = Arb.category().next().copy(name = NotBlankTrimmedString.unsafe("Food"))
+        fun value(amount: Double, code: String) = PositiveValue(PositiveDouble.unsafe(amount), AssetCode.unsafe(code))
+        val time = Some(ArbTime.Exactly(Instant.parse("2026-10-05T13:07:09Z")))
+        val lunch = Arb.expense(Some(bank.id), Some(food.id), settled = Some(true), time = time).next()
+            .copy(title = NotBlankTrimmedString.unsafe("Lunch"), description = null, value = value(12.5, "EUR"))
+        val planned = Arb.income(Some(bank.id), Some(null), settled = Some(false), time = time).next()
+            .copy(title = null, description = NotBlankTrimmedString.unsafe("Pay"), value = value(2_400.0, "EUR"))
+        val moved = Arb.transfer(Some(null), Some(true), time, Some(bank.id), toAccount = Some(savings.id)).next()
+            .copy(title = null, description = null, fromValue = value(100.0, "EUR"), toValue = value(108.5, "USD"))
+        coEvery { accountRepository.findAll() } returns listOf(bank, savings)
+        coEvery { categoryRepository.findAll() } returns listOf(food)
+
+        // when
+        val csv = useCase.exportCsv { listOf(lunch, planned, moved) }
+
+        // then
+        csv shouldBe """
+            Date,Title,Category,Account,Amount,Currency,Type,Transfer Amount,Transfer Currency,To Account,Receive Amount,Receive Currency,Description,Due Date,ID
+            2026-10-05T13:07:09,Lunch,Food,Bank,12.50,EUR,EXPENSE,,,,,,,,${lunch.id.value}
+            ,,,Bank,"2,400.00",EUR,INCOME,,,,,,Pay,2026-10-05T13:07:09,${planned.id.value}
+            2026-10-05T13:07:09,,,Bank,0.00,EUR,TRANSFER,100.00,EUR,Savings,108.50,USD,,,${moved.id.value}
+
+        """.trimIndent()
     }
 
     @Test

@@ -1,11 +1,6 @@
 package com.nivy.importdata.csv
 
 import com.nivy.base.model.TransactionType
-import com.nivy.importdata.csv.domain.parseAmount
-import com.nivy.importdata.csv.domain.parseDate
-import com.nivy.importdata.csv.domain.parseStatus
-import com.nivy.importdata.csv.domain.parseText
-import com.nivy.importdata.csv.domain.parseTransactionType
 import kotlinx.collections.immutable.toImmutableList
 
 /**
@@ -29,69 +24,33 @@ internal object SampleFile {
 
     /** The page's state, the fields in [without] with no column. */
     fun state(without: Set<CSVField> = emptySet()): CSVState {
-        fun <M> column(field: CSVField, name: String, how: M) =
-            if (field in without) ColumnMapping("", NoColumn, how) else ColumnMapping(name, names.indexOf(name), how)
-
-        fun <M> none(how: M) = ColumnMapping("", NoColumn, how)
-
-        val amount = column(CSVField.Amount, "Value", 1)
-        val type = column(CSVField.Type, "Kind", TrnTypeMetadata(income = "", expense = "", transfer = null))
-        val date = column(CSVField.Date, "Booked on", DateMetadata.DateFirst)
-        val account = column(CSVField.Account, "Account", Unit)
-        val currency = column(CSVField.AccountCurrency, "Currency", Unit)
-        val category = column(CSVField.Category, "Category", Unit)
-        val title = column(CSVField.Title, "Details", Unit)
+        val columns = mapOf(
+            CSVField.Amount to "Value",
+            CSVField.Type to "Kind",
+            CSVField.Date to "Booked on",
+            CSVField.Account to "Account",
+            CSVField.AccountCurrency to "Currency",
+            CSVField.Category to "Category",
+            CSVField.Title to "Details",
+        ).minus(without).mapValues { (_, name) -> CSVColumn(names.indexOf(name)) }
         return CSVState(
             uiState = UIState.Idle,
             csv = rows,
-            important = ImportantFields(
-                amount = amount,
-                amountStatus = read(amount) { value, multiplier -> parseAmount(value, multiplier) },
-                type = type,
-                typeStatus = read(type, ::parseTransactionType),
-                date = date,
-                dateStatus = read(date, ::parseDate),
-                account = account,
-                accountStatus = read(account, ::parseText),
-                accountCurrency = currency,
-                accountCurrencyStatus = read(currency, ::parseText),
-            ),
-            transfer = TransferFields(
-                toAccount = none(Unit),
-                toAccountStatus = Unread,
-                toAccountCurrency = none(Unit),
-                toAccountCurrencyStatus = Unread,
-                toAmount = none(1),
-                toAmountStatus = Unread,
-            ),
-            optional = OptionalFields(
-                category = category,
-                categoryStatus = read(category, ::parseText),
-                title = title,
-                titleStatus = read(title, ::parseText),
-                description = none(Unit),
-                descriptionStatus = Unread,
-            ),
-            continueEnabled = without.none { it.needed },
+            fields = mappedFields(rows, Unmapped + columns).toImmutableList(),
         )
     }
 
     /** The field as the page has it, for its sheet. */
-    fun field(field: CSVField): MappedField = state().fields().single { it.field == field }
+    fun field(field: CSVField): MappedField = state().fields.single { it.field == field }
 
     /** A type column with words of its own: money in as Credit, money out as Debit. */
     fun typeWithItsWords() = MappedField(
         field = CSVField.Type,
-        mapping = ColumnMapping(
-            name = "Kind",
+        column = CSVColumn(
             index = names.indexOf("Kind"),
-            metadata = TrnTypeMetadata(income = "Credit", expense = "Debit", transfer = null),
+            words = TrnTypeMetadata(income = "Credit", expense = "Debit", transfer = null),
         ),
-        status = MappingStatus(listOf(TransactionType.EXPENSE), success = true),
+        name = "Kind",
+        values = listOf(TransactionType.EXPENSE),
     )
-
-    private fun <T : Any, M> read(column: ColumnMapping<M>, parse: (String, M) -> T?) =
-        rows.drop(1).parseStatus(column, parse)
-
-    private val Unread = MappingStatus<Nothing>(emptyList(), success = false)
 }

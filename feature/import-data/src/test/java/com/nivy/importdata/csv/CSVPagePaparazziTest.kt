@@ -8,6 +8,7 @@ import com.nivy.base.model.Theme
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -33,7 +34,7 @@ class CSVPagePaparazziTest : PaparazziScreenshotTest() {
 
     @Test
     fun `snapshot the page before there's a file`(@TestParameter theme: PaparazziTheme) = page(theme) {
-        Page(CSVState(UIState.Idle, null, null, null, null, continueEnabled = false))
+        Page(CSVState(UIState.Idle, csv = null, fields = persistentListOf()))
     }
 
     @Test
@@ -61,7 +62,7 @@ class CSVPagePaparazziTest : PaparazziScreenshotTest() {
     private fun BoxWithConstraintsScope.Sheet(field: MappedField) =
         ColumnSheet(
             field = field,
-            fields = SampleFile.state().fields(),
+            fields = SampleFile.state().fields,
             csv = SampleFile.rows,
             columns = SampleFile.columns,
             onEvent = {},

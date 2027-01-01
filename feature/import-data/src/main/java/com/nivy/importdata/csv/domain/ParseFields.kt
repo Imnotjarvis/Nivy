@@ -2,16 +2,17 @@ package com.nivy.importdata.csv.domain
 
 import com.nivy.base.model.TransactionType
 import com.nivy.domain.usecase.csv.NivyCsvRow
+import com.nivy.importdata.csv.CSVColumn
+import com.nivy.importdata.csv.CSVField
 import com.nivy.importdata.csv.CSVRow
-import com.nivy.importdata.csv.ColumnMapping
 import com.nivy.importdata.csv.DateMetadata
+import com.nivy.importdata.csv.NoColumn
 import com.nivy.importdata.csv.TrnTypeMetadata
 import com.nivy.wallet.domain.data.NivyCurrency
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Month
 import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
@@ -41,7 +42,7 @@ fun dividedByTen(multiplier: Int): Int = when {
 
 /**
  * The amount in [value], scaled by the [metadata] multiplier. [decimalSeparator] is the one the
- * amount's column uses, when known ([decimalSeparatorIn]): it settles "4.125", which alone reads
+ * amount's column uses, when known ([decimalSeparatorsIn]): it settles "4.125", which alone reads
  * as 4,125.
  */
 fun parseAmount(
@@ -66,15 +67,19 @@ fun decimalSeparatorOf(values: List<String>): Char? =
     values.mapNotNull { surelyDecimal(digitsAndSeparators(it)) }.distinct().singleOrNull()
 
 /**
- * The decimal separator of the amounts in the [csv]'s [column], under its name in the first row. Where
- * none of them tells, as "1.125", all of the file's do: those in its [other] column of amounts too and,
- * in a file of Nivy's own, what its transfers sent.
+ * The decimal separators of the [csv]'s columns of amounts, each by its field. Where none of a column's
+ * amounts tells, as "1.125", all of the file's do: those in the other one too and, in a file of Nivy's own,
+ * what its transfers sent.
  */
-fun decimalSeparatorIn(csv: List<CSVRow>, column: ColumnMapping<*>, other: ColumnMapping<*>?): Char? {
+fun decimalSeparatorsIn(csv: List<CSVRow>, columns: Map<CSVField, CSVColumn>): Map<CSVField, Char?> {
+    val rows = csv.drop(1)
+    fun amounts(index: Int) = rows.mapNotNull { it.values.getOrNull(index) }
     val sent = csv.firstOrNull()?.values.orEmpty().indexOf(NivyCsvRow.TransferAmount)
-    fun amounts(index: Int) = csv.drop(1).mapNotNull { it.values.getOrNull(index) }
-    return decimalSeparatorOf(amounts(column.index))
-        ?: decimalSeparatorOf(listOfNotNull(column.index, other?.index, sent).flatMap(::amounts))
+    val indices = listOf(CSVField.Amount, CSVField.ToAmount)
+        .associateWith { columns.getValue(it).index }
+        .filterValues { it != NoColumn }
+    val ofAll by lazy { decimalSeparatorOf((indices.values + sent).flatMap(::amounts)) }
+    return indices.mapValues { (_, index) -> decimalSeparatorOf(amounts(index)) ?: ofAll }
 }
 
 private fun digitsAndSeparators(string: String): String =
@@ -204,21 +209,12 @@ fun parseDate(
         .replace(Word) { englishMonth(it.value) ?: it.value }
         .filter { it.isLetterOrDigit() || it == '-' || it == '/' || it == ':' || it == ' ' }
 
-    val possibleFormats = possibleDateFormats(metadata)
-    for (format in possibleFormats) {
-        try {
-            return@tryParse LocalDateTime.parse(cleanedValue, DateTimeFormatter.ofPattern(format, Locale.ENGLISH))
-        } catch (e: DateTimeParseException) {
-            // Ignore and continue trying other formats
-            try {
-                return@tryParse LocalDate.parse(cleanedValue, DateTimeFormatter.ofPattern(format, Locale.ENGLISH))
-                    .atStartOfDay()
-            } catch (e: DateTimeParseException) {
-                // Ignore and continue trying other formats
-            }
+    DateFormats.getValue(metadata).firstNotNullOfOrNull { format ->
+        tryParse {
+            val read = format.parseBest(cleanedValue, LocalDateTime::from, LocalDate::from)
+            read as? LocalDateTime ?: LocalDate.from(read).atStartOfDay()
         }
     }
-    null
 }
 
 // What follows the seconds ("13:00:00.000", as Cashew writes every date): the time is read to the second.
@@ -254,11 +250,6 @@ private fun englishMonth(word: String): String? = listOf(Locale.ENGLISH, Locale.
     }
     ?.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
 
-private fun possibleDateFormats(metadata: DateMetadata): List<String> = when (metadata) {
-    DateMetadata.DateFirst -> listOf("d/M/$Year", "d-M-$Year", "d MMM $Year") + YearFirst + "yyyy d MMM"
-    DateMetadata.MonthFirst -> listOf("M/d/$Year", "M-d-$Year", "MMM d $Year") + YearFirst + "yyyy MMM d"
-}.map { it + Time }
-
 // Year first is year-month-day (ISO), whichever order the file uses otherwise.
 private val YearFirst = listOf("yyyy/M/d", "yyyy-M-d")
 
@@ -267,20 +258,16 @@ private const val Year = "[yyyy][yy]"
 
 // To the second or to the minute, if there's one, with AM or PM or without.
 private const val Time = "[ h:mm[:ss] a][ H:mm[:ss]]"
+
+// Made once: a file has a date in every row.
+private val DateFormats = mapOf(
+    DateMetadata.DateFirst to listOf("d/M/$Year", "d-M-$Year", "d MMM $Year") + YearFirst + "yyyy d MMM",
+    DateMetadata.MonthFirst to listOf("M/d/$Year", "M-d-$Year", "MMM d $Year") + YearFirst + "yyyy MMM d",
+).mapValues { (_, dates) -> dates.map { DateTimeFormatter.ofPattern(it + Time, Locale.ENGLISH) } }
 // endregion
 
 /** A text field (account, currency, category, title, description), trimmed; null when blank. */
-// Every parser has the (value, metadata) shape parseStatus() takes; text needs no metadata.
-@Suppress("UnusedParameter")
-fun parseText(
-    value: String,
-    metadata: Unit,
-): String? = value.trim().takeIf { it.isNotBlank() }
-
-/** The row's value in the mapped column; "" when the row is shorter. */
-fun <M> CSVRow.extractValue(
-    mapping: ColumnMapping<M>
-): String = values.getOrElse(mapping.index) { "" }
+fun parseText(value: String): String? = value.trim().takeIf { it.isNotBlank() }
 
 // region Util
 // A value the parser can't read, whatever it throws, is no value: the import goes on without it.

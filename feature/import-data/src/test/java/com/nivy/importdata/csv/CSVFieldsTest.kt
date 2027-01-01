@@ -80,7 +80,7 @@ class CSVFieldsTest {
         val state = SampleFile.state(without = setOf(CSVField.Type, CSVField.Date, CSVField.Category))
 
         // when
-        val missing = state.fields().missing()
+        val missing = state.fields.missing()
 
         // then
         missing shouldBe listOf(CSVField.Date, CSVField.Type)
@@ -89,12 +89,8 @@ class CSVFieldsTest {
     @Test
     fun `a needed field whose column can't be read is missing too`() {
         // given
-        val fields = SampleFile.state().fields().map {
-            if (it.field == CSVField.Amount) {
-                it.copy(status = MappingStatus<Nothing>(emptyList(), success = false))
-            } else {
-                it
-            }
+        val fields = SampleFile.state().fields.map {
+            if (it.field == CSVField.Amount) it.copy(values = emptyList()) else it
         }
 
         // when
@@ -132,7 +128,7 @@ class CSVFieldsTest {
         val csv = amounts("0.00", "4.125", "12.50")
 
         // when
-        val read = amountDraft(multiplier = 10).readAmount(csv, fields = emptyList())
+        val read = readAmount(csv, amountIn(0, multiplier = 10), CSVField.Amount)
 
         // then
         read shouldBe ReadAmount(written = "4.125", amount = 41.25)
@@ -140,35 +136,34 @@ class CSVFieldsTest {
 
     @Test
     fun `an amount's sheet reads a zero where there's nothing else, and nothing where there's no amount`() {
-        amountDraft().readAmount(amounts("-", "0.00"), fields = emptyList()) shouldBe
+        readAmount(amounts("-", "0.00"), amountIn(0), CSVField.Amount) shouldBe
             ReadAmount(written = "0.00", amount = 0.0)
-        amountDraft().readAmount(amounts("-", ""), fields = emptyList()) shouldBe null
-        amountDraft(index = NoColumn).readAmount(amounts("12.50"), fields = emptyList()) shouldBe null
+        readAmount(amounts("-", ""), amountIn(0), CSVField.Amount) shouldBe null
+        readAmount(amounts("12.50"), amountIn(NoColumn), CSVField.Amount) shouldBe null
     }
 
     @Test
     fun `an amount's sheet reads a column that can't tell its decimal sign as the file's other amount`() {
         // given: what arrives is in the second column
         val csv = listOf(listOf("Value", "Received"), listOf("2500.00", "1.125")).map(::CSVRow)
-        val received = ColumnDraft(CSVField.ToAmount, index = 1, name = "Received")
-        fun amountIn(column: Int) = SampleFile.state(without = setOf(CSVField.Amount)).fields().map {
-            if (it.field == CSVField.Amount) it.copy(mapping = ColumnMapping("Value", column, metadata = 1)) else it
-        }
+        fun received(amountIn: Int) =
+            readAmount(csv, amountIn(amountIn) + (CSVField.ToAmount to CSVColumn(1)), CSVField.ToAmount)
 
         // then
-        received.readAmount(csv, amountIn(column = 0)) shouldBe ReadAmount(written = "1.125", amount = 1.125)
-        received.readAmount(csv, amountIn(NoColumn)) shouldBe ReadAmount(written = "1.125", amount = 1_125.0)
+        received(amountIn = 0) shouldBe ReadAmount(written = "1.125", amount = 1.125)
+        received(amountIn = NoColumn) shouldBe ReadAmount(written = "1.125", amount = 1_125.0)
     }
 
     @Test
     fun `a sheet waits for a column where the field needs one`() {
-        amountDraft(index = NoColumn).ready shouldBe false
-        amountDraft().ready shouldBe true
-        ColumnDraft(CSVField.ToAmount, NoColumn, name = "").ready shouldBe true
+        CSVField.Amount.takes(CSVColumn(NoColumn)) shouldBe false
+        CSVField.Amount.takes(CSVColumn(0)) shouldBe true
+        CSVField.ToAmount.takes(CSVColumn(NoColumn)) shouldBe true
     }
 
     private fun amounts(vararg written: String) = (listOf("Value") + written).map { CSVRow(listOf(it)) }
 
-    private fun amountDraft(index: Int = 0, multiplier: Int = 1) =
-        ColumnDraft(CSVField.Amount, index, name = "Value", multiplier = multiplier)
+    /** The file's columns with its amount in the one at [index], and no other. */
+    private fun amountIn(index: Int, multiplier: Int = 1) =
+        Unmapped + (CSVField.Amount to CSVColumn(index, multiplier = multiplier))
 }
