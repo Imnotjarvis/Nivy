@@ -10,9 +10,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import com.nivy.design.system.colors.Palette
 import com.nivy.ui.testing.PxPerDp
+import com.nivy.ui.testing.after
 import com.nivy.ui.testing.assertTurnsInPlace
+import com.nivy.ui.testing.astray
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.firstChange
+import com.nivy.ui.testing.ink
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.ui.testing.runs
 import com.nivy.ui.testing.sameRow
@@ -212,11 +215,12 @@ class OneBudgetChangeTest {
         val old = first()
         val change = firstChange(rows)
         assertTrue("something changes", change > 0)
-        val most = old.ink(rows)
+        val page = old.page()
+        val most = old.ink(rows, page)
         forEachIndexed { i, frame ->
-            val slid = frame.strayFrom(old, rest, rows)
+            val slid = frame.astray(old, rest, page, rows)
             assertTrue("frame $i draws $slid pixels where neither has them", slid == 0)
-            val shown = frame.ink(rows) / most
+            val shown = frame.ink(rows, page) / most
             assertTrue("frame $i isn't blank: %.2f".format(shown), shown > NotBlank)
         }
         val jumped = this[change].goneFarFrom(old, rest, rows)
@@ -234,30 +238,8 @@ class OneBudgetChangeTest {
         (px(BarBottom) until height).filter { y -> getRGB(px(BlockInset), y) != page() }.runs()
             .filter { it.last - it.first >= px(MinBlock) }[1]
 
-    // The most ink among [rows]: the color furthest from the page's.
-    private fun BufferedImage.ink(rows: IntRange): Double {
-        val page = page()
-        return rows.maxOf { y -> (0 until width).maxOf { x -> colorDistance(getRGB(x, y), page) } }.toDouble()
-    }
-
     // The page's own color, at its very edge.
     private fun BufferedImage.page() = getRGB(0, height - 1)
-
-    // How many pixels of these [rows] are none of the colors between the page's, [old]'s and [rest]'s there.
-    private fun BufferedImage.strayFrom(old: BufferedImage, rest: BufferedImage, rows: IntRange): Int {
-        val page = page()
-        return rows.sumOf { y ->
-            (0 until width).count { x ->
-                val pixel = getRGB(x, y)
-                val from = old.getRGB(x, y)
-                val to = rest.getRGB(x, y)
-                Channels.any { shift ->
-                    val ends = intArrayOf(page.channel(shift), from.channel(shift), to.channel(shift))
-                    pixel.channel(shift) !in ends.min() - Rounding..ends.max() + Rounding
-                }
-            }
-        }
-    }
 
     // How many pixels of these [rows] have gone more than a quarter of the way from [old]'s color, to [rest]'s
     // or the page's.
@@ -267,23 +249,16 @@ class OneBudgetChangeTest {
             (0 until width).count { x ->
                 val from = old.getRGB(x, y)
                 val way = maxOf(colorDistance(rest.getRGB(x, y), from), colorDistance(page, from))
-                colorDistance(getRGB(x, y), from) > way / 4 + Channels.size * Rounding
+                colorDistance(getRGB(x, y), from) > way / 4 + Rounding
             }
         }
     }
-
-    private fun Int.channel(shift: Int) = this shr shift and 0xFF
-
-    // The frame [millis] after the one at [index].
-    private fun List<BufferedImage>.after(index: Int, millis: Int) =
-        this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
 
     private fun px(dp: Double) = (dp * PxPerDp).toInt()
 }
 
 // 20 ms a frame, over most of a second, the first ones of the page as it was.
 private const val Fps = 50
-private const val FrameMillis = 1000 / Fps
 private const val Duration = 800L
 private const val DrawnFrames = 3
 
@@ -322,9 +297,8 @@ private const val BarBottom = HeaderBottom + 64.0
 private const val BlockInset = 20.0
 private const val MinBlock = 24.0
 
-// Where a pixel's channels are, and how far one drawn over another can be off by rounding, in levels.
-private val Channels = listOf(16, 8, 0)
-private const val Rounding = 4
+// How far a color drawn over another can be off by rounding, over its three channels' levels.
+private const val Rounding = 12
 
 // How much of the ink is left at least as one text goes and another comes: at half in, half of each.
 private const val NotBlank = 0.4

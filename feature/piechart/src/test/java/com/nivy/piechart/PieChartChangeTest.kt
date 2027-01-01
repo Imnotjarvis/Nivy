@@ -12,11 +12,14 @@ import androidx.compose.ui.graphics.toArgb
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.ui.testing.PxPerDp
+import com.nivy.ui.testing.after
 import com.nivy.ui.testing.assertTurnsInPlace
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.firstChange
+import com.nivy.ui.testing.ink
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.ui.testing.runs
+import com.nivy.ui.testing.same
 import com.nivy.ui.testing.sameRow
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.Month
@@ -158,7 +161,7 @@ class PieChartChangeTest {
         val toggle = old.blocks()[0]
         val change = frames.firstChange(toggle)
         assertTrue("the toggle changes", change > 0)
-        val going = frames.after(change, 80).ink(toggle) / old.ink(toggle)
+        val going = frames.after(change, 80).ink(toggle, page) / old.ink(toggle, page)
         assertTrue("80 ms in, the toggle is going: %.2f".format(going), going in Partly)
         val done = frames.after(change, 360)
         assertTrue("360 ms in, the month with nothing is drawn as at rest", done.same(rest, 0 until rest.height))
@@ -249,25 +252,10 @@ class PieChartChangeTest {
     // The rows between the month's bar and the toggle: the title and the total.
     private fun BufferedImage.aboveToggle(): IntRange = px(BarBottom) until blocks().first().first
 
-    // The most ink among [rows]: the color furthest from the page's.
-    private fun BufferedImage.ink(rows: Iterable<Int>): Double =
-        rows.maxOf { y -> (0 until width).maxOf { x -> colorDistance(getRGB(x, y), page) } }.toDouble()
-
-    // Whether this frame's [rows] are [other]'s, pixel for pixel.
-    private fun BufferedImage.same(other: BufferedImage, rows: IntRange): Boolean {
-        val height = rows.last - rows.first + 1
-        return getRGB(0, rows.first, width, height, null, 0, width)
-            .contentEquals(other.getRGB(0, rows.first, width, height, null, 0, width))
-    }
-
     // How far these [rows] are from [other]'s, over the pixels that differ by more than rounding.
     private fun BufferedImage.differing(other: BufferedImage, rows: IntRange): Int = rows.sumOf { y ->
         (0 until width).sumOf { x -> colorDistance(getRGB(x, y), other.getRGB(x, y)).takeIf { it > Rounding } ?: 0 }
     }
-
-    // The frame [millis] after the one at [index].
-    private fun List<BufferedImage>.after(index: Int, millis: Int) =
-        this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
 
     private fun px(dp: Double) = (dp * PxPerDp).toInt()
 }

@@ -23,6 +23,7 @@ import com.nivy.design.system.colors.White
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.ui.testing.TestBack
 import com.nivy.ui.testing.colorDistance
+import com.nivy.ui.testing.hex
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.NivyPreview
@@ -225,8 +226,6 @@ class HeldBackSheetTest {
     private infix fun Int.shouldNotLookLike(color: Color) = withClue(hex()) {
         (colorDistance(this, color.toArgb()) < Rounding) shouldBe false
     }
-
-    private fun Int.hex() = "#%06X".format(this and 0xFFFFFF)
 
     private companion object {
         val PageColor = Color(0xFF40C040)

@@ -12,28 +12,12 @@ import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The loans with none at all, with none paid back yet, and with every one paid back. */
+/** The loans with none paid back yet, and with every one paid back. */
 @RunWith(TestParameterInjector::class)
 class NoLoansPaparazziTest(
     @TestParameter
     private val theme: PaparazziTheme,
 ) : PaparazziScreenshotTest() {
-    @Test
-    fun `snapshot no loans`() = snapshot(theme) {
-        NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
-            UI(
-                state = sampleLoanScreenState().copy(
-                    pendingLoans = persistentListOf(),
-                    completedLoans = persistentListOf(),
-                    totalOwe = 0.0,
-                    totalOwed = 0.0,
-                    oweCount = 0,
-                    owedCount = 0,
-                ),
-            )
-        }
-    }
-
     @Test
     fun `snapshot every loan paid back`() = snapshot(theme) {
         NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {

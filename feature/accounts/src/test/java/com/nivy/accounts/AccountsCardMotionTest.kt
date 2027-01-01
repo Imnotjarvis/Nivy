@@ -18,8 +18,11 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.design.system.colors.Palette
 import com.nivy.ui.testing.PxPerDp
+import com.nivy.ui.testing.after
 import com.nivy.ui.testing.colorDistance
+import com.nivy.ui.testing.lastInk
 import com.nivy.ui.testing.measuringPaparazzi
+import com.nivy.ui.testing.same
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.AccountData
 import kotlinx.collections.immutable.persistentListOf
@@ -163,18 +166,6 @@ class AccountsCardMotionTest {
     // The page's color, at the bottom of the frame.
     private fun BufferedImage.page(): Int = getRGB(0, height - 1)
 
-    // The last row anything is drawn on.
-    private fun BufferedImage.lastInk(page: Int): Int =
-        (height - 1 downTo 0).first { y -> (0 until width).any { x -> getRGB(x, y) != page } }
-
-    // Whether this frame is [other], pixel for pixel.
-    private fun BufferedImage.same(other: BufferedImage): Boolean =
-        getRGB(0, 0, width, height, null, 0, width).contentEquals(other.getRGB(0, 0, width, height, null, 0, width))
-
-    // The frame [millis] after the one at [index].
-    private fun List<BufferedImage>.after(index: Int, millis: Int) =
-        this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
-
     private companion object {
         val Dsk = account(1, "DSK", Palette.Blue, AccountType.BANK)
         val Cash = account(2, "Cash", Palette.Orange3, AccountType.CASH)
@@ -226,7 +217,6 @@ class AccountsCardMotionTest {
 
 // 20 ms a frame, over most of a second.
 private const val Fps = 50
-private const val FrameMillis = 1000 / Fps
 private const val Duration = 600L
 
 // The column, in px, the headers are measured on: inside the cards, left of their icons.

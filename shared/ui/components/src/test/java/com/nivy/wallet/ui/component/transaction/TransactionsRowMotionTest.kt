@@ -17,8 +17,11 @@ import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.design.system.colors.Palette
-import com.nivy.ui.testing.colorDistance
+import com.nivy.ui.testing.after
+import com.nivy.ui.testing.ink
+import com.nivy.ui.testing.lastInk
 import com.nivy.ui.testing.measuringPaparazzi
+import com.nivy.ui.testing.same
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
@@ -185,25 +188,6 @@ class TransactionsRowMotionTest {
         }
     }
 
-    // The most ink among [rows]: the color furthest from the [page]'s.
-    private fun BufferedImage.ink(rows: IntRange, page: Int): Double =
-        rows.maxOf { y -> (0 until width).maxOf { x -> colorDistance(getRGB(x, y), page) } }.toDouble()
-
-    // The last row anything is drawn on.
-    private fun BufferedImage.lastInk(page: Int): Int =
-        (height - 1 downTo 0).first { y -> (0 until width).any { x -> getRGB(x, y) != page } }
-
-    // Whether this frame's [rows] are [other]'s, pixel for pixel, on their first [columns].
-    private fun BufferedImage.same(other: BufferedImage, rows: IntRange, columns: Int = width): Boolean {
-        val height = rows.last - rows.first + 1
-        return getRGB(0, rows.first, columns, height, null, 0, columns)
-            .contentEquals(other.getRGB(0, rows.first, columns, height, null, 0, columns))
-    }
-
-    // The frame [millis] after the one at [index].
-    private fun List<BufferedImage>.after(index: Int, millis: Int) =
-        this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
-
     // What the list shows: the payments to come, opened or not, and the history.
     private data class ListState(
         val history: ImmutableList<TransactionHistoryItem>,
@@ -256,7 +240,6 @@ class TransactionsRowMotionTest {
 
 // 20 ms a frame, over most of a second.
 private const val Fps = 50
-private const val FrameMillis = 1000 / Fps
 private const val Duration = 600L
 
 // Taller than the phone's screen, in px, so the list opened ends on it.

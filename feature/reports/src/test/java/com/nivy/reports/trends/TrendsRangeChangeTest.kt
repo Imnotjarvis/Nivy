@@ -18,6 +18,7 @@ import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.firstChange
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.ui.testing.runs
+import com.nivy.ui.testing.same
 import com.nivy.wallet.NivyPreview
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
@@ -266,13 +267,6 @@ class TrendsRangeChangeTest {
     // How far the pixel of these [rows] furthest from its color in [other] is from it.
     private fun BufferedImage.furthest(other: BufferedImage, rows: IntRange): Int = rows.maxOf { y ->
         (0 until width).maxOf { x -> colorDistance(getRGB(x, y), other.getRGB(x, y)) }
-    }
-
-    // Whether this frame's [rows] are [other]'s, pixel for pixel.
-    private fun BufferedImage.same(other: BufferedImage, rows: IntRange): Boolean {
-        val height = rows.last - rows.first + 1
-        return getRGB(0, rows.first, width, height, null, 0, width)
-            .contentEquals(other.getRGB(0, rows.first, width, height, null, 0, width))
     }
 
     private fun px(dp: Double) = (dp * PxPerDp).toInt()

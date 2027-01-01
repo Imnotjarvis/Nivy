@@ -7,7 +7,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.nivy.base.model.Theme
 import com.nivy.base.resource.AndroidResourceProvider
 import com.nivy.base.time.TimeProvider
-import com.nivy.base.time.impl.DeviceTimeProvider
+import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.StandardTimeConverter
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.NavigationRoot
@@ -15,15 +15,19 @@ import com.nivy.ui.time.DateFormatState
 import com.nivy.ui.time.impl.AndroidDateTimePicker
 import com.nivy.ui.time.impl.AndroidDevicePreferences
 import com.nivy.ui.time.impl.NivyTimeFormatter
+import java.time.LocalDateTime
 
 /**
- * The app's theme and screens' setting around a screenshot test, on [timeProvider]'s clock: the
- * device's, unless a test stops it so that dates read the same on every run.
+ * The clock of a page whose test gives none: stopped at noon on November 15, 2026, so that dates read the
+ * same on every run.
  */
+val PreviewClock: TimeProvider = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
+
+/** The app's theme and screens' setting around a page a test draws, on [timeProvider]'s clock. */
 @Composable
 fun NivyPreview(
     theme: Theme = Theme.LIGHT,
-    timeProvider: TimeProvider = remember { DeviceTimeProvider() },
+    timeProvider: TimeProvider = PreviewClock,
     content: @Composable BoxWithConstraintsScope.() -> Unit
 ) {
     val context = LocalContext.current

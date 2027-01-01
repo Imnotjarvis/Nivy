@@ -125,16 +125,19 @@ another file of the split uses becomes `internal`.
   and dispatchers that run at once (`TestDispatchersProvider`) live in `shared:base-testing`, which
   the next two hand on. Fake DAOs, and settings kept in memory (`InMemoryPreferencesDataStore`),
   live in `shared:data:core-testing`, and what the screens' tests share in `shared:ui:testing`:
-  `NivyPreview` gives a page the app's theme, state and clock, `wordsOn` reads what a text says on a
-  day, `phoneAt2x` is the phone for a picture that keeps its pixels, `PhoneWindow` gives a page the
+  `NivyPreview` gives a page the app's theme and state, and a clock stopped on the same day on every
+  run (`PreviewClock`) unless the test gives its own, `wordsOn` reads what a text says on a day,
+  `phoneAt2x` is the phone for a picture that keeps its pixels, `PhoneWindow` gives a page the
   phone's bars and its keyboard, `PanelsFrame` puts panels in it as an answer has them,
   `PageTapTest` taps a page and its sheets by what they read, `HiddenAmountsTest` finds the amounts
   still read on a page and its sheets while the app hides them, `LaidOutTest` finds what's level
   with what and what's cut, at any width and text size, `onWallpaper` gives the phone a picture for
   wallpaper, `FingerTest` moves a finger over a page, for what the page does and what the phone
   clicks or ticks meanwhile, `TestLock` locks and unlocks the app over a page, `SplitNumbers` splits
-  a month's salary over the transactions a test gives it, and `HomeScreenWidget.kt` inflates a
-  widget, lays it out and reads it as a launcher does, on a phone set to Arabic too (`inArabic`).
+  a month's salary over the transactions a test gives it, `InPlaceFrames.kt` compares a change's
+  frames, `MenuMotionTest` opens a menu and closes it, for what moves with it, and
+  `HomeScreenWidget.kt` inflates a widget, lays it out and reads it as a launcher does, on a phone
+  set to Arabic too (`inArabic`).
 - Screenshot tests (Paparazzi) cover light, dark and minimal colors. After a UI change, record
   their reference images on CI (Actions > Build > Run workflow > `record-screenshots`, on your
   branch). The run's `screenshots` artifact holds the changes as a patch: apply it at the

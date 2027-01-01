@@ -15,12 +15,12 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import app.cash.paparazzi.DeviceConfig
 import com.nivy.base.time.TimeProvider
-import com.nivy.base.time.impl.DeviceTimeProvider
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.NavigationRoot
 import com.nivy.navigation.Screen
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.PreviewClock
 import io.kotest.matchers.floats.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 
@@ -69,7 +69,7 @@ abstract class BackToPageTest : PageTapTest() {
      */
     protected fun foundWhereItWasLeft(
         screen: Screen,
-        timeProvider: TimeProvider = DeviceTimeProvider(),
+        timeProvider: TimeProvider = PreviewClock,
         first: () -> Unit = {},
         open: () -> Unit,
         page: @Composable BoxWithConstraintsScope.() -> Unit,
@@ -97,7 +97,7 @@ abstract class BackToPageTest : PageTapTest() {
     /** [screen]'s [page], left for good scrolled down, after what's [first], and opened again, starts at its top. */
     protected fun startsAtItsTop(
         screen: Screen,
-        timeProvider: TimeProvider = DeviceTimeProvider(),
+        timeProvider: TimeProvider = PreviewClock,
         first: () -> Unit = {},
         page: @Composable BoxWithConstraintsScope.() -> Unit,
     ) {
@@ -125,7 +125,7 @@ abstract class BackToPageTest : PageTapTest() {
     /** Does [steps] in turn on the app's pages, each drawn by [page]. */
     protected fun go(
         vararg steps: () -> Unit,
-        timeProvider: TimeProvider = DeviceTimeProvider(),
+        timeProvider: TimeProvider = PreviewClock,
         page: @Composable BoxWithConstraintsScope.(Screen) -> Unit,
     ) = tapThrough(*steps, phone = phone) {
         NivyPreview(timeProvider = timeProvider) {

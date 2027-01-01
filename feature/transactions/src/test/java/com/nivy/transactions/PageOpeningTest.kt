@@ -37,7 +37,7 @@ import com.nivy.navigation.TransactionsScreen
 import com.nivy.transactions.insights.LentSample
 import com.nivy.ui.testing.firstChange
 import com.nivy.ui.testing.measuringPaparazzi
-import com.nivy.ui.testing.sameRow
+import com.nivy.ui.testing.same
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.ui.previewAccount
@@ -213,8 +213,6 @@ class PageOpeningTest {
         @Composable
         fun Page(screen: TransactionsScreen)
     }
-
-    private fun BufferedImage.same(other: BufferedImage) = (0 until height).all { y -> sameRow(other, y) }
 
     private fun BufferedImage.colors(): Set<Int> = getRGB(0, 0, width, height, null, 0, width).toSet()
 

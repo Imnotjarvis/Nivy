@@ -18,6 +18,9 @@ import org.junit.Test
 
 /** The turns of a long chat that are left off Insights' page until it's scrolled to the top of those on it. */
 class EarlierTurnsTest : PageTapTest() {
+    // More turns come over those on the page a few at a time, each on a frame of its own.
+    override val stepFrames = 10
+
     private val sample = runBlocking { sampleChat(4) }
 
     private val long = longChat(sample)

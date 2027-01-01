@@ -35,6 +35,7 @@ import com.nivy.data.model.primitive.IconAsset
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.model.primitive.PositiveInt
+import com.nivy.wallet.PreviewClock
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
@@ -188,7 +189,7 @@ fun previewTransaction(
     type: TransactionType,
     account: Account,
     amount: Double,
-    time: Instant = Instant.now(),
+    time: Instant = PreviewClock.utcNow(),
     settled: Boolean = true,
     title: String? = null,
     category: CategoryId? = null,

@@ -13,6 +13,7 @@ import com.nivy.ui.testing.assertTurnsInPlace
 import com.nivy.ui.testing.firstChange
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.ui.testing.runs
+import com.nivy.ui.testing.same
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
@@ -151,13 +152,6 @@ class BalanceMonthChangeTest {
         NivyPreview(theme = Theme.LIGHT, timeProvider = Elsewhen) {
             UI(state = state())
         }
-    }
-
-    // Whether this frame's [rows] are [other]'s, pixel for pixel.
-    private fun BufferedImage.same(other: BufferedImage, rows: IntRange): Boolean {
-        val height = rows.last - rows.first + 1
-        return getRGB(0, rows.first, width, height, null, 0, width)
-            .contentEquals(other.getRGB(0, rows.first, width, height, null, 0, width))
     }
 }
 
