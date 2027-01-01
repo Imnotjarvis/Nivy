@@ -89,8 +89,8 @@ class LoanViewModelTest {
         loanTransactionsUseCase = loanTransactionsUseCase,
         exchangeUseCase = mockk<ExchangeUseCase> {
             coEvery { convert(any<PositiveValue>(), any()) } answers { Some(firstArg()) }
-            coEvery { convert(PositiveValue(PositiveDouble.unsafe(100.0), Usd), to = Eur) } returns
-                Some(PositiveValue(PositiveDouble.unsafe(50.0), Eur))
+            coEvery { convert(PositiveValue(PositiveDouble.unsafe(1.0), Usd), to = Eur) } returns
+                Some(PositiveValue(PositiveDouble.unsafe(0.5), Eur))
         },
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(bank, oldDollars) },
         dispatchers = TestDispatchersProvider,

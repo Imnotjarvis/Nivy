@@ -5,6 +5,7 @@ import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.db.entity.LoanRecordEntity
+import com.nivy.domain.usecase.loan.OpenLoans
 import com.nivy.wallet.domain.pure.spending.Runway
 import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.matchers.collections.shouldContain

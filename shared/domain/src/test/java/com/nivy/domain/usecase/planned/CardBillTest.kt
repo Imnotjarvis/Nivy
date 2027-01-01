@@ -18,7 +18,6 @@ import com.nivy.domain.usecase.HomeNumbers.Companion.Nov30
 import com.nivy.domain.usecase.HomeNumbers.Companion.Today
 import com.nivy.domain.usecase.HomeNumbers.Companion.timeConverter
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.split.Bills
@@ -60,19 +59,13 @@ class CardBillTest {
         databaseTransaction = databaseTransaction,
         undoOffers = UndoOffers(mockk(relaxed = true)),
     )
-    private val monthSplit = MonthSplitUseCase(
-        transactionRepository = home.transactions,
-        countedDueUseCase = home.countedDue,
-        exchangeUseCase = home.exchange,
-        appPreferences = mockk<AppPreferences> {
+    private val monthSplit = home.monthSplit(
+        mockk<AppPreferences> {
             coEvery { salary() } returns 1_000.0
             coEvery { salaryFromIncome() } returns false
             coEvery { setAsideShare() } returns null
             coEvery { settings() } returns null
-        },
-        timeProvider = Today,
-        timeConverter = timeConverter,
-        dispatchers = TestDispatchersProvider,
+        }
     )
     private val wallet = WalletBalanceUseCase(
         accountRepository = home.accounts,
@@ -84,20 +77,20 @@ class CardBillTest {
     @Test
     fun `a month has one bill, the one the card charges in it, whichever are paid`() = runTest {
         // given: October's, charged on November 5th, and November's, on December 5th
-        val bank = bankWithBills()
-        bills(November, bank).total shouldBe 50.0
+        bankWithBills()
+        bills(November).total shouldBe 50.0
         // and it's among those still due on the day it's charged
-        bills(November, bank).due.map { it.day } shouldBe listOf(LocalDate.of(2026, 11, 5))
+        bills(November).due.map { it.day } shouldBe listOf(LocalDate.of(2026, 11, 5))
 
         // when: October's is paid, then November's
         pay(October15)
-        val octoberPaid = bills(November, bank)
+        val octoberPaid = bills(November)
         pay(November15)
-        val bothPaid = bills(November, bank)
+        val bothPaid = bills(November)
 
         // then
         listOf(octoberPaid.total, bothPaid.total) shouldBe listOf(50.0, 50.0)
-        bills(December, bank).total shouldBe 50.0
+        bills(December).total shouldBe 50.0
     }
 
     @Test
@@ -187,13 +180,8 @@ class CardBillTest {
         due.pay(unpaid.single())
     }
 
-    private suspend fun bills(month: ClosedTimeRange, bank: Account): Bills = monthSplit.split(
-        range = month,
-        paid = home.transactions.findAllBetween(month.from, month.to),
-        accounts = listOf(bank),
-        categories = emptyList(),
-        baseCurrency = Euros,
-    ).bills
+    private suspend fun bills(month: ClosedTimeRange): Bills =
+        monthSplit.split(month, paid = home.transactions.findAllBetween(month.from, month.to)).bills
 
     // November's end, as the Balance page counts it.
     private suspend fun afterPlannedPayments(): Double =

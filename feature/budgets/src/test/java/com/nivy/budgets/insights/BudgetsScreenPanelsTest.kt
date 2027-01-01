@@ -2,7 +2,6 @@ package com.nivy.budgets.insights
 
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
-import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.budgets.SampleToday
 import com.nivy.budgets.buckets.CarryLines
@@ -24,17 +23,7 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
-import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.preferences.AppSettings
-import com.nivy.data.repository.AccountRepository
-import com.nivy.data.repository.CategoryRepository
-import com.nivy.data.repository.CreditCardRepository
-import com.nivy.data.repository.TransactionRepository
-import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
-import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.domain.usecase.planned.CountedDueUseCase
-import com.nivy.domain.usecase.split.CarriedOverUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
+import com.nivy.ui.testing.SplitNumbers
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.ui.component.BarLook
@@ -47,9 +36,7 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -84,69 +71,27 @@ class BudgetsScreenPanelsTest {
         expense("2026-11-09", 120.20),
     )
 
-    private var salary = 2_000.0
-    private var salaryFromIncome = false
-    private var carrySince: YearMonth? = null
-
-    private val transactionRepository = mockk<TransactionRepository> {
-        coEvery { findAllBetween(any(), any()) } answers { between(firstArg(), secondArg()) }
-        coEvery { findFirstPaidTime() } answers { transactions.minOfOrNull { it.time } }
-        coEvery { findAllDueToBetween(any(), any()) } returns emptyList()
-        coEvery { findAllTransfersMadeBetween(any(), any()) } answers {
-            between(firstArg(), secondArg()).filterIsInstance<Transfer>()
-        }
-        coEvery { findAllIncomesPaidForBetween(any(), any()) } answers {
-            between(firstArg(), secondArg()).filterIsInstance<Income>()
-        }
+    private val numbers = SplitNumbers(accounts = { listOf(Bank, Broker) }) { transactions }.apply {
+        salary = 2_000.0
+        setAside = 400.0
     }
-    private val appPreferences = mockk<AppPreferences> {
-        coEvery { salary() } answers { salary }
-        coEvery { salaryFromIncome() } answers { salaryFromIncome }
-        coEvery { setAsideShare() } returns null
-        coEvery { carrySince() } answers { carrySince }
-        coEvery { settings() } returns
-            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 400.0)
-    }
-    private val countedDueUseCase = CountedDueUseCase(
-        transactionRepository = transactionRepository,
-        creditCardChargeUseCase = CreditCardChargeUseCase(
-            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns emptyList() },
-            timeConverter = TestTimeConverter(),
-        ),
-    )
-    private val monthSplitUseCase = MonthSplitUseCase(
-        transactionRepository = transactionRepository,
-        countedDueUseCase = countedDueUseCase,
-        exchangeUseCase = mockk<ExchangeUseCase>(),
-        appPreferences = appPreferences,
-        timeProvider = SampleToday,
-        timeConverter = TestTimeConverter(),
-        dispatchers = TestDispatchersProvider,
-    )
+    private var salary by numbers::salary
+    private var salaryFromIncome by numbers::fromIncome
+    private var carrySince by numbers::carrySince
     private val budgetRangeUseCase = BudgetRangeUseCase(
-        transactionRepository = transactionRepository,
-        monthSplitUseCase = monthSplitUseCase,
-        exchangeUseCase = mockk<ExchangeUseCase>(),
+        transactionRepository = numbers.transactionRepository,
+        currencyRepository = numbers.currencyRepository,
+        monthSplitUseCase = numbers.monthSplit(SampleToday),
+        exchangeUseCase = numbers.exchange,
         timeProvider = SampleToday,
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,
     )
     private val panels = BudgetsScreenPanels(
         budgetRangeUseCase = budgetRangeUseCase,
-        monthSplitUseCase = monthSplitUseCase,
-        carriedOverUseCase = CarriedOverUseCase(
-            transactionRepository = transactionRepository,
-            monthSplitUseCase = monthSplitUseCase,
-            appPreferences = appPreferences,
-            timeConverter = TestTimeConverter(),
-            dispatchers = TestDispatchersProvider,
-        ),
-        transactionRepository = transactionRepository,
-        accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns Accounts },
-        categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
-        appPreferences = appPreferences,
+        runningMonthUseCase = numbers.runningMonth(SampleToday),
+        appPreferences = numbers.preferences,
         timeProvider = SampleToday,
-        timeConverter = TestTimeConverter(),
     )
 
     @Test
@@ -180,21 +125,18 @@ class BudgetsScreenPanelsTest {
         held.since shouldBe YearMonth.of(2026, 9)
         held.soFar.total shouldBe (2_649.50 plusOrMinus HalfACent)
         // The three months read once for both, and the month's split on its own.
-        coVerify(exactly = 1) { transactionRepository.findAllBetween(start("2026-09-01"), end("2026-11-30")) }
-        coVerify(exactly = 1) { transactionRepository.findAllBetween(start("2026-11-01"), end("2026-11-30")) }
-        coVerify(exactly = 2) { transactionRepository.findAllBetween(any(), any()) }
+        coVerify(exactly = 1) { numbers.transactionRepository.findAllBetween(start("2026-09-01"), end("2026-11-30")) }
+        coVerify(exactly = 1) { numbers.transactionRepository.findAllBetween(start("2026-11-01"), end("2026-11-30")) }
+        coVerify(exactly = 2) { numbers.transactionRepository.findAllBetween(any(), any()) }
     }
 
     @Test
     fun `the spending money left is what the month's split has, as the payload says it`() = runTest {
         // given
         val month = ClosedTimeRange(start("2026-11-01"), end("2026-11-30"))
-        val split = monthSplitUseCase.split(
+        val split = numbers.monthSplit(SampleToday).split(
             range = month,
             paid = between(month.from, month.to),
-            accounts = Accounts,
-            categories = emptyList(),
-            baseCurrency = "EUR",
         )
 
         // then: whatever the months asked
@@ -238,7 +180,7 @@ class BudgetsScreenPanelsTest {
 
         // then
         panels.ready(asked("2026-09-01", "2026-11-15")).shouldBeEmpty()
-        coVerify(exactly = 0) { transactionRepository.findAllBetween(any(), any()) }
+        coVerify(exactly = 0) { numbers.transactionRepository.findAllBetween(any(), any()) }
     }
 
     @Test
@@ -358,7 +300,7 @@ class BudgetsScreenPanelsTest {
         times.parts.map { it.month } shouldBe
             listOf(YearMonth.of(2025, 11), YearMonth.of(2025, 12)) + (1..11).map { YearMonth.of(2026, it) }
         times.parts.map { it.look } shouldBe List(12) { BarLook.Whole } + BarLook.NotFinishedYet
-        coVerify(exactly = 1) { transactionRepository.findAllBetween(start("2025-11-01"), end("2026-11-30")) }
+        coVerify(exactly = 1) { numbers.transactionRepository.findAllBetween(start("2025-11-01"), end("2026-11-30")) }
     }
 
     @Test
@@ -378,10 +320,7 @@ class BudgetsScreenPanelsTest {
         val tab = budgetRangeUseCase.range(
             period = TimePeriod.allTime(SampleToday),
             startDayOfMonth = 1,
-            accounts = Accounts,
-            categories = emptyList(),
             budgets = emptyList(),
-            baseCurrency = "EUR",
         )
 
         // when: from the first transaction's day, as Insights asks about all time
@@ -423,7 +362,7 @@ class BudgetsScreenPanelsTest {
             ready.bucketsHeld().shouldNotBeNull().since shouldBe YearMonth.of(2026, 8)
             // to the last instant before the 25th
             coVerify(exactly = 1) {
-                transactionRepository.findAllBetween(start("2026-08-25"), start("2026-11-25").minusNanos(1))
+                numbers.transactionRepository.findAllBetween(start("2026-08-25"), start("2026-11-25").minusNanos(1))
             }
             // October 25th to November 24th, its 22nd day today
             left.byDay.firstDay shouldBe LocalDate.of(2026, 10, 25)
@@ -500,7 +439,6 @@ class BudgetsScreenPanelsTest {
 
         val Bank = account("Bank", AccountType.BANK)
         val Broker = account("Broker", AccountType.INVESTMENT)
-        val Accounts = listOf(Bank, Broker)
 
         val Metadata = TransactionMetadata(
             recurringRuleId = null,

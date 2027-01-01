@@ -24,7 +24,7 @@ import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsInfoUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.split.LeftADay
-import com.nivy.domain.usecase.split.LeftADayUseCase
+import com.nivy.domain.usecase.split.RunningMonthUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
 import com.nivy.home.customerjourney.CustomerJourneyCardModel
@@ -69,7 +69,7 @@ class HomeViewModel @Inject constructor(
     private val historyWithDateDividersUseCase: HistoryWithDateDividersUseCase,
     private val walletIncomeExpenseUseCase: WalletIncomeExpenseUseCase,
     private val walletBalanceUseCase: WalletBalanceUseCase,
-    private val leftADayUseCase: LeftADayUseCase,
+    private val runningMonthUseCase: RunningMonthUseCase,
     private val appPreferences: AppPreferences,
     private val currencyRepository: CurrencyRepository,
     private val accountRepository: AccountRepository,
@@ -222,7 +222,7 @@ class HomeViewModel @Inject constructor(
         // them down; then the transactions; last the balance, which reads every transaction there is.
         timer.step("cards") { loadCustomerJourney() }
         timer.step("planned") { loadDueTrns(baseCurrency, timeRange) }
-        val leftADay = timer.step("left a day") { runningMonthsLeftADay(timePeriod, baseCurrency) }
+        val leftADay = timer.step("left a day") { runningMonthsLeftADay(timePeriod) }
         timer.step("month totals") { loadMonthTotals(baseCurrency, timeRange, leftADay) }
         timer.step("transactions") { loadTrnHistory(baseCurrency, timeRange) }
         timer.step("balance") { loadBalance(baseCurrency) }
@@ -237,15 +237,10 @@ class HomeViewModel @Inject constructor(
     }
 
     // What's left to spend a day while [period] is the running month: none on any other.
-    private suspend fun runningMonthsLeftADay(period: TimePeriod, baseCurrency: String): LeftADay? {
+    private suspend fun runningMonthsLeftADay(period: TimePeriod): LeftADay? {
         val startDay = periodState.startDayOfMonth
         if (period != TimePeriod.currentMonth(startDay, timeProvider)) return null
-        return leftADayUseCase.leftADay(
-            startDayOfMonth = startDay,
-            accounts = baseData.accounts,
-            categories = baseData.categories,
-            baseCurrency = baseCurrency,
-        )
+        return runningMonthUseCase.leftADay(startDay)
     }
 
     // [leftADay] shows under the totals and comes with them: after, it would push down what's under it.

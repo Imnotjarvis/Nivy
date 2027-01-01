@@ -21,6 +21,7 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
+import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
@@ -70,7 +71,7 @@ class BudgetRangeUseCaseTest {
     // set aside a month, that many times as the month is in the range; what's spent is what was paid,
     // and what was left out of the statistics, what the split says it left out.
     private val monthSplitUseCase = mockk<MonthSplitUseCase> {
-        coEvery { splits(any(), any(), any(), any(), any()) } answers {
+        coEvery { splits(any(), any()) } answers {
             firstArg<List<MonthPart>>().map { part ->
                 val expenses = secondArg<List<Transaction>>().filterIsInstance<Expense>()
                     .filter { it.time in part.dates.from..part.dates.to }
@@ -111,6 +112,7 @@ class BudgetRangeUseCaseTest {
     // The use case as it is on the day [time] gives.
     private fun useCaseOn(time: FixedTimeProvider) = BudgetRangeUseCase(
         transactionRepository = transactionRepository,
+        currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } returns Eur },
         monthSplitUseCase = monthSplitUseCase,
         exchangeUseCase = exchangeUseCase,
         timeProvider = time,
@@ -145,9 +147,6 @@ class BudgetRangeUseCaseTest {
                     MonthPart(closed("2026-10-01", "2026-10-31")),
                 ),
                 paid = transactions,
-                accounts = Accounts,
-                categories = emptyList(),
-                baseCurrency = "EUR",
             )
         }
     }
@@ -172,9 +171,6 @@ class BudgetRangeUseCaseTest {
         coVerify {
             monthSplitUseCase.splits(
                 match { it.first() == MonthPart(closed("2026-09-16", "2026-09-30"), share = 0.5) },
-                any(),
-                any(),
-                any(),
                 any(),
             )
         }
@@ -216,10 +212,7 @@ class BudgetRangeUseCaseTest {
         val range = useCase.range(
             period = TimePeriod(fromToRange = FromToTimeRange(start("2026-10-10"), end("2026-11-09"))),
             startDayOfMonth = 10,
-            accounts = Accounts,
-            categories = emptyList(),
             budgets = emptyList(),
-            baseCurrency = "EUR",
         )
 
         // then
@@ -433,10 +426,7 @@ class BudgetRangeUseCaseTest {
         val range = useCase.range(
             period = TimePeriod(fromToRange = FromToTimeRange(start("2026-09-01"), end("2026-10-31"))),
             startDayOfMonth = 1,
-            accounts = Accounts,
-            categories = emptyList(),
             budgets = listOf(all, dollars),
-            baseCurrency = "EUR",
         )
 
         // then
@@ -461,10 +451,7 @@ class BudgetRangeUseCaseTest {
         val range = useCase.range(
             period = TimePeriod(fromToRange = FromToTimeRange(start("2026-09-01"), end("2026-10-31"))),
             startDayOfMonth = 1,
-            accounts = Accounts,
-            categories = emptyList(),
             budgets = listOf(all),
-            baseCurrency = "EUR",
         )
 
         // then
@@ -494,10 +481,7 @@ class BudgetRangeUseCaseTest {
         val range = useCase.range(
             period = TimePeriod(fromToRange = FromToTimeRange(month(1).from, month(4).to)),
             startDayOfMonth = 31,
-            accounts = Accounts,
-            categories = emptyList(),
             budgets = emptyList(),
-            baseCurrency = "EUR",
         )
 
         // then: each part the month itself, January 31st to February 27th, February 28th to March 30th, ...
@@ -521,14 +505,11 @@ class BudgetRangeUseCaseTest {
 
         // then: September's, each month split from its own transactions; nothing read before it
         salary shouldBe EarlierSalary(YearMonth.of(2026, 9), 2_000.0)
-        coVerify(exactly = 2) { monthSplitUseCase.split(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 2) { monthSplitUseCase.split(any(), any()) }
         coVerify(exactly = 1) {
             monthSplitUseCase.split(
                 range = closed("2026-09-01", "2026-09-30"),
                 paid = transactions.take(1),
-                accounts = Accounts,
-                categories = emptyList(),
-                baseCurrency = "EUR",
             )
         }
     }
@@ -539,7 +520,7 @@ class BudgetRangeUseCaseTest {
         incomes(YearMonth.of(2026, 9) to 2_000.0, YearMonth.of(2026, 10) to 2_100.0)
 
         earlierSalary(YearMonth.of(2026, 11)) shouldBe EarlierSalary(YearMonth.of(2026, 10), 2_100.0)
-        coVerify(exactly = 1) { monthSplitUseCase.split(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { monthSplitUseCase.split(any(), any()) }
     }
 
     @Test
@@ -551,7 +532,7 @@ class BudgetRangeUseCaseTest {
 
             // then: October back to June read, nothing before
             earlierSalary(YearMonth.of(2026, 11)) shouldBe null
-            coVerify(exactly = 5) { monthSplitUseCase.split(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 5) { monthSplitUseCase.split(any(), any()) }
         }
 
     @Test
@@ -570,7 +551,7 @@ class BudgetRangeUseCaseTest {
 
         // then: December 2025's for November 2026, read back to it; none for December 2026
         earlierSalary(YearMonth.of(2026, 11)) shouldBe EarlierSalary(YearMonth.of(2025, 12), 1_900.0)
-        coVerify(exactly = 11) { monthSplitUseCase.split(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 11) { monthSplitUseCase.split(any(), any()) }
         earlierSalary(YearMonth.of(2026, 12)) shouldBe null
     }
 
@@ -587,12 +568,12 @@ class BudgetRangeUseCaseTest {
         salary shouldBe EarlierSalary(YearMonth.of(2026, 9), 2_000.0)
         val september = TimePeriod(Month.fromMonthValue(9), 2026).toRange(10, TestTimeConverter(), FixedTime)
         val dates = ClosedTimeRange(september.from(), september.to())
-        coVerify(exactly = 1) { monthSplitUseCase.split(dates, any(), any(), any(), any()) }
+        coVerify(exactly = 1) { monthSplitUseCase.split(dates, any()) }
     }
 
     // Each month's salary taken from its income: [salaries]' for its month, none for the others.
     private fun incomes(vararg salaries: Pair<YearMonth, Double>) {
-        coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any()) } answers {
+        coEvery { monthSplitUseCase.split(any(), any()) } answers {
             val first = firstArg<ClosedTimeRange>().from.atOffset(ZoneOffset.UTC).toLocalDate()
             MonthSplit(
                 salary = salaries.toMap()[YearMonth.from(first)] ?: 0.0,
@@ -623,10 +604,7 @@ class BudgetRangeUseCaseTest {
         val beside = useCase.range(
             period = TimePeriod(fromToRange = FromToTimeRange(start("2026-09-16"), end("2026-11-30"))),
             startDayOfMonth = 1,
-            accounts = Accounts,
-            categories = emptyList(),
             budgets = listOf(budget("All"), dollars),
-            baseCurrency = "EUR",
         )
 
         // when
@@ -651,9 +629,6 @@ class BudgetRangeUseCaseTest {
     private suspend fun earlierSalary(month: YearMonth, startDayOfMonth: Int = 1) = useCase.earlierSalary(
         month = month,
         startDayOfMonth = startDayOfMonth,
-        accounts = Accounts,
-        categories = emptyList(),
-        baseCurrency = "EUR",
     )
 
     private suspend fun range(from: String, to: String) =
@@ -662,10 +637,7 @@ class BudgetRangeUseCaseTest {
     private suspend fun BudgetRangeUseCase.range(period: TimePeriod) = range(
         period = period,
         startDayOfMonth = 1,
-        accounts = Accounts,
-        categories = emptyList(),
         budgets = emptyList(),
-        baseCurrency = "EUR",
     )
 
     private companion object {

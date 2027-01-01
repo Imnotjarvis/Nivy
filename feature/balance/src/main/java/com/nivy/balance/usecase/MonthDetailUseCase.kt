@@ -43,10 +43,9 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.planned.DueMove
 import com.nivy.domain.usecase.spending.leftOutFlow
+import com.nivy.domain.usecase.spending.monthlySpending
 import com.nivy.domain.usecase.spending.toFlow
-import com.nivy.domain.usecase.split.Carried
-import com.nivy.domain.usecase.split.CarriedOverUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
+import com.nivy.domain.usecase.split.RunningMonthUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month as PeriodMonth
@@ -60,14 +59,12 @@ import com.nivy.wallet.domain.pure.chart.chartStep
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.forecast.lowestAhead
 import com.nivy.wallet.domain.pure.spending.Flow
-import com.nivy.wallet.domain.pure.spending.RunwayMonths
 import com.nivy.wallet.domain.pure.spending.chosen
 import com.nivy.wallet.domain.pure.spending.comparedKind
 import com.nivy.wallet.domain.pure.spending.fixed
 import com.nivy.wallet.domain.pure.spending.runway
 import com.nivy.wallet.domain.pure.spending.totalKind
 import com.nivy.wallet.domain.pure.spending.trackedWhole
-import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.domain.pure.transaction.netKind
 import com.nivy.wallet.domain.pure.transaction.totalKind
 import com.nivy.wallet.domain.pure.util.roundNicely
@@ -79,7 +76,6 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.YearMonth
 import javax.inject.Inject
 import kotlin.random.Random
 
@@ -96,8 +92,7 @@ class MonthDetailUseCase @Inject constructor(
     private val budgetRepository: BudgetRepository,
     private val walletBalanceUseCase: WalletBalanceUseCase,
     private val accountBalanceUseCase: AccountBalanceUseCase,
-    private val monthSplitUseCase: MonthSplitUseCase,
-    private val carriedOverUseCase: CarriedOverUseCase,
+    private val runningMonthUseCase: RunningMonthUseCase,
     private val exchangeUseCase: ExchangeUseCase,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
@@ -175,8 +170,15 @@ class MonthDetailUseCase @Inject constructor(
             // a month's, as is the salary Free to spend spends from: neither is set against other periods.
             val budgets = budgetRepository.findAll().takeIf { period.month != null }.orEmpty()
             val inMonth = month.paid.ofEveryAccount(range.from(), range.to())
-            val split = month.split(range, inMonth, accounts, categories, baseCurrency)
-            val free = split?.freeToSpend(month.carriedInto(split, accounts, categories, baseCurrency))
+            // Free to spend spends from the Budget tab's spending money: the salary being a month's, only for
+            // a month, while it runs.
+            val running = if (today != null && period.month != null) {
+                runningMonthUseCase.running(startDayOfMonth, paid = inMonth)
+            } else {
+                null
+            }
+            val split = running?.split
+            val free = running?.freeToSpend()
             val outlook = month.outlook(points.step, balances, spends, due, datedAhead, free)
             val unusual = month.unusualSoFar(spends)
 
@@ -264,46 +266,6 @@ class MonthDetailUseCase @Inject constructor(
         val wallet = walletBalanceUseCase.balances(baseCurrency, listOf(from.minusMillis(1)) + begun + ahead)
         val due = begun.map { 0.0 } + ahead.map { end -> dueMoves.filter { it.time <= end }.sumOf { it.amount } }
         return wallet.first() to wallet.drop(1).zip(due, Double::plus)
-    }
-
-    /**
-     * Free to spend spends from the Budget tab's spending money: the current month's split, from its
-     * [paid] transactions of every account, transfers too, as Budgets reads them. Only for a month,
-     * the salary being a month's, while it runs.
-     */
-    private suspend fun Month.split(
-        range: FromToTimeRange,
-        paid: List<Transaction>,
-        accounts: List<Account>,
-        categories: List<Category>,
-        baseCurrency: String,
-    ): MonthSplit? {
-        if (today == null || period.month == null) return null
-        return monthSplitUseCase.split(
-            range = range.toCloseTimeRange(),
-            paid = paid,
-            accounts = accounts,
-            categories = categories,
-            baseCurrency = baseCurrency,
-        )
-    }
-
-    // What earlier months carry into the running one, whose [split] this is: asked for only with a
-    // salary, without which there's nothing to spend.
-    private suspend fun Month.carriedInto(
-        split: MonthSplit,
-        accounts: List<Account>,
-        categories: List<Category>,
-        baseCurrency: String,
-    ): Carried? {
-        if (split.salary <= 0) return null
-        return carriedOverUseCase.carriedInto(
-            running = YearMonth.from(split.firstDay),
-            startDayOfMonth = startDayOfMonth,
-            accounts = accounts,
-            categories = categories,
-            baseCurrency = baseCurrency,
-        )
     }
 
     /**
@@ -457,20 +419,11 @@ class MonthDetailUseCase @Inject constructor(
     }
 
     // What went out in each of the last months before the current one, those tracked whole.
-    private suspend fun Month.monthlySpending(): List<Double> {
-        val current = TimePeriod.currentMonth(startDayOfMonth, timeProvider)
-        val month = current.month ?: return emptyList()
-        val year = current.year ?: timeProvider.localDateNow().year
-        return (1..RunwayMonths)
-            .map { back ->
-                month.incrementMonthPeriod(-back.toLong(), year).toRange(startDayOfMonth, timeConverter, timeProvider)
-            }
-            .filter { trackedWhole(it.from().localDate(timeConverter), first) }
-            .map { range ->
-                paid.between(range.from(), range.to()).countedInStats().filterIsInstance<Expense>()
-                    .sumOf { rates.inBase(it.value) }
-            }
-    }
+    private suspend fun Month.monthlySpending(): List<Double> =
+        rates.monthlySpending(timeProvider.localDateNow(), startDayOfMonth, first) { month ->
+            val range = month.range(timeConverter)
+            paid.between(range.from, range.to)
+        }
 
     private suspend fun holdings(accounts: List<Account>, rates: BaseCurrencyRates): Holdings {
         val held = accounts.map { account ->

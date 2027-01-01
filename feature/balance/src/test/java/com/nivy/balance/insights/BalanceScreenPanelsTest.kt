@@ -1,11 +1,9 @@
 package com.nivy.balance.insights
 
-import arrow.core.None
 import com.nivy.balance.detail.LikelyLowest
-import com.nivy.balance.usecase.MonthDetailUseCase
-import com.nivy.base.TestDispatchersProvider
+import com.nivy.balance.usecase.monthDetailOver
+import com.nivy.balance.usecase.walletOf
 import com.nivy.base.model.AccountType
-import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.insights.PanelFiller
@@ -22,21 +20,7 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
-import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.preferences.AppSettings
-import com.nivy.data.repository.AccountRepository
-import com.nivy.data.repository.BudgetRepository
-import com.nivy.data.repository.CategoryRepository
-import com.nivy.data.repository.CreditCardRepository
-import com.nivy.data.repository.TransactionRepository
-import com.nivy.domain.usecase.account.AccountBalanceDetails
-import com.nivy.domain.usecase.account.AccountBalanceUseCase
-import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
-import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.domain.usecase.planned.CountedDueUseCase
-import com.nivy.domain.usecase.split.CarriedOverUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
-import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
+import com.nivy.ui.testing.SplitNumbers
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.insights.PanelInput
 import com.nivy.wallet.ui.insights.PanelsAsked
@@ -46,9 +30,7 @@ import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -59,7 +41,6 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.junit.Test
-import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -91,79 +72,22 @@ class BalanceScreenPanelsTest {
     )
     private val accounts = mutableListOf(Bank)
 
-    private val transactionRepository = mockk<TransactionRepository> {
-        coEvery { findAllBetween(any(), any()) } answers { between(settled = true, firstArg(), secondArg()) }
-        coEvery { findAllDueToBetween(any(), any()) } answers { between(settled = false, firstArg(), secondArg()) }
-        coEvery { findFirstPaidTime() } answers { transactions.filter { it.settled }.minOfOrNull { it.time } }
-        coEvery { findAllTransfersMadeBetween(any(), any()) } returns emptyList()
-        coEvery { findAllIncomesPaidForBetween(any(), any()) } answers {
-            between(settled = true, firstArg(), secondArg()).filterIsInstance<Income>()
-        }
-    }
+    private val numbers = SplitNumbers(accounts = { accounts.toList() }) { transactions }
 
     // What was paid by then, into and out of the accounts in the balance.
-    private val walletBalanceUseCase = mockk<WalletBalanceUseCase> {
-        coEvery { balances(any(), any()) } answers {
-            val paid = transactions.filter { accounts.isNotEmpty() && it.settled }
-            secondArg<List<Instant>>().map { to ->
-                paid.filter { it.time <= to }.sumOf { if (it is Income) it.value.amount.value else -it.spent() }
-            }
-        }
+    private val wallet = walletOf { to ->
+        transactions.filter { accounts.isNotEmpty() && it.settled && it.time <= to }
+            .sumOf { if (it is Income) it.value.amount.value else -it.spent() }
     }
-
-    private val exchangeUseCase = mockk<ExchangeUseCase> {
-        coEvery { convert(any<PositiveValue>(), any()) } returns None
-    }
-
-    private val appPreferences = mockk<AppPreferences> {
-        coEvery { salary() } returns 0.0
-        coEvery { setAsideShare() } returns null
-        coEvery { salaryFromIncome() } returns false
-        coEvery { settings() } returns
-            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0)
-    }
-
-    private val countedDueUseCase = CountedDueUseCase(
-        transactionRepository = transactionRepository,
-        creditCardChargeUseCase = CreditCardChargeUseCase(
-            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns emptyList() },
-            timeConverter = TestTimeConverter(),
-        ),
-    )
 
     private val panels = panels(today = november(9))
 
     // The panels as asked for at noon [today].
     private fun panels(today: LocalDate): BalanceScreenPanels {
         val time = FixedTimeProvider(today.atTime(12, 0))
-        val split = MonthSplitUseCase(
-            transactionRepository = transactionRepository,
-            countedDueUseCase = countedDueUseCase,
-            exchangeUseCase = exchangeUseCase,
-            appPreferences = appPreferences,
-            timeProvider = time,
-            timeConverter = TestTimeConverter(),
-            dispatchers = TestDispatchersProvider,
-        )
         return BalanceScreenPanels(
-            monthDetailUseCase = MonthDetailUseCase(
-                transactionRepository = transactionRepository,
-                countedDueUseCase = countedDueUseCase,
-                accountRepository = mockk<AccountRepository> { coEvery { findAll() } answers { accounts.toList() } },
-                categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
-                budgetRepository = mockk<BudgetRepository> { coEvery { findAll() } returns emptyList() },
-                walletBalanceUseCase = walletBalanceUseCase,
-                accountBalanceUseCase = mockk<AccountBalanceUseCase> {
-                    coEvery { balance(any(), any()) } answers { AccountBalanceDetails(firstArg(), BigDecimal.TEN) }
-                },
-                monthSplitUseCase = split,
-                carriedOverUseCase = mockk<CarriedOverUseCase>(),
-                exchangeUseCase = exchangeUseCase,
-                timeProvider = time,
-                timeConverter = TestTimeConverter(),
-                dispatchers = TestDispatchersProvider,
-            ),
-            transactionRepository = transactionRepository,
+            monthDetailUseCase = monthDetailOver(numbers, time, held = { 10.0 }, wallet = wallet),
+            transactionRepository = numbers.transactionRepository,
             timeProvider = time,
             timeConverter = TestTimeConverter(),
         )
@@ -199,7 +123,7 @@ class BalanceScreenPanelsTest {
         pace.current.last() shouldBe (150.30 plusOrMinus Cent)
         pace.previous[8] shouldBe (200.0 plusOrMinus Cent)
         pace.comparedTo shouldBe october(9)
-        coVerify(exactly = 1) { transactionRepository.findAllBetween(any(), any()) }
+        coVerify(exactly = 1) { numbers.transactionRepository.findAllBetween(any(), any()) }
     }
 
     @Test
@@ -388,9 +312,6 @@ class BalanceScreenPanelsTest {
         Json.encodeToJsonElement(MonthBalanceShown.serializer(), shown) shouldBe kept
         panels.panels.first { it.kind == PanelKind.MonthBalance }.drawing(kept).shouldNotBeNull()
     }
-
-    private fun between(settled: Boolean, from: Instant, to: Instant): List<Transaction> =
-        transactions.filter { it.settled == settled && it.time in from..to }
 
     private suspend fun List<ReadyPanel>.balance(month: YearMonth? = null): MonthBalanceShown? =
         shown(PanelKind.MonthBalance, MonthBalanceShown.serializer(), month)

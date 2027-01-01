@@ -22,7 +22,7 @@ import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.InsightsPeriod
 import com.nivy.domain.usecase.insights.LowestBalance
 import com.nivy.domain.usecase.insights.MonthsOver
-import com.nivy.domain.usecase.insights.OpenLoans
+import com.nivy.domain.usecase.loan.OpenLoans
 import com.nivy.domain.usecase.insights.Planned
 import com.nivy.domain.usecase.insights.SalarySplit
 import com.nivy.domain.usecase.insights.SameDayLastMonth

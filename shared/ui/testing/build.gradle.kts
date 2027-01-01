@@ -10,6 +10,7 @@ dependencies {
     api(projects.shared.baseTesting)
 
     implementation(projects.shared.base)
+    implementation(projects.shared.data.core)
     implementation(projects.shared.data.model)
     implementation(projects.shared.domain)
     implementation(projects.shared.ui.components)

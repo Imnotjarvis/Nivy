@@ -2,8 +2,6 @@ package com.nivy.domain.usecase.split
 
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
-import com.nivy.data.model.Account
-import com.nivy.data.model.Category
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.wallet.domain.pure.data.monthOf
@@ -28,22 +26,8 @@ class CarriedOverUseCase @Inject constructor(
      * What's carried into the [running] month, from the month picked in Budgets, as [carried] adds it
      * up. Null while nothing carries over.
      */
-    suspend fun carriedInto(
-        running: YearMonth,
-        startDayOfMonth: Int,
-        accounts: List<Account>,
-        categories: List<Category>,
-        baseCurrency: String,
-    ): Carried? = appPreferences.carrySince()?.let { since ->
-        carried(
-            since = since,
-            until = running,
-            startDayOfMonth = startDayOfMonth,
-            accounts = accounts,
-            categories = categories,
-            baseCurrency = baseCurrency,
-        )
-    }
+    suspend fun carriedInto(running: YearMonth, startDayOfMonth: Int): Carried? =
+        appPreferences.carrySince()?.let { carried(since = it, until = running, startDayOfMonth) }
 
     /**
      * What the months from [since] up to [until], [until] left out, didn't spend, each split as the
@@ -55,9 +39,6 @@ class CarriedOverUseCase @Inject constructor(
         since: YearMonth,
         until: YearMonth,
         startDayOfMonth: Int,
-        accounts: List<Account>,
-        categories: List<Category>,
-        baseCurrency: String,
     ): Carried? = withContext(dispatchers.io) {
         val firstDay = transactionRepository.findFirstPaidTime()?.let { with(timeConverter) { it.toLocalDate() } }
             ?: return@withContext null
@@ -69,9 +50,6 @@ class CarriedOverUseCase @Inject constructor(
         val splits = monthSplitUseCase.splits(
             parts = months,
             paid = transactionRepository.findAllBetween(months.first().dates.from, months.last().dates.to),
-            accounts = accounts,
-            categories = categories,
-            baseCurrency = baseCurrency,
         )
         Carried(amount = splits.sumOf { it.left }, first = first)
     }

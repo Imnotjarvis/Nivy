@@ -2,11 +2,13 @@ package com.nivy.domain.usecase
 
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.TransactionType
+import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.fake.FakeAccountDao
 import com.nivy.data.db.dao.fake.FakeAccountValueDao
+import com.nivy.data.db.dao.fake.FakeCategoryDao
 import com.nivy.data.db.dao.fake.FakeCreditCardDao
 import com.nivy.data.db.dao.fake.FakeExchangeRatesDao
 import com.nivy.data.db.dao.fake.FakeTagAssociationDao
@@ -26,6 +28,7 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.AccountValueRepository
+import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.ExchangeRatesRepository
@@ -34,6 +37,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.fake.fakeRepositoryMemoFactory
 import com.nivy.data.repository.mapper.AccountMapper
 import com.nivy.data.repository.mapper.AccountValueMapper
+import com.nivy.data.repository.mapper.CategoryMapper
 import com.nivy.data.repository.mapper.CreditCardMapper
 import com.nivy.data.repository.mapper.ExchangeRateMapper
 import com.nivy.data.repository.mapper.TagMapper
@@ -43,6 +47,9 @@ import com.nivy.domain.usecase.account.AccountTransactionsUseCase
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.CountedDueUseCase
+import com.nivy.domain.usecase.split.CarriedOverUseCase
+import com.nivy.domain.usecase.split.MonthSplitUseCase
+import com.nivy.domain.usecase.split.RunningMonthUseCase
 import io.mockk.coEvery
 import io.mockk.mockk
 import java.time.Instant
@@ -67,6 +74,8 @@ internal class HomeNumbers {
         accountDao = accountDao,
         memoFactory = fakeRepositoryMemoFactory(),
     )
+    val categoryDao = FakeCategoryDao()
+    val categories = CategoryRepository(CategoryMapper(), categoryDao, fakeRepositoryMemoFactory())
     private val databaseTransaction = object : DatabaseTransaction(mockk(), mockk()) {
         override suspend fun <R> run(block: suspend () -> R): R = block()
     }
@@ -118,6 +127,40 @@ internal class HomeNumbers {
     val accountTransactions = AccountTransactionsUseCase(
         transactionRepository = transactions,
         dispatchers = TestDispatchersProvider,
+    )
+
+    /** A month's split by these [settings], as of [today]. */
+    fun monthSplit(settings: AppPreferences, today: TimeProvider = Today) = MonthSplitUseCase(
+        transactionRepository = transactions,
+        accountRepository = accounts,
+        categoryRepository = categories,
+        currencyRepository = currencies,
+        countedDueUseCase = countedDue,
+        exchangeUseCase = exchange,
+        appPreferences = settings,
+        timeProvider = today,
+        timeConverter = timeConverter,
+        dispatchers = TestDispatchersProvider,
+    )
+
+    /** The month running [today] and what's left of it, by these [settings]. */
+    fun runningMonth(
+        settings: AppPreferences,
+        today: TimeProvider = Today,
+        transactions: TransactionRepository = this.transactions,
+    ) = RunningMonthUseCase(
+        transactionRepository = transactions,
+        monthSplitUseCase = monthSplit(settings, today),
+        carriedOverUseCase = CarriedOverUseCase(
+            transactionRepository = transactions,
+            monthSplitUseCase = monthSplit(settings, today),
+            appPreferences = settings,
+            timeConverter = timeConverter,
+            dispatchers = TestDispatchersProvider,
+        ),
+        appPreferences = settings,
+        timeProvider = today,
+        timeConverter = timeConverter,
     )
 
     /** An account saved in [currency], in the balance unless [included] is false. */

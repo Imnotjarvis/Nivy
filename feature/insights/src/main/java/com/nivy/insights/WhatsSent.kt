@@ -24,7 +24,7 @@ import com.nivy.domain.usecase.insights.Habits
 import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.MonthsOver
-import com.nivy.domain.usecase.insights.OpenLoans
+import com.nivy.domain.usecase.loan.OpenLoans
 import com.nivy.domain.usecase.insights.Planned
 import com.nivy.domain.usecase.insights.SalarySplit
 import com.nivy.domain.usecase.insights.Shifts

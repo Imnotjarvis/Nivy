@@ -251,9 +251,9 @@ One that looks smaller than those around it gives way to another drawing, as
   Balance's averages a day, of what's spent and of purchases, and its weekends against weekdays
   count the tracked days alone: those before the first paid transaction say nothing.
 - **How long the balance lasts:** `runway` (`shared:domain`), for Balance's Your money lasts and
-  Insights alike, at the average spending of the last 3 months. A month that began before the first
-  paid transaction isn't one of them (`trackedWhole`), so there's no figure until a month is tracked
-  whole. Under a month it says "Less than a month".
+  Insights alike, at the average spending of the last 3 months (`monthlySpending`). A month that
+  began before the first paid transaction isn't one of them (`trackedWhole`), so there's no figure
+  until a month is tracked whole. Under a month it says "Less than a month".
 - **What's paid but dated later in the month,** as a card's purchases are until it charges them,
   isn't spent yet: on Balance, what was spent, the categories and Flexible leave it out until its
   day. Where the spending is heading and the balances ahead have it on that day, and expect of what
@@ -287,7 +287,7 @@ One that looks smaller than those around it gives way to another drawing, as
   each day. Balance's panel counts what they went over in what's left, its bar and its forecast too,
   and says so in grey: "Counting 100.00 EUR over in Oct". An answer's salary split does the same, in
   the same words, at every share its slider stops at; the spending money left that Budgets lends an
-  answer is drawn as its tab draws it. Home's and the widget's come from `LeftADayUseCase`:
+  answer is drawn as its tab draws it. All but Budgets' own tab take it from `RunningMonthUseCase`:
   `LeftADayAgreesTest`, in `feature:budgets`, puts the same months through it and Budgets,
   `MonthDetailCarriedOverTest`, in `feature:balance`, through it and Balance, and
   `InsightsAndMonthAgreeTest`, in `app`, through Balance and what Insights sends.
@@ -295,13 +295,13 @@ One that looks smaller than those around it gives way to another drawing, as
   shared code, never its own: the stats screens' paid transactions (`paidBetween`), amounts through
   `BaseCurrencyRates`, habits by `Spending.kt`, over the period and a bucket at a time as Trends
   counts a month's, budgets by `monthsIn`, and each one's spending a bucket at a time as Budgets
-  counts it, the salary split by `MonthSplitUseCase`, with what's spent of its spending money, what
-  earlier months went over, where they did (`CarriedOverUseCase`), and what's left less both, loans
-  by `Loan.progress`, how long the balance lasts by `runway`, the balance ahead to the month's last
+  counts it, the salary split by `RunningMonthUseCase`, with what's spent of its spending money,
+  what earlier months went over, where they did, and what's left less both, loans by `openLoans`, as
+  Loans' tiles are, how long the balance lasts by `runway`, the balance ahead to the month's last
   day as the Balance page's month counts it, with its lowest by Balance's `lowestAhead`, and the
   categories that changed the most over the 6 full months before this one by Trends'
-  `categoryShifts`. What came in and went out is what the Balance page's month counts for Saved,
-  a bucket's spending its fixed and chosen spending and a loan's money, and this month so far is its
+  `categoryShifts`. What came in and went out is what the Balance page's month counts for Saved, a
+  bucket's spending its fixed and chosen spending and a loan's money, and this month so far is its
   pace, against the month before by the same day;
   `InsightsAndMonthAgreeTest`, in `app`, puts the same months through Insights, the Balance page
   and Trends. It takes a range of days and a grouping, never a `TimePeriod`: the page turns its
@@ -1455,9 +1455,9 @@ another file of the split uses becomes `internal`.
   still read on a page and its sheets while the app hides them, `LaidOutTest` finds what's level
   with what and what's cut, at any width and text size, `onWallpaper` gives the phone a picture for
   wallpaper, `FingerTest` moves a finger over a page, for what the page does and what the phone
-  clicks or ticks meanwhile, `TestLock` locks and unlocks the app over a page, and
-  `HomeScreenWidget.kt` inflates a widget, lays it out and reads it as a launcher does, on a phone
-  set to Arabic too (`inArabic`).
+  clicks or ticks meanwhile, `TestLock` locks and unlocks the app over a page, `SplitNumbers` splits
+  a month's salary over the transactions a test gives it, and `HomeScreenWidget.kt` inflates a
+  widget, lays it out and reads it as a launcher does, on a phone set to Arabic too (`inArabic`).
 - Screenshot tests (Paparazzi) cover light, dark and minimal colors. After a UI change, record
   their reference images on CI (Actions > Build > Run workflow > `record-screenshots`, on your
   branch). The run's `screenshots` artifact holds the changes as a patch: apply it at the

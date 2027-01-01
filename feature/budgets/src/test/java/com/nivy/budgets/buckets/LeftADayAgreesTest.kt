@@ -3,7 +3,6 @@ package com.nivy.budgets.buckets
 import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
-import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.budgets.BudgetScreenEvent
@@ -24,23 +23,12 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
-import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.preferences.AppSettings
-import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
-import com.nivy.data.repository.CategoryRepository
-import com.nivy.data.repository.CreditCardRepository
-import com.nivy.data.repository.CurrencyRepository
-import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
-import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
-import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.domain.usecase.planned.CountedDueUseCase
-import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.LeftADay
-import com.nivy.domain.usecase.split.LeftADayUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
+import com.nivy.domain.usecase.split.RunningMonthUseCase
 import com.nivy.ui.testing.ComposeViewModelTest
+import com.nivy.ui.testing.SplitNumbers
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
 import io.kotest.assertions.withClue
@@ -52,7 +40,6 @@ import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -61,47 +48,18 @@ import java.util.UUID
 
 /**
  * Home and the Budget tab each say what's left a day. Neither can see the other, so what Home asks for
- * ([LeftADayUseCase]) is put here beside what the tab's tile says, over the same months: a salary of
+ * ([RunningMonthUseCase]) is put here beside what the tab's tile says, over the same months: a salary of
  * 1,000 a month, months before the running one that saved, went over a little or by more than it has
  * left, and months that start on the 1st or the 10th.
  */
 class LeftADayAgreesTest : ComposeViewModelTest() {
     private var transactions = listOf<Transaction>()
     private var due = listOf<Transaction>()
-    private var fromIncome = false
-    private var carrySince: YearMonth? = null
-    private var startDay = 1
-
-    private val transactionRepository = mockk<TransactionRepository> {
-        coEvery { findAllBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            transactions.filter { it.time in from..to }
-        }
-        coEvery { findFirstPaidTime() } answers { transactions.minOfOrNull { it.time } }
-        coEvery { findAllDueToBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            due.filter { it.time in from..to }
-        }
-        coEvery { findAllTransfersMadeBetween(any(), any()) } returns emptyList()
-        coEvery { findAllIncomesPaidForBetween(any(), any()) } returns emptyList()
-    }
-    private val appPreferences = mockk<AppPreferences> {
-        coEvery { startDayOfMonth() } answers { startDay }
-        coEvery { salary() } returns 1_000.0
-        coEvery { salaryFromIncome() } answers { fromIncome }
-        coEvery { setAsideShare() } returns null
-        coEvery { settings() } returns
-            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0)
-        coEvery { carrySince() } answers { carrySince }
-    }
-
-    private val countedDueUseCase = CountedDueUseCase(
-        transactionRepository = transactionRepository,
-        creditCardChargeUseCase = CreditCardChargeUseCase(
-            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(Visa) },
-            timeConverter = TestTimeConverter(),
-        ),
-    )
+    private val numbers = SplitNumbers(accounts = { listOf(Bank) }, cards = { listOf(Visa) }) { transactions + due }
+        .apply { salary = 1_000.0 }
+    private var fromIncome by numbers::fromIncome
+    private var carrySince by numbers::carrySince
+    private var startDay by numbers::startDay
 
     @Test
     fun `Home says the tile's number, whatever the months before carried over, on whichever day months start`() {
@@ -170,28 +128,29 @@ class LeftADayAgreesTest : ComposeViewModelTest() {
     // The Budget tab as it opens, on the running month.
     private fun tab(today: FixedTimeProvider = Today): BudgetScreenState {
         val viewModel = BudgetViewModel(
-            appPreferences = appPreferences,
+            appPreferences = numbers.preferences,
             deleteWithUndo = mockk(),
             budgetRepository = mockk<BudgetRepository> { coEvery { findAll() } returns emptyList() },
             periodState = PeriodState(today),
-            categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
-            accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(Bank) },
-            currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } returns AssetCode.EUR },
-            transactionRepository = transactionRepository,
-            exchangeUseCase = mockk<ExchangeUseCase>(),
+            categoryRepository = numbers.categoryRepository,
+            accountRepository = numbers.accountRepository,
+            currencyRepository = numbers.currencyRepository,
+            transactionRepository = numbers.transactionRepository,
+            exchangeUseCase = numbers.exchange,
             timeProvider = today,
             timeConverter = TestTimeConverter(),
             userWrites = UserWrites(mockk(relaxed = true), SaveHaptics()),
-            monthSplitUseCase = split(today),
+            monthSplitUseCase = numbers.monthSplit(today),
             budgetRangeUseCase = BudgetRangeUseCase(
-                transactionRepository = transactionRepository,
-                monthSplitUseCase = split(today),
-                exchangeUseCase = mockk<ExchangeUseCase>(),
+                transactionRepository = numbers.transactionRepository,
+                currencyRepository = numbers.currencyRepository,
+                monthSplitUseCase = numbers.monthSplit(today),
+                exchangeUseCase = numbers.exchange,
                 timeProvider = today,
                 timeConverter = TestTimeConverter(),
                 dispatchers = TestDispatchersProvider,
             ),
-            carriedOverUseCase = carriedOver(today),
+            carriedOverUseCase = numbers.carriedOver(today),
             budgetsPeriod = BudgetsPeriod(PeriodState(today), today),
         )
         var shown: BudgetScreenState? = null
@@ -206,35 +165,8 @@ class LeftADayAgreesTest : ComposeViewModelTest() {
         return if (carried != null) carried.aDay else tileFigures(split)?.perDay
     }
 
-    private fun home(today: FixedTimeProvider = Today): LeftADay? = runBlocking {
-        LeftADayUseCase(
-            transactionRepository = transactionRepository,
-            monthSplitUseCase = split(today),
-            carriedOverUseCase = carriedOver(today),
-            appPreferences = appPreferences,
-            timeProvider = today,
-            timeConverter = TestTimeConverter(),
-            dispatchers = TestDispatchersProvider,
-        ).leftADay(startDay, accounts = listOf(Bank), categories = emptyList(), baseCurrency = "EUR")
-    }
-
-    private fun split(today: FixedTimeProvider) = MonthSplitUseCase(
-        transactionRepository = transactionRepository,
-        countedDueUseCase = countedDueUseCase,
-        exchangeUseCase = mockk<ExchangeUseCase>(),
-        appPreferences = appPreferences,
-        timeProvider = today,
-        timeConverter = TestTimeConverter(),
-        dispatchers = TestDispatchersProvider,
-    )
-
-    private fun carriedOver(today: FixedTimeProvider) = CarriedOverUseCase(
-        transactionRepository = transactionRepository,
-        monthSplitUseCase = split(today),
-        appPreferences = appPreferences,
-        timeConverter = TestTimeConverter(),
-        dispatchers = TestDispatchersProvider,
-    )
+    private fun home(today: FixedTimeProvider = Today): LeftADay? =
+        runBlocking { numbers.runningMonth(today).leftADay(startDay) }
 
     private companion object {
         const val Tiny = 1e-9

@@ -21,7 +21,6 @@ import com.nivy.data.model.Budget
 import com.nivy.data.model.BudgetId
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
-import com.nivy.data.model.Transaction
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
@@ -43,7 +42,6 @@ import com.nivy.ui.R
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.toCloseTimeRange
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.data.model.pickable
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -184,7 +182,7 @@ class BudgetViewModel @Inject constructor(
             val content = if (selectedPeriod.month != null) {
                 monthContent(selectedPeriod, startDateOfMonth, budgets, baseCurrency, since)
             } else {
-                rangeContent(selectedPeriod, startDateOfMonth, budgets, baseCurrency)
+                rangeContent(selectedPeriod, startDateOfMonth, budgets)
             }
             val first = budgetRangeUseCase.firstMonth(startDateOfMonth)
             val share = appPreferences.setAsideShare()
@@ -219,81 +217,36 @@ class BudgetViewModel @Inject constructor(
         val shown = budgets.map {
             DisplayBudget(budget = it, spentAmount = rates.spentOf(it, transactions))
         }.toImmutableList()
-        val monthSplit = splitOf(range, transactions, baseCurrency)
+        val monthSplit = monthSplitUseCase.split(range, transactions)
         return Content(
             period = month,
             budgets = shown,
             split = monthSplit,
-            carried = carriedInto(month, startDayOfMonth, baseCurrency, since),
-            earlierSalary = earlierSalaryFor(month, monthSplit, startDayOfMonth, baseCurrency),
+            carried = carriedInto(month, startDayOfMonth, since),
+            earlierSalary = earlierSalaryFor(month, monthSplit, startDayOfMonth),
         )
     }
 
-    // How the salary of the month of [range], with [paid] in it, splits into buckets.
-    private suspend fun splitOf(range: ClosedTimeRange, paid: List<Transaction>, baseCurrency: AssetCode): MonthSplit =
-        monthSplitUseCase.split(
-            range = range,
-            paid = paid,
-            accounts = accounts.value,
-            categories = categories.value,
-            baseCurrency = baseCurrency.code,
-        )
-
     // What the months from [since] up to [month] didn't spend, when [month] is the running one and
     // carries over from a month before it: null otherwise, as nothing of it shows then.
-    private suspend fun carriedInto(
-        month: TimePeriod,
-        startDayOfMonth: Int,
-        baseCurrency: AssetCode,
-        since: YearMonth?,
-    ): Carried? {
+    private suspend fun carriedInto(month: TimePeriod, startDayOfMonth: Int, since: YearMonth?): Carried? {
         val running = month.yearMonth()?.takeIf { it == runningMonth(startDayOfMonth, timeProvider) }
         if (running == null || since == null || since >= running) return null
-        return carriedOverUseCase.carried(
-            since = since,
-            until = running,
-            startDayOfMonth = startDayOfMonth,
-            accounts = accounts.value,
-            categories = categories.value,
-            baseCurrency = baseCurrency.code,
-        )
+        return carriedOverUseCase.carried(since, until = running, startDayOfMonth)
     }
 
     // While [month] waits for its income, as [split] says, the salary being each month's income: the
     // most recent month before it whose income came in. Null otherwise: a month with its salary, or
     // one over without any, shows its own split.
-    private suspend fun earlierSalaryFor(
-        month: TimePeriod,
-        split: MonthSplit,
-        startDayOfMonth: Int,
-        baseCurrency: AssetCode,
-    ): EarlierSalary? {
+    private suspend fun earlierSalaryFor(month: TimePeriod, split: MonthSplit, startDayOfMonth: Int): EarlierSalary? {
         val waiting = month.yearMonth()?.takeIf { awaitsIncome(split) } ?: return null
-        return budgetRangeUseCase.earlierSalary(
-            month = waiting,
-            startDayOfMonth = startDayOfMonth,
-            accounts = accounts.value,
-            categories = categories.value,
-            baseCurrency = baseCurrency.code,
-        )
+        return budgetRangeUseCase.earlierSalary(waiting, startDayOfMonth)
     }
 
     // Another period's months, and its budgets with what they spent over all of it, as the reorder
     // dialog lists them. Without a salary it has the way to set up the buckets, from the running month.
-    private suspend fun rangeContent(
-        period: TimePeriod,
-        startDayOfMonth: Int,
-        budgets: List<Budget>,
-        baseCurrency: AssetCode,
-    ): Content {
-        val budgetRange = budgetRangeUseCase.range(
-            period = period,
-            startDayOfMonth = startDayOfMonth,
-            accounts = accounts.value,
-            categories = categories.value,
-            budgets = budgets,
-            baseCurrency = baseCurrency.code,
-        )
+    private suspend fun rangeContent(period: TimePeriod, startDayOfMonth: Int, budgets: List<Budget>): Content {
+        val budgetRange = budgetRangeUseCase.range(period, startDayOfMonth, budgets)
         return Content(
             period = period,
             budgets = budgetRange.budgets.map { DisplayBudget(it.budget, it.spent.sum()) }.toImmutableList(),
@@ -301,14 +254,14 @@ class BudgetViewModel @Inject constructor(
             setUpSplit = if (budgetRange.hasSalary(appPreferences.salaryFromIncome())) {
                 null
             } else {
-                runningSplit(startDayOfMonth, baseCurrency)
+                runningSplit(startDayOfMonth)
             },
         )
     }
 
-    private suspend fun runningSplit(startDayOfMonth: Int, baseCurrency: AssetCode): MonthSplit {
+    private suspend fun runningSplit(startDayOfMonth: Int): MonthSplit {
         val range = budgetsPeriod.thisMonth.toRange(startDayOfMonth, timeConverter, timeProvider).toCloseTimeRange()
-        return splitOf(range, transactionRepository.findAllBetween(range.from, range.to), baseCurrency)
+        return monthSplitUseCase.split(range, paid = transactionRepository.findAllBetween(range.from, range.to))
     }
 
     // What a [period] loads: shown all at once.

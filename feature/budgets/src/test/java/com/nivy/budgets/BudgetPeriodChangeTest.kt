@@ -80,7 +80,7 @@ class BudgetPeriodChangeTest : BudgetTabTest() {
         // The split takes its time, as its reads do.
         budgets = listOf(budget("All"))
         val buckets = CompletableDeferred<Unit>()
-        coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any()) } coAnswers {
+        coEvery { monthSplitUseCase.split(any(), any()) } coAnswers {
             buckets.await()
             split(firstArg<ClosedTimeRange>().from)
         }
@@ -261,14 +261,11 @@ class BudgetPeriodChangeTest : BudgetTabTest() {
             budgetRangeUseCase.range(
                 period = AllTime,
                 startDayOfMonth = 1,
-                accounts = listOf(bank, card, dollars, offBalance),
-                categories = emptyList(),
                 budgets = budgets,
-                baseCurrency = "EUR",
             )
         }
         // Only the month the tab opened on was split.
-        coVerify(exactly = 1) { monthSplitUseCase.split(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { monthSplitUseCase.split(any(), any()) }
     }
 
     @Test

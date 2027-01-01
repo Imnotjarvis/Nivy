@@ -1,12 +1,9 @@
 package com.nivy.domain.usecase.split
 
-import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.domain.usecase.HomeNumbers
-import com.nivy.domain.usecase.HomeNumbers.Companion.Euros
-import com.nivy.domain.usecase.HomeNumbers.Companion.timeConverter
 import com.nivy.wallet.domain.pure.split.Cent
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -26,7 +23,7 @@ import java.time.YearMonth
  * What's left to spend a day in the running month, on November 15, 2026 unless another day, with a
  * salary of 1,500 a month unless another: 15 days are left after today.
  */
-class LeftADayUseCaseTest {
+class RunningMonthUseCaseTest {
     private val numbers = HomeNumbers()
     private val bank = runBlocking { numbers.account("Bank") }
     private var salary = 1_500.0
@@ -132,40 +129,8 @@ class LeftADayUseCaseTest {
         spent.forEach { (day, amount) -> numbers.expense(bank, amount, on = Instant.parse("${day}T12:00:00Z")) }
     }
 
-    private suspend fun leftADay(
-        today: FixedTimeProvider = noon("2026-11-15"),
-        startDayOfMonth: Int = 1,
-    ): LeftADay? {
-        val monthSplitUseCase = MonthSplitUseCase(
-            transactionRepository = transactions,
-            countedDueUseCase = numbers.countedDue,
-            exchangeUseCase = numbers.exchange,
-            appPreferences = appPreferences,
-            timeProvider = today,
-            timeConverter = timeConverter,
-            dispatchers = TestDispatchersProvider,
-        )
-        return LeftADayUseCase(
-            transactionRepository = transactions,
-            monthSplitUseCase = monthSplitUseCase,
-            carriedOverUseCase = CarriedOverUseCase(
-                transactionRepository = transactions,
-                monthSplitUseCase = monthSplitUseCase,
-                appPreferences = appPreferences,
-                timeConverter = timeConverter,
-                dispatchers = TestDispatchersProvider,
-            ),
-            appPreferences = appPreferences,
-            timeProvider = today,
-            timeConverter = timeConverter,
-            dispatchers = TestDispatchersProvider,
-        ).leftADay(
-            startDayOfMonth = startDayOfMonth,
-            accounts = listOf(bank),
-            categories = emptyList(),
-            baseCurrency = Euros,
-        )
-    }
+    private suspend fun leftADay(today: FixedTimeProvider = noon("2026-11-15"), startDayOfMonth: Int = 1): LeftADay? =
+        numbers.runningMonth(appPreferences, today, transactions).leftADay(startDayOfMonth)
 
     private companion object {
         val October: YearMonth = YearMonth.of(2026, 10)

@@ -6,7 +6,6 @@ import com.nivy.base.model.LoanType
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.dao.fake.FakeBudgetDao
-import com.nivy.data.db.dao.fake.FakeCategoryDao
 import com.nivy.data.db.dao.fake.FakeLoanDao
 import com.nivy.data.db.dao.fake.FakeLoanRecordDao
 import com.nivy.data.db.entity.BudgetEntity
@@ -16,15 +15,10 @@ import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.model.Account
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.BudgetRepository
-import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.LoanRepository
-import com.nivy.data.repository.fake.fakeRepositoryMemoFactory
 import com.nivy.data.repository.mapper.BudgetMapper
-import com.nivy.data.repository.mapper.CategoryMapper
 import com.nivy.data.repository.mapper.LoanMapper
 import com.nivy.domain.usecase.HomeNumbers
-import com.nivy.domain.usecase.split.CarriedOverUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import io.mockk.coEvery
 import io.mockk.every
@@ -41,7 +35,6 @@ import java.util.UUID
  */
 abstract class InsightsPayloadFixture {
     internal val numbers = HomeNumbers()
-    protected val categoryDao = FakeCategoryDao()
     protected val budgetDao = FakeBudgetDao()
     protected val loanDao = FakeLoanDao()
     protected val loanRecordDao = FakeLoanRecordDao()
@@ -68,56 +61,34 @@ abstract class InsightsPayloadFixture {
     }
 
     // The use case on the real repositories, [today] its clock; the balances are as of November 15.
-    protected fun useCase(today: TimeProvider): InsightsPayloadUseCase {
-        val monthSplitUseCase = MonthSplitUseCase(
-            transactionRepository = numbers.transactions,
-            countedDueUseCase = numbers.countedDue,
-            exchangeUseCase = numbers.exchange,
-            appPreferences = preferences,
-            timeProvider = today,
-            timeConverter = HomeNumbers.timeConverter,
-            dispatchers = TestDispatchersProvider,
-        )
-        return InsightsPayloadUseCase(
-            transactionRepository = numbers.transactions,
-            countedDueUseCase = numbers.countedDue,
+    protected fun useCase(today: TimeProvider) = InsightsPayloadUseCase(
+        transactionRepository = numbers.transactions,
+        countedDueUseCase = numbers.countedDue,
+        accountRepository = numbers.accounts,
+        categoryRepository = numbers.categories,
+        budgetRepository = BudgetRepository(budgetDao, BudgetMapper()),
+        loanRepository = LoanRepository(
+            loanDao,
+            loanRecordDao,
+            LoanMapper(),
+        ),
+        walletBalanceUseCase = WalletBalanceUseCase(
             accountRepository = numbers.accounts,
-            categoryRepository = CategoryRepository(
-                mapper = CategoryMapper(),
-                categoryDao = categoryDao,
-                memoFactory = fakeRepositoryMemoFactory(),
-            ),
-            budgetRepository = BudgetRepository(budgetDao, BudgetMapper()),
-            loanRepository = LoanRepository(
-                loanDao,
-                loanRecordDao,
-                LoanMapper(),
-            ),
-            walletBalanceUseCase = WalletBalanceUseCase(
-                accountRepository = numbers.accounts,
-                accountBalanceUseCase = numbers.accountBalance,
-                exchangeUseCase = numbers.exchange,
-                dispatchers = TestDispatchersProvider,
-            ),
-            monthSplitUseCase = monthSplitUseCase,
-            carriedOverUseCase = CarriedOverUseCase(
-                transactionRepository = numbers.transactions,
-                monthSplitUseCase = monthSplitUseCase,
-                appPreferences = preferences,
-                timeConverter = HomeNumbers.timeConverter,
-                dispatchers = TestDispatchersProvider,
-            ),
+            accountBalanceUseCase = numbers.accountBalance,
             exchangeUseCase = numbers.exchange,
-            appPreferences = preferences,
-            timeProvider = today,
-            timeConverter = HomeNumbers.timeConverter,
             dispatchers = TestDispatchersProvider,
-        )
-    }
+        ),
+        runningMonthUseCase = numbers.runningMonth(preferences, today),
+        exchangeUseCase = numbers.exchange,
+        appPreferences = preferences,
+        timeProvider = today,
+        timeConverter = HomeNumbers.timeConverter,
+        dispatchers = TestDispatchersProvider,
+    )
 
     protected suspend fun category(name: String, color: Int = 0): UUID {
         val entity = CategoryEntity(name = name, color = color)
-        categoryDao.save(entity)
+        numbers.categoryDao.save(entity)
         return entity.id
     }
 
