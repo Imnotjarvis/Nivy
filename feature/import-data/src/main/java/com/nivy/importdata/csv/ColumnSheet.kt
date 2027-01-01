@@ -54,10 +54,9 @@ internal fun BoxWithConstraintsScope.ColumnSheet(
     dismiss: () -> Unit,
 ) {
     // Made as the sheet opens, from the field as it is then, and kept while it fades out.
-    val opening = dialogData(remember(field?.field) { field?.let { Opening(it.draft()) } })
-    var draft by remember(opening) { mutableStateOf(opening?.draft) }
+    val sheet = dialogData(remember(field?.field) { field?.let(::Opening) })
     val apply = {
-        draft?.events()?.forEach(onEvent)
+        sheet?.let { onEvent(CSVEvent.MapColumn(it.field, it.column)) }
         dismiss()
     }
 
@@ -65,67 +64,72 @@ internal fun BoxWithConstraintsScope.ColumnSheet(
         visible = field != null,
         dismiss = dismiss,
         primaryAction = {
-            draft?.takeIf { it.field.asksHow }?.let { ModalDone(enabled = it.ready, onClick = apply) }
+            sheet?.takeIf { it.field.asksHow }?.let {
+                ModalDone(enabled = it.field.takes(it.column), onClick = apply)
+            }
         },
     ) {
-        key(opening) {
-            draft?.let { shown ->
-                Columns(shown, columns) {
-                    draft = it
-                    if (!it.field.asksHow) apply()
+        key(sheet) {
+            sheet?.let { shown ->
+                Columns(shown.field, shown.column.index, columns) {
+                    shown.column = shown.column.copy(index = it)
+                    if (!shown.field.asksHow) apply()
                 }
-                HowItsRead(shown, fields, csv) { draft = it }
+                HowItsRead(shown.field, shown.column, fields, csv) { shown.column = it }
             }
         }
         Spacer(Modifier.height(24.dp))
     }
 }
 
-/** A sheet as it opens, another each time: what it starts from. */
-private class Opening(val draft: ColumnDraft)
+/** A sheet as it opens, another each time: the field it's for, and the [column] chosen so far. */
+private class Opening(from: MappedField) {
+    val field = from.field
+    var column by mutableStateOf(from.column)
+}
 
 /** Whether the field's sheet asks how its column is read too, and so waits for Done. */
 private val CSVField.asksHow: Boolean
     get() = this in setOf(CSVField.Amount, CSVField.ToAmount, CSVField.Date, CSVField.Type)
 
+/** The columns to choose from, the one at [chosen] marked. */
 @Composable
-private fun Columns(draft: ColumnDraft, columns: List<FileColumn>, onChoose: (ColumnDraft) -> Unit) {
+private fun Columns(field: CSVField, chosen: Int, columns: List<FileColumn>, onChoose: (Int) -> Unit) {
     Spacer(Modifier.height(32.dp))
-    ModalTitle(text = stringResource(draft.field.title))
-    draft.field.help?.let {
+    ModalTitle(text = stringResource(field.title))
+    field.help?.let {
         Spacer(Modifier.height(4.dp))
         GreyText(text = stringResource(it), modifier = Modifier.padding(horizontal = 24.dp))
     }
     Spacer(Modifier.height(16.dp))
 
-    if (!draft.field.needed) {
-        ChoiceRow(text = stringResource(R.string.csv_none), chosen = draft.index == NoColumn) {
-            onChoose(draft.copy(index = NoColumn, name = ""))
-        }
+    if (!field.needed) {
+        ChoiceRow(text = stringResource(R.string.csv_none), chosen = chosen == NoColumn) { onChoose(NoColumn) }
     }
     columns.forEach { column ->
         ChoiceRow(
             text = columnName(column.name, column.index),
             // By its place: two columns can have the same name.
-            chosen = column.index == draft.index,
+            chosen = column.index == chosen,
             sample = column.sample,
         ) {
-            onChoose(draft.copy(index = column.index, name = column.name))
+            onChoose(column.index)
         }
     }
 }
 
 @Composable
 private fun HowItsRead(
-    draft: ColumnDraft,
+    field: CSVField,
+    column: CSVColumn,
     fields: List<MappedField>,
     csv: List<CSVRow>,
-    onChange: (ColumnDraft) -> Unit,
+    onChange: (CSVColumn) -> Unit,
 ) {
-    when (draft.field) {
-        CSVField.Amount, CSVField.ToAmount -> DecimalPoint(draft, fields, csv, onChange)
-        CSVField.Date -> WhichFirst(draft.dateOrder) { onChange(draft.copy(dateOrder = it)) }
-        CSVField.Type -> OwnWords(draft.words) { onChange(draft.copy(words = it)) }
+    when (field) {
+        CSVField.Amount, CSVField.ToAmount -> DecimalPoint(field, column, fields, csv, onChange)
+        CSVField.Date -> WhichFirst(column.dateOrder) { onChange(column.copy(dateOrder = it)) }
+        CSVField.Type -> OwnWords(column.words) { onChange(column.copy(words = it)) }
         else -> Unit
     }
 }
@@ -133,19 +137,22 @@ private fun HowItsRead(
 /** Moves an amount's decimal point, once there's one to read: what the file writes, and what that's read as. */
 @Composable
 private fun DecimalPoint(
-    draft: ColumnDraft,
+    field: CSVField,
+    column: CSVColumn,
     fields: List<MappedField>,
     csv: List<CSVRow>,
-    onChange: (ColumnDraft) -> Unit,
+    onChange: (CSVColumn) -> Unit,
 ) {
-    val read = remember(csv, fields, draft.index, draft.multiplier) { draft.readAmount(csv, fields) } ?: return
+    val read = remember(csv, fields, column) {
+        readAmount(csv, fields.associate { it.field to it.column } + (field to column), field)
+    } ?: return
     SheetSection(
         title = stringResource(R.string.csv_amount_move_point),
         note = stringResource(R.string.csv_read_as, read.written, amountText(read.amount)),
     )
     ListItemFlowRow {
-        OfferChip("÷ 10") { onChange(draft.copy(multiplier = dividedByTen(draft.multiplier))) }
-        OfferChip("× 10") { onChange(draft.copy(multiplier = multipliedByTen(draft.multiplier))) }
+        OfferChip("÷ 10") { onChange(column.copy(multiplier = dividedByTen(column.multiplier))) }
+        OfferChip("× 10") { onChange(column.copy(multiplier = multipliedByTen(column.multiplier))) }
     }
 }
 

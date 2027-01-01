@@ -2,11 +2,13 @@ package com.nivy.importdata.csv.domain
 
 import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.TransactionType
+import com.nivy.importdata.csv.CSVColumn
+import com.nivy.importdata.csv.CSVField
 import com.nivy.importdata.csv.CSVRow
-import com.nivy.importdata.csv.ColumnMapping
 import com.nivy.importdata.csv.DateMetadata
 import com.nivy.importdata.csv.NoColumn
 import com.nivy.importdata.csv.TrnTypeMetadata
+import com.nivy.importdata.csv.Unmapped
 import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
@@ -74,11 +76,10 @@ class ParseFieldsTest {
 
     @Test
     fun `where a column's amounts can't tell, all of the file's do, unless they disagree`() {
-        fun separatorOf(column: Int, other: Int, vararg rows: List<String>) = decimalSeparatorIn(
+        fun separatorOf(column: Int, other: Int, vararg rows: List<String>) = decimalSeparatorsIn(
             csv = (listOf(listOf("Amount", "Transfer Amount", "Receive Amount")) + rows).map(::CSVRow),
-            column = ColumnMapping("", column, metadata = 1),
-            other = ColumnMapping("", other, metadata = 1),
-        )
+            columns = Unmapped + mapOf(CSVField.ToAmount to CSVColumn(column), CSVField.Amount to CSVColumn(other)),
+        )[CSVField.ToAmount]
         val (amount, sent, received) = listOf(0, 1, 2)
 
         // the other column, or what a transfer sent in a file of Nivy's own

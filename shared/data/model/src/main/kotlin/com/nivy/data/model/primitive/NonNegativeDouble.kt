@@ -16,5 +16,3 @@ value class NonNegativeDouble private constructor(val value: Double) {
         }
     }
 }
-
-fun PositiveDouble.toNonNegative(): NonNegativeDouble = NonNegativeDouble.unsafe(value)

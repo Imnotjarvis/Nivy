@@ -29,7 +29,7 @@ class ColumnSheetTapTest : PageTapTest() {
         onThePage(tap("Category"), tap("Details"))
 
         // then
-        sent shouldBe listOf(CSVEvent.MapCategory(1, "Details"))
+        sent shouldBe listOf(CSVEvent.MapColumn(CSVField.Category, CSVColumn(1)))
         words shouldNotContain CategoryHelp
     }
 
@@ -39,7 +39,7 @@ class ColumnSheetTapTest : PageTapTest() {
         onThePage(tap("Category"), tap("None"))
 
         // then
-        sent shouldBe listOf(CSVEvent.MapCategory(NoColumn, ""))
+        sent shouldBe listOf(CSVEvent.MapColumn(CSVField.Category, CSVColumn(NoColumn)))
         words shouldNotContain CategoryHelp
     }
 
@@ -52,7 +52,9 @@ class ColumnSheetTapTest : PageTapTest() {
 
         // then
         beforeDone shouldBe emptyList()
-        sent shouldBe listOf(CSVEvent.MapDate(1, "Details"), CSVEvent.DataMetaChange(DateMetadata.MonthFirst))
+        sent shouldBe listOf(
+            CSVEvent.MapColumn(CSVField.Date, CSVColumn(1, dateOrder = DateMetadata.MonthFirst)),
+        )
         words shouldNotContain WhichFirst
     }
 
@@ -62,7 +64,9 @@ class ColumnSheetTapTest : PageTapTest() {
         onThePage(tap("Date"), tap("Details"), tap("Month"), closeSheet(), tap("Date"), tap(Done))
 
         // then
-        sent shouldBe listOf(CSVEvent.MapDate(0, "Booked on"), CSVEvent.DataMetaChange(DateMetadata.DateFirst))
+        sent shouldBe listOf(
+            CSVEvent.MapColumn(CSVField.Date, CSVColumn(0, dateOrder = DateMetadata.DateFirst)),
+        )
     }
 
     @Test
@@ -84,7 +88,16 @@ class ColumnSheetTapTest : PageTapTest() {
 
         // then
         moved shouldContain "41.20 is read as 4,120.00"
-        sent shouldBe listOf(CSVEvent.MapAmount(4, "Value"), CSVEvent.AmountMultiplier(-10))
+        sent shouldBe listOf(CSVEvent.MapColumn(CSVField.Amount, CSVColumn(4, multiplier = -10)))
+    }
+
+    @Test
+    fun `an amount that lets go of its column keeps how it's read, for the next one`() {
+        // when
+        onThePage(tap("To amount"), tap("Value"), tap("× 10"), tap("None"), tap(Done))
+
+        // then
+        sent shouldBe listOf(CSVEvent.MapColumn(CSVField.ToAmount, CSVColumn(NoColumn, multiplier = 10)))
     }
 
     @Test
@@ -119,8 +132,10 @@ class ColumnSheetTapTest : PageTapTest() {
 
         // then
         sent shouldBe listOf(
-            CSVEvent.MapType(6, "Kind"),
-            CSVEvent.TypeMetaChange(TrnTypeMetadata(income = "Credit", expense = "Debit", transfer = null)),
+            CSVEvent.MapColumn(
+                CSVField.Type,
+                CSVColumn(6, words = TrnTypeMetadata(income = "Credit", expense = "Debit", transfer = null)),
+            ),
         )
     }
 

@@ -32,11 +32,9 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.mapper.TransactionMapper
 import com.nivy.domain.usecase.csv.NivyCsvRow
 import com.nivy.importdata.cashew.pickerColor
+import com.nivy.importdata.csv.CSVColumn
+import com.nivy.importdata.csv.CSVField
 import com.nivy.importdata.csv.CSVRow
-import com.nivy.importdata.csv.ColumnMapping
-import com.nivy.importdata.csv.ImportantFields
-import com.nivy.importdata.csv.OptionalFields
-import com.nivy.importdata.csv.TransferFields
 import com.nivy.importdata.nameKey
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.design.system.colors.Palette
@@ -47,6 +45,9 @@ import javax.inject.Inject
 
 // Reading the rows takes the first half of the import's progress, saving them the rest.
 private const val SavingStartsAt = 0.5
+
+// Transactions saved together: of 10,000, a hundredth of the progress.
+private const val SavedAtOnce = 200
 
 class CSVImporter @Inject constructor(
     private val transactionRepository: TransactionRepository,
@@ -74,16 +75,14 @@ class CSVImporter @Inject constructor(
     /**
      * Imports the rows of [csv] after its header, all of it or nothing: the accounts and
      * categories made for the rows are written in the same database transaction, so that an
-     * import cut short leaves the wallet as it was.
+     * import cut short leaves the wallet as it was. Each field is read from its column of [columns].
      */
     suspend fun import(
         csv: List<CSVRow>,
-        importantFields: ImportantFields,
-        transferFields: TransferFields,
-        optionalFields: OptionalFields,
+        columns: Map<CSVField, CSVColumn>,
         onProgress: suspend (progressPercent: Double) -> Unit,
     ): ImportResult = transaction.run {
-        val rows = csv.withTransferAmounts(importantFields.amount).drop(1) // drop the header
+        val rows = csv.withTransferAmounts(columns.getValue(CSVField.Amount).index).drop(1) // drop the header
         val rowsCount = rows.size
 
         newCategoryColorIndex = 0
@@ -101,22 +100,12 @@ class CSVImporter @Inject constructor(
 
         val failedRows = mutableListOf<RowNotImported>()
 
-        val decimals = AmountDecimals(
-            amount = decimalSeparatorIn(csv, importantFields.amount, other = transferFields.toAmount),
-            toAmount = decimalSeparatorIn(csv, transferFields.toAmount, other = importantFields.amount),
-        )
+        val decimals = decimalSeparatorsIn(csv, columns)
 
         val transactions = rows.mapIndexedNotNull { index, row ->
             onProgress(index / rowsCount.toDouble() / 2)
 
-            mapToTransaction(
-                baseCurrency = baseCurrency,
-                decimals = decimals,
-                importantFields = importantFields,
-                transferFields = transferFields,
-                optionalFields = optionalFields,
-                row = row,
-            ).flatMap { entity ->
+            mapToTransaction(baseCurrency, MappedRow(row, columns, decimals)).flatMap { entity ->
                 // What the mapper still refuses isn't added either.
                 with(transactionMapper) { entity.toDomain() }.mapLeft { RowProblem.NotAdded }
             }.onLeft { problem ->
@@ -130,9 +119,9 @@ class CSVImporter @Inject constructor(
             }.getOrNull()
         }
 
-        for ((index, transaction) in transactions.withIndex()) {
-            onProgress(SavingStartsAt + index / transactions.size.toDouble() * (1 - SavingStartsAt))
-            transactionRepository.save(transaction)
+        transactions.chunked(SavedAtOnce).forEachIndexed { index, some ->
+            onProgress(SavingStartsAt + index * SavedAtOnce / transactions.size.toDouble() * (1 - SavingStartsAt))
+            transactionRepository.saveMany(some)
         }
 
         ImportResult(
@@ -146,16 +135,17 @@ class CSVImporter @Inject constructor(
     }.also { if (made.isNotEmpty()) dataObserver.post(DataWriteEvent.AccountsChanged) }
 
     /**
-     * In a file of Nivy's own, a transfer has 0.00 under its [amount] and what left the account in
-     * [NivyCsvRow.TransferAmount]: here it's under its amount, as in other files.
+     * In a file of Nivy's own, a transfer has 0.00 in the column of its [amount] and what left the account in
+     * [NivyCsvRow.TransferAmount]: here it's in the column of its amount, as in other files.
      */
-    private fun List<CSVRow>.withTransferAmounts(amount: ColumnMapping<Int>): List<CSVRow> {
+    private fun List<CSVRow>.withTransferAmounts(amount: Int): List<CSVRow> {
         val transferAmount = firstOrNull()?.values.orEmpty().indexOf(NivyCsvRow.TransferAmount)
         if (transferAmount == -1) return this
         return map { row ->
             val left = row.values.getOrNull(transferAmount)
-            if (left.isNullOrBlank() || parseAmount(row.extractValue(amount), metadata = 1) != 0.0) return@map row
-            row.copy(values = row.values.mapIndexed { i, value -> if (i == amount.index) left else value })
+            val written = row.values.getOrElse(amount) { "" }
+            if (left.isNullOrBlank() || parseAmount(written, metadata = 1) != 0.0) return@map row
+            row.copy(values = row.values.mapIndexed { i, value -> if (i == amount) left else value })
         }
     }
 
@@ -166,50 +156,22 @@ class CSVImporter @Inject constructor(
      */
     private suspend fun mapToTransaction(
         baseCurrency: String,
-        decimals: AmountDecimals,
-        row: CSVRow,
-        importantFields: ImportantFields,
-        transferFields: TransferFields,
-        optionalFields: OptionalFields,
+        row: MappedRow,
     ): Either<RowProblem, TransactionEntity> = either {
-        val type = ensureNotNull(
-            parseTransactionType(
-                value = row.extractValue(importantFields.type),
-                metadata = importantFields.type.metadata,
-            )
-        ) { RowProblem.NoType }
+        val type = ensureNotNull(row.type()) { RowProblem.NoType }
 
         // A transfer's Amount is what leaves the account; To Amount, if any, is what arrives.
-        val amount = ensureNotNull(
-            parseAmount(
-                value = row.extractValue(importantFields.amount),
-                metadata = importantFields.amount.metadata,
-                decimalSeparator = decimals.amount,
-            )
-        ) { RowProblem.NoAmount }
+        val amount = ensureNotNull(row.amount(CSVField.Amount)) { RowProblem.NoAmount }
         // One too large to be a number is none.
         ensure(amount.isFinite()) { RowProblem.NoAmount }
         ensure(amount > 0) { RowProblem.ZeroAmount }
 
-        val dateTime = ensureNotNull(
-            parseDate(
-                row.extractValue(importantFields.date),
-                importantFields.date.metadata
-            )
-        ) { RowProblem.NoDate }
+        val dateTime = ensureNotNull(row.date()) { RowProblem.NoDate }
 
-        val accountName = ensureNotNull(
-            parseText(
-                value = row.extractValue(importantFields.account),
-                metadata = importantFields.account.metadata
-            )
-        ) { RowProblem.NoAccount }
-        val accountCurrency = parseText(
-            value = row.extractValue(importantFields.accountCurrency),
-            metadata = importantFields.accountCurrency.metadata
-        )
+        val accountName = ensureNotNull(row[CSVField.Account]) { RowProblem.NoAccount }
+        val accountCurrency = row[CSVField.AccountCurrency]
         val arrival = if (type == TransactionType.TRANSFER) {
-            readArrival(accountName, accountCurrency, baseCurrency, decimals, row, transferFields)
+            readArrival(accountName, accountCurrency, baseCurrency, row)
         } else {
             null
         }
@@ -231,20 +193,7 @@ class CSVImporter @Inject constructor(
             ) { RowProblem.NotAdded }
         }
 
-        val category = mapCategory(
-            categoryNameString = parseText(
-                value = row.extractValue(optionalFields.category),
-                metadata = optionalFields.category.metadata
-            ),
-        )
-        val title = parseText(
-            row.extractValue(optionalFields.title),
-            optionalFields.title.metadata
-        )
-        val description = parseText(
-            row.extractValue(optionalFields.description),
-            optionalFields.description.metadata
-        )
+        val category = mapCategory(row[CSVField.Category])
 
         TransactionEntity(
             id = UUID.randomUUID(),
@@ -256,8 +205,8 @@ class CSVImporter @Inject constructor(
             dateTime = with(timeConverter) { dateTime.toUTC() },
             dueDate = null,
             categoryId = category?.id?.value,
-            title = title,
-            description = description
+            title = row[CSVField.Title],
+            description = row[CSVField.Description],
         )
     }
 
@@ -266,21 +215,11 @@ class CSVImporter @Inject constructor(
         accountName: String,
         accountCurrency: String?,
         baseCurrency: String,
-        decimals: AmountDecimals,
-        row: CSVRow,
-        transferFields: TransferFields,
+        row: MappedRow,
     ): Arrival {
-        val toAccountName = ensureNotNull(
-            parseText(
-                value = row.extractValue(transferFields.toAccount),
-                metadata = transferFields.toAccount.metadata
-            )
-        ) { RowProblem.NoToAccount }
+        val toAccountName = ensureNotNull(row[CSVField.ToAccount]) { RowProblem.NoToAccount }
         // One it doesn't say is the currency it leaves in, unless the account of that name is in another.
-        val toAccountCurrency = parseText(
-            value = row.extractValue(transferFields.toAccountCurrency),
-            metadata = transferFields.toAccountCurrency.metadata
-        ) ?: accountCurrency.takeIf {
+        val toAccountCurrency = row[CSVField.ToAccountCurrency] ?: accountCurrency.takeIf {
             accountOf(toAccountName, stated(it)) != null || accountOf(toAccountName, stated = null) == null
         }
         val inOneCurrency = assetOf(accountName, accountCurrency, baseCurrency) ==
@@ -291,11 +230,7 @@ class CSVImporter @Inject constructor(
                 stated(toAccountCurrency) != null && !inOneCurrency
         ) { RowProblem.SameAccount }
 
-        val toAmount = parseAmount(
-            value = row.extractValue(transferFields.toAmount),
-            metadata = transferFields.toAmount.metadata,
-            decimalSeparator = decimals.toAmount,
-        )
+        val toAmount = row.amount(CSVField.ToAmount)
         if (toAmount == null) {
             // Between two currencies, what arrives isn't what left: without a To Amount, the row is
             // skipped and listed rather than taken one for one.
@@ -309,9 +244,6 @@ class CSVImporter @Inject constructor(
 
     /** A transfer's other side: its account, and what arrives, null when it's what left. */
     private data class Arrival(val accountName: String, val accountCurrency: String?, val amount: Double?)
-
-    /** The decimal separator of the Amount and To Amount columns, when the file's amounts tell. */
-    private data class AmountDecimals(val amount: Char?, val toAmount: Char?)
 
     /**
      * The account a row names, and may have [stated] the currency of: the one of that name and currency, or

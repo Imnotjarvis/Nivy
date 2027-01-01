@@ -31,14 +31,9 @@ import com.nivy.data.repository.mapper.TransactionMapper
 import com.nivy.design.system.colors.NIVY_COLOR_PICKER_HUES
 import com.nivy.domain.usecase.csv.ExportCsvUseCase
 import com.nivy.domain.usecase.csv.ReadCsvUseCase
+import com.nivy.importdata.csv.CSVColumn
+import com.nivy.importdata.csv.CSVField
 import com.nivy.importdata.csv.CSVRow
-import com.nivy.importdata.csv.ColumnMapping
-import com.nivy.importdata.csv.DateMetadata
-import com.nivy.importdata.csv.ImportantFields
-import com.nivy.importdata.csv.MappingStatus
-import com.nivy.importdata.csv.NoColumn
-import com.nivy.importdata.csv.OptionalFields
-import com.nivy.importdata.csv.TransferFields
 import com.nivy.importdata.csv.TrnTypeMetadata
 import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.assertions.withClue
@@ -76,6 +71,7 @@ class CSVImporterTest {
     // Notes whether each transaction is saved inside the database transaction.
     private var inTransaction = false
     private val savedInTransaction = mutableListOf<Boolean>()
+    private val progress = mutableListOf<Double>()
     private val transaction = object : DatabaseTransaction(mockk(), mockk()) {
         override suspend fun <R> run(block: suspend () -> R): R {
             inTransaction = true
@@ -88,7 +84,10 @@ class CSVImporterTest {
 
     private val importer = CSVImporter(
         transactionRepository = mockk<TransactionRepository> {
-            coEvery { save(capture(saved)) } answers { savedInTransaction += inTransaction }
+            coEvery { saveMany(any()) } answers {
+                saved += firstArg<List<Transaction>>()
+                savedInTransaction += inTransaction
+            }
         },
         transactionMapper = TransactionMapper(accountRepository),
         categoryRepository = mockk<CategoryRepository> {
@@ -130,7 +129,23 @@ class CSVImporterTest {
             transfer(from = "Bank", to = "Dollars", amount = "100", toAmount = "108"),
         )
 
-        savedInTransaction shouldBe listOf(true, true)
+        saved.size shouldBe 2
+        savedInTransaction.distinct() shouldBe listOf(true)
+    }
+
+    @Test
+    fun `a long file is saved in the order of its rows, and its progress goes on while it is`() = runTest {
+        // given
+        val amounts = List(1_000) { it + 1.0 }
+
+        // when
+        import(*amounts.map { row(amount = "$it") }.toTypedArray())
+
+        // then
+        saved.map { (it as Expense).value.amount.value } shouldBe amounts
+        progress shouldBe progress.sorted()
+        progress.first() shouldBe 0.0
+        progress.filter { it >= 0.5 } shouldBe listOf(0.5, 0.6, 0.7, 0.8, 0.9)
     }
 
     @Test
@@ -608,41 +623,24 @@ class CSVImporterTest {
         toAmount: String,
         words: TrnTypeMetadata = TrnTypeMetadata("Income", "Expense", "Transfer"),
     ): ImportResult {
-        fun <M> column(name: String, metadata: M): ColumnMapping<M> {
-            val index = file.first().indexOf(name)
-            return ColumnMapping(name = name, index = if (index == -1) NoColumn else index, metadata = metadata)
-        }
+        // A name the file doesn't have is at -1, as no column is.
+        fun column(name: String) = CSVColumn(file.first().indexOf(name))
         return importer.import(
             csv = file.map(::CSVRow),
-            importantFields = ImportantFields(
-                amount = column("Amount", metadata = 1),
-                amountStatus = Ok,
-                type = column("Type", metadata = words),
-                typeStatus = Ok,
-                date = column("Date", metadata = DateMetadata.DateFirst),
-                dateStatus = Ok,
-                account = column("Account", metadata = Unit),
-                accountStatus = Ok,
-                accountCurrency = column("Currency", metadata = Unit),
-                accountCurrencyStatus = Ok,
+            columns = mapOf(
+                CSVField.Amount to column("Amount"),
+                CSVField.Type to column("Type").copy(words = words),
+                CSVField.Date to column("Date"),
+                CSVField.Account to column("Account"),
+                CSVField.AccountCurrency to column("Currency"),
+                CSVField.ToAccount to column("To Account"),
+                CSVField.ToAccountCurrency to column("Receive Currency"),
+                CSVField.ToAmount to column(toAmount),
+                CSVField.Category to column("Category"),
+                CSVField.Title to column("Title"),
+                CSVField.Description to column("Description"),
             ),
-            transferFields = TransferFields(
-                toAccount = column("To Account", metadata = Unit),
-                toAccountStatus = Ok,
-                toAccountCurrency = column("Receive Currency", metadata = Unit),
-                toAccountCurrencyStatus = Ok,
-                toAmount = column(toAmount, metadata = 1),
-                toAmountStatus = Ok,
-            ),
-            optionalFields = OptionalFields(
-                category = column("Category", metadata = Unit),
-                categoryStatus = Ok,
-                title = column("Title", metadata = Unit),
-                titleStatus = Ok,
-                description = column("Description", metadata = Unit),
-                descriptionStatus = Ok,
-            ),
-            onProgress = {},
+            onProgress = { progress += it },
         )
     }
 
@@ -670,7 +668,6 @@ class CSVImporterTest {
         val Header = listOf("Date", "Type", "Amount", "Account", "To Account", "To Amount")
         val WithCurrencies =
             listOf("Date", "Type", "Amount", "Account", "Currency", "To Account", "Receive Currency", "To Amount")
-        val Ok = MappingStatus<Nothing>(sampleValues = emptyList(), success = true)
         val NoMetadata = TransactionMetadata(
             recurringRuleId = null,
             paidForDateTime = null,

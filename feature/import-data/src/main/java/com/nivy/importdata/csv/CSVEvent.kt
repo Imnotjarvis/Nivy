@@ -6,30 +6,8 @@ import com.nivy.onboarding.viewmodel.OnboardingViewModel
 sealed interface CSVEvent {
     data class FilePicked(val uri: Uri) : CSVEvent
 
-    data class MapAmount(val index: Int, val name: String) : CSVEvent
-    data class AmountMultiplier(val multiplier: Int) : CSVEvent
-    data class MapType(val index: Int, val name: String) : CSVEvent
-    data class TypeMetaChange(val meta: TrnTypeMetadata) :
-        CSVEvent
-
-    data class MapDate(val index: Int, val name: String) : CSVEvent
-    data class DataMetaChange(val meta: DateMetadata) :
-        CSVEvent
-
-    data class MapAccount(val index: Int, val name: String) : CSVEvent
-    data class MapAccountCurrency(val index: Int, val name: String) :
-        CSVEvent
-
-    data class MapToAccount(val index: Int, val name: String) : CSVEvent
-    data class MapToAccountCurrency(val index: Int, val name: String) :
-        CSVEvent
-
-    data class MapToAmount(val index: Int, val name: String) : CSVEvent
-    data class ToAmountMetaChange(val multiplier: Int) : CSVEvent
-
-    data class MapCategory(val index: Int, val name: String) : CSVEvent
-    data class MapTitle(val index: Int, val name: String) : CSVEvent
-    data class MapDescription(val index: Int, val name: String) : CSVEvent
+    /** A field's column chosen, or let go, and how it's read. */
+    data class MapColumn(val field: CSVField, val column: CSVColumn) : CSVEvent
 
     data object Continue : CSVEvent
 
