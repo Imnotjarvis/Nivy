@@ -476,6 +476,21 @@ class TrendsUseCaseTest {
     }
 
     @Test
+    fun `a loan paid off is no habit that shifted`() = runTest {
+        // given 200 paid back each month to May, when the loan ended
+        transactions += (5..10).map { back ->
+            val month = YearMonth.of(2026, 10).minusMonths(back.toLong())
+            expense(bank, 200.0, "$month-12T10:00:00Z", category = Groceries).ofLoan()
+        }
+
+        // when
+        val trends = useCase.trends(TrendsRange.Year, startDayOfMonth = 1, baseCurrency = Eur)
+
+        // then
+        trends.shifts shouldBe emptyList()
+    }
+
+    @Test
     fun `an amount in a currency without a rate is left out, not counted as nothing`() = runTest {
         // given a purchase in dollars, with no rate to euros, beside October's 200 euros
         transactions += expense(bank, 50.0, "2026-10-22T10:00:00Z").let { (it as Expense).copy(value = usd(50.0)) }

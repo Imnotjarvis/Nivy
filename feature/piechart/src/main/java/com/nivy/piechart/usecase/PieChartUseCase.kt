@@ -17,7 +17,6 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.model.getFromAccount
 import com.nivy.data.model.getTransactionType
 import com.nivy.design.system.colors.RedLight
-import com.nivy.domain.usecase.category.CategoryIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsInRangeUseCase
 import com.nivy.wallet.data.model.FromToTimeRange
@@ -45,7 +44,6 @@ class PieChartUseCase @Inject constructor(
     private val transactionsInRangeUseCase: TransactionsInRangeUseCase,
     private val transactionsIncomeExpenseUseCase: TransactionsIncomeExpenseUseCase,
     private val categoryRepository: CategoryRepository,
-    private val categoryIncomeExpenseUseCase: CategoryIncomeExpenseUseCase,
     private val resourceProvider: ResourceProvider,
     private val dispatchers: DispatchersProvider,
 ) {
@@ -80,46 +78,30 @@ class PieChartUseCase @Inject constructor(
         val earlier = monthBefore?.let { async { transactionsIn(it.whole, accountsUsed) } }
         val transactions = existingTransactions ?: transactionsIn(range, accountsUsed)
 
-        val incomeExpenseTransfer = transactionsIncomeExpenseUseCase.incomeExpense(
-            transactions = transactions,
-            accounts = accountsUsed,
-            baseCurrency = baseCurrency
-        )
+        suspend fun totalsOf(counted: List<Transaction>) =
+            transactionsIncomeExpenseUseCase.incomeExpense(counted, baseCurrency, accountsUsed)
 
-        val categoryAmounts = addAccountTransfersCategory(
+        val totals = totalsOf(transactions)
+        val total = totals.of(type, treatTransferAsIncExp)
+        val categoryAmounts = categoryAmounts(
+            baseCurrency = baseCurrency,
             type = type,
+            addAssociatedTransactions = existingTransactions != null,
+            transactions = transactions,
+            accountsUsed = accountsUsed,
+        ) + accountTransfers(
+            type = type,
+            // What the total has beyond its type's own: nothing when the page doesn't count transfers.
+            amount = (total - totals.of(type)).toDouble(),
             accountIdFilterList = accountIdFilterList,
-            showAccountTransfersCategory = treatTransferAsIncExp,
-            incomeExpenseTransfer = incomeExpenseTransfer,
-            categoryAmounts = categoryAmounts(
-                baseCurrency = baseCurrency,
-                type = type,
-                addAssociatedTransactions = existingTransactions != null,
-                transactions = transactions,
-                accountsUsed = accountsUsed,
-            ),
             transactions = transactions,
-        )
-
-        val totalAmount = totalAmount(
-            type = type,
-            treatTransferAsIncExp = treatTransferAsIncExp,
-            incomeExpenseTransfer = incomeExpenseTransfer
-        )
-        // What the total leaves out: the transactions of its type left out of the statistics.
-        val leftOut = totalAmount(
-            type = type,
-            treatTransferAsIncExp = treatTransferAsIncExp,
-            incomeExpenseTransfer = transactionsIncomeExpenseUseCase.leftOut(
-                transactions = transactions,
-                accounts = accountsUsed,
-                baseCurrency = baseCurrency,
-            ),
         )
 
         PieChartData(
-            totalAmount = totalAmount.toDouble(),
-            categoryAmounts = categoryAmounts.toImmutableList(),
+            totalAmount = total.toDouble(),
+            // Largest first; those with nothing are left out.
+            categoryAmounts = categoryAmounts.filter { it.amount != 0.0 }
+                .sortedByDescending { it.amount }.toImmutableList(),
             accountAmounts = accountAmounts(
                 baseCurrency = baseCurrency,
                 type = type,
@@ -130,18 +112,12 @@ class PieChartUseCase @Inject constructor(
             accountIdFilterList = accountIdFilterList.ifEmpty {
                 if (accountsUsed.size < allAccounts.size) accountsUsed.map { it.id.value } else emptyList()
             }.toImmutableList(),
-            leftOut = leftOut.toDouble(),
+            // What the total leaves out: the transactions of its type left out of the statistics.
+            leftOut = transactionsIncomeExpenseUseCase.leftOut(transactions, baseCurrency, accountsUsed)
+                .of(type, treatTransferAsIncExp).toDouble(),
             change = monthBefore?.let { before ->
                 changeFrom(before, now = transactions, then = earlier?.await().orEmpty(), baseCurrency) { counted ->
-                    totalAmount(
-                        type = type,
-                        treatTransferAsIncExp = treatTransferAsIncExp,
-                        incomeExpenseTransfer = transactionsIncomeExpenseUseCase.incomeExpense(
-                            transactions = counted,
-                            accounts = accountsUsed,
-                            baseCurrency = baseCurrency,
-                        ),
-                    ).toDouble()
+                    totalsOf(counted).of(type, treatTransferAsIncExp).toDouble()
                 }
             },
         )
@@ -183,7 +159,7 @@ class PieChartUseCase @Inject constructor(
         else -> filterExcluded(allAccounts)
     }
 
-    // Each category's total of the page's type, largest first; categories with nothing are left out.
+    // Each category's total of the page's type.
     private suspend fun categoryAmounts(
         baseCurrency: String,
         type: TransactionType,
@@ -191,37 +167,22 @@ class PieChartUseCase @Inject constructor(
         transactions: List<Transaction>,
         accountsUsed: List<Account>,
     ): List<CategoryAmount> {
+        val byCategory = transactions.groupBy { it.category }
         // null stands for transactions without a category
-        val allCategories = categoryRepository.findAll().plus(null)
-
-        return allCategories.map { category ->
-            val categoryTransactions = if (addAssociatedTransactions) {
-                transactions.filter {
-                    it.getTransactionType() == type && it.category?.value == category?.id?.value
-                }
-            } else {
-                emptyList()
-            }
-
-            val catIncomeExpense = categoryIncomeExpenseUseCase.incomeExpense(
-                transactions = transactions,
-                accountFilterList = accountsUsed,
-                category = category,
-                baseCurrency = baseCurrency
-            )
-
+        return categoryRepository.findAll().plus(null).map { category ->
+            val own = byCategory[category?.id].orEmpty()
             CategoryAmount(
                 category = category,
-                amount = when (type) {
-                    TransactionType.INCOME -> catIncomeExpense.income.toDouble()
-                    TransactionType.EXPENSE -> catIncomeExpense.expense.toDouble()
-                    else -> error("not supported transactionType - $type")
+                amount = transactionsIncomeExpenseUseCase.incomeExpense(own, baseCurrency, accountsUsed)
+                    .of(type).toDouble(),
+                associatedTransactions = if (addAssociatedTransactions) {
+                    own.filter { it.getTransactionType() == type }
+                } else {
+                    emptyList()
                 },
-                associatedTransactions = categoryTransactions,
                 isCategoryUnspecified = category == null
             )
-        }.filter { it.amount != 0.0 }
-            .sortedByDescending { it.amount }
+        }
     }
 
     // Each account's total of the page's type, largest first; accounts with nothing are left out.
@@ -239,70 +200,33 @@ class PieChartUseCase @Inject constructor(
                 baseCurrency = baseCurrency,
                 accounts = listOf(account),
             )
-            AccountAmount(
-                account = account,
-                amount = when (type) {
-                    TransactionType.INCOME -> totals.income.toDouble()
-                    TransactionType.EXPENSE -> totals.expense.toDouble()
-                    else -> error("not supported transactionType - $type")
-                },
-            )
+            AccountAmount(account = account, amount = totals.of(type).toDouble())
         }.filter { it.amount != 0.0 }
             .sortedByDescending { it.amount }
     }
 
-    private fun totalAmount(
-        type: TransactionType,
-        treatTransferAsIncExp: Boolean,
-        incomeExpenseTransfer: IncomeExpenseTransferPair,
-    ): BigDecimal {
-        val totals = incomeExpenseTransfer
-        val transfers = treatTransferAsIncExp
-        return when (type) {
-            TransactionType.INCOME ->
-                totals.income + if (transfers) totals.transferIncome else BigDecimal.ZERO
-
-            TransactionType.EXPENSE ->
-                totals.expense + if (transfers) totals.transferExpense else BigDecimal.ZERO
-
-            else -> BigDecimal.ZERO
+    // The page's side of the totals, with its transfers where they count as income and expenses.
+    private fun IncomeExpenseTransferPair.of(type: TransactionType, withTransfers: Boolean = false): BigDecimal =
+        when (type) {
+            TransactionType.INCOME -> if (withTransfers) income + transferIncome else income
+            TransactionType.EXPENSE -> if (withTransfers) expense + transferExpense else expense
+            else -> error("not supported transactionType - $type")
         }
-    }
 
-    // Adds a part for transfers between accounts, when the page counts them and there are any of its type.
-    private fun addAccountTransfersCategory(
+    // The part for the transfers between accounts, which come to [amount].
+    private fun accountTransfers(
         type: TransactionType,
+        amount: Double,
         accountIdFilterList: List<UUID>,
-        showAccountTransfersCategory: Boolean,
-        incomeExpenseTransfer: IncomeExpenseTransferPair,
-        categoryAmounts: List<CategoryAmount>,
         transactions: List<Transaction>,
-    ): List<CategoryAmount> {
-        val amount = if (type == TransactionType.INCOME) {
-            incomeExpenseTransfer.transferIncome.toDouble()
-        } else {
-            incomeExpenseTransfer.transferExpense.toDouble()
-        }
-        if (!showAccountTransfersCategory || amount == 0.0) return categoryAmounts
-
-        val accountIdFilterSet = accountIdFilterList.toHashSet()
-        val transferTransactions = transactions.filterIsInstance<Transfer>().filter {
-            if (type == TransactionType.EXPENSE) {
-                accountIdFilterSet.contains(it.fromAccount.value)
-            } else {
-                accountIdFilterSet.contains(it.toAccount.value)
-            }
-        }
-
-        return categoryAmounts.plus(
-            CategoryAmount(
-                category = accountTransfersCategory,
-                amount = amount,
-                associatedTransactions = transferTransactions,
-                isCategoryUnspecified = true
-            )
-        ).sortedByDescending { it.amount }
-    }
+    ) = CategoryAmount(
+        category = accountTransfersCategory,
+        amount = amount,
+        associatedTransactions = transactions.filterIsInstance<Transfer>().filter {
+            (if (type == TransactionType.EXPENSE) it.fromAccount else it.toAccount).value in accountIdFilterList
+        },
+        isCategoryUnspecified = true,
+    )
 }
 
 data class PieChartData(

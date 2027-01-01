@@ -54,6 +54,7 @@ import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Test
+import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -138,7 +139,8 @@ class SearchViewModelTest : ComposeViewModelTest() {
         viewModel.runTest {
             transactions.shouldBeEmpty()
         }
-        coVerify(exactly = 0) { transactionRepository.findAll() }
+        // What there is to search is read by then.
+        coVerify(exactly = 1) { transactionRepository.findAll() }
     }
 
     @Test
@@ -165,12 +167,42 @@ class SearchViewModelTest : ComposeViewModelTest() {
     }
 
     @Test
-    fun `each letter typed searches what was read once`() {
-        viewModel.runTest(events = listOf("l", "lu", "lun", "coffee").map(SearchEvent::Search)) {
+    fun `each letter typed searches what was read once, those typed while it's read too`() {
+        // given: what there is to search comes once this completes
+        val read = CompletableDeferred<Unit>()
+        coEvery { transactionRepository.findAll() } coAnswers {
+            read.await()
+            listOf(coffee, rent)
+        }
+
+        runComposeTest(
+            present = { viewModel.uiState() },
+            // when
+            actions = {
+                listOf("c", "co").map(SearchEvent::Search).forEach(viewModel::onEvent)
+                read.complete(Unit)
+                listOf("cof", "coffee").map(SearchEvent::Search).forEach(viewModel::onEvent)
+            },
+        ) {
+            // then
+            searchQuery shouldBe "coffee"
             transactions shouldBe results
         }
         searched.captured shouldBe listOf(coffee)
         coVerify(exactly = 1) { transactionRepository.findAll() }
+    }
+
+    @Test
+    fun `what couldn't be read as the page opened is read again for what's typed`() {
+        // given
+        coEvery { transactionRepository.findAll() } throws IOException() andThen listOf(coffee, rent)
+
+        // when
+        viewModel.runTest(events = listOf(SearchEvent.Search("coffee"))) {
+            // then
+            transactions shouldBe results
+        }
+        searched.captured shouldBe listOf(coffee)
     }
 
     @Test

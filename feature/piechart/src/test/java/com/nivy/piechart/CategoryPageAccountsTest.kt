@@ -11,7 +11,6 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.design.system.colors.Palette
 import com.nivy.domain.UserWrites
-import com.nivy.domain.usecase.category.CategoryIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsInRangeUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.navigation.PieChartStatisticScreen
@@ -91,7 +90,6 @@ class CategoryPageAccountsTest {
                 transactionsInRangeUseCase = TransactionsInRangeUseCase(transactions, TestDispatchersProvider),
                 transactionsIncomeExpenseUseCase = incomeExpense,
                 categoryRepository = mockk { coEvery { findAll() } returns emptyList() },
-                categoryIncomeExpenseUseCase = CategoryIncomeExpenseUseCase(incomeExpense, TestDispatchersProvider),
                 resourceProvider = mockk { every { getString(any()) } returns "Account transfers" },
                 dispatchers = TestDispatchersProvider,
             ),

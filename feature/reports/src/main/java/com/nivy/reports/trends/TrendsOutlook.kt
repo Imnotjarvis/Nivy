@@ -126,7 +126,7 @@ private fun spread(runs: List<DoubleArray>): List<MonthSpread> {
 }
 
 /**
- * How the categories' spending shifted over the full ones of [months], their [spans] alike: those
+ * How the categories' purchases shifted over the full ones of [months], their [spans] alike: those
  * that moved by [atLeast] a month and a fifth or more, the biggest moves first.
  */
 internal fun habitShifts(
@@ -136,12 +136,9 @@ internal fun habitShifts(
     atLeast: Double,
 ): List<HabitShift> {
     val full = spans.zip(months).filter { (_, month) -> month.full }.map { it.first }
-    val expenses = flows.filter { !it.income }
-    return expenses.map { it.category }.distinct().mapNotNull { category ->
-        val values = full.map { span ->
-            val days = span.days.toSet()
-            expenses.filter { it.category == category && it.day in days }.sumOf { it.amount }
-        }
+    val days = full.map { it.days.toSet() }
+    return flows.filter { it.purchase }.groupBy { it.category }.mapNotNull { (category, own) ->
+        val values = days.map { month -> own.filter { it.day in month }.sumOf { it.amount } }
         shift(values, atLeast)?.let { shift ->
             HabitShift(category, values.toImmutableList(), full.map { it.period }.toImmutableList(), shift)
         }
