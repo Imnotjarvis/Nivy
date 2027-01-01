@@ -263,7 +263,9 @@ class SettingsViewModelTest {
     fun `payments from notifications are off until they're turned on, and stopped without Android's access`() {
         payments() shouldBe PaymentsFromNotifications.Off
 
-        // Turned on, on their own page: held back, that one shows Settings before it's at the front.
+        // Turned on, on their own page: held back, that one shows Settings before it's at the front. The view
+        // model hears of it on the main thread, which running the state takes away with it.
+        Dispatchers.setMain(UnconfinedTestDispatcher())
         addsPayments.value = true
         payments() shouldBe PaymentsFromNotifications.On
 
@@ -408,6 +410,25 @@ class SettingsViewModelTest {
             loaded shouldBe true
         }
         shown.map { it.lockApp to it.showNotifications }.distinct() shouldBe listOf(true to false)
+    }
+
+    @Test
+    fun `shown again, Settings has the backups and the payments from notifications from its first frame`() {
+        // given
+        val weekly = WeeklyBackup("content://folder", folderName = "Backups", savedAt = Now, files = emptyList())
+        weeklyBackup.value = weekly
+        lastBackupAt.value = Now
+        addsPayments.value = true
+        viewModel.runTest { weeklyBackup shouldBe weekly }
+        val shown = mutableListOf<SettingsState>()
+
+        // when
+        runComposeTest(present = { viewModel.uiState().also { shown += it } }) {
+            // then
+            loaded shouldBe true
+        }
+        shown.map { Triple(it.weeklyBackup, it.lastBackupAt, it.paymentsFromNotifications) }.distinct() shouldBe
+            listOf(Triple(weekly, Now, PaymentsFromNotifications.On))
     }
 
     @Test

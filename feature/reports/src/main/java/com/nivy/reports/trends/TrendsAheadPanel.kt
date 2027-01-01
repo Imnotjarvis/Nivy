@@ -51,7 +51,7 @@ internal class AheadLook(picked: MutableState<YearMonth?>, target: MutableState<
     var target by target
 }
 
-/** An [AheadLook] with no month picked and the target where it starts, kept through a rotation. */
+/** An [AheadLook] with no month picked and the target where it starts, kept until another tab is shown. */
 @Composable
 internal fun rememberAheadLook(): AheadLook {
     val picked = rememberSaveable { mutableStateOf<YearMonth?>(null) }

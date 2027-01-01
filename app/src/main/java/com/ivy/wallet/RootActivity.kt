@@ -28,6 +28,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.retain.LocalRetainedValuesStoreProvider
 import androidx.compose.runtime.retain.retainManagedRetainedValuesStore
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -165,9 +166,10 @@ class RootActivity : ComponentActivity(), RootScreen {
             }
 
             val appLocked by viewModel.appLocked.collectAsState()
-            // The pages aren't there while the app is locked: what they retain is kept, so that they come back
-            // as they were left.
+            // The pages aren't there while the app is locked: what they retain and what they save is kept, so that
+            // they come back as they were left.
             val keptPages = retainManagedRetainedValuesStore()
+            val savedPages = rememberSaveableStateHolder()
             when (appLocked) {
                 null -> { // display nothing
                 }
@@ -196,7 +198,7 @@ class RootActivity : ComponentActivity(), RootScreen {
                 false -> LocalRetainedValuesStoreProvider(keptPages) {
                     // Around the pages too, for what parts one going back from the one behind it.
                     NivyMaterial3Theme(dark = dark) {
-                        NavigationRoot(navigation = navigation) { screen ->
+                        NavigationRoot(navigation, savedPages) { screen ->
                             NivyTheme(
                                 theme = themeState.theme,
                                 periodState = periodState,

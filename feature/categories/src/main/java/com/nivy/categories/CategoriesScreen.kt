@@ -23,6 +23,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,7 +40,6 @@ import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
-import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.domain.data.SortOrder
 import com.nivy.wallet.ui.component.Animated
 import com.nivy.wallet.ui.theme.components.BarRoom
@@ -83,10 +83,8 @@ internal fun BoxWithConstraintsScope.UI(
     onEvent: (CategoriesScreenEvent) -> Unit = {}
 ) {
     val nav = navigation()
-    var listState = rememberLazyListState()
-    if (!state.categories.isEmpty()) {
-        listState = rememberScrollPositionListState(key = "categories_lazy_column")
-    }
+    // Made once its rows are there: drawn without them, it would go to its top.
+    val listState = key(state.categories.isEmpty()) { rememberLazyListState() }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = WindowInsets.systemBars.union(WindowInsets.ime).asPaddingValues(),

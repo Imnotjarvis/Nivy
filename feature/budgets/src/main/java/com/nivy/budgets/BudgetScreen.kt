@@ -110,11 +110,13 @@ internal fun BoxWithConstraintsScope.UI(
     // another month, the tab shows the latest: it fills in as it loads.
     val whole = rememberLastWhole(state) { state.contentPeriod != null || it.contentPeriod == null }
     val month = rememberChangeInPlace(target = whole, contentKey = { it.contentPeriod })
+    // Made once there's a month's content: drawn without it, the tab would go to its top.
+    val scrollState = key(whole.contentPeriod == null) { rememberScrollState() }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {

@@ -354,7 +354,7 @@ class SettingsInsightsTest {
         }
 
         // then
-        shown.runs() shouldBe listOf(InsightsSpent.NoKey, InsightsSpent.Known(0.12), InsightsSpent.Known(0.15))
+        shown.runs() shouldBe listOf(InsightsSpent.Known(0.12), InsightsSpent.Known(0.15))
     }
 
     @Test

@@ -71,7 +71,7 @@ internal fun LazyListScope.nextDaysItem(
  * An account's next 30 days, under its balance: a strip of the days, red where the balance closes
  * below zero, if that shows ([showsBelowZero]), what that comes to in a few lines, and the list of
  * what's scheduled, which opens under them. A finger held on the strip reads a day. The list starts
- * folded and stays as it's left while the page is shown. [onFoldingChange] as [ChartPanel]'s.
+ * folded and stays as it's left while the page is open. [onFoldingChange] as [ChartPanel]'s.
  */
 @Composable
 internal fun NextDaysPanel(

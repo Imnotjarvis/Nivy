@@ -13,12 +13,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -26,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.motion.ChangingContent
 import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.design.system.motion.rememberLastWhole
-import com.nivy.navigation.MainScreen
 import com.nivy.navigation.ReportScreen
 import com.nivy.navigation.SimulatorScreen
 import com.nivy.navigation.navigation
@@ -44,12 +39,10 @@ import com.nivy.wallet.ui.theme.components.SegmentedTrack
 @Composable
 fun TrendsTab(modifier: Modifier = Modifier) {
     val viewModel: TrendsViewModel = screenScopedViewModel()
-    val nav = navigation()
     TrendsUi(
         state = viewModel.uiState(),
         onEvent = viewModel::onEvent,
         modifier = modifier,
-        listState = rememberTrendsListState(covered = { nav.currentScreen != MainScreen }),
     )
 }
 
@@ -135,33 +128,6 @@ private fun blocksOf(range: ChangingContent<TrendsState>, onEvent: (TrendsEvent)
             onSelect = { onEvent(TrendsEvent.SelectMonth(it)) },
         )
     }
-}
-
-// Where Trends was left as a page opened from it covered it: the first item on screen, and how far past
-// its top.
-private var leftAt: Pair<Int, Int>? = null
-
-/**
- * How far Trends is scrolled. [covered] by a page opened from it, as it says when it stops showing, it
- * comes back to where it was left; left for good, it starts at its top.
- */
-@Composable
-internal fun rememberTrendsListState(covered: () -> Boolean): LazyListState {
-    val listState = rememberSaveable(saver = LazyListState.Saver) {
-        val (item, offset) = leftAt ?: (0 to 0)
-        LazyListState(item, offset)
-    }
-    val stillThere by rememberUpdatedState(covered)
-    DisposableEffect(Unit) {
-        onDispose {
-            leftAt = if (stillThere()) {
-                listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
-            } else {
-                null
-            }
-        }
-    }
-    return listState
 }
 
 /** The ranges to look back over, in a track, the chosen one filled. */

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -63,6 +62,7 @@ import com.nivy.wallet.ui.theme.modal.ModalSave
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
+import com.nivy.wallet.ui.theme.modal.dialogOpening
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.HiddenAmount
@@ -92,7 +92,7 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
     currency: String,
     dismiss: () -> Unit,
     onSave: (BudgetScreenEvent.OnSaveBuckets) -> Unit,
-    scrollState: ScrollState = rememberScrollState(),
+    scrollState: ScrollState = remember(dialogOpening(visible = id != null)) { ScrollState(0) },
     pickerYear: Int? = null,
 ) {
     // Closing clears the id: the sheet keeps its draft while it fades out.

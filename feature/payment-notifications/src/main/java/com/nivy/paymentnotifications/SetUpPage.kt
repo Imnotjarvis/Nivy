@@ -2,8 +2,6 @@ package com.nivy.paymentnotifications
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
@@ -41,14 +39,13 @@ import com.nivy.wallet.utils.keptAmount
 @Composable
 internal fun BoxWithConstraintsScope.SetUp(
     page: PaymentsPage.SetUp,
-    listState: LazyListState = rememberLazyListState(),
     onEvent: (PaymentNotificationsEvent) -> Unit,
 ) {
     val nav = navigation()
     // The key of the source whose account is being chosen.
     var choosing by remember { mutableStateOf<String?>(null) }
 
-    PanelPage(title = stringResource(R.string.payments_title), listState = listState) {
+    PanelPage(title = stringResource(R.string.payments_title)) {
         item { PanelGap() }
         panel(page.rows(), key = { it }) { row, piece -> SetUpRow(row, page, piece, onEvent) }
 

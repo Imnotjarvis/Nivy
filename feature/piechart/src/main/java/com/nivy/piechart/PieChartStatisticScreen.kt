@@ -36,7 +36,6 @@ import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.PageLoadEffect
 import com.nivy.ui.R
-import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.ui.component.BreakdownToggle
 import com.nivy.wallet.ui.component.LeftOutNote
@@ -64,7 +63,6 @@ fun BoxWithConstraintsScope.PieChartStatisticScreen(
 
     UI(
         state = uiState.on(screen),
-        lazyState = rememberScrollPositionListState(key = "item_pie_chart_lazy_column", screen = screen),
         onEvent = viewModel::onEvent
     )
 }

@@ -7,11 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.nivy.navigation.PaymentAppsScreen
-import com.nivy.navigation.PaymentNotificationsScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
-import com.nivy.ui.rememberPageListState
 import com.nivy.wallet.rootScreen
 import com.nivy.wallet.ui.component.PageAction
 import com.nivy.wallet.ui.component.PanelPage
@@ -41,16 +39,10 @@ internal fun BoxWithConstraintsScope.PaymentNotificationsUI(
     state: PaymentNotificationsState,
     onEvent: (PaymentNotificationsEvent) -> Unit,
 ) {
-    val nav = navigation()
-    // Back from the apps or from the last 30 days, the page is where it was left.
-    val listState = rememberPageListState(
-        key = "payment_notifications",
-        covered = { nav.isOpen(PaymentNotificationsScreen) },
-    )
     when (val page = state.page) {
         null -> PanelPage(title = stringResource(R.string.payments_title)) {}
         PaymentsPage.FirstTime -> FirstTime()
-        is PaymentsPage.SetUp -> SetUp(page, listState, onEvent)
+        is PaymentsPage.SetUp -> SetUp(page, onEvent)
     }
 }
 
