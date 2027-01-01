@@ -12,19 +12,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Account
+import com.nivy.data.model.Category
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.getFromAccount
@@ -34,7 +38,6 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.categoryColor
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.readableOn
-import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.ui.R
 import com.nivy.wallet.data.AppBaseData
@@ -77,27 +80,7 @@ fun CompactTransactionRow(
             .compactRowPadding(piece),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // A light tint of the category's color, its icon in a deeper shade of it.
-        val tinted = category?.let { categoryColor(it.color.value).tinted(panel) }
-        // Without one, the page's color, as the full row's buttons have on its grey.
-        val iconBackground = tinted?.fill ?: MaterialTheme.colorScheme.surface
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(PillShape)
-                .background(iconBackground),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (type == TransactionType.TRANSFER) {
-                NivyIcon(icon = R.drawable.ic_transfer, tint = MaterialTheme.colorScheme.onSurface)
-            } else {
-                ItemIconSDefaultIcon(
-                    iconName = category?.icon?.id,
-                    defaultIcon = R.drawable.ic_custom_category_s,
-                    tint = tinted?.content ?: readableOn(iconBackground),
-                )
-            }
-        }
+        CategoryCircle(type, category)
 
         Spacer(Modifier.width(12.dp))
 
@@ -128,6 +111,41 @@ fun CompactTransactionRow(
             ),
             maxLines = 1,
         )
+    }
+}
+
+/**
+ * The circle a transaction's compact row and a quick add start with, [size] wide: the [category]'s icon
+ * in a deeper shade of its color on a light tint of it over what the circle is [on]. Without a category,
+ * the circle is [plain]; a transfer's has arrows.
+ */
+@Composable
+internal fun CategoryCircle(
+    type: TransactionType,
+    category: Category?,
+    size: Dp = 40.dp,
+    on: Color = MaterialTheme.colorScheme.surfaceVariant,
+    // The page's color, as the full row's buttons have on its grey.
+    plain: Color = MaterialTheme.colorScheme.surface,
+) {
+    val tinted = category?.let { categoryColor(it.color.value).tinted(on) }
+    val background = tinted?.fill ?: plain
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(background),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (type == TransactionType.TRANSFER) {
+            NivyIcon(icon = R.drawable.ic_transfer, tint = MaterialTheme.colorScheme.onSurface)
+        } else {
+            ItemIconSDefaultIcon(
+                iconName = category?.icon?.id,
+                defaultIcon = R.drawable.ic_custom_category_s,
+                tint = tinted?.content ?: readableOn(background),
+            )
+        }
     }
 }
 

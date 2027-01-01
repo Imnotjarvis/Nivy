@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,10 +43,9 @@ import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.NivyIcon
-import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.categoryColor
-import com.nivy.design.system.colors.onTint
-import com.nivy.design.system.colors.tintOver
+import com.nivy.design.system.colors.Tinted
+import com.nivy.design.system.colors.tinted
 import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.accountColor
@@ -92,18 +90,14 @@ internal fun TransactionChips(
             CategoryBadgeDisplay(category, nav)
         }
 
+        val account = account(transaction.getFromAccount().value, accounts)
         if (transaction is Transfer) {
-            TransferHeader(
-                accounts = accounts,
-                transaction = transaction,
-                shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions
+            TransferAccounts(
+                account = account,
+                toAccount = account(transaction.toAccount.value, accounts),
+                accountColors = shouldShowAccountSpecificColorInTransactions
             )
         } else if (showAccount) {
-            val account = account(
-                accountId = transaction.getFromAccount().value,
-                accounts = accounts
-            )
-
             TransactionBadge(
                 text = account?.name?.value ?: stringResource(R.string.deleted),
                 color = account?.takeIf { shouldShowAccountSpecificColorInTransactions }
@@ -184,64 +178,24 @@ private fun TransactionBadge(
 
     onClick: () -> Unit
 ) {
-    val fill = color?.tintOver(MaterialTheme.colorScheme.surfaceVariant) ?: MaterialTheme.colorScheme.surface
-    Row(
+    val colors = chipColors(color)
+    IconAndName(
         modifier = Modifier
             // Not a pill's: as tall as wide, with a long name in large text, it would be a circle.
             .clip(MaterialTheme.shapes.large)
-            .background(fill, MaterialTheme.shapes.large)
+            .background(colors.fill, MaterialTheme.shapes.large)
             .clickable {
                 onClick()
             },
-        verticalAlignment = Alignment.CenterVertically
+        icon = icon,
+        defaultIcon = defaultIcon,
+        name = text,
+        color = colors.content
     ) {
-        Spacer(Modifier.width(8.dp))
-
-        val contrastColor = color?.onTint(fill) ?: readableOn(fill)
-
-        ItemIconSDefaultIcon(
-            iconName = icon,
-            defaultIcon = defaultIcon,
-            tint = contrastColor
-        )
-
-        Spacer(Modifier.width(4.dp))
-
-        Text(
-            // What's at the end keeps its room where the name goes on onto a second line.
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .padding(vertical = 8.dp),
-            text = text,
-            style = MaterialTheme.typography.labelMedium.copy(
-                color = contrastColor,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-
         // As much room after the text as before the icon's drawing, which sits a few dp inside
         // its box.
         Spacer(Modifier.width(14.dp))
     }
-}
-
-@Composable
-private fun TransferHeader(
-    accounts: List<Account>,
-    transaction: Transfer,
-    shouldShowAccountSpecificColorInTransactions: Boolean
-) {
-    val account = remember(accounts, transaction) {
-        accounts.find { it.id == transaction.fromAccount }
-    }
-    val toAccount = remember(accounts, transaction) {
-        accounts.find { it.id == transaction.toAccount }
-    }
-    TransferAccounts(
-        account = account,
-        toAccount = toAccount,
-        accountColors = shouldShowAccountSpecificColorInTransactions,
-    )
 }
 
 /**
@@ -305,15 +259,40 @@ private object BesideOrUnder : MeasurePolicy {
 // [end] in the same color as they are.
 @Composable
 private fun TransferHalf(account: Account?, tinted: Boolean, end: @Composable (Color) -> Unit) {
-    val own = account?.takeIf { tinted }?.let { accountColor(it.color.value) }
-    val fill = own?.tintOver(MaterialTheme.colorScheme.surfaceVariant) ?: MaterialTheme.colorScheme.surface
-    val color = own?.onTint(fill) ?: MaterialTheme.colorScheme.onSurface
-    Row(Modifier.background(fill), verticalAlignment = Alignment.CenterVertically) {
+    val colors = chipColors(account?.takeIf { tinted }?.let { accountColor(it.color.value) })
+    IconAndName(
+        modifier = Modifier.background(colors.fill),
+        icon = account?.icon?.id,
+        defaultIcon = R.drawable.ic_custom_account_s,
+        name = account?.name?.value ?: stringResource(R.string.deleted),
+        color = colors.content
+    ) {
+        end(colors.content)
+    }
+}
+
+// An item's [own] color as its chip has it on a row's panel, or a plain chip's without one.
+@Composable
+@ReadOnlyComposable
+private fun chipColors(own: Color?): Tinted = own?.tinted(MaterialTheme.colorScheme.surfaceVariant)
+    ?: Tinted(fill = MaterialTheme.colorScheme.surface, content = MaterialTheme.colorScheme.onSurface)
+
+// What a chip and each half of a transfer's read: an [icon] and a [name] in one [color], then the [end].
+@Composable
+private fun IconAndName(
+    icon: String?,
+    @DrawableRes defaultIcon: Int,
+    name: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    end: @Composable () -> Unit,
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.width(8.dp))
 
         ItemIconSDefaultIcon(
-            iconName = account?.icon?.id,
-            defaultIcon = R.drawable.ic_custom_account_s,
+            iconName = icon,
+            defaultIcon = defaultIcon,
             tint = color
         )
 
@@ -324,13 +303,13 @@ private fun TransferHalf(account: Account?, tinted: Boolean, end: @Composable (C
             modifier = Modifier
                 .weight(1f, fill = false)
                 .padding(vertical = 8.dp),
-            text = account?.name?.value ?: stringResource(R.string.deleted),
+            text = name,
             style = MaterialTheme.typography.labelMedium.copy(
                 color = color,
                 fontWeight = FontWeight.ExtraBold
             )
         )
 
-        end(color)
+        end()
     }
 }
