@@ -5,10 +5,13 @@ import com.nivy.wallet.domain.pure.spending.chosen
 import com.nivy.wallet.domain.pure.spending.median
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * A month of the past: all the money in, [repeating] of it what repeating planned payments brought,
- * and the everyday spending, [card] of it what cards charged.
+ * and the everyday spending, [card] of it what cards charged. [incomes] are those the money in is made
+ * of, but for what the plans that still go on brought; unless given, one by hand and one of an ended plan.
  */
 data class PastMonth(
     val month: YearMonth,
@@ -16,29 +19,39 @@ data class PastMonth(
     val everyday: Double,
     val card: Double = 0.0,
     val repeating: Double = 0.0,
+    val incomes: List<PastIncome> =
+        listOf(PastIncome(income - repeating), PastIncome(repeating, ended = true)).filter { it.amount > 0 },
 )
+
+/** An income of a past month, entered by hand or, when [ended], brought by a repeating plan that has ended since. */
+data class PastIncome(val amount: Double, val ended: Boolean = false)
 
 /**
  * Each of [months], with its days as the month's start day has them, in [flows]: all the money in,
  * and the everyday spending, the purchases made by choice. A planned payment's bill or a loan's
  * money isn't everyday spending; [flows] should hold no money in from a loan either. [charged] are
  * those of the [flows] a card charged, on the day it charged them, and [repeating] those that repeating
- * planned payments brought in.
+ * planned payments brought in, [ended] of them by plans that have ended since.
  */
 fun pastMonths(
     flows: List<Flow>,
     months: List<Pair<YearMonth, List<LocalDate>>>,
     charged: List<Flow> = emptyList(),
     repeating: List<Flow> = emptyList(),
+    ended: List<Flow> = emptyList(),
 ): List<PastMonth> = months.map { (month, days) ->
     val set = days.toSet()
     val inMonth = flows.filter { it.day in set }
+    val incomes = inMonth.filter { it.income }
+    val planned = repeating.filter { it.day in set }
     PastMonth(
         month = month,
-        income = inMonth.filter { it.income }.sumOf { it.amount },
+        income = incomes.sumOf { it.amount },
         everyday = inMonth.chosen().sumOf { it.amount },
         card = charged.filter { it.day in set }.chosen().sumOf { it.amount },
-        repeating = repeating.filter { it.day in set }.sumOf { it.amount },
+        repeating = planned.sumOf { it.amount },
+        incomes = (incomes - planned.toSet()).map { PastIncome(it.amount) } +
+            ended.filter { it.day in set }.map { PastIncome(it.amount, ended = true) },
     )
 }
 
@@ -91,8 +104,16 @@ private fun List<Double>.sumsAfter(): List<Double> =
 /** What planned payments bring and pay in a month ahead: the money in, and out. */
 data class PlannedMonth(val income: Double, val expenses: Double)
 
-/** An income that repeats among the planned payments: what it brings in an ordinary month, [from] a month on. */
-data class RepeatingIncome(val from: YearMonth, val aMonth: Double)
+/**
+ * An income that repeats among the planned payments: what it brings in an ordinary month, in so many
+ * [times], [from] a month on; and the past months its plan paid it in, [paidIn].
+ */
+data class RepeatingIncome(
+    val from: YearMonth,
+    val aMonth: Double,
+    val times: Double = 1.0,
+    val paidIn: Set<YearMonth> = emptySet(),
+)
 
 /**
  * What's known of a month already: paid, but dated in it after now, as a card's purchases are
@@ -177,12 +198,8 @@ data class UsualMonth(
 /**
  * The months [ahead], each with what [planned] has in it and the everyday spending of [past]'s
  * median month, so that a holiday or a big purchase doesn't come again. The money in is what's planned
- * and the usual pay, the median month's money in. The [repeating] planned incomes take the usual pay's
- * place, so that pay entered by hand before it was planned doesn't count twice, from the first month in
- * which those started by then bring three quarters of it or more, all together, and from then on, once
- * they end too. Where that takes one that starts later, as the second of two salaries, those before it
- * take their own part's place. With less than that, as a side job or a rent received brings, both count,
- * the usual pay without what repeating planned payments brought in the [past]. What's [known] of a month
+ * and the usual pay, the median month's money in without the incomes that the [repeating] planned ones are,
+ * so that each counts once, entered by hand or planned ([UsualPay]). What's [known] of a month
  * counts once, as [UsualMonth] says. Null with fewer than three months of the past.
  */
 fun usualMonths(
@@ -193,15 +210,14 @@ fun usualMonths(
     known: Map<YearMonth, KnownMonth> = emptyMap(),
 ): List<UsualMonth>? {
     if (past.size < MinPastMonths) return null
-    val usual = median(past.map { it.income }) ?: 0.0
-    val beside = median(past.map { it.income - it.repeating }) ?: 0.0
     val everyday = median(past.map { it.everyday }) ?: 0.0
     val card = median(past.map { it.card }) ?: 0.0
+    val usual = UsualPay(past, repeating)
     return ahead.map { month ->
         val due = planned[month]
         UsualMonth(
             month = month,
-            income = usualPay(month, usual, beside, repeating),
+            income = usual.inMonth(month),
             plannedIncome = due?.income ?: 0.0,
             planned = due?.expenses ?: 0.0,
             everyday = everyday,
@@ -210,19 +226,111 @@ fun usualMonths(
     }
 }
 
-// Of the [usual] pay, what [month] has beside the [repeating] planned incomes: [beside] is the usual pay
-// without what such incomes brought in the past.
-private fun usualPay(month: YearMonth, usual: Double, beside: Double, repeating: List<RepeatingIncome>): Double {
-    val close = CloseToPay * usual
-    val started = repeating.filter { it.from <= month }.sumOf { it.aMonth }
-    val later = repeating.filter { it.from > month }.sumOf { it.aMonth }
-    return when {
-        started >= close -> 0.0
-        // The pay only together with those still to start.
-        later < close && started + later >= close -> minOf(beside, usual - started)
-        else -> beside
+/**
+ * The usual pay beside the planned incomes [plans]: the [past]'s median month of what was entered by hand, without
+ * the incomes that are planned by now, each plan having its [Place] among them. A side job, a rent received or a
+ * yearly income that's new has none, and adds to the rest.
+ */
+private class UsualPay(past: List<PastMonth>, plans: List<RepeatingIncome>) {
+    // Each month's incomes that aren't planned. Those of ended plans come first, as a new plan more likely follows
+    // one of them than an income entered by hand of the same amount.
+    private val left = past.associate { it.month to it.incomes.sortedByDescending(PastIncome::ended).toMutableList() }
+    private val places: List<Place>
+
+    // How many months there are since a plan that has ended last brought anything.
+    private val sinceEnded = past.takeLastWhile { it.incomes.none(PastIncome::ended) }.size
+
+    init {
+        val unplaced = plans.sortedBy { it.from }.flatMap { it.payments() }.toMutableList()
+        places = generateSequence { placeOf(unplaced, left) }.onEach { place ->
+            place.plans.forEach(unplaced::remove)
+            place.incomes.forEach { (month, incomes) -> incomes.forEach(left.getValue(month)::remove) }
+        }.toList()
+    }
+
+    /**
+     * What it is in a [month] ahead, the incomes of plans that start later still in it. What a plan brought before it
+     * ended isn't in it, unless as much has come in by hand since, in the median month of three or more.
+     */
+    fun inMonth(month: YearMonth): Double {
+        val byHand = left.map { (past, incomes) -> incomes.byHand() + places.sumOf { it.leftIn(past, until = month) } }
+        val withEnded = left.values.zip(byHand) { incomes, amount -> amount + incomes.filter { it.ended }.total() }
+        val usual = median(byHand) ?: 0.0
+        if (sinceEnded < MinPastMonths) return usual
+        return (median(byHand.takeLast(sinceEnded)) ?: 0.0).coerceIn(usual, median(withEnded))
     }
 }
+
+/**
+ * Where one of the [plans] is in what's [left] of the past, or all of them together. First whichever is nearest: an
+ * income near to what one brings, or all that was entered by hand if one brings, or all of them do, the same, a pay
+ * in parts. Then an income near to what they bring together, a pay planned as two. Then all that was entered by hand,
+ * if one brings, or all of them do, nearly as much or more, but not twice as much: a better job.
+ */
+private fun placeOf(plans: List<RepeatingIncome>, left: Map<YearMonth, List<PastIncome>>): Place? {
+    val monthly = plans.filter { it.times >= 1 }
+    val own = plans.map { Place(listOf(it), left.monthsFor(it)) }.filter { it.share in Near }
+    val whole = (monthly.map(::listOf) + listOf(monthly)).map { Place(it, left, whole = true) }
+    return (own + whole.filter { it.share in Same }).minByOrNull { it.apart }
+        ?: Place(monthly, left).takeIf { it.share in Near }
+        ?: whole.firstOrNull { it.share in NearOrMore }
+}
+
+// The months to look for a [plan]'s income in: all of them, but for one that comes less than once a month those that
+// have an income near to it, or none if that's more often than it comes, as it's another income then.
+private fun Map<YearMonth, List<PastIncome>>.monthsFor(plan: RepeatingIncome): Map<YearMonth, List<PastIncome>> {
+    if (plan.times >= 1) return this
+    val near = filterValues { incomes -> incomes.any { plan.aMonth / it.amount in Near } }
+    return near.takeIf { it.size <= plan.times * size + 1 }.orEmpty()
+}
+
+/**
+ * The incomes that some [plans] are in the past, of what's [left] of each month: the nearest to what they bring
+ * together or, if [whole], all that was entered by hand. A month in which a plan paid has its income already.
+ */
+private class Place(
+    val plans: List<RepeatingIncome>,
+    left: Map<YearMonth, List<PastIncome>>,
+    whole: Boolean = false,
+) {
+    val incomes = left.mapValues { (month, incomes) ->
+        val brought = plans.unpaidIn(month)
+        when {
+            brought == 0.0 -> emptyList()
+            whole -> incomes.filterNot { it.ended }
+            else -> listOfNotNull(incomes.minByOrNull { abs(it.amount - brought) })
+        }
+    }.filterValues { it.isNotEmpty() }
+    private val planned = median(incomes.keys.map(plans::unpaidIn)) ?: 0.0
+    private val entered = median(incomes.values.map { it.total() }) ?: 0.0
+
+    // In the median month, what the plans bring as a share of these incomes, and how far apart the two are.
+    val share = planned / entered
+    val apart = abs(planned - entered)
+
+    // Of what was entered by hand in a [past] month, what still comes in beside the plans that have started by the
+    // month [until]: what those don't bring of it, and nothing once all of them have.
+    fun leftIn(past: YearMonth, until: YearMonth): Double {
+        val started = plans.filter { it.from <= until }
+        if (started.size == plans.size) return 0.0
+        return (incomes[past].orEmpty().byHand() - started.unpaidIn(past)).coerceAtLeast(0.0)
+    }
+}
+
+// What a plan brings each time, as many times as it comes in an ordinary month: once when it's every other month,
+// and none when it's less often, as a year's interest.
+private fun RepeatingIncome.payments(): List<RepeatingIncome> =
+    List(times.roundToInt()) { copy(aMonth = aMonth / times) }
+
+// What the plans' payments would have brought in a past [month], but for those their plans paid in it: one that
+// comes less than once a month is paid for the month after too.
+private fun List<RepeatingIncome>.unpaidIn(month: YearMonth): Double = filter {
+    month !in it.paidIn && (it.times >= 1 || month.minusMonths(1) !in it.paidIn)
+}.sumOf { it.aMonth }
+
+private fun List<PastIncome>.total(): Double = sumOf { it.amount }
+
+private fun List<PastIncome>.byHand(): Double = filterNot { it.ended }.total()
 
 /**
  * What the rest of the current month likely adds to the savings, the month [expected] as the past
@@ -340,9 +448,11 @@ private fun shareOf(out: Double, moneyIn: Double): Double = when {
 
 private const val MinPastMonths = 3
 
-// How much of the usual pay the repeating planned incomes bring, at least, when they are the pay: a raise,
-// or pay every two or four weeks, brings as much or more, and a side job or a rent received less.
-private const val CloseToPay = 0.75
+// What plans bring as a share of the income they are: near to it, with a raise or as pay every two weeks; the same,
+// when it's made of parts; and of all that was entered by hand, less than twice as much, as another pay would be.
+private val Near = 0.75..1 / 0.75
+private val Same = 0.95..1.05
+private val NearOrMore = 0.75..<2.0
 
 // A fifth of the money in left, and none.
 private const val LowShare = 0.8

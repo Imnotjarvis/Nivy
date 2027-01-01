@@ -58,9 +58,9 @@ import javax.inject.Inject
  * month's end, with what the rest of the month likely brings. What's paid but dated after now, as a
  * card's purchases are until it charges them, counts once, in the month it's dated in; [datedAhead]
  * when there's any the months count. With an income repeating among the planned payments,
- * [incomeRepeats], the money in is only what's planned or paid already once it comes close to the
- * usual pay, the past's median month's, which counts too until then ([usualMonths]). [months] is
- * null with fewer than three months of the past, the month's rest then left out.
+ * [incomeRepeats], the money in is what's planned or paid already and, of the usual pay, the past's
+ * median month's, only the incomes that aren't planned ([usualMonths]). [months] is null with fewer
+ * than three months of the past, the month's rest then left out.
  */
 @Immutable
 data class MonthsAhead(
@@ -115,14 +115,20 @@ class SimulatorUseCase @Inject constructor(
             val planned = planned(months, everyAccount, rates)
             val since = pastRanges.firstOrNull()?.second?.from() ?: thisRange.from()
             val paid = transactionRepository.paidBetween(since, now, accounts.keys)
-            val incomeRules = incomeRules(planned.incomeRules, paid)
+            val incomeRules = incomeRules(planned.incomes.keys, paid)
             val known = paidAhead(months, now, accounts, rates, incomeRules)
-            val (flows, charged, repeating) = asFlows(paid, rates, incomeRules)
+            val (flows, charged, byRule) = asFlows(paid, rates, incomeRules)
+            val repeating = byRule.values.flatten()
+            val ended = (byRule - planned.incomes.keys).values.flatten()
             val pastDays = pastRanges.map { (month, range) -> month to range.days(timeConverter) }
-            val past = pastMonths(flows, pastDays, charged, repeating)
+            val past = pastMonths(flows, pastDays, charged, repeating, ended)
+            val incomes = planned.incomes.map { (rule, income) ->
+                val paidOn = byRule[rule].orEmpty().map { it.day }
+                val paidIn = pastDays.filter { (_, days) -> days.any(paidOn::contains) }.map { (month, _) -> month }
+                income.copy(paidIn = paidIn.toSet())
+            }
 
             val savings = walletBalanceUseCase.balance(baseCurrency.code).toDouble()
-            val incomes = planned.repeating
             val rest = usualMonths(past, listOf(thisMonth), planned.months, incomes)?.single()?.let { expected ->
                 val days = thisRange.days(timeConverter)
                 val soFar = pastMonths(flows, listOf(thisMonth to days), charged, repeating).single()
@@ -158,20 +164,21 @@ class SimulatorUseCase @Inject constructor(
 
     /**
      * The [transactions] as flows in the base currency; those of them a card charged, on the day it
-     * charged them; and those the recurring [incomeRules] brought in. A loan's money is neither money in
-     * nor spending.
+     * charged them; and those the recurring [incomeRules] brought in, by rule. A loan's money is neither
+     * money in nor spending.
      */
     private suspend fun asFlows(
         transactions: List<Transaction>,
         rates: BaseCurrencyRates,
         incomeRules: Set<UUID>,
-    ): Triple<List<Flow>, List<Flow>, List<Flow>> {
+    ): Triple<List<Flow>, List<Flow>, Map<UUID?, List<Flow>>> {
         val counted = transactions.filter { it.metadata.loanId == null && it.metadata.loanRecordId == null }
         suspend fun List<Transaction>.flows() = mapNotNull { it.toFlow(rates, timeConverter, categories = emptyMap()) }
         return Triple(
             counted.flows(),
             counted.filter { it.metadata.creditCard != null }.flows(),
-            counted.filter { it is Income && it.metadata.recurringRuleId in incomeRules }.flows(),
+            counted.filter { it is Income && it.metadata.recurringRuleId in incomeRules }
+                .groupBy { it.metadata.recurringRuleId }.mapValues { (_, brought) -> brought.flows() },
         )
     }
 
@@ -196,9 +203,9 @@ class SimulatorUseCase @Inject constructor(
             month to moves.filter { (time, _) -> range.includes(time) }.sumOf { (_, amount) -> amount }
         }
         val paid = transactionRepository.paidBetween(after, end, accounts.keys)
-        val (flows, charged, repeating) = asFlows(paid, rates, incomeRules)
+        val (flows, charged, byRule) = asFlows(paid, rates, incomeRules)
         val days = moving.map { (month, range) -> month to range.days(timeConverter) }
-        return knownMonths(cash, flows, days, charged, repeating)
+        return knownMonths(cash, flows, days, charged, repeating = byRule.values.flatten())
     }
 
     /**
@@ -238,21 +245,14 @@ class SimulatorUseCase @Inject constructor(
         val incomes = rules.filter { it.type == TransactionType.INCOME && it.id.value in paying }
         return Planned(
             months = inMonths.groupBy({ it.first }, { it.second }).mapValues { (_, moves) -> plannedMonth(moves) },
-            repeating = incomes.mapNotNull { rule ->
+            incomes = incomes.mapNotNull { rule ->
                 val from = months.firstOrNull { (_, range) -> !range.to().isBefore(rule.startDate) }?.first
                 val account = byId[rule.account]
                 if (from == null || account == null) return@mapNotNull null
-                RepeatingIncome(from, ordinaryMonth(rule, rates.inBase(rule.amount.value, account.asset)))
-            },
-            incomeRules = incomes.map { it.id.value }.toSet(),
+                val aMonth = rule.monthlyAmount(rates.inBase(rule.amount.value, account.asset))
+                rule.id.value to RepeatingIncome(from, aMonth, times = rule.monthlyAmount(amount = 1.0))
+            }.toMap(),
         )
-    }
-
-    // What a recurring [rule] of [amount] brings in an ordinary month: nothing when it comes less often than
-    // every other month, as a year's interest does.
-    private fun ordinaryMonth(rule: PlannedPaymentRule, amount: Double): Double {
-        val timesAMonth = rule.monthlyAmount(amount = 1.0)
-        return if (timesAMonth < EveryOtherMonth) 0.0 else timesAMonth * amount
     }
 
     // The payment this rule plans for [due], of [value], which is also what a transfer brings.
@@ -287,19 +287,15 @@ class SimulatorUseCase @Inject constructor(
         )
     }
 
-    // What planned payments bring and pay in each month, the incomes that repeat among them, and the rules
-    // that plan those.
+    // What planned payments bring and pay in each month, and the incomes that repeat among them, by the rule
+    // that plans each.
     private class Planned(
         val months: Map<YearMonth, PlannedMonth>,
-        val repeating: List<RepeatingIncome>,
-        val incomeRules: Set<UUID>,
+        val incomes: Map<UUID, RepeatingIncome>,
     )
 
     private companion object {
         const val PastMonthsCounted = 12
-
-        // How many times a month a payment every other month comes.
-        const val EveryOtherMonth = 0.5
 
         // Five years: the longest the simulator looks ahead.
         const val MonthsAheadCounted = 60

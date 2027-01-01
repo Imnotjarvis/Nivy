@@ -203,14 +203,22 @@ One that looks smaller than those around it gives way to another drawing, as
   have no month bar and no month before. A category's page opened from those has no month bar, no
   chart and nothing due (`TransactionsScreen.withoutPeriod`): only its total, its tiles and its
   list, which says "They were changed or deleted" once none is left.
-- **The usual pay in What if:** the repeating planned incomes that have started by a month take the
-  place of the past's median money in, for good, once together they bring three quarters of it or
-  more in an ordinary month (two salaries that make up the pay, a raise, pay every two or four
-  weeks), and with less (a side job, a rent received, a yearly income) both count, each payment once
-  (`usualMonths`). Until the second of two such salaries starts, the first takes its own part's
-  place; and beside a planned income, what a repeating plan brought before it ended isn't usual pay,
-  so a lower pay planned after another comes in alone. The rest of the running month goes by it too,
-  and so do Trends' What if and an answer's.
+- **The usual pay in What if:** each income counts once, whether it was entered by hand or planned
+  (`usualMonths`). Beside what's planned comes the past's median month of what was entered by hand,
+  without the incomes that are planned by now. In a month its plan didn't pay it in, a planned
+  income is the one nearest to what it brings, on any account and in any currency, if the smaller
+  of the two is at least three quarters of the other in the median month; or all that was entered
+  by hand, if that's nearer and what it brings, or all the plans do, is the same within a twentieth
+  (a pay that came in parts). Plans that find none are tried together (one pay planned as two),
+  then, each alone or else all of them, against all that's left, which they are if they bring three
+  quarters of it or more but not twice as much (a better job). Any other is new, as a side job, a
+  rent received or a yearly income, and adds to the rest. One that comes every other month is looked
+  for only in the months that have one like it. A plan takes its income's place for good, from the
+  month it starts in; until the second of two that are one pay starts, the first takes its own
+  part's. What a repeating plan brought before it ended isn't usual pay beside a planned income, so
+  a lower pay planned after another comes in alone, unless as much has come in by hand since, for
+  three months or more. The rest of the running month goes by it too, and so do Trends' What if and
+  an answer's.
 - **What a simulation comes to:** how much more or less there is without it, by a month, is what its
   items pay and bring until then (`withoutRow`), never the distance to the likely end, which moves
   with each day's draws.

@@ -206,7 +206,7 @@ class MonthsTest {
         // then
         moneyIn(planned, listOf(first, RepeatingIncome(january, aMonth = 780.0))) shouldBe List(12) { 1_980.0 }
         // the first one planned all along too
-        val past = Past.map { it.copy(repeating = 1_200.0) }
+        val past = Past.map { PastMonth(it.month, it.income, it.everyday, repeating = 1_200.0) }
         moneyIn(planned, listOf(first, RepeatingIncome(january, aMonth = 780.0)), past) shouldBe List(12) { 1_980.0 }
         // but what starts beside a pay planned for later comes on top until then
         moneyIn(
@@ -218,7 +218,7 @@ class MonthsTest {
     @Test
     fun `what a planned income brought in the past already isn't in the usual pay beside it`() {
         // given a rent of 600 received every month, planned all along, over the pay entered by hand
-        val past = Past.map { it.copy(income = it.income + 600.0, repeating = 600.0) }
+        val past = Past.map { PastMonth(it.month, it.income + 600.0, it.everyday, repeating = 600.0) }
         val rent = listOf(RepeatingIncome(December, aMonth = 600.0))
 
         // then: once each month, and once in December too, received ahead of its day
@@ -230,6 +230,90 @@ class MonthsTest {
             past = past,
             known = mapOf(December to received),
         ) shouldBe List(12) { 1_980.0 + 600.0 }
+    }
+
+    @Test
+    fun `an income entered by hand beside a pay planned all along comes in, whatever its size`() {
+        // given 2,000 its plan paid each month, and less by hand
+        val pay = listOf(RepeatingIncome(December, aMonth = 2_000.0))
+
+        // then
+        for (byHand in listOf(300.0, 500.0, 660.0, 670.0, 1_000.0)) {
+            val past = Past.map { PastMonth(it.month, 2_000.0 + byHand, it.everyday, repeating = 2_000.0) }
+            moneyIn(planned = { 2_000.0 }, repeating = pay, past = past) shouldBe List(12) { 2_000.0 + byHand }
+        }
+    }
+
+    @Test
+    fun `planning one of two incomes entered by hand counts it once, and planning the other later too`() {
+        // given 2,000 and 800, 1,200 and 780, or two of about the same size
+        moneyIn(byHand(2_000.0, 800.0), plan(2_000.0)) shouldBe List(12) { 2_800.0 }
+        moneyIn(byHand(2_000.0, 800.0), plan(800.0)) shouldBe List(12) { 2_800.0 }
+        moneyIn(byHand(1_200.0, 780.0), plan(1_200.0)) shouldBe List(12) { 1_980.0 }
+        moneyIn(byHand(1_200.0, 780.0), plan(1_200.0), plan(780.0, from = March)) shouldBe List(12) { 1_980.0 }
+        moneyIn(byHand(2_000.0, 1_700.0), plan(1_700.0)) shouldBe List(12) { 3_700.0 }
+        moneyIn(byHand(2_000.0, 1_700.0), plan(2_000.0)) shouldBe List(12) { 3_700.0 }
+    }
+
+    @Test
+    fun `a pay entered as one amount and planned as two, or the other way round, counts once`() {
+        // given 500 beside a pay of 2,000, planned as 1,200 and 800, together or from March on
+        moneyIn(byHand(2_000.0, 500.0), plan(1_200.0), plan(800.0)) shouldBe List(12) { 2_500.0 }
+        moneyIn(byHand(2_000.0, 500.0), plan(1_200.0), plan(800.0, from = March)) shouldBe List(12) { 2_500.0 }
+        // 1,500 and 500 a month, planned as 2,000, and 300 beside them planned too
+        moneyIn(byHand(1_500.0, 500.0), plan(2_000.0)) shouldBe List(12) { 2_000.0 }
+        moneyIn(byHand(1_500.0, 500.0, 300.0), plan(2_000.0), plan(300.0)) shouldBe List(12) { 2_300.0 }
+        // four times 500 a month, planned as 2,000; and as four times, 300 beside them
+        moneyIn(byHand(500.0, 500.0, 500.0, 500.0), plan(2_000.0)) shouldBe List(12) { 2_000.0 }
+        moneyIn(byHand(500.0, 500.0, 500.0, 500.0, 300.0), plan(2_000.0, times = 4.0)) shouldBe List(12) { 2_300.0 }
+    }
+
+    @Test
+    fun `a plan that brings more than the pay entered by hand is that pay, unless it brings twice as much`() {
+        // given a raise, 500 beside it, and a better job, from March on too
+        moneyIn(byHand(2_000.0, 500.0), plan(2_300.0)) shouldBe List(12) { 2_800.0 }
+        moneyIn(byHand(1_500.0), plan(2_500.0)) shouldBe List(12) { 2_500.0 }
+        moneyIn(byHand(1_500.0), plan(2_500.0, from = March)) shouldBe List(3) { 1_500.0 } + List(9) { 2_500.0 }
+        // and a first salary, beside less than half of it
+        for (byHand in listOf(300.0, 500.0, 660.0, 670.0, 1_000.0)) {
+            moneyIn(byHand(byHand), plan(2_000.0)) shouldBe List(12) { 2_000.0 + byHand }
+        }
+    }
+
+    @Test
+    fun `a new side job or rent adds to all the incomes entered by hand`() {
+        moneyIn(byHand(2_000.0, 500.0), plan(200.0)) shouldBe List(12) { 2_700.0 }
+        moneyIn(byHand(2_000.0, 500.0), plan(1_000.0)) shouldBe List(12) { 3_500.0 }
+        moneyIn(byHand(2_000.0, 500.0), plan(2_000.0), plan(1_000.0, from = March)) shouldBe
+            List(3) { 2_500.0 } + List(9) { 3_500.0 }
+    }
+
+    @Test
+    fun `a pay that changes each month, or skips one, is the one planned`() {
+        // given 1,000 and 3,000 in turns, with nothing beside them or 500
+        val turns = { month: Int -> if (month % 2 == 0) 1_000.0 else 3_000.0 }
+        moneyIn(byHand { listOf(turns(it)) }, plan(2_000.0)) shouldBe List(12) { 2_000.0 }
+        moneyIn(byHand { listOf(turns(it), 500.0) }, plan(2_000.0)) shouldBe List(12) { 2_500.0 }
+        // and April's pay come in May, with May's
+        val late = byHand { month -> List(mapOf(4 to 0, 5 to 2)[month] ?: 1) { 2_000.0 } + 500.0 }
+        moneyIn(late, plan(2_000.0)) shouldBe List(12) { 2_500.0 }
+    }
+
+    @Test
+    fun `what a plan brought before it ended leaves neither a hole nor a double`() {
+        // given 500 by hand, and 2,000 a plan brought until it ended; then planned at 2,300, or a pay of 1,200
+        fun ended(month: PastMonth) = month.copy(incomes = month.incomes + PastIncome(2_000.0, ended = true))
+        val before = byHand(500.0).map(::ended)
+        moneyIn(before, plan(2_300.0)) shouldBe List(12) { 2_800.0 }
+        moneyIn(before, plan(1_200.0)) shouldBe List(12) { 1_700.0 }
+        // 2,000 by hand is another pay than the one planned anew
+        moneyIn(byHand(2_000.0).map(::ended), plan(2_000.0)) shouldBe List(12) { 4_000.0 }
+        // and since June entered by hand, or no more, beside a side job
+        val again = byHand { if (it < 6) emptyList() else listOf(2_000.0) }
+            .mapIndexed { index, month -> if (index < 6) ended(month) else month }
+        moneyIn(again, plan(200.0)) shouldBe List(12) { 2_200.0 }
+        val gone = byHand(500.0).mapIndexed { index, month -> if (index < 6) ended(month) else month }
+        moneyIn(gone, plan(200.0)) shouldBe List(12) { 700.0 }
     }
 
     @Test
@@ -443,9 +527,27 @@ class MonthsTest {
         known = known,
     ).shouldNotBeNull().map { it.moneyIn }
 
+    // Each month's money in, with the [plans] beside a [past].
+    private fun moneyIn(past: List<PastMonth>, vararg plans: RepeatingIncome): List<Double> = moneyIn(
+        planned = { month -> plans.filter { it.from <= month }.sumOf { it.aMonth } },
+        repeating = plans.toList(),
+        past = past,
+    )
+
+    private fun plan(aMonth: Double, from: YearMonth = December, times: Double = 1.0) =
+        RepeatingIncome(from, aMonth, times)
+
+    // The past year with the incomes entered by hand [of] each month, December 0 to November 11.
+    private fun byHand(of: (month: Int) -> List<Double>): List<PastMonth> = Past.mapIndexed { index, month ->
+        month.copy(income = of(index).sum(), incomes = of(index).map { PastIncome(it) })
+    }
+
+    private fun byHand(vararg amounts: Double): List<PastMonth> = byHand { amounts.toList() }
+
     private companion object {
         const val Cent = 0.005
         val December: YearMonth = YearMonth.of(2026, 12)
+        val March: YearMonth = YearMonth.of(2027, 3)
 
         // April, June and September 2026: months of 30 days, with their days.
         val ThirtyDays = listOf(4, 6, 9).map { YearMonth.of(2026, it) }
