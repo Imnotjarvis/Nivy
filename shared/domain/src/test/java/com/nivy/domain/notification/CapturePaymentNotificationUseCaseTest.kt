@@ -164,6 +164,30 @@ class CapturePaymentNotificationUseCaseTest {
     }
 
     @Test
+    fun `a payment at a shop with an amount in its name is added once, whichever tells of it first`() = runTest {
+        // given
+        val intesa = numbers.account("Intesa")
+        payments.chosen(IntesaApp, intesa)
+        payments.chosen(Wallet, intesa)
+
+        // when
+        payments.capture(Wallet, "24,61 € con Intesa Visa ••1234", title = "EURO 2000 SRL")
+        payments.capture(IntesaApp, "Hai pagato 24,61 € presso EURO 2000 SRL", at = Noon.plusSeconds(3))
+        payments.capture(IntesaApp, "Hai pagato presso TUTTO A 1 EURO 8,50 €", at = Noon.plusSeconds(600))
+        payments.capture(
+            Wallet,
+            "8,50 € con Intesa Visa ••1234",
+            title = "TUTTO A 1 EURO",
+            at = Noon.plusSeconds(603),
+        )
+
+        // then
+        added().map { it.title?.value to it.value.amount.value } shouldContainExactlyInAnyOrder
+            listOf("EURO 2000 SRL" to 24.61, "TUTTO A 1 EURO" to 8.5)
+        payments.list.load().notAdded.shouldBeEmpty()
+    }
+
+    @Test
     fun `a bank, PayPal and a wallet telling of one payment add one expense`() = runTest {
         // given
         val intesa = numbers.account("Intesa")

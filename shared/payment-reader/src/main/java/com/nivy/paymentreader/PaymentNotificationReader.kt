@@ -75,7 +75,7 @@ private fun String.canBe(currency: String) = this == currency || currency in Sym
  * why the notification isn't a payment. Codes, holds, declines, reminders, totals and offers carry
  * amounts too, so they're told apart by their words. A sentence is read by itself where it can be: what a
  * bank adds after it (the balance, "see the receipt", "not you?") says nothing about the payment.
- * Only the wallets need rules of their own: their payments have no verb.
+ * Only the wallets need rules of their own, as their payments have no verb, and Revolut for a shop's name.
  */
 object PaymentNotificationReader {
     /** Google Wallet: its payments name the shop in the title and have no verb. */
@@ -83,6 +83,9 @@ object PaymentNotificationReader {
 
     /** Samsung Wallet: the card in the title, then the shop and the amount, with no verb. */
     const val SamsungWallet = "com.samsung.android.spay"
+
+    // Revolut: a payment's title is the shop, and its text says what was paid.
+    private const val Revolut = "com.revolut.revolut"
 
     /** PayPal and Curve: they pay with the person's other cards, and can be a card in another wallet. */
     val PayWithOtherCards = setOf("com.paypal.android.p2pmobile", "com.imaginecurve.curve.prd")
@@ -94,18 +97,20 @@ object PaymentNotificationReader {
     fun read(notification: NotificationText, hiddenText: String? = null): Reading {
         if (hiddenText != null && notification.text == hiddenText) return Reading.Ignored(NotPayment.Hidden)
         val title = notification.title?.let(::normalize).orEmpty()
-        val all = listOf(title, notification.text?.let(::normalize).orEmpty())
+        val said = listOf(title, notification.text?.let(::normalize).orEmpty())
             .filter { it.isNotEmpty() }
             .joinToString("\n")
+        val all = hideInNames(notification.packageName, title, said)
         val amount = amountIn(all) ?: return Reading.Ignored(withoutAmount(all))
-        val money = money(notification, title, all, amount)
+        val money = money(notification, all.take(title.length), all, amount)
         val why = notMoney(all, amount, shop = money.merchant)
             ?: NotPayment.Summary.takeIf { isTotal(all, amount, money) }
             ?: NotPayment.Declined.takeIf { isUndone(all, amount, money) }
+        val named = money.copy(merchant = money.merchant?.let(::shown))
         return when {
             why != null -> Reading.Ignored(why)
-            canBeToCome(all, amount, money.merchant) -> money.copy(way = null)
-            else -> money
+            canBeToCome(all, amount, money.merchant) -> named.copy(way = null)
+            else -> named
         }
     }
 
@@ -432,6 +437,28 @@ object PaymentNotificationReader {
         .firstOrNull { it.start >= amount.end }
         ?.takeIf { it.currency != amount.currency && Equals.matches(all.substring(amount.end, it.start)) }
         ?.counted
+
+    // ---- An amount in a shop's name
+
+    // It isn't what was paid there: when that's said too, no rule may find it.
+    private fun hideInNames(app: String, title: String, all: String): String =
+        amountsIn(all).filter { isInName(app, title, all, it) }
+            .fold(all) { text, its -> text.replaceRange(its.start, its.end, hidden(all.substring(its.start, its.end))) }
+            .takeIf { amountIn(it) != null } ?: all
+
+    // Google Wallet's title is always a name, and so is Revolut's with no verb. Samsung Wallet writes what was paid
+    // with "€" or "EUR", so the word is a name's. Another app's title can start with one, unless it's only "EURO 50".
+    private fun isInName(app: String, title: String, all: String, amount: Amount): Boolean =
+        AmountInName.matchesAt(all, amount.start) ||
+            NameAfterPaid.matchesAt(all, amount.start) &&
+            amountIn(all)?.start in sentenceStart(all, amount.start) until amount.start ||
+            when (app) {
+                GoogleWallet -> amount.start < title.length
+                Revolut -> amount.start < title.length && wayIn(title) == null
+                SamsungWallet -> all.substring(amount.start, amount.end).contains("euro", ignoreCase = true)
+                else -> amount.start == 0 && amount.end < title.length && wayIn(title) == null &&
+                    EuroName.matchesAt(title, 0)
+            }
 
     // ---- Its sentence, and which way the money went
 

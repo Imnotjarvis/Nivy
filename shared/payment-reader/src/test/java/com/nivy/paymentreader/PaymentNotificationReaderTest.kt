@@ -19,8 +19,8 @@ import org.junit.Test
 /**
  * The reader, on notifications of many apps. Revolut's and the ING one are real; Google Wallet's
  * follow its known layout, from Spanish and Italian projects' tests; the rest are made up in the
- * shapes Italian banks use, so they're marked "made up". Real ones from the phone join them as the
- * log shows them.
+ * shapes Italian banks use, so they're marked "made up". Real ones join them as people send them:
+ * the log never keeps a text.
  */
 class PaymentNotificationReaderTest {
 
