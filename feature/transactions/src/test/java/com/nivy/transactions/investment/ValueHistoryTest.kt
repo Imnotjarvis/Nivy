@@ -106,12 +106,24 @@ class ValueHistoryTest {
         cashAndInvested(history, "2026-03-05") shouldBe (100.0 to 600.0)
         // half of what was left was invested
         cashAndInvested(history, "2026-04-05") shouldBe (50.0 to 650.0)
-        // more taken out than there was: the rest comes from the investments, and it's put back as cash
+        // more taken out than there was: the rest comes from the investments, and what's put in later waits as cash
         cashAndInvested(history, "2026-05-05") shouldBe (0.0 to 400.0)
-        cashAndInvested(history, "2026-06-05") shouldBe (0.0 to 500.0)
+        cashAndInvested(history, "2026-06-05") shouldBe (100.0 to 400.0)
         // without any, all of it is invested
         cashAndInvested(history, "2026-07-05") shouldBe (0.0 to 500.0)
         history.gain(history.updates.last()) shouldBe 10.0
+    }
+
+    @Test
+    fun `at one time, what moves in counts before what's taken out`() {
+        // given
+        val history = history(
+            moves = listOf(move("2026-01-05", 1_000.0), move("2026-02-05", -500.0), move("2026-02-05", 200.0)),
+            updates = listOf(update("2026-01-10", 630.0, cash = 400.0)),
+        )
+
+        // then
+        cashAndInvested(history, "2026-02-05") shouldBe (100.0 to 600.0)
     }
 
     @Test

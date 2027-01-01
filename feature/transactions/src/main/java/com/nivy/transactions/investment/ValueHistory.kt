@@ -3,6 +3,7 @@ package com.nivy.transactions.investment
 import androidx.compose.runtime.Immutable
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.localDate
+import com.nivy.domain.usecase.account.cashAfter
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
@@ -23,9 +24,9 @@ data class ValueUpdate(val time: Instant, val value: Double, val cash: Double = 
 data class Move(val time: Instant, val amount: Double)
 
 /**
- * An investment account's [updates] and the [moves] of its money, as of [now]: the oldest first, and none after now, as
- * [valueHistory] makes one. Its amounts are added up as they're written, not as doubles are, so that a gain of nothing
- * is 0, not a hair under. What moves at the very time of an update is in it.
+ * An investment account's [updates] and the [moves] of its money, as of [now]: the oldest first, at one time money in
+ * before money out, and none after now, as [valueHistory] makes one. Its amounts are added up as they're written, not
+ * as doubles are, so that a gain of nothing is 0, not a hair under. What moves at the very time of an update is in it.
  */
 @Immutable
 data class ValueHistory(
@@ -83,7 +84,8 @@ internal class Standing(val time: Instant, val step: Int, val value: BigDecimal,
 /** An account's history from its [updates] and [moves], in any order, less moves of nothing and what's after [now]. */
 fun valueHistory(updates: List<ValueUpdate>, moves: List<Move>, now: Instant) = ValueHistory(
     updates = updates.filter { it.time <= now }.sortedBy { it.time }.toImmutableList(),
-    moves = moves.filter { it.time <= now && it.amount != 0.0 }.sortedBy { it.time }.toImmutableList(),
+    moves = moves.filter { it.time <= now && it.amount != 0.0 }
+        .sortedWith(compareBy(Move::time).thenByDescending(Move::amount)).toImmutableList(),
     now = now,
 )
 
@@ -115,23 +117,23 @@ internal fun ValueHistory.opening(converter: TimeConverter): Standing {
 internal inline fun <T> List<T>.countBy(at: Instant, crossinline time: (T) -> Instant): Int =
     binarySearch { if (time(it) <= at) -1 else 1 }.inv()
 
-// Where an update left cash, what moves in after it waits as cash too, and what's taken out comes from the cash first.
+// Only where an update left cash does any of what moves after it wait as cash.
 private fun historySteps(updates: List<ValueUpdate>, moves: List<Move>): List<HistoryStep> {
     var putIn = BigDecimal.ZERO
-    var putInThen = BigDecimal.ZERO
-    var cashThen = BigDecimal.ZERO
+    var cash = BigDecimal.ZERO
+    var hadCash = false
     var next = 0
     return buildList(updates.size + moves.size) {
         fun addMove(move: Move) {
             putIn += move.amount.toBigDecimal()
-            val left = if (cashThen.signum() > 0) cashThen + putIn - putInThen else BigDecimal.ZERO
-            add(HistoryStep(move.time, putIn, cash = left.max(BigDecimal.ZERO), value = null))
+            if (hadCash) cash = cashAfter(cash, move.amount)
+            add(HistoryStep(move.time, putIn, cash, value = null))
         }
         updates.forEach { update ->
             while (next < moves.size && moves[next].time <= update.time) addMove(moves[next++])
-            putInThen = putIn
-            cashThen = update.cash.toBigDecimal()
-            add(HistoryStep(update.time, putIn, cashThen, update.value.toBigDecimal()))
+            cash = update.cash.toBigDecimal()
+            hadCash = cash.signum() > 0
+            add(HistoryStep(update.time, putIn, cash, update.value.toBigDecimal()))
         }
         while (next < moves.size) addMove(moves[next++])
     }

@@ -147,8 +147,11 @@ interface TransactionDao {
         endDate: Instant,
     ): Double
 
-    /** What moved each account's balance from [startDate] to [endDate], oldest first. */
-    @Query("SELECT * FROM ($BalanceChanges) WHERE time BETWEEN :startDate AND :endDate ORDER BY time")
+    /**
+     * What moved each account's balance from [startDate] to [endDate]: the oldest first and, at one time, money in
+     * before money out.
+     */
+    @Query("SELECT * FROM ($BalanceChanges) WHERE time BETWEEN :startDate AND :endDate ORDER BY time, amount DESC")
     suspend fun balanceChanges(
         startDate: Instant,
         endDate: Instant,

@@ -9,6 +9,7 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.AccountValue
 import com.nivy.data.model.AccountValueId
+import com.nivy.data.model.BalanceChange
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
@@ -49,9 +50,10 @@ class AccountInvestmentDataTest {
 
     private val clock = FixedTimeProvider(LocalDateTime.of(2026, 11, 24, 12, 0))
     private val transactionRepository = mockk<TransactionRepository> {
-        coEvery { balance(any(), any(), any()) } answers {
-            val dated = secondArg<Instant>()..thirdArg<Instant>()
-            moved.filterKeys { it in dated }.values.sum()
+        fun dated(from: Instant, to: Instant) = moved.filterKeys { it in from..to }
+        coEvery { balance(any(), any(), any()) } answers { dated(secondArg(), thirdArg()).values.sum() }
+        coEvery { balanceChanges(any(), any()) } answers {
+            dated(firstArg(), secondArg()).map { (time, amount) -> BalanceChange(Broker.id.value, time, amount) }
         }
     }
     private val accountValueRepository = mockk<AccountValueRepository> {

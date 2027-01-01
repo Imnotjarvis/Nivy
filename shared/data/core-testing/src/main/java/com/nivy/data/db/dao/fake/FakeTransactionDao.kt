@@ -148,7 +148,8 @@ class FakeTransactionDao(
                 }
                 change(it.toAccountId, it.purchaseDateTime ?: it.dateTime, amount)
             }
-        return (out + received).filter { isBetween(it.time, startDate, endDate) }.sortedBy { it.time }
+        return (out + received).filter { isBetween(it.time, startDate, endDate) }
+            .sortedWith(compareBy(BalanceChange::time).thenByDescending(BalanceChange::amount))
     }
 
     private fun change(accountId: UUID?, time: Instant?, amount: Double): BalanceChange? =
