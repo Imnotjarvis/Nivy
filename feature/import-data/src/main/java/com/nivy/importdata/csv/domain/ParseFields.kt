@@ -6,6 +6,7 @@ import com.nivy.importdata.csv.CSVColumn
 import com.nivy.importdata.csv.CSVField
 import com.nivy.importdata.csv.CSVRow
 import com.nivy.importdata.csv.DateMetadata
+import com.nivy.importdata.csv.NoColumn
 import com.nivy.importdata.csv.TrnTypeMetadata
 import com.nivy.wallet.domain.data.NivyCurrency
 import java.time.LocalDate
@@ -41,7 +42,7 @@ fun dividedByTen(multiplier: Int): Int = when {
 
 /**
  * The amount in [value], scaled by the [metadata] multiplier. [decimalSeparator] is the one the
- * amount's column uses, when known ([decimalSeparatorIn]): it settles "4.125", which alone reads
+ * amount's column uses, when known ([decimalSeparatorsIn]): it settles "4.125", which alone reads
  * as 4,125.
  */
 fun parseAmount(
@@ -74,7 +75,9 @@ fun decimalSeparatorsIn(csv: List<CSVRow>, columns: Map<CSVField, CSVColumn>): M
     val rows = csv.drop(1)
     fun amounts(index: Int) = rows.mapNotNull { it.values.getOrNull(index) }
     val sent = csv.firstOrNull()?.values.orEmpty().indexOf(NivyCsvRow.TransferAmount)
-    val indices = listOf(CSVField.Amount, CSVField.ToAmount).associateWith { columns.getValue(it).index }
+    val indices = listOf(CSVField.Amount, CSVField.ToAmount)
+        .associateWith { columns.getValue(it).index }
+        .filterValues { it != NoColumn }
     val ofAll by lazy { decimalSeparatorOf((indices.values + sent).flatMap(::amounts)) }
     return indices.mapValues { (_, index) -> decimalSeparatorOf(amounts(index)) ?: ofAll }
 }
