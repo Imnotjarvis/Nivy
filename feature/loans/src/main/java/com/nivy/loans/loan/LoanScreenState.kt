@@ -4,7 +4,6 @@ import com.nivy.data.model.Account
 import com.nivy.loans.loan.data.DisplayLoan
 import com.nivy.loans.LoanModalData
 import kotlinx.collections.immutable.ImmutableList
-import java.time.Instant
 
 /**
  * The loans list: the loans paid back and the open ones, and what's left of the open ones, in the
@@ -21,5 +20,4 @@ data class LoanScreenState(
     val totalOwed: Double,
     val oweCount: Int,
     val owedCount: Int,
-    val dateTime: Instant,
 )

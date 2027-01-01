@@ -64,7 +64,6 @@ import com.ivy.widget.balance.WalletBalanceWidgetReceiver
 import com.ivy.widget.transaction.AddTransactionWidget
 import com.ivy.widget.transaction.AddTransactionWidgetCompact
 import dagger.hilt.android.AndroidEntryPoint
-import java.time.LocalDate
 import javax.inject.Inject
 import android.Manifest
 import android.content.pm.PackageManager
@@ -180,6 +179,7 @@ class RootActivity : ComponentActivity(), RootScreen {
                         timeConverter = timeConverter,
                         timeProvider = timeProvider,
                         timeFormatter = timeFormatter,
+                        dateTimePicker = dateTimePicker,
                     ) {
                         AppLockedScreen(
                             promptOpen = viewModel.isUnlockPromptOpen(),
@@ -205,6 +205,7 @@ class RootActivity : ComponentActivity(), RootScreen {
                                 timeConverter = timeConverter,
                                 timeProvider = timeProvider,
                                 timeFormatter = timeFormatter,
+                                dateTimePicker = dateTimePicker,
                             ) {
                                 CompositionLocalProvider(LocalOutsideChanges provides undoViewModel.outsideChanges) {
                                     NivyNavGraph(screen) { foot ->
@@ -269,21 +270,6 @@ class RootActivity : ComponentActivity(), RootScreen {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val radius = display?.let { screenCornerRadiusDp(it) } ?: return
         AppCornerRadius.matchPhone = radius.dp
-    }
-
-    // Dismissing the dialog picks nothing.
-    override fun pickDate(
-        initialDate: LocalDate?,
-        minDate: LocalDate?,
-        maxDate: LocalDate?,
-        onPicked: (LocalDate) -> Unit,
-    ) {
-        dateTimePicker.pickDate(
-            initialDate = initialDate,
-            minDate = minDate,
-            maxDate = maxDate,
-            onDatePick = onPicked,
-        )
     }
 
     /**

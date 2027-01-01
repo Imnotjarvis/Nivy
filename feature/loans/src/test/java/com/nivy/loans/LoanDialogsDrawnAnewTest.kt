@@ -19,14 +19,22 @@ import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.loans.loandetails.LoanRecordModal
 import com.nivy.loans.loandetails.LoanRecordModalData
 import com.nivy.ui.testing.PageTapTest
+import com.nivy.ui.testing.TestDateTimePicker
+import com.nivy.ui.time.LocalDateTimePicker
+import com.nivy.ui.time.impl.DateTimePicker
 import com.nivy.wallet.NivyPreview
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
 import org.junit.Test
-import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneOffset
 import java.util.UUID
 
 /**
@@ -36,16 +44,17 @@ import java.util.UUID
 class LoanDialogsDrawnAnewTest : PageTapTest() {
     private var locked by mutableStateOf(false)
 
-    // What's open and the date picked in it are the view model's, which stays while the app is locked.
+    // What's open is the view model's, which stays while the app is locked.
     private var loan by mutableStateOf<LoanModalData?>(null)
     private var payment by mutableStateOf<LoanRecordModalData?>(null)
-    private var time by mutableStateOf(LoanSamples.FixedTime.utcNow())
 
     /** What the dialogs saved, whether each is to have a transaction, and for a payment, whether at today's rate. */
     private val loans = mutableListOf<Loan>()
     private val payments = mutableListOf<LoanRecord>()
     private val withTransaction = mutableListOf<Boolean>()
     private val atTodaysRate = mutableListOf<Boolean>()
+
+    private var picker: DateTimePicker = TestDateTimePicker(time = LocalTime.of(9, 30)) { October1.toLocalDate() }
 
     /** What the dialog read as the test took a [look]. */
     private var seen = emptyList<String>()
@@ -64,7 +73,7 @@ class LoanDialogsDrawnAnewTest : PageTapTest() {
             tap("Lend money"),
             tap("Dollars"),
             tap("Also add it to Dollars's transactions"),
-            tap("Today"),
+            tap("Today"), tap("12:00 PM"),
             tap("Color"), type("1E88E5", field = 1),
             type("For Sam", field = 2),
             *lockAndUnlock, look,
@@ -83,7 +92,7 @@ class LoanDialogsDrawnAnewTest : PageTapTest() {
                 icon = null,
                 account = LoanSamples.Dollars.id,
                 note = NotBlankTrimmedString.unsafe("For Sam"),
-                dateTime = LocalDateTime.of(2026, 10, 1, 9, 30),
+                dateTime = October1,
                 orderNum = 0.0,
             )
         )
@@ -102,7 +111,7 @@ class LoanDialogsDrawnAnewTest : PageTapTest() {
             tap("This is interest"),
             tap("Dollars"),
             tap("Also add it to Dollars's transactions"),
-            tap("Today"),
+            tap("Today"), tap("12:00 PM"),
             type("In cash", field = 0),
             *lockAndUnlock, look,
             tap("Add"),
@@ -116,7 +125,7 @@ class LoanDialogsDrawnAnewTest : PageTapTest() {
                 loan = payments.first().loan,
                 amount = PositiveDouble.unsafe(50.0),
                 note = NotBlankTrimmedString.unsafe("In cash"),
-                dateTime = October1,
+                dateTime = October1.toInstant(ZoneOffset.UTC),
                 interest = true,
                 account = LoanSamples.Dollars.id,
                 convertedAmount = null,
@@ -124,6 +133,23 @@ class LoanDialogsDrawnAnewTest : PageTapTest() {
             )
         )
         withTransaction shouldBe listOf(true)
+    }
+
+    @Test
+    fun `a day picked once the app is unlocked, in the picker left open over them, is theirs`() {
+        // given: a picker that waits
+        var pick: (LocalDate) -> Unit = {}
+        picker = mockk { every { pickDate(any(), any(), any(), any()) } answers { pick = arg(3) } }
+        loan = NewLoan
+        payment = NewPayment
+
+        listOf<@Composable BoxWithConstraintsScope.() -> Unit>({ LoanDialog() }, { PaymentDialog() }).forEach {
+            // when
+            on(it, closeSheet(), tap("Today"), *lockAndUnlock, { pick(October1.toLocalDate()) })
+
+            // then
+            words shouldContain "Thu, Oct\u00A01"
+        }
     }
 
     @Test
@@ -249,9 +275,6 @@ class LoanDialogsDrawnAnewTest : PageTapTest() {
     @Composable
     private fun BoxWithConstraintsScope.LoanDialog() = LoanModal(
         modal = loan,
-        dateTime = time,
-        onSetDate = { time = October1 },
-        onSetTime = {},
         onSave = { loan, createTransaction ->
             loans += loan
             withTransaction += createTransaction
@@ -263,9 +286,6 @@ class LoanDialogsDrawnAnewTest : PageTapTest() {
     @Composable
     private fun BoxWithConstraintsScope.PaymentDialog() = LoanRecordModal(
         modal = payment,
-        dateTime = time,
-        onSetDate = { time = October1 },
-        onSetTime = {},
         onSave = { payment, createTransaction, recalculate ->
             payments += payment
             withTransaction += createTransaction
@@ -283,7 +303,10 @@ class LoanDialogsDrawnAnewTest : PageTapTest() {
                 val kept = retainManagedRetainedValuesStore()
                 if (!locked) {
                     // The keypad asks the app for a setting of its own, which a preview doesn't have.
-                    CompositionLocalProvider(LocalInspectionMode provides true) {
+                    CompositionLocalProvider(
+                        LocalInspectionMode provides true,
+                        LocalDateTimePicker provides picker,
+                    ) {
                         LocalRetainedValuesStoreProvider(kept) { dialog() }
                     }
                 }
@@ -307,7 +330,7 @@ class LoanDialogsDrawnAnewTest : PageTapTest() {
             selectedAccount = LoanSamples.Bank,
         )
 
-        /** The day picked: October 1, 2026, 9:30 in UTC. */
-        val October1: Instant = Instant.parse("2026-10-01T09:30:00Z")
+        /** The day and the time picked. */
+        val October1: LocalDateTime = LocalDateTime.of(2026, 10, 1, 9, 30)
     }
 }

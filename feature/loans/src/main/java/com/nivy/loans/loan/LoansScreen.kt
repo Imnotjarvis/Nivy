@@ -100,13 +100,6 @@ internal fun BoxWithConstraintsScope.UI(
             },
             dismiss = {
                 onEventHandler.invoke(LoanScreenEvent.OnLoanModalDismiss)
-            },
-            dateTime = state.dateTime,
-            onSetDate = {
-                onEventHandler.invoke(LoanScreenEvent.OnChangeDate)
-            },
-            onSetTime = {
-                onEventHandler.invoke(LoanScreenEvent.OnChangeTime)
             }
         )
     }

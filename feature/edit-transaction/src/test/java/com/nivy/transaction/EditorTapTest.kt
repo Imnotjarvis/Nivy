@@ -1,7 +1,5 @@
 package com.nivy.transaction
 
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -9,17 +7,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.retain.LocalRetainedValuesStoreProvider
 import androidx.compose.runtime.retain.retainManagedRetainedValuesStore
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import com.nivy.base.model.TransactionType
-import com.nivy.domain.RootScreen
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.NavigationRoot
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.ui.testing.TestBack
-import io.mockk.mockk
-import java.time.LocalDate
+import com.nivy.ui.testing.TestDateTimePicker
+import com.nivy.ui.time.LocalDateTimePicker
+import java.time.LocalTime
 import java.util.UUID
 
 /**
@@ -39,6 +36,9 @@ abstract class EditorTapTest : PageTapTest() {
 
     private val back = TestBack()
 
+    // The day after the one it opens on, and a quarter to seven in the evening.
+    private val picker = TestDateTimePicker(time = LocalTime.of(18, 45)) { checkNotNull(it).plusDays(1) }
+
     private var locked by mutableStateOf(false)
 
     /** Opens the page on [state], on a new transaction with [screen], and does [steps] in turn. */
@@ -51,16 +51,15 @@ abstract class EditorTapTest : PageTapTest() {
         navigation.navigateTo(MainScreen)
         navigation.navigateTo(screen)
         tapThrough(*steps) {
-            CompositionLocalProvider(
-                LocalOnBackPressedDispatcherOwner provides back,
-                LocalContext provides PickingActivity(LocalContext.current),
-            ) {
+            CompositionLocalProvider(LocalOnBackPressedDispatcherOwner provides back) {
                 OnPhone {
                     val kept = retainManagedRetainedValuesStore()
                     if (!locked) {
                         LocalRetainedValuesStoreProvider(kept) {
                             NavigationRoot(navigation) {
-                                Editor(state = this@EditorTapTest.state, screen = screen, onEvent = ::onEvent)
+                                CompositionLocalProvider(LocalDateTimePicker provides picker) {
+                                    Editor(state = this@EditorTapTest.state, screen = screen, onEvent = ::onEvent)
+                                }
                             }
                         }
                     }
@@ -90,16 +89,6 @@ abstract class EditorTapTest : PageTapTest() {
             )
             else -> state
         }
-    }
-
-    /** The activity, whose date picker picks the day after the one it opens on. */
-    private class PickingActivity(base: Context) : ContextWrapper(base), RootScreen by mockk() {
-        override fun pickDate(
-            initialDate: LocalDate?,
-            minDate: LocalDate?,
-            maxDate: LocalDate?,
-            onPicked: (LocalDate) -> Unit,
-        ) = onPicked(checkNotNull(initialDate).plusDays(1))
     }
 
     internal companion object {

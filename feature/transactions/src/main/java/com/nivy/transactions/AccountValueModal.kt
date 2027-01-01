@@ -15,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -24,8 +23,8 @@ import com.nivy.data.model.AccountValue
 import com.nivy.data.model.AccountValueId
 import com.nivy.data.model.primitive.NonNegativeDouble
 import com.nivy.design.system.colors.Gray
-import com.nivy.domain.RootScreen
 import com.nivy.ui.R
+import com.nivy.ui.time.LocalDateTimePicker
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
@@ -150,7 +149,7 @@ fun BoxWithConstraintsScope.AccountValueModal(
 
         Spacer(Modifier.height(12.dp))
 
-        val context = LocalContext.current
+        val dateTimePicker = LocalDateTimePicker.current
         val timeFormatter = LocalTimeFormatter.current
         AccountSettingRow(
             label = stringResource(R.string.value_date),
@@ -159,7 +158,7 @@ fun BoxWithConstraintsScope.AccountValueModal(
             },
             testTag = "account_value_date",
             // A value can't be from the future.
-            onClick = { (context as RootScreen).pickDate(initialDate = date, maxDate = today) { date = it } },
+            onClick = { dateTimePicker.pickDate(initialDate = date, maxDate = today) { date = it } },
         )
 
         Spacer(Modifier.height(16.dp))

@@ -11,6 +11,4 @@ sealed interface LoanScreenEvent {
     data class OnReOrderModalShow(val show: Boolean) : LoanScreenEvent
     data object OnAddLoan : LoanScreenEvent
     data object OnLoanModalDismiss : LoanScreenEvent
-    data object OnChangeDate : LoanScreenEvent
-    data object OnChangeTime : LoanScreenEvent
 }

@@ -77,7 +77,6 @@ internal object LoanSamples {
             totalOwed = lent.sumOf { it.loanTotalAmount - it.amountPaid },
             oweCount = borrowed.size,
             owedCount = lent.size,
-            dateTime = FixedTime.utcNow(),
         )
     }
 
@@ -118,7 +117,6 @@ internal object LoanSamples {
         loanRecordModalData = null,
         waitModalVisible = waiting,
         isDeleteModalVisible = false,
-        dateTime = FixedTime.utcNow(),
     )
 
     private fun loan(

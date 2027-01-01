@@ -50,7 +50,7 @@ import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.loans.loandetails.alsoAddText
 import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeConverter
+import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.ui.NivyColorPicker
 import com.nivy.wallet.ui.theme.components.AccountsRow
@@ -75,7 +75,7 @@ import com.nivy.wallet.ui.theme.modal.hiddenInForm
 import com.nivy.wallet.utils.isNotNullOrBlank
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentSetOf
-import java.time.Instant
+import java.time.LocalDateTime
 import java.util.UUID
 
 /**
@@ -96,9 +96,6 @@ data class LoanModalData(
 @Composable
 fun BoxWithConstraintsScope.LoanModal(
     modal: LoanModalData?,
-    dateTime: Instant,
-    onSetDate: () -> Unit,
-    onSetTime: () -> Unit,
     onSave: (Loan, createTransaction: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     accounts: List<Account> = emptyList(),
@@ -109,13 +106,8 @@ fun BoxWithConstraintsScope.LoanModal(
     // Closing clears the data: the dialog keeps showing the last while it fades out.
     val shown = dialogData(modal)
     val loan = shown?.loan
-    val form = retain(shown?.id) { LoanForm(shown) }
-
-    // Closing sets the page's date back to now: the dialog keeps the one picked.
-    val pickedTime = dialogData(dateTime, visible = modal != null)
-    val timeConverter = LocalTimeConverter.current
-    // A saved loan has its own, the one picked for it, or none.
-    val dateTime = if (loan == null) with(timeConverter) { pickedTime.toLocalDateTime() } else loan.dateTime
+    val timeProvider = LocalTimeProvider.current
+    val form = retain(shown?.id) { LoanForm(shown, now = timeProvider.localNow()) }
 
     // The color picker opens under the color's row; closed at first.
     var colorOpen by remember(shown?.id) { mutableStateOf(false) }
@@ -149,7 +141,7 @@ fun BoxWithConstraintsScope.LoanModal(
                     icon = form.icon?.let(IconAsset::from)?.getOrNull(),
                     account = form.account?.id,
                     note = NotBlankTrimmedString.from(form.note.text).getOrNull(),
-                    dateTime = dateTime,
+                    dateTime = form.dateTime,
                     // The page puts a new one last.
                     orderNum = loan?.orderNum ?: 0.0,
                 ),
@@ -266,9 +258,8 @@ fun BoxWithConstraintsScope.LoanModal(
         Spacer(Modifier.height(24.dp))
 
         DateTimeRows(
-            dateTime = dateTime,
-            onEditDate = onSetDate,
-            onEditTime = onSetTime
+            dateTime = form.dateTime,
+            onPick = { form.dateTime = it }
         )
 
         Spacer(Modifier.height(16.dp))
@@ -362,7 +353,7 @@ fun BoxWithConstraintsScope.LoanModal(
 }
 
 /** A loan's dialog as it's filled in, from what it opens with: to `retain`, as the page can be drawn anew. */
-private class LoanForm(data: LoanModalData?) {
+private class LoanForm(data: LoanModalData?, now: LocalDateTime) {
     var name by mutableStateOf(selectEndTextFieldValue(data?.loan?.name?.value))
     var type by mutableStateOf(data?.loan?.type ?: LoanType.BORROW)
     var amount by mutableDoubleStateOf(data?.loan?.amount?.value ?: 0.0)
@@ -370,6 +361,9 @@ private class LoanForm(data: LoanModalData?) {
     var icon by mutableStateOf(data?.loan?.icon?.id)
     var note by mutableStateOf(selectEndTextFieldValue(data?.loan?.note?.value))
     var createsTransaction by mutableStateOf(data?.createLoanTransaction ?: false)
+
+    /** A new loan's is when its dialog opened; a saved one can have none. */
+    var dateTime by mutableStateOf(if (data?.loan == null) now else data.loan.dateTime)
     var account by mutableStateOf(data?.selectedAccount)
 
     /** The account's, or with none, the one the dialog opened in. */

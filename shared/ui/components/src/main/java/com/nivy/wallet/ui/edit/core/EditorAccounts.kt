@@ -105,13 +105,13 @@ open class EditorAccounts(
     }
 
     /** Pays from [newAccount], with [newCard] if there's one. */
-    open fun payWith(newAccount: Account, newCard: CreditCard?) {
+    fun payWith(newAccount: Account, newCard: CreditCard?) {
         account = newAccount
         creditCard = newCard
     }
 
     /** Another [type] starts with its own default card, which only an expense has. */
-    open fun changeType(type: TransactionType) {
+    fun changeType(type: TransactionType) {
         creditCard = account?.let { defaultCreditCard(creditCards, it, type) }
     }
 

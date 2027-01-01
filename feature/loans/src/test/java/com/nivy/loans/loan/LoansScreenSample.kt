@@ -10,7 +10,6 @@ import com.nivy.loans.loan.data.DisplayLoan
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.previewLoan
 import kotlinx.collections.immutable.persistentListOf
-import java.time.Instant
 import java.time.LocalDateTime
 
 @Composable
@@ -68,7 +67,6 @@ internal fun sampleLoanScreenState() = LoanScreenState(
     owedCount = 1,
     loanModalData = null,
     reorderModalVisible = false,
-    dateTime = Instant.now()
 )
 
 private val testDateTime = LocalDateTime.of(2023, 4, 20, 0, 35)

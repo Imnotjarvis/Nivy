@@ -359,7 +359,7 @@ formatting:
 Compose:
   CompositionLocalAllowlist:
     # App-wide state the screens read; keep in sync with lint.xml.
-    allowedCompositionLocals: LocalNavigation,LocalPeriodState,LocalMainScreenState,LocalTimeConverter,LocalTimeProvider,LocalTimeFormatter,LocalScreenSize,LocalPageUnderStatusBar,LocalPageHasStatusBar,LocalOutsideChanges
+    allowedCompositionLocals: LocalNavigation,LocalPeriodState,LocalMainScreenState,LocalTimeConverter,LocalTimeProvider,LocalTimeFormatter,LocalDateTimePicker,LocalScreenSize,LocalPageUnderStatusBar,LocalPageHasStatusBar,LocalOutsideChanges
   # The screens are built from composables that emit several items (a title, a spacer, the
   # content) straight into the caller's Column or Row; wrapping each in its own layout would
   # change spacing and weights.

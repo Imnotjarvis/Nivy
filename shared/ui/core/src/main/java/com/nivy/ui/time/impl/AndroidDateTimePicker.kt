@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.ui.R
 import java.time.Instant
@@ -45,7 +44,6 @@ import com.nivy.design.system.shapes.PillShape
 @Singleton
 class AndroidDateTimePicker @Inject constructor(
     private val timeProvider: TimeProvider,
-    private val timeConverter: TimeConverter,
 ) : DateTimePicker {
     private var datePickerViewState by mutableStateOf<DatePickerViewState?>(null)
     private var timePickerViewState by mutableStateOf<TimePickerViewState?>(null)
@@ -190,13 +188,6 @@ class AndroidDateTimePicker @Inject constructor(
         ) {
             Text(text = stringResource(R.string.select))
         }
-    }
-
-    override fun pickDate(initialDate: Instant?, onDatePick: (LocalDate) -> Unit) {
-        pickDate(
-            initialDate = initialDate?.let { with(timeConverter) { it.toLocalDate() } },
-            onDatePick = onDatePick,
-        )
     }
 
     override fun pickDate(

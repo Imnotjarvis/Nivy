@@ -14,7 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -23,14 +22,13 @@ import com.nivy.base.model.IntervalType
 import com.nivy.design.system.motion.SwapInPlace
 import com.nivy.design.system.motion.closeInPlace
 import com.nivy.design.system.motion.openInPlace
-import com.nivy.domain.RootScreen
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.ui.R
+import com.nivy.ui.time.LocalDateTimePicker
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.ui.theme.components.DateRow
 import com.nivy.wallet.ui.theme.components.IntervalPicker
 import com.nivy.wallet.ui.theme.components.SectionTitle
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.UUID
@@ -300,22 +298,12 @@ private fun PlanDate(
     dateTime: LocalDateTime,
     onDatePicked: (LocalDateTime) -> Unit
 ) {
-    // looked up on tap, so the screenshot tests, without the activity, still draw
-    val context = LocalContext.current
+    val dateTimePicker = LocalDateTimePicker.current
 
     DateRow(dateTime = dateTime) {
-        (context as RootScreen).pickDateAtNoon(dateTime.toLocalDate(), onDatePicked)
+        dateTimePicker.pickDate(initialDate = dateTime.toLocalDate()) { onDatePicked(it.atTime(LocalTime.NOON)) }
     }
 }
 
 // Between the dialog's sections, which stand apart by room alone, with no line between them.
 private val SectionsApart = 32.dp
-
-private fun RootScreen.pickDateAtNoon(
-    initialDate: LocalDate,
-    onDatePicked: (LocalDateTime) -> Unit
-) {
-    pickDate(initialDate = initialDate) {
-        onDatePicked(it.atTime(LocalTime.NOON))
-    }
-}

@@ -119,4 +119,27 @@ class EditTransactionRefusedAccountTest : EditTransactionViewModelFixture() {
         coVerify(exactly = 1) { appPreferences.setLastSelectedAccountId(any()) }
         coVerify(exactly = 1) { appPreferences.setLastSelectedAccountId(bank.id.value.toString()) }
     }
+
+    @Test
+    fun `a title typed while an account is being refused is saved, on the account it's back on`() {
+        // given: it's refused once this completes
+        val refused = CompletableDeferred<Unit>()
+        val payment = lunch().run { copy(metadata = metadata.copy(loanId = UUID.randomUUID())) }
+        coEvery {
+            loanTransactionsUseCase.updateFromTransaction(match { it.getFromAccount() == dollars.id })
+        } coAnswers {
+            refused.await()
+            throw NoLoanExchangeRate(listOf(Usd))
+        }
+        open(payment)
+        viewModel.onEvent(EditTransactionViewEvent.OnPayWithChanged(dollars, creditCard = null))
+
+        // when
+        viewModel.onEvent(EditTransactionViewEvent.OnTitleChanged("Dinner"))
+        refused.complete(Unit)
+
+        // then: it's said once
+        saved() shouldBe payment.copy(title = NotBlankTrimmedString.unsafe("Dinner"))
+        coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate, "USD") }
+    }
 }

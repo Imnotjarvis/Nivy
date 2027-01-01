@@ -12,6 +12,7 @@ import com.nivy.base.time.impl.StandardTimeConverter
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.NavigationRoot
 import com.nivy.ui.time.DateFormatState
+import com.nivy.ui.time.impl.AndroidDateTimePicker
 import com.nivy.ui.time.impl.AndroidDevicePreferences
 import com.nivy.ui.time.impl.NivyTimeFormatter
 
@@ -40,6 +41,7 @@ fun NivyPreview(
             devicePreferences = AndroidDevicePreferences(context),
             dateFormatState = DateFormatState(),
         ),
+        dateTimePicker = remember(timeProvider) { AndroidDateTimePicker(timeProvider) },
     ) {
         NavigationRoot(navigation = Navigation()) {
             content()

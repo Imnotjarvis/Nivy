@@ -27,7 +27,7 @@ class RateCardTest {
             Some(PositiveValue(PositiveDouble.unsafe(firstArg<PositiveValue>().amount.value * 2.0), Usd))
         }
     }
-    private val card = RateCard(TransferExchangeRate(exchangeUseCase))
+    private val card = RateCard(exchangeUseCase)
 
     @Test
     fun `a new transfer opened on its destination shows the market rate`() = runTest {

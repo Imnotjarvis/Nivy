@@ -18,13 +18,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.IntervalType
 import com.nivy.design.system.shapes.outline
-import com.nivy.domain.RootScreen
+import com.nivy.ui.time.LocalDateTimePicker
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.data.model.FromToTimeRange
@@ -236,8 +235,7 @@ private fun IntervalFromToDate(
     otherEndDateTime: LocalDateTime?,
     onSelected: (LocalDateTime?) -> Unit
 ) {
-    // looked up on tap, so the screenshot tests, without the activity, still draw
-    val context = LocalContext.current
+    val dateTimePicker = LocalDateTimePicker.current
 
     Row(
         modifier = Modifier
@@ -246,7 +244,7 @@ private fun IntervalFromToDate(
             .clip(PillShape)
             .outline(SoftOutline, PillShape)
             .clickable {
-                (context as RootScreen).pickDate(
+                dateTimePicker.pickDate(
                     // Up to the other end's own day, for a range of that day alone.
                     minDate = otherEndDateTime?.toLocalDate().takeIf { border == IntervalBorder.TO },
                     maxDate = otherEndDateTime?.toLocalDate().takeIf { border == IntervalBorder.FROM },

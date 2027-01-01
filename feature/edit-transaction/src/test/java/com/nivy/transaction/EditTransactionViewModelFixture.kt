@@ -48,7 +48,6 @@ import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.R
-import com.nivy.ui.time.impl.DateTimePicker
 import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.SmartTitleSuggestionsLogic
 import io.mockk.coEvery
@@ -90,6 +89,10 @@ abstract class EditTransactionViewModelFixture {
     )
     protected val salary = food.copy(id = CategoryId(UUID.randomUUID()), name = NotBlankTrimmedString.unsafe("Salary"))
 
+    protected val categoryRepository = mockk<CategoryRepository> {
+        coEvery { findAll() } returns listOf(food)
+        coEvery { findById(food.id) } returns food
+    }
     protected val accountRepository = mockk<AccountRepository> {
         listOf(bank, wallet, dollars, amexAccount).forEach { coEvery { findById(it.id) } returns it }
     }
@@ -123,7 +126,9 @@ abstract class EditTransactionViewModelFixture {
         coEvery { convert(any<PositiveValue>(), Eur) } answers { firstArg<PositiveValue>().to(Eur, 0.5) }
     }
     protected val accountCreator = mockk<AccountCreator>(relaxed = true)
-    protected val dateTimePicker = mockk<DateTimePicker>(relaxed = true)
+    protected val smartTitleSuggestionsLogic = mockk<SmartTitleSuggestionsLogic> {
+        coEvery { suggest(any(), any(), any()) } returns emptyList()
+    }
     protected val appPreferences = mockk<AppPreferences>(relaxed = true) {
         coEvery { lastSelectedAccountId() } returns null
     }
@@ -151,14 +156,10 @@ abstract class EditTransactionViewModelFixture {
 
         coEvery { accountRepository.findAll() } returns persistentListOf(bank, wallet, dollars, amexAccount)
         val timeConverter = TestTimeConverter()
-        val categoryRepository = mockk<CategoryRepository> {
-            coEvery { findAll() } returns listOf(food)
-            coEvery { findById(food.id) } returns food
-        }
         val features = mockk<Features>(relaxed = true)
         viewModel = EditTransactionViewModel(
             transactionLoanDisplay = TransactionLoanDisplay(loanRepository, loanTransactionsUseCase),
-            transferExchangeRate = TransferExchangeRate(exchangeUseCase),
+            exchangeUseCase = exchangeUseCase,
             transactionSaving = TransactionSaving(
                 toaster = toaster,
                 transactionRepo = transactionRepo,
@@ -177,9 +178,7 @@ abstract class EditTransactionViewModelFixture {
             appPreferences = appPreferences,
             categoryCreator = mockk(relaxed = true),
             accountCreator = accountCreator,
-            smartTitleSuggestionsLogic = mockk<SmartTitleSuggestionsLogic> {
-                coEvery { suggest(any(), any(), any()) } returns emptyList()
-            },
+            smartTitleSuggestionsLogic = smartTitleSuggestionsLogic,
             mostUsedCategoriesUseCase = mockk<MostUsedCategoriesUseCase> {
                 coEvery { mostUsed(TransactionType.EXPENSE) } returns listOf(food)
                 coEvery { mostUsed(TransactionType.INCOME) } returns listOf(salary)
@@ -188,15 +187,11 @@ abstract class EditTransactionViewModelFixture {
             categoryRepository = categoryRepository,
             accountRepository = accountRepository,
             transactionRepo = transactionRepo,
-            transactionTags = TransactionTags(tagRepository),
+            tagRepository = tagRepository,
             features = features,
+            context = mockk(),
             timeConverter = timeConverter,
             timeProvider = FixedTime,
-            transactionDateTimePicker = TransactionDateTimePicker(
-                dateTimePicker = dateTimePicker,
-                timeConverter = timeConverter,
-                timeProvider = FixedTime,
-            ),
             creditCardRepository = creditCardRepository,
             shownBalancesUseCase = shownBalancesUseCase,
             userWrites = UserWrites(toaster, saveHaptics),
