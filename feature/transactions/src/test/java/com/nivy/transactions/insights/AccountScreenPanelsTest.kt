@@ -11,6 +11,7 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.AccountValue
 import com.nivy.data.model.AccountValueId
+import com.nivy.data.model.BalanceChange
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.PositiveValue
@@ -78,12 +79,9 @@ class AccountScreenPanelsTest {
         coEvery { findAllByAccountAndBetween(any(), any(), any()) } returns emptyList()
         coEvery { findAllToAccountAndBetween(any(), any(), any()) } returns emptyList()
         coEvery { balance(any(), any(), any()) } answers {
-            val account = AccountId(firstArg<UUID>())
-            val dated = secondArg<Instant>()..thirdArg<Instant>()
-            rows.filter { it.settled && it.time in dated && it.getFromAccount() == account }
-                .sumOf { AccountValueFunctions.balance(it, account.value) }
-                .toDouble()
+            changes(secondArg(), thirdArg()).filter { it.accountId == firstArg<UUID>() }.sumOf { it.amount }
         }
+        coEvery { balanceChanges(any(), any()) } answers { changes(firstArg(), secondArg()) }
     }
     private val accountValueRepository = mockk<AccountValueRepository> {
         coEvery { findByAccount(any()) } answers { values.filter { it.account == AccountId(firstArg<UUID>()) } }
@@ -323,6 +321,13 @@ class AccountScreenPanelsTest {
             MonthValue(YearMonth.of(2026, 11), value = 6_250.0, invested = 6_000.0),
         )
     }
+
+    // What the transactions made from one time to another moved each account's balance by.
+    private fun changes(from: Instant, to: Instant): List<BalanceChange> =
+        rows.filter { it.settled && it.time in from..to }.map {
+            val account = it.getFromAccount().value
+            BalanceChange(account, it.time, AccountValueFunctions.balance(it, account).toDouble())
+        }
 
     // 50 EUR in Main Bank, and a bill of 80 tomorrow.
     private fun belowZeroTomorrow() {

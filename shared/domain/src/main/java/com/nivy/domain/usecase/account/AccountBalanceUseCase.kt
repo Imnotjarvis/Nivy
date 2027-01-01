@@ -5,6 +5,7 @@ import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountValue
+import com.nivy.data.model.BalanceChange
 import com.nivy.data.repository.AccountValueRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
@@ -29,9 +30,17 @@ class AccountBalanceUseCase @Inject constructor(
         account: Account,
         at: Instant? = null,
     ): AccountBalanceDetails = withContext(dispatchers.io) {
-        details(account, at ?: timeProvider.utcNow(), valuesOf(account)) { by ->
-            transactionRepository.balance(account.id, startDate = nivyMinTime(), endDate = by)
-        }
+        val time = at ?: timeProvider.utcNow()
+        details(
+            account = account,
+            time = time,
+            values = valuesOf(account),
+            sumAt = { by -> transactionRepository.balance(account.id, startDate = nivyMinTime(), endDate = by) },
+            changesAfter = { last ->
+                transactionRepository.balanceChanges(last, time)
+                    .filter { it.accountId == account.id.value && it.time > last }
+            },
+        )
     }
 
     /**
@@ -48,33 +57,45 @@ class AccountBalanceUseCase @Inject constructor(
             val moved = changes[account.id.value].orEmpty()
             val sums = moved.runningFold(0.0) { sum, change -> sum + change.amount }
             val values = valuesOf(account)
+
+            // Those by a time come first: the search gives how many they are.
+            fun countBy(time: Instant) = moved.binarySearch { if (it.time <= time) -1 else 1 }.inv()
             times.map { time ->
-                // Those by a time come first: the search gives how many they are.
-                details(account, time, values) { by ->
-                    sums[moved.binarySearch { if (it.time <= by) -1 else 1 }.inv()]
-                }
+                details(
+                    account = account,
+                    time = time,
+                    values = values,
+                    sumAt = { by -> sums[countBy(by)] },
+                    changesAfter = { last -> moved.subList(countBy(last), countBy(time)) },
+                )
             }
         }
     }
 
-    // The [account]'s balance at [time], from the [values] entered and what its transactions come to by a time.
+    // The [account]'s balance at [time], from the [values] entered, what its transactions come to by a time, and its
+    // changes after one, up to [time]. With a value, the balance and the cash count from the same changes: a
+    // transaction saved between two reads is in both or in neither.
     private inline fun details(
         account: Account,
         time: Instant,
         values: List<AccountValue>,
         sumAt: (Instant) -> Double,
+        changesAfter: (Instant) -> List<BalanceChange>,
     ): AccountBalanceDetails {
-        val balance = sumAt(time).toBigDecimal()
         val last = values.lastOrNull { it.time <= time }
-            ?: return AccountBalanceDetails(account = account, balance = balance)
-        val putInThen = sumAt(last.time).toBigDecimal()
-        val gain = last.total.toBigDecimal() - putInThen
-        // Where some of it was cash, money moved in since waits as cash too, until it's invested, and money
-        // taken out comes from the cash, and from the investments once it's spent. With no cash then, all
-        // that moves is invested: a cash of 0 is what an account without any was entered with.
+            ?: return AccountBalanceDetails(account = account, balance = sumAt(time).toBigDecimal())
+        val since = changesAfter(last.time)
+        // With no cash then, all that moved since is invested: a cash of 0 is what an account without any was
+        // entered with.
         val cash = last.cash?.value?.takeIf { it > 0 }
-            ?.let { (it.toBigDecimal() + balance - putInThen).max(BigDecimal.ZERO) }
-        return AccountBalanceDetails(account = account, balance = balance + gain, gain = gain, cash = cash)
+            ?.let { since.fold(it.toBigDecimal()) { cash, change -> cashAfter(cash, change.amount) } }
+        val worth = last.total.toBigDecimal()
+        return AccountBalanceDetails(
+            account = account,
+            balance = worth + since.sumOf { it.amount.toBigDecimal() },
+            gain = worth - sumAt(last.time).toBigDecimal(),
+            cash = cash,
+        )
     }
 
     // The values entered, which only an investment account has.
@@ -93,6 +114,13 @@ data class AccountBalanceDetails(
     val gain: BigDecimal? = null,
     val cash: BigDecimal? = null,
 )
+
+/**
+ * An investment account's [cash] after an amount [moved] into it, or out of it below zero; only where its last value
+ * had some. What's taken out beyond the cash comes from the investments, and what moves in later doesn't pay them back:
+ * so take the moves one by one, the oldest first and, at one time, money in before money out.
+ */
+fun cashAfter(cash: BigDecimal, moved: Double): BigDecimal = (cash + moved.toBigDecimal()).max(BigDecimal.ZERO)
 
 /**
  * Of the money put into an investment account, what's invested: its [balance] less its [gain] and the

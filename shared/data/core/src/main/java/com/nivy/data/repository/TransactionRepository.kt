@@ -59,8 +59,9 @@ class TransactionRepository @Inject constructor(
         transactionDao.balance(accountId.value, startDate, endDate)
 
     /**
-     * What moved every account's [balance] from [startDate] to [endDate], oldest first: read once, it gives
-     * the balances at many times, each of which would go through its account's history again.
+     * What moved every account's [balance] from [startDate] to [endDate], oldest first, at one time money in
+     * before out: read once, it gives the balances at many times, each of which would go through its
+     * account's history again.
      */
     suspend fun balanceChanges(startDate: Instant, endDate: Instant): List<BalanceChange> =
         transactionDao.balanceChanges(startDate, endDate)

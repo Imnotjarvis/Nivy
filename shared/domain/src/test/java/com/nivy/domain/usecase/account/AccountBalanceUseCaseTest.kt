@@ -132,6 +132,35 @@ class AccountBalanceUseCaseTest {
     }
 
     @Test
+    fun `money moved in after more than the cash was taken out waits as cash`() = runTest {
+        // given: 700 of the 900 taken out were all the cash, and the other 200 came from the investments
+        transactions(transferIn(1_000.0, day = 1), transferOut(900.0, day = 10), transferIn(100.0, day = 12))
+        values(value(330.0, day = 5, cash = 700.0))
+
+        // when
+        val output = balance(Investment)
+
+        // then: what's invested is still worth 130
+        output.balance.toDouble() shouldBe 230.0
+        output.gain?.toDouble() shouldBe 30.0
+        output.cash?.toDouble() shouldBe 100.0
+    }
+
+    @Test
+    fun `money moved in while the balance is read is in it and in the cash, or in neither`() = runTest {
+        // given: 500 more after the first read of any kind
+        val before = transferIn(1_000.0, day = 1)
+        values(value(330.0, day = 5, cash = 700.0))
+        transactions(before, onRead = { transactions(before, transferIn(500.0, day = 10)) })
+
+        // when
+        val output = useCase.balance(Investment)
+
+        // then: what's invested is what it was
+        invested(output.balance.toDouble(), output.gain?.toDouble(), output.cash?.toDouble()) shouldBe 300.0
+    }
+
+    @Test
     fun `without cash in the last value all the money in is invested`() = runTest {
         // given
         transactions(transferIn(1_000.0, day = 1), transferIn(100.0, day = 10))
@@ -197,9 +226,10 @@ class AccountBalanceUseCaseTest {
     }
 
     // The database counts the transactions dated in the range asked one by one, summed or not.
-    private fun transactions(vararg transactions: Transaction) {
+    private fun transactions(vararg transactions: Transaction, onRead: () -> Unit = {}) {
         fun changes(account: UUID, from: Instant, to: Instant) = transactions.filter { it.time in from..to }
             .map { BalanceChange(account, it.time, AccountValueFunctions.balance(it, account).toDouble()) }
+            .also { onRead() }
         coEvery { transactionRepository.balance(any(), any(), any()) } answers {
             // AccountId, a value class, comes as the UUID it wraps.
             changes(firstArg(), secondArg(), thirdArg()).sumOf { it.amount }

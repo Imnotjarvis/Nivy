@@ -3,6 +3,7 @@ package com.nivy.data.db.dao
 import com.nivy.base.model.TransactionType
 import com.nivy.data.db.entity.AccountEntity
 import com.nivy.data.db.entity.TransactionEntity
+import com.nivy.data.model.BalanceChange
 import org.jetbrains.annotations.VisibleForTesting
 import java.time.Instant
 import java.util.UUID
@@ -80,6 +81,10 @@ object BalanceCases {
         Case("Cash, a transfer left out of the statistics: + 400", Cash.id, day(50), day(52), 400.0),
         Case("an account without transactions", UUID.randomUUID(), day(0), day(31), 0.0),
     )
+
+    /** The order what moved the balances must come in: the oldest first and, at one time, money in before out. */
+    val changesOrder: Comparator<BalanceChange> =
+        compareBy(BalanceChange::time).thenByDescending(BalanceChange::amount)
 
     /** How far a balance may be off: half a cent. */
     const val Cents = 0.005

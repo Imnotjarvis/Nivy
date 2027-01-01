@@ -45,7 +45,7 @@ class TransactionDaoBalanceTest {
             val changes = db.transactionDao.balanceChanges(case.start, case.end)
             val balance = changes.filter { it.accountId == case.account }.sumOf { it.amount }
             assertEquals(case.description, case.balance, balance, BalanceCases.Cents)
-            assertEquals(changes.sortedBy { it.time }.map { it.time }, changes.map { it.time })
+            assertEquals(changes.sortedWith(BalanceCases.changesOrder), changes)
         }
     }
 

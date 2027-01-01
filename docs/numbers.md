@@ -94,7 +94,9 @@
 - **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many
   times, as Balance's month and Trends draw, `AccountBalanceUseCase.balances` adds up what moved
   them, read once (`TransactionDao.balanceChanges`): both queries count by the same SQL, and their
-  copy in `FakeTransactionDao` passes the same `BalanceCases` as they do.
+  copy in `FakeTransactionDao` passes the same `BalanceCases` as they do. An investment's, once a
+  value was entered, is that value and what moved since, always from `balanceChanges`, so that the
+  balance and the cash count the same moves.
 - **What's planned in the balance:** what `CountedDueUseCase.balanceMoves` says it moves the balance
   by, as the balance counts it once it's paid: the incomes and expenses of the accounts in it, and
   the transfers that leave them for another account, at what's sent, or reach them from one, at what

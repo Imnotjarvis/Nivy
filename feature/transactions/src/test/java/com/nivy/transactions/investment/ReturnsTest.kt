@@ -10,6 +10,7 @@ import com.nivy.transactions.investment.HistorySample.move
 import com.nivy.transactions.investment.HistorySample.update
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 
@@ -187,6 +188,34 @@ class ReturnsTest {
         history.returned() shouldBe (0.0720842 plusOrMinus Tiny)
         // and all of the 5,000
         after.returned() shouldBe (0.1072787 plusOrMinus Tiny)
+    }
+
+    @Test
+    fun `what's moved in once the cash ran out waits too, returning nothing`() {
+        // given: 300 invested beside 700 of cash, and 900 taken out
+        fun returnedWith(vararg moves: Move) = history(
+            moves = listOf(move("2024-06-01", 1_000.0), move("2025-03-01", -900.0)) + moves,
+            updates = listOf(update("2024-12-31", 300.0, cash = 700.0), update("2025-12-31", 110.0)),
+        ).returned().shouldNotBeNull()
+
+        // then: 5,000 moved in and out again, never invested, change nothing
+        returnedWith(move("2025-04-01", 5_000.0), move("2025-09-01", -5_000.0)) shouldBe
+            (returnedWith() plusOrMinus Tiny)
+    }
+
+    @Test
+    fun `beside cash that waited as expected, a large gain is taken as it is`() {
+        // given: 1,000 more than doubled, and 5,000 moved in beside 100 of cash, all still there
+        val history = history(
+            moves = listOf(move("2024-06-01", 1_100.0), move("2025-07-01", 5_000.0)),
+            updates = listOf(
+                update("2024-12-31", 1_000.0, cash = 100.0),
+                update("2025-12-31", 2_200.0, cash = 5_100.0),
+            ),
+        )
+
+        // then
+        history.returned() shouldBe (1.2 plusOrMinus Tiny)
     }
 
     @Test
