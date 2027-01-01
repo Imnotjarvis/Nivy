@@ -89,6 +89,7 @@ data class SavedFigure(val value: Double? = null, val measure: SavedMeasure? = n
  * @property panels Nivy's own panels in it, by their parts' ids, filled when the answer was read.
  * @property links what its links open, by their parts' ids.
  * @property stops where each of its sliders may stop, by its path.
+ * @property sliderless the paths of the amounts the model set with no slider on the page, which nothing tells.
  */
 @Serializable
 data class SavedScene(
@@ -100,6 +101,7 @@ data class SavedScene(
     val panels: Map<String, SavedPanel> = emptyMap(),
     val links: Map<String, SavedLink> = emptyMap(),
     val stops: Map<String, SavedStops> = emptyMap(),
+    val sliderless: Set<String> = emptySet(),
 )
 
 /**

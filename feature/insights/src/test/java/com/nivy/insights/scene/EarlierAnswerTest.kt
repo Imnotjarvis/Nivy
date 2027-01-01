@@ -239,6 +239,79 @@ class EarlierAnswerTest {
     }
 
     @Test
+    fun `a cap set anew is told only with its slider on the page, which is there again once its panel is`() = runTest {
+        // given: 155, which nobody typed, set where the cap is, whose panel can't be drawn, and the other one changed
+        val chat = first()
+        val broken = setTo("a1", """"cap":155""") + written("a1", figure("x1", "{c.9.avg}"), figure("x2", "{c.2.avg}"))
+        val said = own("a2", sentence = "With {set.cap}, rent is {c.1.avg}")
+
+        // then
+        readingOf(asked("And lower?", chat), chat).read(said + broken, over = true).turn shouldBe null
+
+        // when: without it, and then that panel written again
+        val after = chat.andAsked("And lower?", own("a2") + broken)
+        val again = after.andAsked("And?", said.replace("a2", "a3") + written("a1", figure("x1", "{set.cap}")))
+
+        // then
+        after.scene.titles() shouldBe listOf("Rent")
+        again.scene.titles() shouldBe listOf("With a cap")
+        again.scene.sentences shouldBe listOf("With 155.00\u00A0EUR, rent is 750.00\u00A0EUR")
+        again.scene.first<Slider>().value.value shouldBe 155.0
+    }
+
+    @Test
+    fun `an answer with no slider of its own on the page tells its amount only where the earlier one's is at it`() =
+        runTest {
+            // given: one that has none, and one whose panel can't be drawn, the earlier one's slider at 200
+            val chat = first()
+            val sentence = "With {set.cap}, rent is {c.1.avg}"
+            val without = own("a2", sentence = sentence) + setTo("a2", """"cap":155""")
+            val panel = titled("p1", "Another", "x1", "v1")
+            val lost = own("a2", listOf("p1"), panel, figure("x1", "{c.9.avg}"), slider("cap"), sentence = sentence) +
+                setTo("a2", """"cap":155""")
+            val changed = written("a1", titled("p1", "Changed", "x1", "v1"))
+            val other = written("a1", titled("p2", "What rent was", "x2"))
+
+            listOf(without, lost).forEach { own ->
+                // then: neither beside that slider nor beside what it isn't in
+                listOf(changed, other).forEach { change ->
+                    readingOf(asked("And lower?", chat), chat).read(own + change, over = true).turn shouldBe null
+                }
+                // but where it's at 155 as well
+                chat.andAsked("And lower?", own + setTo("a1", """"cap":155""") + changed).scene.sentences shouldBe
+                    listOf("With 155.00\u00A0EUR, rent is 750.00\u00A0EUR")
+            }
+        }
+
+    @Test
+    fun `an amount that lost its slider stays untold as follow-ups change the rest of that answer`() = runTest {
+        // given: 155, which nobody typed, in a panel that can't be drawn, so that only the rent's is on the page
+        val cap = arrayOf(titled("p1", "With a cap", "x1", "v1"), slider("cap"))
+        val rent = arrayOf(titled("p2", "Rent", "x2"), figure("x2", "{c.1.avg}"))
+        val held = listOf("p1", "p2")
+        val first = answered(held, *cap, figure("x1", "{c.9.avg}"), *rent, set = """"cap":155""")
+        val chat = emptyList<SavedTurn>().andAsked("How could I save more?", first)
+        val sentence = "With {set.cap}, rent is {c.1.avg}"
+        val renamed = written("a1", titled("p2", "What rent was", "x2"))
+
+        // then: not in the words, also where it's set to the same again, nor in the panel
+        listOf(renamed, renamed + setTo("a1", """"cap":155""")).forEach { change ->
+            readingOf(asked("And?", chat), chat).read(own("a2", sentence = sentence) + change, over = true)
+                .turn shouldBe null
+        }
+        chat.andAsked("And?", own("a2") + written("a1", figure("x2", "{set.cap}"))).scene.panels.shouldBeEmpty()
+        // and not after one more
+        val after = chat.andAsked("And?", own("a2") + renamed)
+        readingOf(asked("And?", after), after).read(own("a3", sentence = sentence) + renamed, over = true)
+            .turn shouldBe null
+
+        // while a later answer's of that name is told where it is
+        val own = own("a2", listOf("p1"), *cap, figure("x1", "{set.cap}")) + setTo("a2", """"cap":100""")
+        chat.andAsked("With a cap?", own).andAsked("And?", own("a3", sentence = sentence)).scene.sentences shouldBe
+            listOf("With 100.00\u00A0EUR, rent is 750.00\u00A0EUR")
+    }
+
+    @Test
     fun `numbers of every question before count as typed, and so do the sliders that went with them`() = runTest {
         // given: 350 asked first, a cap left at 130 with the second
         val chat = emptyList<SavedTurn>().andAsked("Is 350 a lot?", answered(emptyList()))

@@ -29,6 +29,24 @@ internal class SliderStops(private val reading: (List<SavedScene>) -> SceneReade
     }
 
     /**
+     * The [scenes], each with [every] stop, and with which of its amounts have no slider on the page: its panel is
+     * left out, no panel has it, it has no stop, or there's none. Only those [unsure], each scene's by their paths, are
+     * looked at. What reads one goes, and may take another slider with it.
+     */
+    tailrec fun withSliderless(scenes: List<SavedScene>, unsure: List<Set<String>>): List<SavedScene> {
+        // Each with its amount, which the words of another scene may have too.
+        val onPage = reading(scenes).read().scene.sliders()
+            .map { (index, slider) -> slider.path to scenes[index].data[slider.path] }
+        val named = scenes.mapIndexed { index, scene ->
+            val gone = scene.data.filter { (path, amount) ->
+                path.startsWith(SetPath) && path in unsure[index] && path to amount !in onPage
+            }
+            scene.copy(sliderless = scene.sliderless + gone.keys)
+        }
+        return if (named == scenes) scenes else withSliderless(named, unsure)
+    }
+
+    /**
      * The [scenes], each with [every] stop, with only the stops around where each slider is at which the same is
      * drawn, whatever it comes to. A slider with one stop left is none.
      */

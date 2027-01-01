@@ -218,6 +218,61 @@ class SceneReaderTest {
             }
     }
 
+    // A slider of [name] by [id], which goes up to [most].
+    private fun slider(most: String = "{c.3.2026-11}", name: String = "cap", id: String = "v1") =
+        part(id, "Slider", """"label":"Shopping a month","most":"$most","value":{"path":"/set/$name"}""")
+
+    // What's shown of an answer that rests on a cap of 155, which nobody typed, beside one that rests on nothing of it.
+    private suspend fun capped(held: List<String>, vararg parts: String, set: String = """"cap":155"""): Scene {
+        val said = said("s2", "With shopping at {set.cap} a month you'd save {calc:c.3.2026-11-set.cap}")
+        val reply = listOf(made("a1"), setTo("a1", set)) +
+            written("a1", root("s1", "s2", *held.toTypedArray()), said("s1", RentSaid, role = "answer"), said, *parts)
+        return shown(reply.joinToString("\n"), "How could I save more?").shouldNotBeNull()
+    }
+
+    @Test
+    fun `an amount the model chose for a slider goes from the words when that slider isn't on the page`() = runTest {
+        val toldOf = listOf(RentShown, "With shopping at 155.00\u00A0EUR a month you'd save 270.00\u00A0EUR")
+        capped(listOf("p1"), panel("p1", "x1", "v1"), average("x1"), slider()).sentences shouldBe toldOf
+
+        // its panel is left out, for a one-off in a month past those it covers
+        val trip = """"once":{"label":"Trip","month":"2030-01","amount":"{c.1.avg}"}"""
+        val course = part("x1", "Course", """"adds":"Saved","tried":{"label":"It","eachMonth":"{set.cap}"},$trip""")
+        capped(listOf("p1"), panel("p1", "x1", "v1"), course, slider()).run {
+            sentences shouldBe listOf(RentShown)
+            panels.shouldBeEmpty()
+        }
+        // the most it goes to can't be worked out, and its panel is drawn without it
+        capped(listOf("p1"), panel("p1", "x1", "v1"), average("x1"), slider(most = "425")).run {
+            sentences shouldBe listOf(RentShown)
+            ofParts.single().parts.size shouldBe 1
+        }
+        // no panel holds it
+        capped(listOf("p1"), panel("p1", "x1"), average("x1"), slider()).sentences shouldBe listOf(RentShown)
+    }
+
+    @Test
+    fun `an amount without its slider takes what shows it off the page, and the slider beside that`() = runTest {
+        // given: a cap no panel holds, a panel that shows it, with a slider of a trip, and another that shows the trip
+        fun figure(id: String, of: String) = part(id, "Figures", """"items":[{"label":"It","value":"{set.$of}"}]""")
+        val scene = capped(
+            listOf("p1", "p2", "p3"),
+            panel("p1", "x1", "v2"),
+            panel("p2", "x2"),
+            panel("p3", "x3"),
+            figure("x1", "cap"),
+            figure("x2", "trip"),
+            average("x3"),
+            slider(),
+            slider(name = "trip", id = "v2"),
+            set = """"cap":155,"trip":95""",
+        )
+
+        // then
+        scene.sentences shouldBe listOf(RentShown)
+        scene.panels.map { it.id } shouldContainExactly listOf("p3")
+    }
+
     @Test
     fun `a bare number after a percent is told as one`() = runTest {
         // given: a slider at 50 between the two questions

@@ -47,7 +47,7 @@ internal fun InsightsFailure.words(): Pair<Int, Int> = when (this) {
     InsightsFailure.KeyRefused -> R.string.insights_key_refused to R.string.insights_key_refused_text
     InsightsFailure.OutOfCredit -> R.string.insights_out_of_credit to R.string.insights_out_of_credit_text
     InsightsFailure.TooManyRequests -> R.string.insights_too_many_requests to R.string.insights_too_many_requests_text
-    InsightsFailure.Failed -> R.string.insights_failed to R.string.insights_tap_try_again
+    InsightsFailure.Failed -> R.string.insights_failed to R.string.insights_unreadable_text
     InsightsFailure.Unreadable -> R.string.insights_unreadable to R.string.insights_unreadable_text
     InsightsFailure.NothingPassed -> R.string.insights_no_answer to R.string.insights_no_answer_text
     InsightsFailure.NoKey -> R.string.insights_no_key to R.string.insights_no_key_text

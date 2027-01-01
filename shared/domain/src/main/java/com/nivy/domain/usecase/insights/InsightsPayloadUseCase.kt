@@ -34,6 +34,7 @@ import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.PeriodMonth
+import com.nivy.wallet.domain.pure.data.monthOf
 import com.nivy.wallet.domain.pure.data.monthsIn
 import com.nivy.wallet.domain.pure.data.periodMonths
 import com.nivy.wallet.domain.pure.forecast.lowestAhead
@@ -276,6 +277,7 @@ class InsightsPayloadUseCase @Inject constructor(
         val expenses = transactionRepository.findAllBetween(startOf(period.first), endOf(period.last))
             .filter { it.settled }
         val inBuckets = expenses.groupBy { bucketKey(it.time.localDate(timeConverter), grouping, startDayOfMonth) }
+        val inMonths = expenses.groupBy { monthOf(it.time.localDate(timeConverter), startDayOfMonth) }
         val months = monthsIn(period.first, period.last, startDayOfMonth)
         return Budgets(
             months = wholeMonths.size,
@@ -288,10 +290,7 @@ class InsightsPayloadUseCase @Inject constructor(
                     amount = cents(budget.amount.value),
                     limit = cents(budget.amount.value * months),
                     spent = cents(spent(expenses)),
-                    overMonths = wholeMonths.count { month ->
-                        val ofMonth = expenses.filter { it.time.localDate(timeConverter) in month.first..month.last }
-                        spent(ofMonth) > budget.amount.value
-                    },
+                    overMonths = wholeMonths.count { spent(inMonths[it.month].orEmpty()) > budget.amount.value },
                     byBucket = buckets.map { cents(spent(inBuckets[it.key].orEmpty())) },
                     everyAccount = budget.accounts.isEmpty(),
                 )
