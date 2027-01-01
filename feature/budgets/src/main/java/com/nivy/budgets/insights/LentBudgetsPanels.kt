@@ -8,18 +8,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.budgets.buckets.BucketKinds
-import com.nivy.budgets.buckets.DaysLeftText
 import com.nivy.budgets.buckets.InAllLeft
 import com.nivy.budgets.buckets.LeftAmount
 import com.nivy.budgets.buckets.LeftChart
 import com.nivy.budgets.buckets.LeftLabels
 import com.nivy.budgets.buckets.LeftNotes
-import com.nivy.budgets.buckets.daysLegend
+import com.nivy.budgets.buckets.daysLeftText
 import com.nivy.budgets.range.SalaryWentPanel
 import com.nivy.budgets.range.SoFarPanel
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
+import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.monthLabel
 import com.nivy.wallet.ui.component.todayLabel
@@ -61,7 +61,7 @@ internal fun LentSpendingLeft(shown: SpendingLeftShown) {
     val kinds = BucketKinds.InAnswer
     ChartPanel(
         title = stringResource(R.string.buckets_spending_money_left),
-        legend = { DaysLeftText(daysLegend(daysLeft = byDay.days - byDay.elapsed)) },
+        legend = { LegendText(daysLeftText(byDay.days - byDay.elapsed)) },
     ) {
         if (carry != null) {
             InAllLeft(shown.left, shown.free, carry, reading = null, currency = shown.currency, kinds = kinds)

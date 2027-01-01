@@ -18,9 +18,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.budgets.buckets.Bucket
 import com.nivy.budgets.buckets.BucketKinds
-import com.nivy.budgets.buckets.PanelLeftOut
 import com.nivy.budgets.buckets.SetUpBucketsPanel
-import com.nivy.budgets.buckets.WhereItWentRows
+import com.nivy.budgets.buckets.WhereItWentPanel
 import com.nivy.budgets.buckets.bucketColor
 import com.nivy.budgets.buckets.whereItWentLeftOut
 import com.nivy.data.model.Budget
@@ -67,13 +66,12 @@ internal fun ColumnScope.RangeSections(
     onAddBudget: (() -> Unit)? = null,
 ) {
     val times = rangeTimes(range, LocalPeriodState.current.startDayOfMonth)
-    val labels = partLabels(times)
     val spent = whereItWent(range)
     val spentLeftOut = whereItWentLeftOut(range.leftOut)
     // Everything spent may have been left out of the statistics: the panel then only says so.
     val showsSpent = spent.isNotEmpty() || spentLeftOut.isNotEmpty()
     if (range.hasSalary(salaryFromIncome)) {
-        SpendingMoneyPanel(range, currency, labels)
+        SpendingMoneyPanel(range, times, currency)
         Spacer(Modifier.height(16.dp))
         RangeStatTiles(range, currency)
         Spacer(Modifier.height(16.dp))
@@ -90,20 +88,16 @@ internal fun ColumnScope.RangeSections(
         Spacer(Modifier.height(16.dp))
     }
     if (showsSpent) {
-        ChartPanel(
-            title = stringResource(R.string.buckets_where_it_went),
-            legend = {
-                val amount = keptAmount(spent.sumOf { it.amount }, currency, AmountKind.Spending)
-                LegendText(stringResource(R.string.buckets_spent_amount, amount))
-            },
-        ) {
-            if (spent.isNotEmpty()) WhereItWentRows(spent, currency)
-            PanelLeftOut(spentLeftOut, currency, top = if (spent.isNotEmpty()) 16.dp else 0.dp)
-        }
+        WhereItWentPanel(
+            rows = spent,
+            spent = keptAmount(spent.sumOf { it.amount }, currency, AmountKind.Spending),
+            leftOut = spentLeftOut,
+            currency = currency,
+        )
     }
     if (range.budgets.isNotEmpty()) {
         if (showsSpent) Spacer(Modifier.height(16.dp))
-        BudgetsPanel(range, currency, labels, onBudget)
+        BudgetsPanel(range, times, currency, onBudget)
     }
 }
 
@@ -117,7 +111,7 @@ internal fun ColumnScope.RangeSections(
  * over.
  */
 @Composable
-private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: PartLabels) {
+private fun SpendingMoneyPanel(range: BudgetRange, times: RangeTimes, currency: String) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
     val color = bucketColor(Bucket.SpendingMoney)
     val years = range.step == ChartStep.Year
@@ -175,8 +169,8 @@ private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: Par
         if (showsBars) {
             Spacer(Modifier.height(20.dp))
             TrackBars(tracks, fills, range.parts.map { it.look }, color, height = 132.dp)
-            RangeAxisLabels(labels)
-            PartLooksLegend(range.parts, years) { fills[it] > 0 }
+            RangeAxisLabels(partLabels(times))
+            PartLooksLegend(times) { fills[it] > 0 }
         }
         if (kept != null && !hidesHints) {
             Spacer(Modifier.height(16.dp))
@@ -319,7 +313,7 @@ private fun partName(part: RangePart, step: ChartStep, spansYears: Boolean): Str
  * opens its page. The header says how often all of them were kept.
  */
 @Composable
-private fun BudgetsPanel(range: BudgetRange, currency: String, labels: PartLabels, onBudget: (Budget) -> Unit) {
+private fun BudgetsPanel(range: BudgetRange, times: RangeTimes, currency: String, onBudget: (Budget) -> Unit) {
     val years = range.step == ChartStep.Year
     val keptIn = if (years) R.plurals.buckets_budget_kept_years else R.plurals.buckets_budget_kept_months
     ChartPanel(
@@ -331,6 +325,7 @@ private fun BudgetsPanel(range: BudgetRange, currency: String, labels: PartLabel
         },
     ) {
         val figures = budgetFigures(range)
+        val labels = partLabels(times)
         figures.forEachIndexed { index, figure ->
             if (index > 0) Spacer(Modifier.height(24.dp))
             Column(
@@ -381,6 +376,6 @@ private fun BudgetsPanel(range: BudgetRange, currency: String, labels: PartLabel
                 )
             }
         }
-        PartLooksLegend(range.parts, years) { part -> figures.any { it.spent[part] > 0 } }
+        PartLooksLegend(times) { part -> figures.any { it.spent[part] > 0 } }
     }
 }

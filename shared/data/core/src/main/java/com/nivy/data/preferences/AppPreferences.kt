@@ -227,40 +227,28 @@ class AppPreferences @Inject constructor(
     val theme: Flow<Theme> = dataStore.data.mapNotNull { Theme.stored(it[ThemeName]) }.distinctUntilChanged()
     suspend fun setTheme(theme: Theme) = set(ThemeName, theme.name)
 
-    /** The salary each month's buckets split, in the base currency: 0 until it's set. */
-    suspend fun salary(): Double = get(Salary, 0.0)
-
-    /** The share of the salary that's set aside, from 0 to 1, when it's set as a share: null as an amount. */
-    suspend fun setAsideShare(): Double? = dataStore.data.first()[SetAsideShare]
-
-    /** Whether each month's salary is what comes in that month, rather than the fixed [salary]. */
-    suspend fun salaryFromIncome(): Boolean = get(SalaryFromIncome, false)
-
     /**
-     * The month the spending money carries over from, kept as "2026-06": what each month from it
-     * doesn't spend goes to the next. Null while it's off, and for a month that can't be read.
+     * The buckets as they're set. What's set aside is the settings' buffer amount, and the month the
+     * spending money carries over from is kept as "2026-06": one that can't be read is none.
      */
-    suspend fun carrySince(): YearMonth? = dataStore.data.first()[CarrySince]?.let(::yearMonthOrNull)
+    suspend fun buckets(): BucketsSettings {
+        val prefs = dataStore.data.first()
+        return BucketsSettings(
+            salary = prefs[Salary] ?: 0.0,
+            setAside = prefs[BufferAmount] ?: 0.0,
+            share = prefs[SetAsideShare],
+            fromIncome = prefs[SalaryFromIncome] ?: false,
+            carrySince = prefs[CarrySince]?.let(::yearMonthOrNull),
+        )
+    }
 
-    /**
-     * Saves the buckets: the [salary], and what's set aside of it, the settings' buffer amount. Set
-     * as a [share] of the salary, the share is kept too, to show it and to follow the salary. With
-     * [fromIncome], each month's salary is what comes in that month; the fixed one stays for when
-     * it's set again. From [carrySince], what a month doesn't spend carries over; none, it's off.
-     */
-    suspend fun setBuckets(
-        salary: Double,
-        setAside: Double,
-        share: Double?,
-        fromIncome: Boolean = false,
-        carrySince: YearMonth? = null,
-    ) {
+    suspend fun setBuckets(buckets: BucketsSettings) {
         dataStore.edit {
-            it[Salary] = salary
-            it[BufferAmount] = setAside
-            if (share != null) it[SetAsideShare] = share else it.remove(SetAsideShare)
-            it[SalaryFromIncome] = fromIncome
-            if (carrySince != null) it[CarrySince] = carrySince.toString() else it.remove(CarrySince)
+            it[Salary] = buckets.salary
+            it[BufferAmount] = buckets.setAside
+            if (buckets.share != null) it[SetAsideShare] = buckets.share else it.remove(SetAsideShare)
+            it[SalaryFromIncome] = buckets.fromIncome
+            if (buckets.carrySince != null) it[CarrySince] = "${buckets.carrySince}" else it.remove(CarrySince)
         }
     }
 

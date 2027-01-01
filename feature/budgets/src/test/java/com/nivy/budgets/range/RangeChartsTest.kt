@@ -163,7 +163,7 @@ class RangeChartsTest {
         val parts = listOf(CutMonthOver, WholeMonth, RunningMonth)
 
         // when
-        val keys = partLookKeys(parts) { true }
+        val keys = partLookKeys(parts.map { it.look }) { true }
 
         // then
         keys shouldBe listOf(BarLook.NotFinishedYet, BarLook.PartOf)
@@ -172,7 +172,7 @@ class RangeChartsTest {
     @Test
     fun `a chart whose bars are all whole has no keys`() {
         // when
-        val keys = partLookKeys(listOf(WholeMonth, WholeMonth)) { true }
+        val keys = partLookKeys(listOf(WholeMonth, WholeMonth).map { it.look }) { true }
 
         // then
         keys.shouldBeEmpty()
@@ -184,7 +184,7 @@ class RangeChartsTest {
         val parts = listOf(WholeMonth, RunningMonth, MonthToCome)
 
         // when
-        val keys = partLookKeys(parts) { it == 0 }
+        val keys = partLookKeys(parts.map { it.look }) { it == 0 }
 
         // then
         keys.shouldBeEmpty()

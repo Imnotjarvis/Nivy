@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import app.cash.paparazzi.Paparazzi
 import com.nivy.base.model.Theme
 import com.nivy.budgets.buckets.BucketsSheet
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.design.system.colors.Palette
 import com.nivy.domain.usecase.split.Carried
@@ -49,7 +50,10 @@ class BudgetNarrowPaparazziTest {
         whereItWent = (listOf(sampleSpend("Shopping", 1250.0, Palette.Purple1)) + SampleSplit.whereItWent)
             .toImmutableList(),
     )
-    private val state = SampleBudgetState.copy(split = split)
+    private val state = SampleBudgetState.copy(
+        split = split,
+        buckets = BucketsSettings(salary = split.salary, setAside = split.setAside, share = 0.2),
+    )
 
     @Before
     fun setup() {
@@ -78,7 +82,7 @@ class BudgetNarrowPaparazziTest {
         )
         val fromIncome = state.copy(
             split = split.copy(fromIncome = true, leftOut = leftOut),
-            salaryFromIncome = true,
+            buckets = state.buckets.copy(fromIncome = true),
         )
         paparazzi.snapshot {
             NivyMaterial3Theme(dark = false) {
@@ -104,10 +108,7 @@ class BudgetNarrowPaparazziTest {
         BucketsSheet(
             id = UUID(0, 1),
             split = split,
-            setAsideShare = 0.2,
-            salary = split.salary,
-            fromIncome = false,
-            carrySince = null,
+            buckets = state.buckets,
             firstMonth = SampleBudgetState.firstMonth,
             currency = "EUR",
             dismiss = {},
@@ -125,7 +126,7 @@ class BudgetNarrowPaparazziTest {
                 BudgetScreenUiTest(
                     isDark = false,
                     state = state.copy(
-                        carrySince = YearMonth.of(2025, 11),
+                        buckets = state.buckets.copy(carrySince = YearMonth.of(2025, 11)),
                         carried = Carried(1_430.0, YearMonth.of(2025, 11)),
                     ),
                 )
@@ -140,10 +141,7 @@ class BudgetNarrowPaparazziTest {
         BucketsSheet(
             id = UUID(0, 1),
             split = split,
-            setAsideShare = 0.2,
-            salary = split.salary,
-            fromIncome = false,
-            carrySince = YearMonth.of(2025, 11),
+            buckets = state.buckets.copy(carrySince = YearMonth.of(2025, 11)),
             firstMonth = SampleBudgetState.firstMonth,
             currency = "EUR",
             dismiss = {},

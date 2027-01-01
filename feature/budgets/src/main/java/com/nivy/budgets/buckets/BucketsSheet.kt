@@ -39,7 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import com.nivy.budgets.BudgetScreenEvent
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.motion.closeInPlace
@@ -73,25 +73,22 @@ import java.util.UUID
 
 /**
  * The sheet that sets the buckets, open while [id] isn't null, a new one each time it opens: the
- * salary and what's set aside are set on a draft that starts from what's saved, the fixed [salary]
- * or, [fromIncome], each month's income, [split]'s; the bills and investments are [split]'s, and the
- * spending money left follows the draft. Then the month what a month doesn't spend carries over
- * from, [carrySince], or none, picked in place under its line. Nothing is saved until Save, which
- * sends [onSave] the draft; closing otherwise drops it. It scrolls by [scrollState]; it opens with
- * the picker open on [pickerYear] when that's given, as a tap on the month opens it.
+ * salary and what's set aside are set on a draft that starts from the [buckets] saved, and from the
+ * month's income, [split]'s; the bills and investments are [split]'s too, and the spending money left
+ * follows the draft. Then the month what a month doesn't spend carries over from, or none, picked in
+ * place under its line. Nothing is saved until Save, which sends [onSave] the draft; closing otherwise
+ * drops it. It scrolls by [scrollState]; it opens with the picker open on [pickerYear] when that's
+ * given, as a tap on the month opens it.
  */
 @Composable
 internal fun BoxWithConstraintsScope.BucketsSheet(
     id: UUID?,
     split: MonthSplit?,
-    setAsideShare: Double?,
-    salary: Double,
-    fromIncome: Boolean,
-    carrySince: YearMonth?,
+    buckets: BucketsSettings,
     firstMonth: YearMonth?,
     currency: String,
     dismiss: () -> Unit,
-    onSave: (BudgetScreenEvent.OnSaveBuckets) -> Unit,
+    onSave: (BucketsSettings) -> Unit,
     scrollState: ScrollState = remember(dialogOpening(visible = id != null)) { ScrollState(0) },
     pickerYear: Int? = null,
 ) {
@@ -99,18 +96,7 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
     val shown = dialogData(id)
     // What the salary and what's set aside are while nobody types them, which the sheet hides while the
     // app hides its amounts: what it opened with, also once Save has changed what's saved.
-    var untyped by remember(shown) {
-        mutableStateOf(
-            BucketsDraft(
-                salary = salary,
-                amount = split?.setAside ?: 0.0,
-                share = setAsideShare,
-                fromIncome = fromIncome,
-                income = split?.income ?: 0.0,
-                carrySince = carrySince,
-            )
-        )
-    }
+    var untyped by remember(shown) { mutableStateOf(BucketsDraft(buckets, income = split?.income ?: 0.0)) }
     var draft by remember(shown) { mutableStateOf(untyped) }
     var pad by remember(shown) { mutableStateOf<PadField?>(null) }
 
@@ -137,12 +123,12 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
         DraftSplitBar(split, draft, untyped, currency)
         CarryOverSection(
             shown = shown,
-            picked = draft.carrySince,
-            saved = carrySince,
+            picked = draft.buckets.carrySince,
+            saved = buckets.carrySince,
             firstMonth = firstMonth,
             scrollState = scrollState,
             pickerYear = pickerYear,
-        ) { draft = draft.copy(carrySince = it) }
+        ) { draft = draft.change { copy(carrySince = it) } }
         Spacer(Modifier.height(24.dp))
     }
 
@@ -175,12 +161,12 @@ private fun SalaryLines(
     EditRow(
         name = stringResource(R.string.buckets_salary),
         counts = stringResource(
-            if (draft.fromIncome) R.string.buckets_salary_income_note else R.string.buckets_salary_note
+            if (draft.buckets.fromIncome) R.string.buckets_salary_income_note else R.string.buckets_salary_note
         ),
         value = draft.salaryText(untyped, currency),
         under = null,
         dot = null,
-        onClick = onType.takeUnless { draft.fromIncome },
+        onClick = onType.takeUnless { draft.buckets.fromIncome },
     )
     Spacer(Modifier.height(12.dp))
     SegmentedTrack(
@@ -191,8 +177,8 @@ private fun SalaryLines(
             stringResource(R.string.buckets_salary_from_income),
             stringResource(R.string.buckets_salary_fixed),
         ),
-        selected = if (draft.fromIncome) 0 else 1,
-    ) { onDraft(draft.copy(fromIncome = it == 0)) }
+        selected = if (draft.buckets.fromIncome) 0 else 1,
+    ) { onDraft(draft.change { copy(fromIncome = it == 0) }) }
 }
 
 // The four buckets, a line each, 16 dp apart: [split]'s bills and investments, what's set aside,
@@ -230,7 +216,7 @@ private fun BucketLines(
     Spacer(Modifier.height(16.dp))
     // What's set aside is typed as an amount or a share: the amount on top, as the other lines have
     // theirs, and the share under it, as typed, the field when it's set as one.
-    val share = draft.share
+    val share = draft.buckets.share
     EditRow(
         name = bucketName(Bucket.SetAside),
         counts = stringResource(R.string.buckets_set_aside_note, currency),
@@ -314,7 +300,7 @@ private fun BoxWithConstraintsScope.DraftPad(
 ) {
     // Closing clears the field: the pad keeps it while it fades out.
     val shown = dialogData(field)
-    val asShare = shown == PadField.SetAside && draft.share != null
+    val asShare = shown == PadField.SetAside && draft.buckets.share != null
     AmountModal(
         visible = field != null,
         title = when (shown) {
@@ -323,7 +309,7 @@ private fun BoxWithConstraintsScope.DraftPad(
             null -> ""
         },
         currency = if (asShare) "" else currency,
-        initialAmount = if (shown == PadField.SetAside) draft.padValue else draft.salary,
+        initialAmount = if (shown == PadField.SetAside) draft.padValue else draft.buckets.salary,
         dismiss = dismiss,
         decimalCountMax = if (asShare) 0 else 2,
         restart = asShare,
@@ -338,7 +324,7 @@ private fun BoxWithConstraintsScope.DraftPad(
             }
         },
     ) { value ->
-        onDraft(if (shown == PadField.SetAside) draft.withPadValue(value) else draft.copy(salary = value))
+        onDraft(if (shown == PadField.SetAside) draft.withPadValue(value) else draft.change { copy(salary = value) })
     }
 }
 

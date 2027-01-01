@@ -5,6 +5,7 @@ import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.fake.FakePlannedPaymentDao
 import com.nivy.data.model.Account
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.mapper.PlannedPaymentRuleMapper
 import com.nivy.domain.UndoOffers
@@ -53,10 +54,7 @@ class CardBillTest {
     )
     private val monthSplit = home.monthSplit(
         mockk<AppPreferences> {
-            coEvery { salary() } returns 1_000.0
-            coEvery { salaryFromIncome() } returns false
-            coEvery { setAsideShare() } returns null
-            coEvery { settings() } returns null
+            coEvery { buckets() } returns BucketsSettings(salary = 1_000.0)
         }
     )
 

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import com.nivy.budgets.buckets.BucketsSheet
 import com.nivy.budgets.buckets.carryChoices
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.ui.testing.rememberScrolledToEnd
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import java.time.YearMonth
@@ -27,10 +28,7 @@ internal fun BoxWithConstraintsScope.SheetWithPickerOpen(
     BucketsSheet(
         id = UUID(0, 1),
         split = split,
-        setAsideShare = 0.2,
-        salary = split.salary,
-        fromIncome = false,
-        carrySince = since,
+        buckets = BucketsSettings(salary = split.salary, setAside = split.setAside, share = 0.2, carrySince = since),
         firstMonth = PickerFirstMonth,
         currency = "EUR",
         dismiss = {},

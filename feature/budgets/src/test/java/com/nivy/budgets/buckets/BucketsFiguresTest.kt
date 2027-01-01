@@ -2,6 +2,7 @@ package com.nivy.budgets.buckets
 
 import com.nivy.budgets.SampleSplit
 import com.nivy.budgets.range.EarlierSalary
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.split.Bills
@@ -39,7 +40,7 @@ class BucketsFiguresTest {
     )
 
     // The sample's buckets as they're saved: a fixed salary of 2,000 and 400 set aside.
-    private val saved = BucketsDraft(salary = 2000.0, amount = 400.0, share = null)
+    private val saved = BucketsDraft(BucketsSettings(salary = 2000.0, setAside = 400.0, share = null))
 
     @Test
     fun `a day held reads the spending money left after it`() {
@@ -50,13 +51,6 @@ class BucketsFiguresTest {
         // Today, the 15th: 219.20 spent.
         leftReading(month, 15).left shouldBe (520.8 plusOrMinus 0.001)
         leftReading(month, 15).day shouldBe LocalDate.of(2026, 11, 15)
-    }
-
-    @Test
-    fun `the legend counts the days left in the current month`() {
-        daysLegend(month) shouldBe DaysLegend.Left(15)
-        daysLegend(lastDay) shouldBe DaysLegend.LastDay
-        daysLegend(lastDay.copy(current = false)) shouldBe null
     }
 
     @Test
@@ -271,7 +265,7 @@ class BucketsFiguresTest {
         val waiting = month.copy(salary = 0.0, setAside = 0.0, fromIncome = true)
 
         // when
-        val shown = splitShown(waiting, EarlierSalary(October, 2000.0), setAsideShare = 0.2)
+        val shown = splitShown(waiting, EarlierSalary(October, 2000.0), AFifth)
 
         // then: the split October's salary makes, 520.80 left of 740.00, the shares written as ever
         val plan = shown as SplitShown.Planned
@@ -287,7 +281,7 @@ class BucketsFiguresTest {
     fun `planned with an amount set aside rather than a share, the split keeps the amount`() {
         val waiting = month.copy(salary = 0.0, fromIncome = true)
 
-        val plan = splitShown(waiting, EarlierSalary(October, 2500.0), setAsideShare = null) as SplitShown.Planned
+        val plan = splitShown(waiting, EarlierSalary(October, 2500.0), saved.buckets) as SplitShown.Planned
 
         plan.split.salary shouldBe 2500.0
         plan.split.setAside shouldBe 400.0
@@ -297,21 +291,21 @@ class BucketsFiguresTest {
     fun `before its income comes in, with no salary before it, the split folds to a note`() {
         val waiting = month.copy(salary = 0.0, setAside = 0.0, fromIncome = true)
 
-        splitShown(waiting, earlier = null, setAsideShare = 0.2) shouldBe SplitShown.Folded
+        splitShown(waiting, earlier = null, AFifth) shouldBe SplitShown.Folded
     }
 
     @Test
     fun `once its income comes in, or with a fixed salary, the split is the month's own`() {
-        splitShown(month.copy(fromIncome = true), EarlierSalary(October, 2500.0), setAsideShare = 0.2) shouldBe
+        splitShown(month.copy(fromIncome = true), EarlierSalary(October, 2500.0), AFifth) shouldBe
             SplitShown.Own
-        splitShown(month, earlier = null, setAsideShare = null) shouldBe SplitShown.Own
+        splitShown(month, earlier = null, saved.buckets) shouldBe SplitShown.Own
     }
 
     @Test
     fun `a month over with no income came in shows what went out of it, not a plan, nothing below zero`() {
         val over = lastDay.copy(salary = 0.0, setAside = 0.0, fromIncome = true, current = false)
 
-        splitShown(over, EarlierSalary(October, 2000.0), setAsideShare = 0.2) shouldBe SplitShown.NoIncome
+        splitShown(over, EarlierSalary(October, 2000.0), AFifth) shouldBe SplitShown.NoIncome
         // The bills, what was invested and set aside, and what was spent: 30 days of 10.
         wentOut(over) shouldBe listOf(
             Bucket.Bills to 560.0,
@@ -358,31 +352,6 @@ class BucketsFiguresTest {
     fun `a step bigger than what's left of the salary leaves the spending money below zero`() {
         val steps = splitSteps(month.copy(setAside = 1500.0))
         steps[3].amount shouldBe -360.0
-    }
-
-    @Test
-    fun `the bills' note says what's still due, or that all is paid`() {
-        billsNote(month) shouldBe BillsNote.StillDue(95.0)
-        billsNote(month.copy(bills = Bills(paid = 465.0, due = persistentListOf()))) shouldBe BillsNote.AllPaid
-        billsNote(month.copy(bills = Bills(paid = 0.0, due = persistentListOf()))) shouldBe BillsNote.NoPlanned
-    }
-
-    @Test
-    fun `the investments' note says what's still to move, or where it went`() {
-        investmentsNote(month) shouldBe InvestmentsNote.MovedTo("Broker")
-        investmentsNote(month.copy(investments = Investments(300.0, 100.0, persistentListOf("Broker")))) shouldBe
-            InvestmentsNote.StillToMove(100.0)
-        investmentsNote(month.copy(investments = Investments(300.0, 0.0, persistentListOf("Broker", "Fund")))) shouldBe
-            InvestmentsNote.MovedToMany(2)
-        investmentsNote(month.copy(investments = Investments(0.0, 0.0, persistentListOf()))) shouldBe
-            InvestmentsNote.NothingMoved
-    }
-
-    @Test
-    fun `with as much back out of investments as went in, nothing moved`() {
-        // The accounts it went into are still named, but nothing stayed in them.
-        investmentsNote(month.copy(investments = Investments(0.0, 0.0, persistentListOf("Broker")))) shouldBe
-            InvestmentsNote.NothingMoved
     }
 
     @Test
@@ -498,7 +467,7 @@ class BucketsFiguresTest {
 
     @Test
     fun `with more set aside, the bar says what's left a day now and what it was`() {
-        val bar = splitBar(month, saved.copy(amount = 500.0))!!
+        val bar = splitBar(month, saved.change { copy(setAside = 500.0) })!!
 
         bar.parts.getValue(Bucket.SetAside) shouldBe 500.0
         bar.parts.getValue(Bucket.SpendingMoney) shouldBe 640.0
@@ -510,7 +479,7 @@ class BucketsFiguresTest {
 
     @Test
     fun `what a card charges later is taken off what's left a day once`() {
-        val bar = splitBar(chargedLater, saved.copy(amount = 450.0))!!
+        val bar = splitBar(chargedLater, saved.change { copy(setAside = 450.0) })!!
 
         // 690 free, less the 219.20 spent so far and the 100 charged later, over 15 days.
         bar.aDay!! shouldBe ((690.0 - 219.20 - 100.0) / 15 plusOrMinus Tiny)
@@ -521,15 +490,15 @@ class BucketsFiguresTest {
     fun `with nothing edited, the bar doesn't say what it was`() {
         splitBar(month, saved)!!.wasADay shouldBe null
         // Set as a share, the same 400.
-        splitBar(month, BucketsDraft(salary = 2000.0, amount = 400.0, share = 0.2))!!.wasADay shouldBe null
+        splitBar(month, BucketsDraft(AFifth))!!.wasADay shouldBe null
         // Less than half a cent a day apart reads the same.
-        splitBar(month, saved.copy(amount = 400.05))!!.wasADay shouldBe null
+        splitBar(month, saved.change { copy(setAside = 400.05) })!!.wasADay shouldBe null
     }
 
     @Test
     fun `on the last day or in a past month, the bar says nothing a day`() {
         splitBar(lastDay, saved)!!.aDay shouldBe null
-        splitBar(lastDay, saved.copy(amount = 500.0))!!.wasADay shouldBe null
+        splitBar(lastDay, saved.change { copy(setAside = 500.0) })!!.wasADay shouldBe null
         splitBar(lastDay.copy(current = false), saved)!!.aDay shouldBe null
     }
 
@@ -539,7 +508,7 @@ class BucketsFiguresTest {
         splitBar(lastDay, saved)!!.leftToday!! shouldBe (440.0 plusOrMinus Tiny)
         splitBar(lastDay, saved)!!.wasLeftToday shouldBe null
         // 100 more set aside
-        val edited = splitBar(lastDay, saved.copy(amount = 500.0))!!
+        val edited = splitBar(lastDay, saved.change { copy(setAside = 500.0) })!!
         edited.leftToday!! shouldBe (340.0 plusOrMinus Tiny)
         edited.wasLeftToday!! shouldBe (440.0 plusOrMinus Tiny)
         // A month over has no today, and a running one with days left says what's left a day.
@@ -549,13 +518,13 @@ class BucketsFiguresTest {
 
     @Test
     fun `without a salary, there's no bar`() {
-        splitBar(month, saved.copy(salary = 0.0)) shouldBe null
-        splitBar(month, saved.copy(fromIncome = true, income = 0.0)) shouldBe null
+        splitBar(month, saved.change { copy(salary = 0.0) }) shouldBe null
+        splitBar(month, saved.copy(income = 0.0).change { copy(fromIncome = true) }) shouldBe null
     }
 
     @Test
     fun `set aside past what's left, the bar still shows everything, the spending money nothing`() {
-        val bar = splitBar(month, saved.copy(amount = 1500.0))!!
+        val bar = splitBar(month, saved.change { copy(setAside = 1500.0) })!!
 
         bar.parts.getValue(Bucket.SpendingMoney) shouldBe 0.0
         bar.whole shouldBe 2360.0
@@ -567,7 +536,7 @@ class BucketsFiguresTest {
 
     @Test
     fun `set aside past what's left, the salary ends before the bar does, and the spending money below zero`() {
-        val bar = splitBar(month, saved.copy(amount = 1500.0))!!
+        val bar = splitBar(month, saved.change { copy(setAside = 1500.0) })!!
 
         bar.salaryEnd shouldBe (2000.0 / 2360.0 plusOrMinus Tiny)
         // 360 more than the salary, and the 219.20 spent.
@@ -577,7 +546,7 @@ class BucketsFiguresTest {
 
     @Test
     fun `within the salary, it ends with the bar, and nothing is below zero`() {
-        val bar = splitBar(month, saved.copy(amount = 500.0))!!
+        val bar = splitBar(month, saved.change { copy(setAside = 500.0) })!!
 
         bar.salaryEnd shouldBe 1.0
         bar.belowZero shouldBe null
@@ -595,7 +564,7 @@ class BucketsFiguresTest {
 
     @Test
     fun `a changed salary moves what's left a day and where the saved set aside ends`() {
-        val bar = splitBar(month, saved.copy(salary = 2500.0))!!
+        val bar = splitBar(month, saved.change { copy(salary = 2500.0) })!!
 
         bar.whole shouldBe 2500.0
         bar.savedEnd shouldBe (1260.0 / 2500.0 plusOrMinus Tiny)
@@ -637,7 +606,7 @@ class BucketsFiguresTest {
 
     @Test
     fun `a salary from income takes the month's income`() {
-        val bar = splitBar(month, saved.copy(fromIncome = true, income = 2400.0))!!
+        val bar = splitBar(month, saved.copy(income = 2400.0).change { copy(fromIncome = true) })!!
 
         bar.whole shouldBe 2400.0
         bar.parts.getValue(Bucket.SpendingMoney) shouldBe 1140.0
@@ -647,5 +616,8 @@ class BucketsFiguresTest {
 
 private const val Cent = 0.01
 private val October: YearMonth = YearMonth.of(2026, 10)
+
+// The sample's buckets with what's set aside set as a share of the salary.
+private val AFifth = BucketsSettings(salary = 2000.0, setAside = 400.0, share = 0.2)
 private const val HalfCent = 0.005
 private const val Tiny = 1e-9

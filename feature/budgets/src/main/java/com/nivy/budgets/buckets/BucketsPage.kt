@@ -28,7 +28,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,7 +86,14 @@ internal fun ColumnScope.BucketsSections(
         BillsDuePanel(split, currency)
     }
     if (showsSpendingSection(split, budgets)) GroupTitle(stringResource(R.string.buckets_from_spending_money))
-    if (showsWhereItWent(split)) WhereItWentPanel(split, currency)
+    if (showsWhereItWent(split)) {
+        WhereItWentPanel(
+            rows = whereItWent(split),
+            spent = amountAndCode(split.spent, currency, AmountKind.Spending),
+            leftOut = whereItWentLeftOut(split.leftOut),
+            currency = currency,
+        )
+    }
 }
 
 /**
@@ -169,7 +175,7 @@ internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: 
     ChartPanel(
         modifier = Modifier.testTag("buckets_left"),
         title = stringResource(R.string.buckets_spending_money_left),
-        legend = { daysLegend(split)?.let { DaysLeftText(it) } },
+        legend = { if (split.current) LegendText(daysLeftText(split.daysLeft)) },
     ) {
         if (awaitsIncome(split)) {
             PanelNote(
@@ -293,28 +299,25 @@ private fun BillsDuePanel(split: MonthSplit, currency: String) {
     }
 }
 
-/** Where what was spent went, by category, and what the statistics leave out of it. */
+/**
+ * Where what was [spent] went, a category a row, [rows], and what the statistics leave out of it,
+ * [leftOut]: all there is to say when everything spent was left out.
+ */
 @Composable
-internal fun WhereItWentPanel(split: MonthSplit, currency: String) {
+internal fun WhereItWentPanel(
+    rows: List<SpendRow>,
+    spent: String,
+    leftOut: ImmutableList<LeftOutLine>,
+    currency: String,
+) {
     ChartPanel(
         title = stringResource(R.string.buckets_where_it_went),
-        legend = {
-            val spent = amountAndCode(split.spent, currency, AmountKind.Spending)
-            LegendText(stringResource(R.string.buckets_spent_amount, spent))
-        },
+        legend = { LegendText(stringResource(R.string.buckets_spent_amount, spent)) },
     ) {
-        // Everything spent may have been left out: then only that is said.
-        if (split.spent > 0) WhereItWentRows(whereItWent(split), currency)
-        PanelLeftOut(whereItWentLeftOut(split.leftOut), currency, top = if (split.spent > 0) 16.dp else 0.dp)
+        if (rows.isNotEmpty()) WhereItWentRows(rows, currency)
+        if (rows.isNotEmpty() && leftOut.isNotEmpty()) Spacer(Modifier.height(16.dp))
+        LeftOutNote(leftOut, currency)
     }
-}
-
-/** What a panel's figures leave out, under them, [top] below them: nothing when nothing was left out. */
-@Composable
-internal fun PanelLeftOut(lines: ImmutableList<LeftOutLine>, currency: String, top: Dp = 16.dp) {
-    if (lines.isEmpty()) return
-    Spacer(Modifier.height(top))
-    LeftOutNote(lines, currency)
 }
 
 /**
@@ -323,7 +326,7 @@ internal fun PanelLeftOut(lines: ImmutableList<LeftOutLine>, currency: String, t
  * it comes to a month.
  */
 @Composable
-internal fun WhereItWentRows(rows: List<SpendRow>, currency: String) {
+private fun WhereItWentRows(rows: List<SpendRow>, currency: String) {
     SplitBar(rows.map { it.amount to spendColor(it) })
     Spacer(Modifier.height(16.dp))
     InfoRows(rows) { row ->

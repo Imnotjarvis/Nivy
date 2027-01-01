@@ -27,7 +27,7 @@ class CarriedOverUseCase @Inject constructor(
      * up. Null while nothing carries over.
      */
     suspend fun carriedInto(running: YearMonth, startDayOfMonth: Int): Carried? =
-        appPreferences.carrySince()?.let { carried(since = it, until = running, startDayOfMonth) }
+        appPreferences.buckets().carrySince?.let { carried(since = it, until = running, startDayOfMonth) }
 
     /**
      * What the months from [since] up to [until], [until] left out, didn't spend, each split as the

@@ -1,5 +1,6 @@
 package com.nivy.budgets.insights
 
+import com.nivy.budgets.SampleRange
 import com.nivy.budgets.buckets.Bucket
 import com.nivy.budgets.buckets.CarryLines
 import com.nivy.budgets.buckets.ChartScale
@@ -11,15 +12,16 @@ import com.nivy.budgets.range.RangeTimes
 import com.nivy.budgets.range.SalaryBar
 import com.nivy.budgets.range.SalaryBucket
 import com.nivy.budgets.range.SalaryLeft
-import com.nivy.budgets.range.SalaryLeftOut
 import com.nivy.budgets.range.SalaryWent
 import com.nivy.budgets.range.SoFar
 import com.nivy.budgets.range.SoFarBar
+import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.ui.component.BarLook
 import com.nivy.wallet.ui.insights.ScreenPanel
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import org.junit.Test
@@ -84,7 +86,7 @@ class BudgetsKeptTest {
                     SalaryBucket(Bucket.SpendingMoney, 920.7, 613.8, 230),
                 ),
                 notSpent = SalaryLeft(707.3, NotOver(520.8, toCome = false), 177),
-                leftOut = SalaryLeftOut(invested = 50.0),
+                leftOut = LeftOut(invested = 50.0),
             ),
         ),
         serializer = SalaryBarsShown.serializer(),
@@ -109,6 +111,37 @@ class BudgetsKeptTest {
             }
         """,
     )
+
+    // As the app wrote it while what's left out was a type of this panel's own.
+    @Test
+    fun `an answer saved before, with all the statistics left out of the salary, reads as it's kept now`() {
+        // given: October and November, with what was spent by choice left out too, which isn't the salary's
+        val months = SampleRange.parts.takeLast(2).toImmutableList()
+        val leftOut = LeftOut(spending = 90.0, income = 300.0, bills = 120.0, invested = 500.0, withdrawn = 80.0)
+        val range = SampleRange.copy(parts = months, months = months, leftOut = leftOut)
+
+        listOf(
+            true to """{"income":300.0,"bills":120.0,"invested":500.0,"withdrawn":80.0}""",
+            false to """{"bills":120.0,"invested":500.0,"withdrawn":80.0}""",
+        ).forEach { (salaryFromIncome, keptLeftOut) ->
+            BudgetsScreenPanels.SalaryBars.keeps(
+                shown = salaryBarsShown(range, "EUR", startDayOfMonth = 1, salaryFromIncome).shouldNotBeNull(),
+                serializer = SalaryBarsShown.serializer(),
+                json = """
+                    {"currency":"EUR","times":{"parts":[{"month":"2026-10"},
+                    {"month":"2026-11","look":"NotFinishedYet","running":true}]},
+                    "went":{"bars":[{"salary":2000.0,"stack":[512.0,200.0,400.0,701.5]},
+                    {"salary":2000.0,"stack":[560.0,300.0,400.0,219.2]}],
+                    "buckets":[{"bucket":"Bills","amount":1072.0,"aMonth":536.0,"tenths":268},
+                    {"bucket":"Investments","amount":500.0,"aMonth":250.0,"tenths":125},
+                    {"bucket":"SetAside","amount":800.0,"aMonth":400.0,"tenths":200},
+                    {"bucket":"SpendingMoney","amount":920.7,"aMonth":613.8000000000001,"tenths":230}],
+                    "notSpent":{"amount":707.3,"notOver":{"amount":520.8,"toCome":false},"tenths":177},
+                    "leftOut":$keptLeftOut}}
+                """,
+            )
+        }
+    }
 
     @Test
     fun `that the running month waited for its income is kept with both`() {
@@ -286,10 +319,11 @@ class BudgetsKeptTest {
         ).shouldBeNull()
     }
 
-    // [shown] is kept as [json], which this panel draws.
+    // [shown] is kept as [json], which reads as it again, and which this panel draws.
     private fun <T : Any> ScreenPanel<T>.keeps(shown: T, serializer: KSerializer<T>, json: String) {
         val kept = Json.parseToJsonElement(json)
         Json.encodeToJsonElement(serializer, shown) shouldBe kept
+        Json.decodeFromJsonElement(serializer, kept) shouldBe shown
         drawing(kept).shouldNotBeNull()
     }
 

@@ -47,7 +47,7 @@ class RunningMonthUseCase @Inject constructor(
      */
     suspend fun leftADay(startDayOfMonth: Int): LeftADay? {
         // Without a salary, set or from the income, there's nothing to split, nor to read.
-        if (!appPreferences.salaryFromIncome() && appPreferences.salary() <= 0) return null
+        if (appPreferences.buckets().run { !fromIncome && salary <= 0 }) return null
         val month = running(startDayOfMonth)
         if (month.split.salary <= 0) return null
         return LeftADay(amount = month.leftADay ?: month.left, lastDay = month.split.daysLeft == 0)

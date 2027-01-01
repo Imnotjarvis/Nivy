@@ -2,7 +2,6 @@ package com.nivy.ui.testing
 
 import arrow.core.None
 import com.nivy.base.TestDispatchersProvider
-import com.nivy.base.model.Theme
 import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
@@ -14,7 +13,7 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.preferences.AppSettings
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
@@ -50,11 +49,9 @@ class SplitNumbers(
     var startDay = 1
 
     val preferences = mockk<AppPreferences> {
-        coEvery { salary() } answers { salary }
-        coEvery { salaryFromIncome() } answers { fromIncome }
-        coEvery { setAsideShare() } returns null
-        coEvery { settings() } answers { AppSettings(Theme.AUTO, baseCurrency = "EUR", bufferAmount = setAside) }
-        coEvery { carrySince() } answers { carrySince }
+        coEvery { buckets() } answers {
+            BucketsSettings(salary = salary, setAside = setAside, fromIncome = fromIncome, carrySince = carrySince)
+        }
         coEvery { startDayOfMonth() } answers { startDay }
     }
     val transactionRepository = mockk<TransactionRepository> {

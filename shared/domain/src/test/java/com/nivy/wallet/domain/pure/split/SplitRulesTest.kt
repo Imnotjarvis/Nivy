@@ -1,5 +1,6 @@
 package com.nivy.wallet.domain.pure.split
 
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.wallet.domain.pure.spending.Flow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.doubles.plusOrMinus
@@ -350,15 +351,13 @@ class SplitRulesTest {
     fun `taken from the month's income, the salary is what came in and what's still planned into the balance`() {
         // when: 1,800 paid and 200 planned into the main bank, 50 into a box outside the balance
         val split = monthSplit(
-            salary = 2_000.0,
-            setAside = 0.0,
+            buckets = BucketsSettings(salary = 2_000.0, setAside = 0.0, fromIncome = true),
             days = November,
             today = Today,
             paid = emptyList(),
             due = emptyList(),
             moves = emptyList(),
             planned = emptyList(),
-            fromIncome = true,
             incomes = listOf(
                 flow(day = 1, amount = 1_800.0, title = "Salary", income = true),
                 flow(day = 25, amount = 200.0, title = "Bonus", income = true),
@@ -376,27 +375,22 @@ class SplitRulesTest {
     fun `set as a share, what's set aside is that share of the month's salary, fixed or its income`() {
         // when
         val fixed = monthSplit(
-            salary = 2_000.0,
-            setAside = 400.0,
+            buckets = BucketsSettings(salary = 2_000.0, setAside = 400.0, share = 0.2),
             days = November,
             today = Today,
             paid = emptyList(),
             due = emptyList(),
             moves = emptyList(),
             planned = emptyList(),
-            setAsideShare = 0.2,
         )
         val fromIncome = monthSplit(
-            salary = 2_000.0,
-            setAside = 400.0,
+            buckets = BucketsSettings(salary = 2_000.0, setAside = 400.0, share = 0.2, fromIncome = true),
             days = November,
             today = Today,
             paid = emptyList(),
             due = emptyList(),
             moves = emptyList(),
             planned = emptyList(),
-            setAsideShare = 0.2,
-            fromIncome = true,
             incomes = listOf(flow(day = 1, amount = 1_500.0, title = "Salary", income = true)),
         )
 
@@ -410,15 +404,13 @@ class SplitRulesTest {
     fun `taken from the month's income, nothing come in yet is no salary, and an amount set aside stays`() {
         // when
         val split = monthSplit(
-            salary = 2_000.0,
-            setAside = 400.0,
+            buckets = BucketsSettings(salary = 2_000.0, setAside = 400.0, fromIncome = true),
             days = November,
             today = Today,
             paid = emptyList(),
             due = emptyList(),
             moves = emptyList(),
             planned = emptyList(),
-            fromIncome = true,
         )
 
         // then
@@ -470,8 +462,7 @@ class SplitRulesTest {
         planned: List<Move> = emptyList(),
         today: LocalDate = Today,
     ) = monthSplit(
-        salary = 2_000.0,
-        setAside = 0.0,
+        buckets = BucketsSettings(salary = 2_000.0, setAside = 0.0),
         days = November,
         today = today,
         paid = paid,
@@ -481,8 +472,7 @@ class SplitRulesTest {
     )
 
     private fun sampleMonth() = monthSplit(
-        salary = 2_000.0,
-        setAside = 400.0,
+        buckets = BucketsSettings(salary = 2_000.0, setAside = 400.0),
         days = November,
         today = Today,
         paid = listOf(

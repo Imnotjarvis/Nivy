@@ -2,6 +2,7 @@ package com.nivy.data.backup
 
 import com.nivy.base.di.KotlinxSerializationModule
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.data.preferences.InMemoryPreferencesDataStore
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
@@ -20,11 +21,13 @@ class BackupOlderBucketsTest : BackupTestSetup {
         runTest {
             // given: a backup with its salary and 300 set aside, and none of the newer keys
             appPreferences.setBuckets(
-                salary = 2_000.0,
-                setAside = 400.0,
-                share = 0.2,
-                fromIncome = true,
-                carrySince = YearMonth.of(2026, 6),
+                BucketsSettings(
+                    salary = 2_000.0,
+                    setAside = 400.0,
+                    share = 0.2,
+                    fromIncome = true,
+                    carrySince = YearMonth.of(2026, 6),
+                )
             )
             val backupJson = """
                 {
@@ -37,24 +40,24 @@ class BackupOlderBucketsTest : BackupTestSetup {
             newBackupDataUseCase(appPreferences = appPreferences).importJson(backupJson)
 
             // then
-            appPreferences.salary() shouldBe 2_500.0
-            appPreferences.salaryFromIncome() shouldBe false
-            appPreferences.carrySince() shouldBe null
-            appPreferences.setAsideShare() shouldBe null
+            appPreferences.buckets().salary shouldBe 2_500.0
+            appPreferences.buckets().fromIncome shouldBe false
+            appPreferences.buckets().carrySince shouldBe null
+            appPreferences.buckets().share shouldBe null
             appPreferences.settings()?.bufferAmount shouldBe 300.0
         }
 
     @Test
     fun `a backup whose salary from income is neither true nor false brings back a fixed salary`() = runTest {
         // given
-        appPreferences.setBuckets(salary = 2_000.0, setAside = 400.0, share = 0.2, fromIncome = true)
+        appPreferences.setBuckets(BucketsSettings(salary = 2_000.0, setAside = 400.0, share = 0.2, fromIncome = true))
         val backupJson = """{"sharedPrefs": {"buckets_salary": "2500.0", "buckets_salary_from_income": "maybe"}}"""
 
         // when
         newBackupDataUseCase(appPreferences = appPreferences).importJson(backupJson)
 
         // then
-        appPreferences.salary() shouldBe 2_500.0
-        appPreferences.salaryFromIncome() shouldBe false
+        appPreferences.buckets().salary shouldBe 2_500.0
+        appPreferences.buckets().fromIncome shouldBe false
     }
 }

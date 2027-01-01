@@ -239,28 +239,18 @@ internal val RangePart.look: BarLook
 internal fun RangePart.salaryStack(): List<Double> = listOf(bills, investments, setAside, spent)
 
 /**
- * The looks besides filled that a chart's bars take, in the order their keys show: those of the
- * [parts] it [draws] a bar for.
+ * The looks besides filled that a chart's bars take, in the order their keys show: of the parts' [looks],
+ * those it [draws] a bar for.
  */
-internal fun partLookKeys(parts: List<RangePart>, draws: (Int) -> Boolean): List<BarLook> =
-    lookKeys(parts.map { it.look }, draws)
-
-// The same, from each part's look alone.
-private fun lookKeys(looks: List<BarLook>, draws: (Int) -> Boolean): List<BarLook> {
+internal fun partLookKeys(looks: List<BarLook>, draws: (Int) -> Boolean): List<BarLook> {
     val drawn = looks.filterIndexed { index, _ -> draws(index) }.toSet()
     return listOf(BarLook.NotFinishedYet, BarLook.PartOf).filter { it in drawn }
 }
 
-/** The keys under a chart of the looks its bars take besides filled ([partLookKeys]). */
-@Composable
-internal fun PartLooksLegend(parts: List<RangePart>, years: Boolean, draws: (Int) -> Boolean) {
-    LooksLegend(partLookKeys(parts, draws), years)
-}
-
-/** The keys under a chart of the looks its bars take besides filled: those of [times] it [draws] a bar for. */
+/** The keys under a chart of the parts of [times] of the looks its bars take besides filled ([partLookKeys]). */
 @Composable
 internal fun PartLooksLegend(times: RangeTimes, draws: (Int) -> Boolean) {
-    LooksLegend(lookKeys(times.parts.map { it.look }, draws), times.years)
+    LooksLegend(partLookKeys(times.parts.map { it.look }, draws), times.years)
 }
 
 private const val SlotMiddle = 0.5f

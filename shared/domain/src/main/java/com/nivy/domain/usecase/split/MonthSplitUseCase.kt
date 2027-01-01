@@ -95,17 +95,15 @@ class MonthSplitUseCase @Inject constructor(
         // What comes in, but a loan's money: it's borrowed, not earned.
         val incomes = (read.received + due).filterIsInstance<Income>()
             .filter { it.metadata.loanId == null && it.metadata.loanRecordId == null }
+        val buckets = appPreferences.buckets()
         return monthSplit(
-            salary = appPreferences.salary() * part.share,
-            setAside = (appPreferences.settings()?.bufferAmount ?: 0.0) * part.share,
+            buckets = buckets.copy(salary = buckets.salary * part.share, setAside = buckets.setAside * part.share),
             days = part.dates.days(timeConverter),
             today = timeProvider.localDateNow(),
             paid = flows(read.paid),
             due = flows(due.filterIsInstance<Expense>()),
             moves = moves(read.made.countedInStats()),
             planned = moves(read.planned.countedInStats()),
-            setAsideShare = appPreferences.setAsideShare(),
-            fromIncome = appPreferences.salaryFromIncome(),
             incomes = flows(incomes),
             // What those left out of the statistics would have counted, for the tab to say.
             leftOut = splitLeftOut(

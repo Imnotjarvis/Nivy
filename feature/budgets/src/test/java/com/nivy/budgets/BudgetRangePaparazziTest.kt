@@ -3,6 +3,7 @@ package com.nivy.budgets
 import app.cash.paparazzi.Paparazzi
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.ui.testing.phoneAt2x
@@ -97,7 +98,7 @@ class BudgetRangePaparazziTest {
         // the broker, left out.
         val range = SampleRange.copy(leftOut = LeftOut(spending = 10_000.0, income = 10_000.0, invested = 500.0))
         val state = sampleRangeState(range, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 11, 30))
-        snapshot(state.copy(salaryFromIncome = true), dark = look == Look.Dark)
+        snapshot(state.copy(buckets = BucketsSettings(fromIncome = true)), dark = look == Look.Dark)
     }
 
     @Test

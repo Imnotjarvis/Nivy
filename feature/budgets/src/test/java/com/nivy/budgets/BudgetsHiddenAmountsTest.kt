@@ -27,7 +27,6 @@ import com.nivy.budgets.insights.spendingLeftShown
 import com.nivy.budgets.range.BudgetRange
 import com.nivy.budgets.range.EarlierSalary
 import com.nivy.data.model.Budget
-import com.nivy.domain.usecase.split.Carried
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.domain.pure.data.LeftOut
@@ -63,13 +62,13 @@ class BudgetsHiddenAmountsTest : HiddenAmountsTest() {
         Month(SampleBudgetState),
         ChargedLater(month(ChargedLaterSplit)),
         LeftOutOfStatistics(month(SampleSplit.copy(leftOut = Everything))),
-        CarryingOver(SampleBudgetState.copy(carrySince = June, carried = Carried(430.0, June))),
-        CarryingWhatWentOver(SampleBudgetState.copy(carrySince = June, carried = Carried(-600.0, June))),
-        FromIncome(month(SampleSplit.copy(fromIncome = true, income = 2_150.0)).copy(salaryFromIncome = true)),
-        BeforeItsIncome(month(NoIncomeYet).copy(salaryFromIncome = true)),
+        CarryingOver(carryingOver(430.0)),
+        CarryingWhatWentOver(carryingOver(-600.0)),
+        FromIncome(month(SampleSplit.copy(fromIncome = true, income = 2_150.0)).copy(buckets = FromEachMonth)),
+        BeforeItsIncome(month(NoIncomeYet).copy(buckets = FromEachMonth)),
         PlannedFromAnEarlierSalary(
             month(NoIncomeYet).copy(
-                salaryFromIncome = true,
+                buckets = FromEachMonth,
                 earlierSalary = EarlierSalary(YearMonth.of(2026, 10), 2_000.0),
             )
         ),
@@ -452,10 +451,7 @@ class BudgetsHiddenAmountsTest : HiddenAmountsTest() {
     private fun BoxWithConstraintsScope.Buckets(share: Double?, fromIncome: Boolean = false) = BucketsSheet(
         id = UUID(0, 1),
         split = SampleSplit.copy(income = 2_150.0),
-        setAsideShare = share,
-        salary = SampleSplit.salary,
-        fromIncome = fromIncome,
-        carrySince = null,
+        buckets = SampleBudgetState.buckets.copy(share = share, fromIncome = fromIncome),
         firstMonth = SampleBudgetState.firstMonth,
         currency = "EUR",
         dismiss = {},
@@ -472,8 +468,6 @@ class BudgetsHiddenAmountsTest : HiddenAmountsTest() {
     }
 
     private companion object {
-        val June: YearMonth = YearMonth.of(2026, 6)
-
         // The charts of a month that would tell what's left or the salary.
         val MonthCharts = listOf("buckets_left_chart", "buckets_split_bar")
         const val DraftBar = "buckets_draft_bar"
@@ -498,6 +492,7 @@ class BudgetsHiddenAmountsTest : HiddenAmountsTest() {
         )
 
         val NoIncomeYet = SampleSplit.copy(salary = 0.0, setAside = 0.0, fromIncome = true)
+        val FromEachMonth = SampleBudgetState.buckets.copy(fromIncome = true)
 
         val Everything = LeftOut(
             spending = 10_000.0,

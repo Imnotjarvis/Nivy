@@ -2,10 +2,7 @@ package com.nivy.budgets.range
 
 import androidx.compose.runtime.Immutable
 import com.nivy.budgets.buckets.Bucket
-import com.nivy.budgets.buckets.salaryLeftOut
 import com.nivy.wallet.domain.pure.data.LeftOut
-import com.nivy.wallet.ui.component.LeftOutLine
-import kotlinx.collections.immutable.ImmutableList
 import kotlinx.serialization.Serializable
 
 // Where a range's salary went, part by part and bucket by bucket: what "Where the salary went" shows,
@@ -13,7 +10,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * Where a range's salary went: a bar a part, [bars], a row for each of the [buckets], and one for what
- * no bucket took and wasn't spent, [notSpent]; with what the statistics left out of them, [leftOut].
+ * no bucket took and wasn't spent, [notSpent]; with what the statistics left out of them, [leftOut]: its
+ * income too while the salary is taken from it, none otherwise.
  */
 @Serializable
 @Immutable
@@ -21,7 +19,7 @@ internal data class SalaryWent(
     val bars: List<SalaryBar>,
     val buckets: List<SalaryBucket>,
     val notSpent: SalaryLeft,
-    val leftOut: SalaryLeftOut = SalaryLeftOut(),
+    val leftOut: LeftOut = LeftOut(),
 ) {
     /** The salary of all the parts together. */
     val salary: Double get() = bars.sumOf { it.salary }
@@ -43,18 +41,20 @@ internal data class SalaryBar(val salary: Double, val stack: List<Double>) {
 }
 
 /**
- * A bucket's row: its [amount], what it comes to [aMonth], and its share of the salary in [tenths] of
- * a percent, as a [BucketTotal] has them.
+ * A bucket over the range: its [amount], what it comes to [aMonth], and [tenths], its share of the
+ * salary as it's written, in tenths of a percent ([salaryTenths]).
  */
 @Serializable
 @Immutable
 internal data class SalaryBucket(val bucket: Bucket, val amount: Double, val aMonth: Double?, val tenths: Int?)
 
 /**
- * The row of what no bucket took and wasn't spent: its [amount], below zero once more was spent than
- * there was, what of it the parts [notOver] yet have, and its share of the salary in [tenths] of a
- * percent, as [NotSpent] has them. While the running month [awaitsIncome], no row counts it beside the
- * months whose salary is known.
+ * Of the range's salary, what no bucket took and wasn't spent: its [amount], below zero once more was
+ * spent than there was. Above zero, what the parts not finished yet have left of it, [notOver], when
+ * that's above zero too and part of it: after parts that went over, the running one can have more left
+ * than there is in all. [tenths] is its share of the salary, as far as it went either way, as it's
+ * written, in tenths of a percent ([salaryTenths]). While the running month [awaitsIncome], no row
+ * counts it beside the months whose salary is known.
  */
 @Serializable
 @Immutable
@@ -65,39 +65,15 @@ internal data class SalaryLeft(
     val awaitsIncome: Boolean = false,
 )
 
-/**
- * What the statistics left out of a salary's buckets, as [LeftOut] has it: the [income] too while the
- * salary is taken from it, none otherwise.
- */
+/** What the parts not finished yet have left: the running one's alone, or with parts still [toCome]. */
 @Serializable
 @Immutable
-internal data class SalaryLeftOut(
-    val income: Double = 0.0,
-    val bills: Double = 0.0,
-    val invested: Double = 0.0,
-    val withdrawn: Double = 0.0,
-) {
-    /** A row each, as the month's Salary split has them ([salaryLeftOut]): none of what reads as 0.00. */
-    val lines: ImmutableList<LeftOutLine>
-        get() = salaryLeftOut(
-            LeftOut(income = income, bills = bills, invested = invested, withdrawn = withdrawn),
-            fromIncome = true,
-        )
-}
+internal data class NotOver(val amount: Double, val toCome: Boolean)
 
 /** Where the salary of [range] went, each month's a fixed amount, or its income, [salaryFromIncome]. */
-internal fun salaryWent(range: BudgetRange, salaryFromIncome: Boolean): SalaryWent {
-    val notSpent = notSpent(range)
-    val leftOut = range.leftOut
-    return SalaryWent(
-        bars = range.parts.map { SalaryBar(it.salary, it.salaryStack()) },
-        buckets = bucketTotals(range).map { SalaryBucket(it.bucket, it.amount, it.aMonth, it.tenths) },
-        notSpent = SalaryLeft(notSpent.amount, notSpent.notOver, notSpent.tenths, range.awaitsIncome),
-        leftOut = SalaryLeftOut(
-            income = if (salaryFromIncome) leftOut.income else 0.0,
-            bills = leftOut.bills,
-            invested = leftOut.invested,
-            withdrawn = leftOut.withdrawn,
-        ),
-    )
-}
+internal fun salaryWent(range: BudgetRange, salaryFromIncome: Boolean): SalaryWent = SalaryWent(
+    bars = range.parts.map { SalaryBar(it.salary, it.salaryStack()) },
+    buckets = bucketTotals(range),
+    notSpent = notSpent(range),
+    leftOut = range.leftOut.run { copy(spending = 0.0, income = if (salaryFromIncome) income else 0.0) },
+)

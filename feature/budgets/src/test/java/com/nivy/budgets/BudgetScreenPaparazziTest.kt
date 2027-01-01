@@ -15,9 +15,10 @@ import com.nivy.base.model.Theme
 import com.nivy.budgets.buckets.BucketsSheet
 import com.nivy.budgets.buckets.SpendingMoneyLeftPanel
 import com.nivy.budgets.buckets.WhereItWentPanel
+import com.nivy.budgets.buckets.whereItWent
 import com.nivy.budgets.range.EarlierSalary
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.design.system.colors.Palette
-import com.nivy.domain.usecase.split.Carried
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.ui.testing.WithNavigationBar
@@ -117,7 +118,7 @@ class BudgetScreenPaparazziTest(
     // June to October didn't spend 430 of their spending money: with November's 520.80, 950.80.
     @Test
     fun `snapshot the running month carrying over what the months before didn't spend`() {
-        val state = SampleBudgetState.copy(carrySince = June, carried = Carried(430.0, June))
+        val state = carryingOver(430.0)
         snapshot(theme) {
             BudgetScreenUiTest(theme == PaparazziTheme.Dark, state)
         }
@@ -126,7 +127,7 @@ class BudgetScreenPaparazziTest(
     // June to October went 600 over in all: more than November has left.
     @Test
     fun `snapshot the running month carrying over what the months before went over`() {
-        val state = SampleBudgetState.copy(carrySince = June, carried = Carried(-600.0, June))
+        val state = carryingOver(-600.0)
         snapshot(theme) {
             BudgetScreenUiTest(theme == PaparazziTheme.Dark, state)
         }
@@ -136,7 +137,7 @@ class BudgetScreenPaparazziTest(
     fun `snapshot before a salary is set`() {
         val state = SampleBudgetState.copy(
             split = SampleSplit.copy(salary = 0.0, setAside = 0.0),
-            setAsideShare = null,
+            buckets = BucketsSettings(),
         )
         snapshot(theme) {
             BudgetScreenUiTest(theme == PaparazziTheme.Dark, state)
@@ -149,7 +150,7 @@ class BudgetScreenPaparazziTest(
         val state = SampleBudgetState.copy(
             budgets = persistentListOf(),
             split = SampleSplit.copy(salary = 0.0, setAside = 0.0),
-            setAsideShare = null,
+            buckets = BucketsSettings(),
         )
         snapshot(theme) {
             BudgetScreenUiTest(theme == PaparazziTheme.Dark, state)
@@ -237,7 +238,12 @@ class BudgetScreenPaparazziTest(
         snapshot(theme) {
             NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT, timeProvider = SampleToday) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 24.dp)) {
-                    WhereItWentPanel(split, currency = "EUR")
+                    WhereItWentPanel(
+                        rows = whereItWent(split),
+                        spent = "219.20 EUR",
+                        leftOut = persistentListOf(),
+                        currency = "EUR",
+                    )
                 }
             }
         }
@@ -249,7 +255,7 @@ class BudgetScreenPaparazziTest(
     fun `snapshot a month before its income comes in`() {
         val state = SampleBudgetState.copy(
             split = SampleSplit.copy(salary = 0.0, setAside = 0.0, fromIncome = true),
-            salaryFromIncome = true,
+            buckets = SampleBudgetState.buckets.copy(fromIncome = true),
         )
         snapshot(theme) {
             BudgetScreenUiTest(theme == PaparazziTheme.Dark, state)
@@ -262,7 +268,7 @@ class BudgetScreenPaparazziTest(
     fun `snapshot a month before its income comes in planned from the salary before it`() {
         val state = SampleBudgetState.copy(
             split = SampleSplit.copy(salary = 0.0, setAside = 0.0, fromIncome = true),
-            salaryFromIncome = true,
+            buckets = SampleBudgetState.buckets.copy(fromIncome = true),
             earlierSalary = EarlierSalary(YearMonth.of(2026, 10), 2_000.0),
         )
         snapshot(theme) {
@@ -289,7 +295,7 @@ class BudgetScreenPaparazziTest(
         )
         val state = SampleBudgetState.copy(
             split = split,
-            salaryFromIncome = true,
+            buckets = SampleBudgetState.buckets.copy(fromIncome = true),
             period = october,
             contentPeriod = october,
         )
@@ -317,10 +323,7 @@ class BudgetScreenPaparazziTest(
             BucketsSheet(
                 id = UUID(0, 1),
                 split = SampleSplit,
-                setAsideShare = 0.2,
-                salary = SampleSplit.salary,
-                fromIncome = false,
-                carrySince = null,
+                buckets = SampleBudgetState.buckets,
                 firstMonth = SampleBudgetState.firstMonth,
                 currency = "EUR",
                 dismiss = {},
@@ -337,10 +340,7 @@ class BudgetScreenPaparazziTest(
             BucketsSheet(
                 id = UUID(0, 1),
                 split = SampleSplit,
-                setAsideShare = 0.25,
-                salary = SampleSplit.salary,
-                fromIncome = false,
-                carrySince = null,
+                buckets = SampleBudgetState.buckets.copy(share = 0.25),
                 firstMonth = SampleBudgetState.firstMonth,
                 currency = "EUR",
                 dismiss = {},
@@ -356,10 +356,7 @@ class BudgetScreenPaparazziTest(
             BucketsSheet(
                 id = UUID(0, 1),
                 split = SampleSplit.copy(income = 2_150.0),
-                setAsideShare = 0.2,
-                salary = SampleSplit.salary,
-                fromIncome = true,
-                carrySince = null,
+                buckets = SampleBudgetState.buckets.copy(fromIncome = true),
                 firstMonth = SampleBudgetState.firstMonth,
                 currency = "EUR",
                 dismiss = {},
@@ -375,10 +372,7 @@ class BudgetScreenPaparazziTest(
             BucketsSheet(
                 id = UUID(0, 1),
                 split = SampleSplit,
-                setAsideShare = 0.2,
-                salary = SampleSplit.salary,
-                fromIncome = false,
-                carrySince = YearMonth.of(2026, 6),
+                buckets = SampleBudgetState.buckets.copy(carrySince = June),
                 firstMonth = SampleBudgetState.firstMonth,
                 currency = "EUR",
                 dismiss = {},

@@ -6,10 +6,10 @@ import com.nivy.budgets.SummerAwayRange
 import com.nivy.budgets.buckets.Bucket
 import com.nivy.budgets.buckets.ChartScale
 import com.nivy.budgets.buckets.PaceNote
+import com.nivy.budgets.buckets.salaryLeftOut
 import com.nivy.budgets.range.BudgetRange
 import com.nivy.budgets.range.PartTime
 import com.nivy.budgets.range.RangePart
-import com.nivy.budgets.range.SalaryLeftOut
 import com.nivy.budgets.sampleRange
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.split.Bills
@@ -78,7 +78,7 @@ class BudgetsShownTest {
         val notOver = went.notSpent.notOver.shouldNotBeNull()
         notOver.amount shouldRead 520.80
         notOver.toCome shouldBe false
-        went.leftOut shouldBe SalaryLeftOut()
+        went.leftOut shouldBe LeftOut()
     }
 
     @Test
@@ -134,11 +134,12 @@ class BudgetsShownTest {
         val fromIncome = salaryBarsShown(range, "EUR", startDayOfMonth = 1, salaryFromIncome = true).shouldNotBeNull()
 
         // then
-        fixed.went.leftOut shouldBe SalaryLeftOut(bills = 120.0, invested = 500.0, withdrawn = 80.0)
+        fixed.went.leftOut shouldBe LeftOut(bills = 120.0, invested = 500.0, withdrawn = 80.0)
         fromIncome.went.leftOut shouldBe
-            SalaryLeftOut(income = 300.0, bills = 120.0, invested = 500.0, withdrawn = 80.0)
-        fixed.went.leftOut.lines.map { it.amount } shouldBe listOf(120.0, 500.0, 80.0)
-        fromIncome.went.leftOut.lines.map { it.amount } shouldBe listOf(300.0, 120.0, 500.0, 80.0)
+            LeftOut(income = 300.0, bills = 120.0, invested = 500.0, withdrawn = 80.0)
+        salaryLeftOut(fixed.went.leftOut, fromIncome = true).map { it.amount } shouldBe listOf(120.0, 500.0, 80.0)
+        salaryLeftOut(fromIncome.went.leftOut, fromIncome = true).map { it.amount } shouldBe
+            listOf(300.0, 120.0, 500.0, 80.0)
     }
 
     @Test

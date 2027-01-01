@@ -62,7 +62,7 @@ internal fun MonthByMonthPanel(
             height = 88.dp,
         )
         RangeAxisLabels(if (ofMonth) partLabels(times, marked = parts.parts.lastIndex) else partLabels(times))
-        PartLooksLegend(parts.parts, years) { figure.spent[it] > 0 }
+        PartLooksLegend(times) { figure.spent[it] > 0 }
         spentAMonthOfWhole(parts, figure)?.let { average ->
             Spacer(Modifier.height(12.dp))
             PanelNote(withinText(figure, years, upToNow = ofMonth && parts.parts.last().running))

@@ -1,36 +1,29 @@
 package com.nivy.budgets.buckets
 
 import androidx.compose.runtime.Immutable
-import com.nivy.budgets.BudgetScreenEvent
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.wallet.ui.component.tenthsOfWhole
 import com.nivy.wallet.ui.theme.modal.hiddenInForm
 import com.nivy.wallet.ui.theme.modal.workedOutAmount
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.HalfCent
-import java.time.YearMonth
 import kotlin.math.roundToInt
 
 /**
- * The buckets as the sheet sets them, before they're saved: the fixed [salary], or, [fromIncome],
- * the month's [income] as its salary; and what's set aside of it, as an [amount], or as a [share]
- * of the salary, from 0 to 1, when it's set as one. From [carrySince], what a month doesn't spend
- * of its spending money carries over to the next; none, it's off.
+ * The [buckets] as the sheet sets them, before they're saved, with the month's [income], its salary
+ * when that's taken from it.
  */
 @Immutable
-internal data class BucketsDraft(
-    val salary: Double,
-    val amount: Double,
-    val share: Double?,
-    val fromIncome: Boolean = false,
-    val income: Double = 0.0,
-    val carrySince: YearMonth? = null,
-) {
+internal data class BucketsDraft(val buckets: BucketsSettings, val income: Double = 0.0) {
     /** The month's salary: what comes in in it, or the fixed one. */
-    val monthSalary: Double get() = if (fromIncome) income else salary
+    val monthSalary: Double get() = if (buckets.fromIncome) income else buckets.salary
 
     /** What's set aside as an amount: set as a share, it follows the salary. */
-    val setAside: Double get() = share?.let { it * monthSalary } ?: amount
+    val setAside: Double get() = buckets.setAsideOf(monthSalary)
+
+    /** The draft with its buckets as [changed]. */
+    fun change(changed: BucketsSettings.() -> BucketsSettings): BucketsDraft = copy(buckets = buckets.changed())
 
     /** [amount]'s share of the salary; none until there's a salary. */
     fun shareOf(amount: Double): Double? = if (monthSalary > 0) amount / monthSalary else null
@@ -50,31 +43,26 @@ internal data class BucketsDraft(
     }
 
     /** What's set aside as the amount pad takes it: the share in percent, or the amount. */
-    val padValue: Double get() = share?.let { it * Hundred } ?: amount
+    val padValue: Double get() = buckets.share?.let { it * Hundred } ?: buckets.setAside
 
     /** What's set aside, from the amount pad: a share in percent, kept at 100 at most, or an amount. */
-    fun withPadValue(value: Double): BucketsDraft =
-        if (share != null) copy(share = (value / Hundred).coerceIn(0.0, 1.0)) else copy(amount = value)
+    fun withPadValue(value: Double): BucketsDraft = change {
+        if (share != null) copy(share = (value / Hundred).coerceIn(0.0, 1.0)) else copy(setAside = value)
+    }
 
     /**
      * What's set aside in its other form, the same part of the salary: an amount becomes its share,
      * in whole percent as the pad takes it, and a share the amount it comes to.
      */
-    fun switched(): BucketsDraft = if (share != null) {
-        copy(amount = setAside, share = null)
+    fun switched(): BucketsDraft = if (buckets.share != null) {
+        copy(buckets = save().copy(share = null))
     } else {
-        val percent = ((shareOf(amount) ?: 0.0) * Hundred).roundToInt()
-        copy(share = (percent / Hundred).coerceIn(0.0, 1.0))
+        val percent = ((shareOf(setAside) ?: 0.0) * Hundred).roundToInt()
+        change { copy(share = (percent / Hundred).coerceIn(0.0, 1.0)) }
     }
 
     /** What Save sends: the amount set aside, and its share when it's set as one. */
-    fun save(): BudgetScreenEvent.OnSaveBuckets = BudgetScreenEvent.OnSaveBuckets(
-        salary = salary,
-        setAside = setAside,
-        share = share,
-        fromIncome = fromIncome,
-        carrySince = carrySince,
-    )
+    fun save(): BucketsSettings = buckets.copy(setAside = setAside)
 }
 
 /**
@@ -91,10 +79,10 @@ internal fun BucketsDraft.setAsideText(untyped: BucketsDraft, currency: String):
 
 /** Whether the sheet hides the month's salary: the month's income, or a fixed one that's the [untyped] one's. */
 internal fun BucketsDraft.hidesSalary(untyped: BucketsDraft, currency: String): Boolean =
-    if (fromIncome) {
+    if (buckets.fromIncome) {
         AmountPrivacy.hides(AmountKind.Income)
     } else {
-        hiddenInForm(salary, untyped.salary, currency, AmountKind.Income)
+        hiddenInForm(buckets.salary, untyped.buckets.salary, currency, AmountKind.Income)
     }
 
 /**
@@ -102,10 +90,10 @@ internal fun BucketsDraft.hidesSalary(untyped: BucketsDraft, currency: String): 
  * one set as a share with the salary, which the two together would tell, or with the share.
  */
 internal fun BucketsDraft.hidesSetAside(untyped: BucketsDraft, currency: String): Boolean =
-    if (share != null) {
+    if (buckets.share != null) {
         hidesSalary(untyped, currency) || hidesShare(untyped)
     } else {
-        hiddenInForm(amount, untyped.amount, currency, AmountKind.Flow)
+        hiddenInForm(setAside, untyped.buckets.setAside, currency, AmountKind.Flow)
     }
 
 /**
@@ -113,7 +101,7 @@ internal fun BucketsDraft.hidesSetAside(untyped: BucketsDraft, currency: String)
  * amounts are hidden, as with a salary that shows it would tell the amount.
  */
 internal fun BucketsDraft.hidesShare(untyped: BucketsDraft): Boolean =
-    share == untyped.share && AmountPrivacy.hidesHint(AmountKind.Flow)
+    buckets.share == untyped.buckets.share && AmountPrivacy.hidesHint(AmountKind.Flow)
 
 /**
  * Whether the sheet hides the shares it works out of the salary, and the bar of them: all of them, as the
@@ -131,8 +119,10 @@ internal fun BucketsDraft.hidesShares(untyped: BucketsDraft, currency: String): 
  */
 internal fun BucketsDraft.untypedOnceSwitched(untyped: BucketsDraft, currency: String): BucketsDraft {
     if (!hidesSetAside(untyped, currency)) return untyped
-    val switched = switched()
-    return if (switched.share != null) untyped.copy(share = switched.share) else untyped.copy(amount = switched.amount)
+    val switched = switched().buckets
+    return untyped.change {
+        if (switched.share != null) copy(share = switched.share) else copy(setAside = switched.setAside)
+    }
 }
 
 private const val Hundred = 100.0

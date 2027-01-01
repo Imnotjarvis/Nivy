@@ -28,6 +28,7 @@ import com.nivy.data.file.FileSystem
 import com.nivy.data.model.CategoryId
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.data.preferences.yearMonthOrNull
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.NonCancellable
@@ -123,10 +124,11 @@ class BackupDataUseCase @Inject constructor(
     // stays as older versions read it.
     private suspend fun getSharedPrefsData(): HashMap<String, String> =
         HashMap(SettingsInBackup(appPreferences).current()).apply {
-            put(AppPreferences.BackupSalary, appPreferences.salary().toString())
-            put(AppPreferences.BackupSalaryFromIncome, appPreferences.salaryFromIncome().toString())
-            appPreferences.setAsideShare()?.let { put(AppPreferences.BackupSetAsideShare, it.toString()) }
-            appPreferences.carrySince()?.let { put(AppPreferences.BackupCarrySince, it.toString()) }
+            val buckets = appPreferences.buckets()
+            put(AppPreferences.BackupSalary, buckets.salary.toString())
+            put(AppPreferences.BackupSalaryFromIncome, buckets.fromIncome.toString())
+            buckets.share?.let { put(AppPreferences.BackupSetAsideShare, it.toString()) }
+            buckets.carrySince?.let { put(AppPreferences.BackupCarrySince, it.toString()) }
         }
 
     // Whatever fails is the result's error, shown to the user.
@@ -355,13 +357,13 @@ class BackupDataUseCase @Inject constructor(
         val share = backupPrefs[AppPreferences.BackupSetAsideShare]?.let { it.toDoubleOrNull() ?: Double.NaN }
         if (salary != null && (share == null || share in 0.0..1.0)) {
             appPreferences.setBuckets(
-                salary = salary,
-                setAside = completeData.settings.firstOrNull()?.bufferAmount
-                    ?: appPreferences.settings()?.bufferAmount
-                    ?: 0.0,
-                share = share,
-                fromIncome = backupPrefs[AppPreferences.BackupSalaryFromIncome]?.toBooleanStrictOrNull() ?: false,
-                carrySince = backupPrefs[AppPreferences.BackupCarrySince]?.let(::yearMonthOrNull),
+                BucketsSettings(
+                    salary = salary,
+                    setAside = completeData.settings.firstOrNull()?.bufferAmount ?: appPreferences.buckets().setAside,
+                    share = share,
+                    fromIncome = backupPrefs[AppPreferences.BackupSalaryFromIncome]?.toBooleanStrictOrNull() ?: false,
+                    carrySince = backupPrefs[AppPreferences.BackupCarrySince]?.let(::yearMonthOrNull),
+                )
             )
         }
     }
