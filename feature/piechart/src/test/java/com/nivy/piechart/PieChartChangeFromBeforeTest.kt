@@ -8,7 +8,6 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.Transaction
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.design.system.colors.Palette
-import com.nivy.domain.usecase.category.CategoryIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsInRangeUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.piechart.usecase.PieChartUseCase
@@ -188,7 +187,6 @@ class PieChartChangeFromBeforeTest {
         transactionsInRangeUseCase = TransactionsInRangeUseCase(transactionRepository, TestDispatchersProvider),
         transactionsIncomeExpenseUseCase = incomeExpense,
         categoryRepository = mockk { coEvery { findAll() } returns emptyList() },
-        categoryIncomeExpenseUseCase = CategoryIncomeExpenseUseCase(incomeExpense, TestDispatchersProvider),
         resourceProvider = mockk { every { getString(any()) } returns "Account transfers" },
         dispatchers = TestDispatchersProvider,
     )

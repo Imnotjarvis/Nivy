@@ -37,7 +37,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -72,7 +74,7 @@ class SearchViewModel @Inject constructor(
     private var typedQuery = ""
 
     // What there is to search: read as the page opens and after a change, not at each letter typed.
-    private var everything: List<Transaction>? = null
+    private var everything: Deferred<List<Transaction>>? = null
 
     @Composable
     override fun uiState(): SearchState {
@@ -158,6 +160,9 @@ class SearchViewModel @Inject constructor(
         // Each keystroke searches again: stop the previous search, so that its results, which
         // may arrive later, can't replace the newer ones.
         searchJob?.cancel()
+        // The next letter stops the search, not the read it waits for. One that failed is made again.
+        val read = everything?.takeUnless { it.isCancelled }
+            ?: viewModelScope.async { transactionRepository.findAll() }.also { everything = it }
         searchJob = viewModelScope.launch {
             val base = currencyRepository.getBaseCurrency().code
             val allAccounts = accountRepository.findAll()
@@ -166,7 +171,7 @@ class SearchViewModel @Inject constructor(
             val queryResult = if (query.isBlank()) {
                 Found()
             } else {
-                val transactions = everything ?: transactionRepository.findAll().also { everything = it }
+                val transactions = read.await()
                 withContext(dispatchers.io) {
                     val matches = searchTransactionsUseCase.matching(query, transactions, allCategories, allAccounts)
                     found(matches, base, allAccounts)
