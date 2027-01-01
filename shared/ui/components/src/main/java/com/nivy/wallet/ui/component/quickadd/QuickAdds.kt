@@ -1,50 +1,41 @@
 package com.nivy.wallet.ui.component.quickadd
 
-import com.nivy.design.system.colors.tinted
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.Category
 import com.nivy.data.model.QuickAdd
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.categoryColor
 import com.nivy.design.system.colors.incomeGreen
-import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.ui.R
 import com.nivy.wallet.data.AppBaseData
+import com.nivy.wallet.ui.component.transaction.CategoryCircle
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.amountPrefix
 import com.nivy.wallet.ui.component.transaction.compactRowPadding
 import com.nivy.wallet.ui.component.transaction.label
 import com.nivy.wallet.ui.component.transaction.panelPiece
-import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
-import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.amountKind
 
@@ -76,7 +67,13 @@ fun QuickAddMenuRow(
             .padding(start = 12.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        QuickAddIcon(quickAdd, baseData, size = 32.dp, on = surface, plain = MaterialTheme.colorScheme.surfaceVariant)
+        CategoryCircle(
+            type = quickAdd.type,
+            category = quickAdd.category(baseData),
+            size = 32.dp,
+            on = surface,
+            plain = MaterialTheme.colorScheme.surfaceVariant,
+        )
         Spacer(Modifier.width(8.dp))
         Text(
             modifier = Modifier.weight(1f),
@@ -121,7 +118,7 @@ fun QuickAddRow(
             .compactRowPadding(piece),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        QuickAddIcon(quickAdd, baseData, size = 40.dp, on = panel, plain = MaterialTheme.colorScheme.surface)
+        CategoryCircle(quickAdd.type, quickAdd.category(baseData))
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -166,8 +163,11 @@ fun QuickAddRow(
 @ReadOnlyComposable
 fun QuickAdd.name(baseData: AppBaseData): String =
     title?.value
-        ?: baseData.categories.find { it.id == category }?.name?.value
+        ?: category(baseData)?.name?.value
         ?: stringResource(type.label())
+
+private fun QuickAdd.category(baseData: AppBaseData): Category? =
+    baseData.categories.find { it.id == category }
 
 /** Its amount, signed, in its account's currency; null when it's entered each time. */
 internal fun QuickAdd.signedAmount(baseData: AppBaseData): String? =
@@ -196,30 +196,4 @@ private fun QuickAdd.accounts(baseData: AppBaseData): String {
     val from = name(account) ?: stringResource(R.string.deleted)
     val to = toAccount ?: return from
     return "$from → ${name(to) ?: stringResource(R.string.deleted)}"
-}
-
-// The category's icon on a light tint of its color over what it's [on], as Home's compact rows draw it;
-// a transfer's arrows, or no category's icon, on [plain].
-@Composable
-private fun QuickAddIcon(quickAdd: QuickAdd, baseData: AppBaseData, size: Dp, on: Color, plain: Color) {
-    val category = baseData.categories.find { it.id == quickAdd.category }
-    val tinted = category?.let { categoryColor(it.color.value).tinted(on) }
-    val background = tinted?.fill ?: plain
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(background),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (quickAdd.type == TransactionType.TRANSFER) {
-            NivyIcon(icon = R.drawable.ic_transfer, tint = MaterialTheme.colorScheme.onSurface)
-        } else {
-            ItemIconSDefaultIcon(
-                iconName = category?.icon?.id,
-                defaultIcon = R.drawable.ic_custom_category_s,
-                tint = tinted?.content ?: readableOn(background),
-            )
-        }
-    }
 }
