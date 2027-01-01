@@ -1,19 +1,12 @@
 package com.nivy.loans.loan
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.loans.LoanModal
 import com.nivy.loans.loan.data.DisplayLoan
@@ -74,19 +67,7 @@ internal fun BoxWithConstraintsScope.UI(
         onReordered = {
             onEventHandler.invoke(LoanScreenEvent.OnReordered(reorderedList = it))
         }
-    ) { _, item ->
-        Text(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(end = 24.dp)
-                .padding(vertical = 8.dp),
-            text = item.loan.name.value,
-            style = MaterialTheme.typography.titleLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold
-            )
-        )
-    }
+    ) { it.loan.name.value }
 
     if (state.loanModalData != null) {
         LoanModal(

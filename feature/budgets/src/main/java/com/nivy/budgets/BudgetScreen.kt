@@ -170,19 +170,7 @@ internal fun BoxWithConstraintsScope.UI(
             onEvent(BudgetScreenEvent.OnReorderModalVisible(false))
         },
         onReordered = { onEvent(BudgetScreenEvent.OnReorder(it)) }
-    ) { _, item ->
-        Text(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(end = 24.dp)
-                .padding(vertical = 8.dp),
-            text = item.budget.name.value,
-            style = MaterialTheme.typography.titleLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold
-            )
-        )
-    }
+    ) { it.budget.name.value }
 
     BudgetModal(
         modal = state.budgetModalData,

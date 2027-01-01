@@ -126,11 +126,10 @@ internal fun LeftChart(byDay: LeftByDay, held: Int? = null, onHold: ((Int?) -> U
 
 /**
  * The month's first and last days under the chart, and between them the last day so far, marked, as
- * [today] writes it: left out without it. Where [endsGiveWay], an end so near it that the labels would
- * meet is left out instead.
+ * [today] writes it: left out without it. An end so near it that the labels would meet is left out.
  */
 @Composable
-internal fun LeftLabels(byDay: LeftByDay, today: String?, endsGiveWay: Boolean = false) {
+internal fun LeftLabels(byDay: LeftByDay, today: String?) {
     val labels = buildList {
         add(0f to dayLabel(byDay.firstDay))
         if (today != null) add(dayEnd(byDay.days, byDay.elapsed) to today)
@@ -141,7 +140,7 @@ internal fun LeftLabels(byDay: LeftByDay, today: String?, endsGiveWay: Boolean =
         // As far in as the chart.
         modifier = Modifier.padding(horizontal = 8.dp),
         selectedIndex = if (today != null) 1 else null,
-        optional = if (endsGiveWay) setOf(0, labels.lastIndex) else emptySet(),
+        optional = setOf(0, labels.lastIndex),
     )
 }
 

@@ -902,7 +902,6 @@
     <string name="set_transaction_type">Choose transaction type</string>
     <string name="transfer">Transfer</string>
     <string name="selected_text">Selected</string>
-    <string name="search_currency">Search (USD, EUR, GBP, BTC, etc.)</string>
     <string name="pre_selected">Pre-selected</string>
     <string name="crypto">Crypto</string>
     <string name="choose_color">Select a color</string>

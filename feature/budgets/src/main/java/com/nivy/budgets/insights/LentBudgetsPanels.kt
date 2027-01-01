@@ -72,7 +72,7 @@ internal fun LentSpendingLeft(shown: SpendingLeftShown) {
         }
         Spacer(Modifier.height(20.dp))
         LeftChart(byDay)
-        LeftLabels(byDay, today = todayLabel(byDay.lastSoFar), endsGiveWay = true)
+        LeftLabels(byDay, today = todayLabel(byDay.lastSoFar))
         LeftNotes(shown.pace, shown.chargedLater, shown.currency, thisMonth = carry != null, kinds = kinds)
     }
 }

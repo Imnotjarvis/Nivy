@@ -26,7 +26,6 @@ import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
-import com.nivy.design.system.colors.dynamicContrast
 import com.nivy.design.system.colors.readableOn
 import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.material3.MaterialTheme
@@ -104,7 +103,7 @@ private fun CustomerJourneyCard(
                         .padding(8.dp), // enlarge click area
                     icon = R.drawable.ic_dismiss,
                     size = IconSize.Large,
-                    tint = background.dynamicContrast(),
+                    tint = readableOn(background),
                     contentDescription = stringResource(R.string.dismiss),
                 )
 

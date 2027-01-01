@@ -100,19 +100,7 @@ internal fun BoxWithConstraintsScope.UI(
         initialItems = state.quickAdds,
         dismiss = { onEvent(QuickAddsEvent.ReorderVisible(false)) },
         onReordered = { onEvent(QuickAddsEvent.Reorder(it)) },
-    ) { _, quickAdd ->
-        Text(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(end = 24.dp)
-                .padding(vertical = 8.dp),
-            text = quickAdd.name(state.baseData),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-            ),
-        )
-    }
+    ) { it.name(state.baseData) }
 }
 
 @Composable

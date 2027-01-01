@@ -62,9 +62,10 @@ import com.nivy.design.system.colors.asItemColor
 import com.nivy.design.system.colors.code
 import com.nivy.design.system.colors.codeShown
 import com.nivy.design.system.colors.colorOfCode
-import com.nivy.design.system.colors.dynamicContrast
 import com.nivy.design.system.colors.greyShareAt
 import com.nivy.design.system.colors.isGrey
+import com.nivy.design.system.colors.onTint
+import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.ringAngle
 import com.nivy.design.system.colors.wheelColor
 import com.nivy.design.system.colors.wheelGrey
@@ -209,7 +210,8 @@ private fun Ring(
             modifier = Modifier.size(IconSize),
             iconName = icon,
             defaultIcon = defaultIcon,
-            tint = color.dynamicContrast(),
+            // A grey has no hue to keep in its icon.
+            tint = if (color.isGrey()) readableOn(color) else color.onTint(color),
         )
     }
 }

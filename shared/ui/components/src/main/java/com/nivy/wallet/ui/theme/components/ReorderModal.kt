@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -25,6 +27,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.ViewCompat
@@ -47,8 +50,8 @@ import com.nivy.wallet.ui.theme.modal.dialogOpening
 import com.nivy.wallet.ui.theme.modal.retainState
 
 /**
- * The dialog that puts a page's [initialItems] in another order, each row moved by its handle. Done tells
- * [onReordered] the order the list shows, if a row was moved.
+ * The dialog that puts a page's [initialItems] in another order, each by its [name], in its [color],
+ * moved by its handle. Done tells [onReordered] the order the list shows, if a row was moved.
  */
 @Suppress("ParameterNaming")
 @Composable
@@ -58,7 +61,8 @@ fun <T> BoxScope.ReorderModal(
     dismiss: () -> Unit,
     onReordered: (List<T>) -> Unit,
     modifier: Modifier = Modifier,
-    itemContent: @Composable (Int, T) -> Unit
+    color: @Composable (T) -> Color = { MaterialTheme.colorScheme.onSurface },
+    name: @Composable (T) -> String,
 ) {
     // The order the list shows once a row has moved, for Done to save. The page may load its items
     // again meanwhile: the list doesn't show those, so they don't change it. Each opening starts from
@@ -99,7 +103,7 @@ fun <T> BoxScope.ReorderModal(
             factory = {
                 SheetRows(it).apply {
                     val itemTouchHelper = itemTouchHelper(colorMedium, haptics)
-                    adapter = Adapter(reordered ?: initialItems, itemTouchHelper, itemContent) { items ->
+                    adapter = Adapter(reordered ?: initialItems, itemTouchHelper, name, color) { items ->
                         reordered = items
                     }
                     layoutManager = LinearLayoutManager(it)
@@ -147,7 +151,8 @@ private class SheetRows(context: Context) : RecyclerView(context) {
 private class Adapter<T>(
     items: List<T>,
     private val itemTouchHelper: ItemTouchHelper,
-    private val itemContent: @Composable (Int, T) -> Unit,
+    private val name: @Composable (T) -> String,
+    private val color: @Composable (T) -> Color,
     private val onReorder: (List<T>) -> Unit,
 ) : RecyclerView.Adapter<Adapter<T>.ItemViewHolder>() {
     private val items = items.toMutableList()
@@ -192,7 +197,17 @@ private class Adapter<T>(
 
                     Spacer(Modifier.width(4.dp))
 
-                    itemContent(bindingAdapterPosition, item)
+                    Text(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = 24.dp)
+                            .padding(vertical = 8.dp),
+                        text = name(item),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            color = color(item),
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
                 }
             }
         }

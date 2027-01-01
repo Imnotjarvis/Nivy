@@ -129,9 +129,9 @@ class BucketsFiguresTest {
 
     @Test
     fun `a day ends across the chart as far as the month has gone`() {
-        dayEnd(month, 0) shouldBe 0f
-        dayEnd(month, 15) shouldBe 0.5f
-        dayEnd(month, 30) shouldBe 1f
+        dayEnd(month.days, 0) shouldBe 0f
+        dayEnd(month.days, 15) shouldBe 0.5f
+        dayEnd(month.days, 30) shouldBe 1f
     }
 
     @Test

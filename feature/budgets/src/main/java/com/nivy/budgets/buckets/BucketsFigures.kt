@@ -83,10 +83,7 @@ internal data class ChartScale(val low: Double, val high: Double)
 internal fun chartScale(split: MonthSplit): ChartScale =
     ChartScale(low = minOf(0.0, (leftAfterEachDay(split) + leftAsChargesCome(split)).min()), high = split.free)
 
-/** Where [day] ends across the chart, from 0 at the month's start to 1 at its end. */
-internal fun dayEnd(split: MonthSplit, day: Int): Float = dayEnd(split.days, day)
-
-/** Where [day] ends across the chart of a month of [days]. */
+/** Where [day] ends across the chart of a month of [days], from 0 at its start to 1 at its end. */
 internal fun dayEnd(days: Int, day: Int): Float = day.toFloat() / days
 
 /**

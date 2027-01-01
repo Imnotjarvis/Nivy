@@ -216,21 +216,13 @@ internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: 
             val byDay = remember(split) { leftByDay(split) }
             Spacer(Modifier.height(20.dp))
             LeftChart(byDay, held ?: touched) { touched = it }
-            LeftLabels(byDay, todayLabel(split))
+            LeftLabels(byDay, today = stringResource(R.string.today).takeIf { split.current })
             LeftNotes(paceNote(split), chargedLaterOnChart(split), currency, thisMonth = carry != null)
         } else if (split.elapsed > 0) {
             Spacer(Modifier.height(16.dp))
             PanelNote(stringResource(R.string.buckets_nothing_left))
         }
     }
-}
-
-// Today's label under the chart, in the current month, unless it's so near an end that the labels would meet.
-@Composable
-@ReadOnlyComposable
-private fun todayLabel(split: MonthSplit): String? {
-    val today = dayEnd(split, split.elapsed)
-    return stringResource(R.string.today).takeIf { split.current && today > EdgeRoom && today < 1 - EdgeRoom }
 }
 
 /**
@@ -443,8 +435,6 @@ internal fun PairRow(
 
 // A category's color as the app shows it on a panel, in minimal colors its grey as a mark (asMark).
 private fun spendColor(row: SpendRow): Color = row.color?.value?.toComposeColor()?.asMark() ?: Gray
-
-private const val EdgeRoom = 0.12f
 
 // A step's dot and its distance from the name, as a row's in a panel; and how far down the dot sits
 // once the name wraps, beside its first line at any text size, as a panel's row puts it.

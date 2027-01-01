@@ -26,7 +26,7 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.White
-import com.nivy.wallet.ui.theme.components.NivyOutlinedButtonFillMaxWidth
+import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import androidx.compose.material3.MaterialTheme
 import com.nivy.navigation.rememberOnBack
 
@@ -93,11 +93,13 @@ internal fun OnboardingType(
 
         Spacer(Modifier.height(16.dp))
 
-        NivyOutlinedButtonFillMaxWidth(
+        NivyOutlinedButton(
             modifier = Modifier
-                .padding(16.dp),
+                .padding(16.dp)
+                .fillMaxWidth(),
             text = stringResource(R.string.import_backup_file),
-            iconStart = R.drawable.ic_export_csv
+            iconStart = R.drawable.ic_export_csv,
+            padding = 16.dp
         ) {
             onStartImport()
         }
