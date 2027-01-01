@@ -143,18 +143,4 @@ class EndingPlanTest : PlanTest() {
         parking.unpaid().size shouldBe 62
         parking.unpaid().toSet().size shouldBe 62
     }
-
-    @Test
-    fun `a plan from before it remembered its last date plans on after the latest of its payments`() = runTest {
-        // given
-        val parking = plan(from = "2026-11-01", to = "2027-01-31", every = IntervalType.DAY)
-        parking.forgetsItsLastDate()
-
-        // when
-        parking.pay("2026-11-01")
-
-        // then
-        parking.unpaid().last() shouldBe at("2027-01-12")
-        parking.kept()?.plannedUntil shouldBe at("2027-01-12")
-    }
 }

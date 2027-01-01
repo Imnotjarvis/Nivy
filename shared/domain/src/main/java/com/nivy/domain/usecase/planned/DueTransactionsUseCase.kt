@@ -2,6 +2,7 @@ package com.nivy.domain.usecase.planned
 
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.base.time.endOf
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.data.model.PlannedPaymentRuleId
@@ -20,7 +21,6 @@ import com.nivy.domain.UndoOffers
 import com.nivy.domain.Undoable
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.wallet.utils.atEndOfDay
 import java.time.Instant
 import javax.inject.Inject
 
@@ -69,7 +69,7 @@ class DueTransactionsUseCase @Inject constructor(
         val handled = databaseTransaction.run {
             if (stillDue(listOf(transaction)).isEmpty()) return@run null
             transactionRepository.save(paid)
-            afterHandled(transaction, handledUpTo = transaction.time)
+            afterHandled(transaction)
         }
         return handled?.let { Settled(paid, it) }
     }
@@ -97,12 +97,10 @@ class DueTransactionsUseCase @Inject constructor(
     internal suspend fun delete(due: List<Transaction>): List<Handled> = databaseTransaction.run {
         // Deleted, a transaction takes its tags' links with it.
         val tags = tagRepository.findByAssociatedId(due.map { AssociationId(it.id.value) })
-        val lastOfRule = due.groupBy { it.metadata.recurringRuleId }.mapValues { (_, all) -> all.maxOf { it.time } }
         due.map { transaction ->
             val id = AssociationId(transaction.id.value)
             transactionRepository.deleteById(transaction.id)
-            afterHandled(transaction, handledUpTo = lastOfRule.getValue(transaction.metadata.recurringRuleId))
-                .copy(tags = tags[id].orEmpty().map { TagAssociation(it.id, id) })
+            afterHandled(transaction).copy(tags = tags[id].orEmpty().map { TagAssociation(it.id, id) })
         }
     }
 
@@ -126,7 +124,7 @@ class DueTransactionsUseCase @Inject constructor(
             transactionRepository.saveMany(handled.map { it.due })
             tagRepository.associateMany(handled.flatMap { it.tags })
         }
-        val endOfToday = with(timeConverter) { timeProvider.localDateNow().atEndOfDay().toUTC() }
+        val endOfToday = timeConverter.endOf(timeProvider.localDateNow())
         val byHand = handled.filter {
             it.rule?.automatic == true && !it.addsItself && !it.due.settled && it.due.time <= endOfToday
         }
@@ -149,9 +147,9 @@ class DueTransactionsUseCase @Inject constructor(
 
     /**
      * Once a transaction is paid, skipped or deleted, a one-time rule has nothing left to plan, and a
-     * recurring one gets more occurrences so that it keeps going, after those [handledUpTo].
+     * recurring one gets more occurrences so that it keeps going.
      */
-    private suspend fun afterHandled(transaction: Transaction, handledUpTo: Instant): Handled {
+    private suspend fun afterHandled(transaction: Transaction): Handled {
         val rule = transaction.metadata.recurringRuleId
             ?.let { plannedPaymentRuleRepository.findById(PlannedPaymentRuleId(it)) }
             ?: return Handled(transaction, rule = null)
@@ -159,7 +157,7 @@ class DueTransactionsUseCase @Inject constructor(
             plannedPaymentRuleRepository.deleteById(rule.id)
             return Handled(transaction, rule)
         }
-        return Handled(transaction, rule, planned = plannedPaymentsGenerator.topUp(rule, handledUpTo))
+        return Handled(transaction, rule, planned = plannedPaymentsGenerator.topUp(rule))
     }
 
     // This transaction, a transfer bringing [amount], or what the day's rate makes of what leaves.

@@ -7,9 +7,7 @@ import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.ui.time.TimeFormatter
-import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.TimePeriod
 import java.time.DayOfWeek
 import java.time.Instant
@@ -22,12 +20,7 @@ import java.util.Locale
 /** The [period]'s words, as its chip names it: "Last 12 months", "November", "All time". */
 @Composable
 @ReadOnlyComposable
-internal fun periodWords(period: TimePeriod): String = period.toDisplay(
-    startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
-    timeConverter = LocalTimeConverter.current,
-    timeProvider = LocalTimeProvider.current,
-    timeFormatter = LocalTimeFormatter.current,
-)
+internal fun periodWords(period: TimePeriod): String = period.toDisplay()
 
 /** The unit a total is of, as words say it: "day", "month", "year". */
 @Composable

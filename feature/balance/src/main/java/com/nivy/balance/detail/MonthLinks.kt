@@ -3,6 +3,8 @@ package com.nivy.balance.detail
 import androidx.compose.runtime.Stable
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.TimeConverter
+import com.nivy.base.time.endOf
+import com.nivy.base.time.startOf
 import com.nivy.data.model.Category
 import com.nivy.data.model.TransactionId
 import com.nivy.navigation.EditTransactionScreen
@@ -12,7 +14,6 @@ import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.spending.Figure
 import com.nivy.wallet.domain.pure.spending.FigureCategories
 import com.nivy.wallet.domain.pure.spending.FigureKind
-import java.time.LocalTime
 
 /**
  * What a tap on the Balance page's amounts opens: the transactions each counts, on a page titled as its
@@ -41,10 +42,8 @@ internal class MonthLinks(
         { open(EditTransactionScreen(initialTransactionId = id.value, type = TransactionType.EXPENSE)) }
 
     // The point's days whole, but none of them outside the period.
-    private fun pointRange(index: Int): ClosedTimeRange = with(converter) {
-        ClosedTimeRange(
-            from = maxOf(detail.points[index].atStartOfDay().toUTC(), detail.range.from),
-            to = minOf(detail.closingDay(index).atTime(LocalTime.MAX).toUTC(), detail.range.to),
-        )
-    }
+    private fun pointRange(index: Int): ClosedTimeRange = ClosedTimeRange(
+        from = maxOf(converter.startOf(detail.points[index]), detail.range.from),
+        to = minOf(converter.endOf(detail.closingDay(index)), detail.range.to),
+    )
 }

@@ -2,8 +2,8 @@ package com.nivy.wallet.data.model
 
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.base.time.endOf
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.YearMonth
 
 /**
@@ -33,9 +33,9 @@ fun monthBefore(
     timeProvider: TimeProvider,
 ): MonthBefore? {
     val today = timeProvider.localDateNow()
-    val month = period.month?.let { YearMonth.of(period.year ?: today.year, it.monthValue) } ?: return null
+    val month = period.yearMonth(timeProvider) ?: return null
     fun YearMonth.range() = period().toRange(startDayOfMonth, timeConverter, timeProvider)
-    fun FromToTimeRange.through(day: LocalDate) = copy(to = with(timeConverter) { day.atTime(LocalTime.MAX).toUTC() })
+    fun FromToTimeRange.through(day: LocalDate) = copy(to = timeConverter.endOf(day))
 
     val shown = month.range()
     val before = month.minusMonths(1)

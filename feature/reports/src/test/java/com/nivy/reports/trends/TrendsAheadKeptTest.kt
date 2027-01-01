@@ -7,7 +7,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import com.nivy.ui.testing.FingerTest
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.model.period
 import io.kotest.assertions.throwables.shouldThrow
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
@@ -120,7 +119,7 @@ class TrendsAheadKeptTest : FingerTest() {
     // The sample's trends once December is the current month.
     private fun decemberBegun(): TrendsState {
         val months = TrendsSample.Detail.months
-        val december = months.last().copy(period = YearMonth.of(2026, 12).period())
+        val december = months.last().copy(month = YearMonth.of(2026, 12))
         return TrendsSample.State.copy(
             detail = TrendsSample.Detail.copy(months = (months.drop(1) + december).toImmutableList()),
         )

@@ -44,7 +44,7 @@ internal fun wallet(
 /** This wallet once [plan] is written into it, with the next payment of each planned payment due. */
 internal fun NivyWallet.with(plan: CashewPlan): NivyWallet {
     val written = plan.transactions.mapTo(HashSet()) { it.id }
-    val plansPaid = plan.paidPlans.keys.filter { it.interval == null }
+    val plansPaid = plan.paidPlans.filter { it.interval == null }
     return copy(
         accounts = accounts + plan.accounts,
         categories = categories + plan.categories,

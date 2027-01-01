@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.IntervalType
+import com.nivy.base.time.endOf
 import com.nivy.design.system.shapes.outline
 import com.nivy.ui.time.LocalDateTimePicker
 import com.nivy.ui.time.LocalTimeFormatter
@@ -96,7 +97,7 @@ fun BoxWithConstraintsScope.ChoosePeriodModal(
         ChooseMonth(
             year = year,
             onYear = { year = it },
-            selected = period?.month?.let { YearMonth.of(period?.year ?: thisYear, it.monthValue) },
+            selected = period?.yearMonth(timeProvider),
         ) {
             period = it.period()
         }
@@ -217,10 +218,10 @@ private fun ColumnScope.FromToRange(
                 null
             } else {
                 timeRange?.copy(
-                    to = with(converter) { to?.plusDays(1)?.minusNanos(1)?.toUTC() }
+                    to = to?.let { converter.endOf(it.toLocalDate()) }
                 ) ?: FromToTimeRange(
                     from = null,
-                    to = with(converter) { to?.plusDays(1)?.minusNanos(1)?.toUTC() }
+                    to = to?.let { converter.endOf(it.toLocalDate()) }
                 )
             }
         )

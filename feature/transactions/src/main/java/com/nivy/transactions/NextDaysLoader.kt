@@ -5,6 +5,7 @@ import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.localDate
+import com.nivy.base.time.startOf
 import com.nivy.data.model.Account
 import com.nivy.data.model.CreditCard
 import com.nivy.data.model.CreditCardId
@@ -48,7 +49,7 @@ class NextDaysLoader @Inject constructor(
         if (!hasNextDays(account.type)) return null
         return withContext(dispatchers.io) {
             val today = timeProvider.localDateNow()
-            val end = with(timeConverter) { today.plusDays(NextDaysCount.toLong()).atStartOfDay().toUTC() }
+            val end = timeConverter.startOf(today.plusDays(NextDaysCount.toLong()))
             // Its own and the transfers planned to it, the overdue ones too, each with when it moves the
             // balance: a card's own payment when the card charges it, a transfer in when it's due.
             val unpaid = transactionRepository.findAllDueToBetweenByAccount(nivyMinTime(), end, account.id)

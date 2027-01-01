@@ -29,6 +29,8 @@ import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.dayPartHours
+import com.nivy.wallet.ui.component.monthName
+import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.weekdayName
 import com.nivy.wallet.ui.component.wholeOrCents
@@ -83,7 +85,7 @@ private fun noSpendStat(full: List<MonthTrend>): Stat {
     return Stat(
         label = stringResource(R.string.month_no_spend_days),
         value = stringResource(R.string.trends_a_month, days.average().roundToInt().toString()),
-        note = stringResource(R.string.trends_best_month, best.habits.noSpendDays, monthName(best.period)),
+        note = stringResource(R.string.trends_best_month, best.habits.noSpendDays, monthName(best.month)),
         trend = days,
     )
 }
@@ -238,7 +240,7 @@ internal fun recordStats(records: Records, currency: String): List<Stat> = build
             Stat(
                 stringResource(R.string.trends_most_saved),
                 plusSign(it.amount, it.kind) + amountAndCode(it.amount, currency, it.kind),
-                monthYear(it.period),
+                monthYear(it.month),
             )
         )
     }
@@ -247,7 +249,7 @@ internal fun recordStats(records: Records, currency: String): List<Stat> = build
             Stat(
                 stringResource(R.string.trends_most_spent),
                 amountAndCode(it.amount, currency, it.kind),
-                monthYear(it.period),
+                monthYear(it.month),
             )
         )
     }

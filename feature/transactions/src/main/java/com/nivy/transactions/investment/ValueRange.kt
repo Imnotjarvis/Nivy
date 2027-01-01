@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.localDate
+import com.nivy.base.time.startOf
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.data.NivyCurrency
@@ -87,7 +88,7 @@ private fun ValueHistory.startOf(range: ValueRange, converter: TimeConverter): I
         ValueRange.Year -> today.minusYears(1)
         ValueRange.All, is ValueRange.Own -> return null
     }
-    return with(converter) { day.atStartOfDay().toUTC() }
+    return converter.startOf(day)
 }
 
 private const val MonthsInAQuarter = 3L

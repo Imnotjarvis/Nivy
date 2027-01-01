@@ -21,7 +21,6 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.navigation.FigureScreen
 import com.nivy.ui.R
-import com.nivy.wallet.data.model.period
 import com.nivy.wallet.domain.pure.spending.FigureKind
 import com.nivy.wallet.ui.component.AmountLink
 import com.nivy.wallet.ui.component.ChartPanel
@@ -35,6 +34,7 @@ import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.RateLine
 import com.nivy.wallet.ui.component.SavedBars
 import com.nivy.wallet.ui.component.approxAmount
+import com.nivy.wallet.ui.component.monthLabel
 import com.nivy.wallet.ui.component.monthName
 import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.component.percent
@@ -65,7 +65,7 @@ internal fun NetWorthPanel(
     // Under the net worth's line by as much of it as prices rose, it would tell how much that is.
     val adjusted = detail.adjustedNetWorth.takeUnless { AmountPrivacy.hidesHint(AmountKind.Balance) }
     ChartPanel(
-        title = overTitle(detail.range, months.first().period),
+        title = overTitle(detail.range, months.first().month),
         legend = { NetWorthLegend(forecast = outlook != null, adjusted = adjusted != null) },
         // Over any range, or a longer title, "Since September 2023", would push it under.
         legendUnder = true,
@@ -80,18 +80,16 @@ internal fun NetWorthPanel(
             adjusted = adjusted?.let { listOfNotNull(start?.netWorth) + it.values },
             first = lead,
         )
-        val ahead = ahead(months.last().period, outlook?.months?.size ?: 0)
-        val periods = listOfNotNull(start?.period) + months.map { it.period } + ahead
-        val axis = monthAxis(periods, lead)
-        MonthLabels(axis, periods.size, selected + lead)
+        val drawn = (start?.month ?: months.first().month).months(lead + months.size + (outlook?.months?.size ?: 0))
+        MonthLabels(monthAxis(drawn, lead), drawn.size, selected + lead)
         if (outlook != null) {
             val end = outlook.months.lastOrNull()
-            if (end != null && ahead.isNotEmpty()) {
+            if (end != null) {
                 Spacer(Modifier.height(12.dp))
                 PanelNote(
                     stringResource(
                         R.string.trends_likely_end,
-                        monthName(ahead.last()),
+                        monthName(drawn.last()),
                         approxAmount(end.likely),
                         currency,
                     )
@@ -155,7 +153,7 @@ internal fun netWorthBubble(
         if (always) amount.formatAlways(currency) else amount.format(currency, kind)
     val chosen = detail.months[selected]
     val before = detail.months.getOrNull(selected - 1)?.netWorth ?: detail.start?.netWorth
-    add(monthYear(chosen.period) to BubbleLine.Label)
+    add(monthYear(chosen.month) to BubbleLine.Label)
     val held = write(chosen.netWorth, worthKind(selected, detail.months.size))
     add("$held $currency".unbroken() to BubbleLine.Amount)
     if (before != null) {
@@ -169,7 +167,7 @@ internal fun netWorthBubble(
             R.string.trends_in_month,
             sign + write(abs(moved)),
             currency,
-            monthName(chosen.period),
+            monthName(chosen.month),
         )
         add(change.amountsUnbroken(currency) to look)
     }
@@ -179,7 +177,7 @@ internal fun netWorthBubble(
     if (worth != null && worth != chosen.netWorth) {
         val line = stringResource(R.string.trends_adjusted_amount, write(worth), currency)
         add(line.amountsUnbroken(currency) to BubbleLine.Label)
-        val month = shortMonthYear(adjusted.pricesOf.period()).unbroken()
+        val month = shortMonthYear(adjusted.pricesOf).unbroken()
         add(stringResource(R.string.trends_with_prices_as_in, month) to BubbleLine.Label)
     }
 }
@@ -339,12 +337,12 @@ internal fun IncomeExpensesPanel(
         Spacer(Modifier.height(12.dp))
         val chosen = months[selected]
         PanelNote(
-            text = stringResource(R.string.trends_in_the_month, monthInYear(chosen.period)),
+            text = stringResource(R.string.trends_in_the_month, monthLabel(chosen.month)),
             fontWeight = FontWeight.Normal,
         )
         Spacer(Modifier.height(4.dp))
-        val income = monthFigure(FigureKind.Income, chosen.period, stringResource(R.string.income))
-        val expenses = monthFigure(FigureKind.Expenses, chosen.period, stringResource(R.string.expenses))
+        val income = monthFigure(FigureKind.Income, chosen.month, stringResource(R.string.income))
+        val expenses = monthFigure(FigureKind.Expenses, chosen.month, stringResource(R.string.expenses))
         // Side by side, or under each other where the two don't fit a row: far enough apart then for
         // each to answer across 48 dp.
         FlowRow(

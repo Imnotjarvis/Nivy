@@ -8,10 +8,11 @@ import androidx.work.WorkerParameters
 import com.nivy.base.time.INSTANT_MAX_SAFE
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.base.time.endOf
+import com.nivy.base.time.startOf
 import com.nivy.data.db.dao.TransactionDao
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.domain.AppStarter
-import com.nivy.wallet.utils.atEndOfDay
 import com.nivy.ui.R
 import com.nivy.wallet.android.notification.NotificationService
 import com.nivy.wallet.domain.logic.notification.TransactionReminderScheduler
@@ -42,11 +43,11 @@ class TransactionReminderWorker @AssistedInject constructor(
     }
 
     // One paid with a card today is dated when the card charges it, later on.
-    private suspend fun hasTransactionToday(): Boolean = with(timeConverter) {
+    private suspend fun hasTransactionToday(): Boolean {
         val today = timeProvider.localDateNow()
-        val start = today.atStartOfDay().toUTC()
-        val end = today.atEndOfDay().toUTC()
-        transactionDao.findAllBetween(startDate = start, endDate = INSTANT_MAX_SAFE)
+        val start = timeConverter.startOf(today)
+        val end = timeConverter.endOf(today)
+        return transactionDao.findAllBetween(startDate = start, endDate = INSTANT_MAX_SAFE)
             .any { transaction ->
                 listOfNotNull(transaction.dateTime, transaction.purchaseDateTime).any { it in start..end }
             }

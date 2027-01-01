@@ -19,7 +19,9 @@ import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.base.time.endOf
 import com.nivy.base.time.localDate
+import com.nivy.base.time.startOf
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
@@ -57,6 +59,9 @@ import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.chart.chartPoints
 import com.nivy.wallet.domain.pure.chart.chartStep
 import com.nivy.wallet.domain.pure.data.LeftOut
+import com.nivy.wallet.domain.pure.data.monthOf
+import com.nivy.wallet.domain.pure.data.monthsBefore
+import com.nivy.wallet.domain.pure.data.wholeMonth
 import com.nivy.wallet.domain.pure.forecast.lowestAhead
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.spending.chosen
@@ -75,7 +80,6 @@ import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 import javax.inject.Inject
 import kotlin.random.Random
 
@@ -148,9 +152,9 @@ class MonthDetailUseCase @Inject constructor(
 
             // What's due in the accounts in the balance and counts from the current month's start, overdue
             // too, as the balance after planned payments has it.
-            val currentStart = TimePeriod.currentMonth(startDayOfMonth, timeProvider)
-                .toRange(startDayOfMonth, timeConverter, timeProvider).from()
-            val startOfToday = with(timeConverter) { timeProvider.localDateNow().atStartOfDay().toUTC() }
+            val current = monthOf(timeProvider.localDateNow(), startDayOfMonth)
+            val currentStart = wholeMonth(current, startDayOfMonth).range(timeConverter).from
+            val startOfToday = timeConverter.startOf(timeProvider.localDateNow())
             val dueMoves = countedDueUseCase.balanceMovesBy(
                 to = range.to(),
                 monthStart = currentStart,
@@ -251,7 +255,7 @@ class MonthDetailUseCase @Inject constructor(
      * with none; its last as [lastMoment] has it.
      */
     private fun bounded(range: FromToTimeRange, first: LocalDate?): FromToTimeRange {
-        val from = range.from ?: startOf(first ?: timeProvider.localDateNow())
+        val from = range.from ?: timeConverter.startOf(first ?: timeProvider.localDateNow())
         return FromToTimeRange(from, range.copy(from = from).lastMoment())
     }
 
@@ -261,7 +265,7 @@ class MonthDetailUseCase @Inject constructor(
      */
     private fun FromToTimeRange.lastMoment(): Instant {
         val lastDay = maxOf(timeProvider.localDateNow(), from().localDate(timeConverter))
-        return maxOf(to ?: endOf(lastDay), from())
+        return maxOf(to ?: timeConverter.endOf(lastDay), from())
     }
 
     /**
@@ -278,7 +282,7 @@ class MonthDetailUseCase @Inject constructor(
         now: Instant,
         dueMoves: List<DueMove>,
     ): Triple<Double, Double, List<Double>> {
-        val ends = points.closing.map(::endOf)
+        val ends = points.closing.map(timeConverter::endOf)
         val begun = ends.take(points.actual).map { minOf(it, now) }
         val ahead = ends.drop(points.actual)
         val times = begun + ahead + listOf(from.minusMillis(1), now, maxOf(now, end))
@@ -317,11 +321,8 @@ class MonthDetailUseCase @Inject constructor(
 
     // Where the months before [period] that the detail looks back on begin.
     private fun lookBackFrom(period: TimePeriod, startDayOfMonth: Int, range: FromToTimeRange): Instant {
-        val month = period.month ?: return range.from()
-        val year = period.year ?: timeProvider.localDateNow().year
-        return month.incrementMonthPeriod(-PastMonthsCounted.toLong(), year)
-            .toRange(startDayOfMonth, timeConverter, timeProvider)
-            .from()
+        val month = period.yearMonth(timeProvider) ?: return range.from()
+        return wholeMonth(month.minusMonths(PastMonthsCounted.toLong()), startDayOfMonth).range(timeConverter).from
     }
 
     // The month before [period], as [monthBefore] sets one against it, with its purchases.
@@ -367,7 +368,7 @@ class MonthDetailUseCase @Inject constructor(
         val planned = purchases(due + datedAhead)
         // A card charges once a month: what one charged in the month up to a day ahead is what it charges by then.
         val charged = purchases(
-            (paid.between(startOf(today.minusMonths(1)), now) + datedAhead).filter { it.byCard }
+            (paid.between(timeConverter.startOf(today.minusMonths(1)), now) + datedAhead).filter { it.byCard }
         ).chosen()
         return monthOutlook(
             days = days,
@@ -411,7 +412,8 @@ class MonthDetailUseCase @Inject constructor(
         byCard: Boolean,
     ): Map<LocalDate, Double> {
         val from = maxOf(today.minusDays(HistoryDays), first)
-        val counted = paid.between(startOf(from), startOf(today).minusMillis(1)).filter { it.byCard == byCard }
+        val counted = paid.between(timeConverter.startOf(from), timeConverter.startOf(today).minusMillis(1))
+            .filter { it.byCard == byCard }
         val byDay = purchases(counted).chosen()
             .groupBy { it.day }
             .mapValues { (_, inDay) -> inDay.sumOf { it.amount } }
@@ -422,19 +424,15 @@ class MonthDetailUseCase @Inject constructor(
     // The months before [period], oldest first, those that began on or after the [first] paid
     // transaction's day: each one's days and purchases.
     private suspend fun Month.pastMonths(first: LocalDate): List<PastMonth> {
-        val month = period.month ?: return emptyList()
-        val year = period.year ?: timeProvider.localDateNow().year
-        val ranges = (PastMonthsCounted downTo 1)
-            .map { back ->
-                month.incrementMonthPeriod(-back.toLong(), year).toRange(startDayOfMonth, timeConverter, timeProvider)
-            }
-            .filter { trackedWhole(it.from().localDate(timeConverter), first) }
-        if (ranges.isEmpty()) return emptyList()
-        val spends = purchases(paid.between(ranges.first().from(), ranges.last().to()))
-        return ranges.map { range ->
-            val days = range.days(timeConverter)
-            val inMonth = days.toSet()
-            PastMonth(days, spends.filter { it.day in inMonth })
+        if (period.month == null) return emptyList()
+        val months = monthsBefore(days.first(), PastMonthsCounted, startDayOfMonth)
+            .filter { trackedWhole(it.monthFirst, first) }
+        if (months.isEmpty()) return emptyList()
+        val from = months.first().range(timeConverter).from
+        val spends = purchases(paid.between(from, months.last().range(timeConverter).to))
+        return months.map { month ->
+            val inMonth = month.days().toSet()
+            PastMonth(month.days(), spends.filter { it.day in inMonth })
         }
     }
 
@@ -471,10 +469,6 @@ class MonthDetailUseCase @Inject constructor(
             else -> rates.signed(transaction)
         },
     )
-
-    private fun endOf(day: LocalDate): Instant = with(timeConverter) { day.atTime(LocalTime.MAX).toUTC() }
-
-    private fun startOf(day: LocalDate): Instant = with(timeConverter) { day.atStartOfDay().toUTC() }
 
     // The purchases among the [transactions], as flows in the base currency.
     private suspend fun Month.purchases(transactions: List<Transaction>): List<Flow> =

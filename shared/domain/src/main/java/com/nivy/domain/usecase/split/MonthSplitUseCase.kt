@@ -12,6 +12,7 @@ import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.countedInStats
+import com.nivy.data.model.dueDate
 import com.nivy.data.model.leftOutOfStats
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
@@ -157,7 +158,7 @@ class MonthSplitUseCase @Inject constructor(
                 due = due.filter { it.time in times },
                 planned = planned.filter { it.time in times },
                 made = made.filter { (it.metadata.purchaseDateTime ?: it.time) in times },
-                received = received.filter { (it.metadata.paidForDateTime ?: it.time) in times },
+                received = received.filter { it.dueDate in times },
             )
         }
     }

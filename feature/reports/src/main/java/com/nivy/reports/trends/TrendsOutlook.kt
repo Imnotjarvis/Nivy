@@ -2,7 +2,6 @@ package com.nivy.reports.trends
 
 import androidx.compose.runtime.Immutable
 import com.nivy.data.model.Category
-import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.domain.pure.forecast.Curve
 import com.nivy.wallet.domain.pure.forecast.KnownAhead
@@ -63,12 +62,12 @@ class MonthSpread(val ends: DoubleArray, val together: Curve, val alone: Curve, 
 @Immutable
 data class LikelyMilestone(val amount: Double, val likely: YearMonth, val early: YearMonth, val late: YearMonth?)
 
-/** A category's spending over the range's full months, and how it shifted. */
+/** A category's spending over the range's full months, the first of them [from], and how it shifted. */
 @Immutable
 data class HabitShift(
     val category: Category?,
     val values: ImmutableList<Double>,
-    val periods: ImmutableList<TimePeriod>,
+    val from: YearMonth,
     val shift: Shift,
 )
 
@@ -140,7 +139,7 @@ internal fun habitShifts(
     return flows.filter { it.purchase }.groupBy { it.category }.mapNotNull { (category, own) ->
         val values = days.map { month -> own.filter { it.day in month }.sumOf { it.amount } }
         shift(values, atLeast)?.let { shift ->
-            HabitShift(category, values.toImmutableList(), full.map { it.period }.toImmutableList(), shift)
+            HabitShift(category, values.toImmutableList(), full.first().month, shift)
         }
     }.sortedByDescending { abs(it.shift.after - it.shift.before) }.take(ListedShifts)
 }

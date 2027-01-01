@@ -25,7 +25,7 @@ value class PlannedPaymentRuleId(override val value: UUID) : UniqueId
  * @property automatic added on its due date when the app opens, without a Pay or Get tap.
  * @property plannedUntil the last of its dates a payment was planned for. One gone from up to then was
  * paid, skipped, deleted or moved to another day, and isn't planned again. Null for a one-time payment
- * still to pay.
+ * still to pay, and for a repeating one from before this was kept that had no payment left then.
  */
 data class PlannedPaymentRule(
     override val id: PlannedPaymentRuleId,

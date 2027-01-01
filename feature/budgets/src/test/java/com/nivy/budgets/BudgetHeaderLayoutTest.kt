@@ -4,9 +4,7 @@ import com.nivy.ui.testing.PxPerDp
 import com.nivy.ui.testing.assertPageHeader
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
-import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.LocalTimeProvider
+import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
@@ -51,12 +49,8 @@ class BudgetHeaderLayoutTest {
         // when: the bar's label, and the tab
         paparazzi.snapshot {
             NivyPreview(timeProvider = SampleToday) {
-                label = october.toDisplay(
-                    startDateOfMonth = 25,
-                    timeConverter = LocalTimeConverter.current,
-                    timeProvider = LocalTimeProvider.current,
-                    timeFormatter = LocalTimeFormatter.current,
-                )
+                LocalPeriodState.current.setStartDayOfMonth(25)
+                label = october.toDisplay()
             }
         }
         paparazzi.snapshot { BudgetScreenUiTest(isDark = false, state = state, startDayOfMonth = 25) }

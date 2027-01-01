@@ -83,6 +83,9 @@ fun <T : Transaction> Iterable<T>.countedInStats(): List<T> = filterNot { it.met
 /** The transactions left out of the statistics ([TransactionMetadata.leftOut]), which still count in balances. */
 fun <T : Transaction> Iterable<T>.leftOutOfStats(): List<T> = filter { it.metadata.leftOut }
 
+/** The day a planned payment was due: a paid one keeps it in its metadata. Any other's own day. */
+val Transaction.dueDate: Instant get() = metadata.paidForDateTime ?: time
+
 fun Transaction.getTransactionType(): TransactionType = when (this) {
     is Expense -> TransactionType.EXPENSE
     is Income -> TransactionType.INCOME

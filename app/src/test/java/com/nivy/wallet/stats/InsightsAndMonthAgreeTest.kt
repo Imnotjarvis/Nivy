@@ -27,6 +27,7 @@ import com.nivy.reports.trends.TrendsRange
 import com.nivy.reports.usecase.TrendsUseCase
 import com.nivy.ui.testing.SplitNumbers
 import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.data.model.period
 import com.nivy.wallet.domain.pure.spending.Runway
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
@@ -320,7 +321,7 @@ class InsightsAndMonthAgreeTest {
             // then each month's purchases by choice, the typical one, its fixed spending and its
             // spending by choice are Trends' month's: November's so far, to now
             Months.forEach { (key, shown) ->
-                val trend = onTrends.single { it.period == shown }
+                val trend = onTrends.single { it.month.period() == shown }
                 sent.lookup("purchases.$key") shouldBe FigureValue.Count(trend.habits.purchases.toDouble())
                 sent.lookup("typical.$key") shouldBe trend.habits.typical?.let { FigureValue.Amount(cents(it)) }
                 sent.lookup("fixed.$key") shouldBe FigureValue.Amount(cents(trend.fixed))

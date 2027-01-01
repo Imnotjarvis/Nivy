@@ -11,7 +11,6 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.asMark
 import com.nivy.design.system.colors.toComposeColor
 import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.ui.time.TimeFormatter
@@ -91,17 +90,11 @@ fun monthLabel(month: YearMonth): String =
 @Composable
 @ReadOnlyComposable
 fun periodName(period: TimePeriod): String {
-    val month = period.month
-    val startDay = LocalPeriodState.current.startDayOfMonth
-    return if (month != null && startDay == 1) {
-        monthYear(YearMonth.of(period.year ?: LocalTimeProvider.current.localDateNow().year, month.monthValue))
+    val month = period.yearMonth(LocalTimeProvider.current)
+    return if (month != null && LocalPeriodState.current.startDayOfMonth == 1) {
+        monthYear(month)
     } else {
-        period.toDisplay(
-            startDateOfMonth = startDay,
-            timeConverter = LocalTimeConverter.current,
-            timeProvider = LocalTimeProvider.current,
-            timeFormatter = LocalTimeFormatter.current,
-        )
+        period.toDisplay()
     }
 }
 

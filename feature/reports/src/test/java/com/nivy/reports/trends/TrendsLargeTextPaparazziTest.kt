@@ -41,7 +41,7 @@ class TrendsLargeTextPaparazziTest : PaparazziScreenshotTest(showSystemUi = fals
                             AccountsPanel(
                                 accountSeries(balances),
                                 owed = emptyList(),
-                                axis = monthAxis(detail.months.map { it.period }),
+                                axis = monthAxis(detail.months.map { it.month }),
                                 selected = 7,
                                 currency = "EUR",
                                 onSelect = {},

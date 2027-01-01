@@ -3,7 +3,6 @@ package com.nivy.reports.trends
 import androidx.compose.runtime.Immutable
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
-import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.data.daysFrom
 import com.nivy.wallet.domain.pure.spending.BiggestPurchase
 import com.nivy.wallet.domain.pure.spending.CategoryShift
@@ -65,11 +64,11 @@ data class TrendsDetail(
 )
 
 /**
- * The net worth at the end of [period], the month before the first of a range of 3, 6 or 12: from
+ * The net worth at the end of [month], the one before the first of a range of 3, 6 or 12: from
  * there to now is the whole range, where from its first month's end is a month less.
  */
 @Immutable
-data class RangeStart(val period: TimePeriod, val netWorth: Double)
+data class RangeStart(val month: YearMonth, val netWorth: Double)
 
 /**
  * The net worth at each of a range's months' ends as what it buys with prices as in the month
@@ -81,7 +80,7 @@ data class AdjustedNetWorth(val pricesOf: YearMonth, val values: ImmutableList<D
 /** A month of the trends. */
 @Immutable
 data class MonthTrend(
-    val period: TimePeriod,
+    val month: YearMonth,
     // Whether the month is over: the current month isn't.
     val complete: Boolean,
     // Whether it's over and the app was used all of it, so that its counts compare with others'.
@@ -188,9 +187,9 @@ data class Records(
     val busiestDay: DayCount?,
 )
 
-/** A month, and an amount in it, with its [kind], to hide it by. */
+/** A [month], and an amount in it, with its [kind], to hide it by. */
 @Immutable
-data class MonthAmount(val period: TimePeriod, val amount: Double, val kind: AmountKind)
+data class MonthAmount(val month: YearMonth, val amount: Double, val kind: AmountKind)
 
 /** The days from [from] to [to], both counted. */
 @Immutable

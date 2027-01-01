@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.nivy.base.kotlinxserilzation.KSerializerYearMonth
 import com.nivy.base.time.TimeProvider
 import com.nivy.domain.usecase.split.Carried
-import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.data.monthOf
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import kotlinx.serialization.Serializable
 import java.time.Month
@@ -48,13 +48,9 @@ internal fun carryChoices(running: YearMonth, since: YearMonth?, firstMonth: Yea
         picked = since,
     )
 
-/** The month a period is, as the Budget tab names its months; none for a period that isn't one. */
-internal fun TimePeriod.yearMonth(): YearMonth? =
-    month?.let { named -> year?.let { YearMonth.of(it, named.monthValue) } }
-
 /** The month running today, as the Budget tab counts its months from [startDayOfMonth]. */
 internal fun runningMonth(startDayOfMonth: Int, timeProvider: TimeProvider): YearMonth =
-    checkNotNull(TimePeriod.currentMonth(startDayOfMonth, timeProvider).yearMonth())
+    monthOf(timeProvider.localDateNow(), startDayOfMonth)
 
 /**
  * What the running month's "Spending money left" adds while what months don't spend carries over:

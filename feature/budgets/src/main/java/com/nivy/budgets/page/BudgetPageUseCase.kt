@@ -3,7 +3,6 @@ package com.nivy.budgets.page
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
-import com.nivy.budgets.buckets.yearMonth
 import com.nivy.budgets.range.BudgetRangeUseCase
 import com.nivy.budgets.range.spentOf
 import com.nivy.data.model.Account
@@ -24,6 +23,7 @@ import com.nivy.wallet.data.model.period
 import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.monthsIn
+import com.nivy.wallet.domain.pure.data.wholeMonth
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -78,11 +78,11 @@ class BudgetPageUseCase @Inject constructor(
     // What the page's chart is over: the [range]'s months, or, on a month, the [MonthsShown] that end in
     // it, none of them before the first recorded one.
     private suspend fun spanOf(period: TimePeriod, range: ClosedTimeRange, startDayOfMonth: Int): ClosedTimeRange {
-        val month = period.yearMonth() ?: return budgetRangeUseCase.fromFirstMonth(range, startDayOfMonth)
+        val month = period.yearMonth(timeProvider) ?: return budgetRangeUseCase.fromFirstMonth(range, startDayOfMonth)
         val firstRecorded = budgetRangeUseCase.firstMonth(startDayOfMonth) ?: month
         val first = maxOf(month.minusMonths(MonthsShown - 1), minOf(firstRecorded, month))
         return ClosedTimeRange(
-            from = first.period().toRange(startDayOfMonth, timeConverter, timeProvider).from(),
+            from = wholeMonth(first, startDayOfMonth).range(timeConverter).from,
             to = range.to,
         )
     }

@@ -34,8 +34,6 @@ import androidx.compose.ui.unit.dp
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.ui.theme.components.ButtonText
 import com.nivy.wallet.ui.theme.components.ClearIcon
@@ -195,13 +193,8 @@ private val NoCalendarRoom = 6.dp
  */
 @Composable
 @ReadOnlyComposable
-fun periodLabel(period: TimePeriod, shortMonth: Boolean = false): String = period.toDisplay(
-    startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
-    timeConverter = LocalTimeConverter.current,
-    timeProvider = LocalTimeProvider.current,
-    timeFormatter = LocalTimeFormatter.current,
-    shortMonth = shortMonth,
-).let { if (" - " in it) it.replace(InADate) { space -> space.value.unbroken() } else it }
+fun periodLabel(period: TimePeriod, shortMonth: Boolean = false): String = period.toDisplay(shortMonth = shortMonth)
+    .let { if (" - " in it) it.replace(InADate) { space -> space.value.unbroken() } else it }
 
 // The spaces of a range's dates, but for those before a year, and the one before the dash.
 private val InADate = Regex("(?<!-) (?!\\d{4}\\b)")

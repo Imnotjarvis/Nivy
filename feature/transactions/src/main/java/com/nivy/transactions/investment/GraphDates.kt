@@ -12,6 +12,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.localDate
+import com.nivy.base.time.startOf
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.ui.component.AxisLabels
@@ -102,7 +103,7 @@ private class DatedSpan(private val from: Instant, private val to: Instant, priv
 
     // Where a day starts along it, or the end it's past.
     private fun placeOf(day: LocalDate): Float =
-        share(from, with(converter) { day.atStartOfDay().toUTC() }, to).toFloat().coerceIn(0f, 1f)
+        share(from, converter.startOf(day), to).toFloat().coerceIn(0f, 1f)
 }
 
 /** The [dates] under a graph, no two touching at any width and text size. */

@@ -1,9 +1,9 @@
 package com.nivy.wallet.domain.pure.data
 
 import com.nivy.base.time.TimeConverter
-import com.nivy.wallet.utils.withDayOfMonthSafe
+import com.nivy.base.time.endOf
+import com.nivy.base.time.startOf
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
@@ -28,18 +28,29 @@ data class PeriodMonth(
     val cut: Boolean get() = first != monthFirst || last != monthLast
 
     /** The whole month, from its first day's start to its last one's end. */
-    fun range(timeConverter: TimeConverter): ClosedTimeRange = with(timeConverter) {
-        ClosedTimeRange(from = monthFirst.atStartOfDay().toUTC(), to = monthLast.atTime(LocalTime.MAX).toUTC())
-    }
+    fun range(timeConverter: TimeConverter): ClosedTimeRange =
+        ClosedTimeRange(from = timeConverter.startOf(monthFirst), to = timeConverter.endOf(monthLast))
+
+    /** The whole month's days, from its first to its last. */
+    fun days(): List<LocalDate> =
+        generateSequence(monthFirst) { it.plusDays(1) }.takeWhile { !it.isAfter(monthLast) }.toList()
 }
 
 /**
- * The month [day] is in, as months starting on [startDayOfMonth] go: a start day past a month's
- * end is its last day, as `TimePeriod.currentMonth` picks today's month.
+ * The month [day] is in, as months starting on [startDayOfMonth] go: with months from the 10th,
+ * November 9 is in October. A start day past a month's end is its last day.
  */
 fun monthOf(day: LocalDate, startDayOfMonth: Int): YearMonth {
     val started = day.dayOfMonth >= minOf(startDayOfMonth, day.lengthOfMonth())
     return YearMonth.from(if (started) day else day.minusMonths(1))
+}
+
+/** The whole [month], as months starting on [startDayOfMonth] go. */
+fun wholeMonth(month: YearMonth, startDayOfMonth: Int): PeriodMonth {
+    fun start(of: YearMonth) = of.atDay(minOf(startDayOfMonth, of.lengthOfMonth()))
+    val first = start(month)
+    val last = start(month.plusMonths(1)).minusDays(1)
+    return PeriodMonth(month, monthFirst = first, monthLast = last, first = first, last = last)
 }
 
 /**
@@ -50,20 +61,16 @@ fun monthOf(day: LocalDate, startDayOfMonth: Int): YearMonth {
 fun periodMonths(first: LocalDate, last: LocalDate, startDayOfMonth: Int): List<PeriodMonth> {
     if (last.isBefore(first)) return emptyList()
     return generateSequence(monthOf(first, startDayOfMonth)) { it.plusMonths(1) }
-        .map { month ->
-            val monthFirst = month.atDay(1).withDayOfMonthSafe(startDayOfMonth)
-            val monthLast = month.plusMonths(1).atDay(1).withDayOfMonthSafe(startDayOfMonth).minusDays(1)
-            PeriodMonth(month, monthFirst, monthLast, maxOf(first, monthFirst), minOf(last, monthLast))
-        }
+        .map { wholeMonth(it, startDayOfMonth) }
         .takeWhile { !it.monthFirst.isAfter(last) }
+        .map { it.copy(first = maxOf(first, it.monthFirst), last = minOf(last, it.monthLast)) }
         .toList()
 }
 
 /** The [count] whole months before the one [day] is in, oldest first, as months starting on [startDayOfMonth] go. */
 fun monthsBefore(day: LocalDate, count: Int, startDayOfMonth: Int): List<PeriodMonth> {
     val month = monthOf(day, startDayOfMonth)
-    fun start(month: YearMonth) = month.atDay(1).withDayOfMonthSafe(startDayOfMonth)
-    return periodMonths(start(month.minusMonths(count.toLong())), start(month).minusDays(1), startDayOfMonth)
+    return (count downTo 1).map { wholeMonth(month.minusMonths(it.toLong()), startDayOfMonth) }
 }
 
 /**

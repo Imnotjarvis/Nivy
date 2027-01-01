@@ -100,7 +100,7 @@ internal class CashewPlanner(internal val data: CashewData, internal val wallet:
             transactions = transactions,
             tagLinks = tagLinks,
             plannedPayments = rules,
-            paidPlans = emptyMap(),
+            paidPlans = emptySet(),
             loans = loans,
             loanRecords = loanRecords,
             budgets = planBudgets(),

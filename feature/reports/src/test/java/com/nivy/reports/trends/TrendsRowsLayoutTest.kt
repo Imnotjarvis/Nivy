@@ -38,7 +38,7 @@ class TrendsRowsLayoutTest : LaidOutTest() {
                     Column {
                         ShiftsPanel(shifts, currency = "EUR", kind = AmountKind.Spending)
                         WhatIfPanel(listOf(simulation), currency = "EUR", onOpen = {})
-                        ChangesPanel(TrendsSample.Detail.changes, TrendsSample.Detail.months.last().period, "EUR") {}
+                        ChangesPanel(TrendsSample.Detail.changes, TrendsSample.Detail.months.last().month, "EUR") {}
                     }
                 }
             }

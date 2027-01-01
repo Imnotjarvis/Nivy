@@ -2,13 +2,15 @@ package com.nivy.transactions
 
 import androidx.compose.runtime.Immutable
 import com.nivy.base.time.TimeConverter
+import com.nivy.base.time.endOf
+import com.nivy.base.time.startOf
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.chart.chartPoints
 import com.nivy.wallet.domain.pure.chart.chartStep
 import com.nivy.wallet.domain.pure.data.periodMonths
+import com.nivy.wallet.domain.pure.data.wholeMonth
 import com.nivy.wallet.utils.AmountKind
-import com.nivy.wallet.utils.withDayOfMonthSafe
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
@@ -59,7 +61,7 @@ internal fun periodBefore(days: ClosedRange<LocalDate>, startDayOfMonth: Int): C
     val months = ChronoUnit.MONTHS.between(days.start, after)
     val start = when {
         own.none { it.cut } ->
-            own.first().month.minusMonths(own.size.toLong()).atDay(1).withDayOfMonthSafe(startDayOfMonth)
+            wholeMonth(own.first().month.minusMonths(own.size.toLong()), startDayOfMonth).monthFirst
 
         months > 0 && days.start.plusMonths(months) == after -> days.start.minusMonths(months)
         else -> days.start.minusDays(ChronoUnit.DAYS.between(days.start, after))
@@ -135,12 +137,8 @@ internal fun categoryChart(
 }
 
 /** The days as a range of time, from the first's start to the last's end. */
-internal fun ClosedRange<LocalDate>.toTimeRange(converter: TimeConverter): FromToTimeRange = with(converter) {
-    FromToTimeRange(
-        from = start.atStartOfDay().toUTC(),
-        to = endInclusive.plusDays(1).atStartOfDay().toUTC().minusNanos(1),
-    )
-}
+internal fun ClosedRange<LocalDate>.toTimeRange(converter: TimeConverter): FromToTimeRange =
+    FromToTimeRange(from = converter.startOf(start), to = converter.endOf(endInclusive))
 
 // What [value] of the [flows] came to by the end of each of the [points], to the one at [last].
 private fun addedUp(points: List<LocalDate>, last: Int, flows: List<Flow>, value: (Flow) -> Double): List<Double> =

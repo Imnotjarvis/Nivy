@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import com.nivy.base.time.TimeProvider
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.period
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import javax.inject.Inject
 
@@ -48,9 +49,8 @@ class BudgetsPeriod @Inject constructor(
      * last N or all time has no month before or after it.
      */
     fun step(increment: Long): Boolean {
-        val period = selected
-        val month = period?.month ?: return false
-        select(month.incrementMonthPeriod(increment, period.year ?: timeProvider.localDateNow().year))
+        val month = selected?.yearMonth(timeProvider) ?: return false
+        select(month.plusMonths(increment).period())
         return true
     }
 }

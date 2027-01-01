@@ -58,7 +58,6 @@ import org.junit.After
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
-import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 
@@ -151,7 +150,7 @@ class ImportCashewUseCaseTest {
                 firstArg()
             }
             // Those still due stay as they are, edits included.
-            coEvery { topUp(any(), handledUpTo = Instant.parse("2026-11-05T08:00:00Z")) } answers {
+            coEvery { topUp(any()) } answers {
                 write("its occurrences after the one paid")
                 emptyList()
             }

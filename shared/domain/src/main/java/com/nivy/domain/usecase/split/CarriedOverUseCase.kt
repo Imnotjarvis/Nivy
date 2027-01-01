@@ -5,8 +5,7 @@ import com.nivy.base.time.TimeConverter
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.wallet.domain.pure.data.monthOf
-import com.nivy.wallet.domain.pure.data.periodMonths
-import com.nivy.wallet.utils.withDayOfMonthSafe
+import com.nivy.wallet.domain.pure.data.wholeMonth
 import kotlinx.coroutines.withContext
 import java.time.YearMonth
 import javax.inject.Inject
@@ -44,9 +43,8 @@ class CarriedOverUseCase @Inject constructor(
             ?: return@withContext null
         val first = maxOf(since, monthOf(firstDay, startDayOfMonth))
         if (first >= until) return@withContext null
-        fun start(month: YearMonth) = month.atDay(1).withDayOfMonthSafe(startDayOfMonth)
-        val months = periodMonths(start(first), start(until).minusDays(1), startDayOfMonth)
-            .map { MonthPart(it.range(timeConverter)) }
+        val months = generateSequence(first) { it.plusMonths(1) }.takeWhile { it < until }
+            .map { MonthPart(wholeMonth(it, startDayOfMonth).range(timeConverter)) }.toList()
         val splits = monthSplitUseCase.splits(
             parts = months,
             paid = transactionRepository.findAllBetween(months.first().dates.from, months.last().dates.to),

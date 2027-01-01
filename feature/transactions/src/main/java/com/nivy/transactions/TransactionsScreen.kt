@@ -40,7 +40,6 @@ import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.design.utils.roundedTop
 import com.nivy.design.utils.thenIf
-import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.data.model.TimePeriod
@@ -54,9 +53,6 @@ import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.PageLoadEffect
 import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.design.system.colors.Gray
 import com.nivy.transactions.investment.ValueGraphPanel
@@ -403,16 +399,7 @@ private fun rowsMotion(month: ChangingContent<TransactionsState>, panelChanging:
 private fun emptyText(screen: TransactionsScreen, period: TimePeriod): String = if (screen.withoutPeriod) {
     stringResource(R.string.figure_none_left)
 } else {
-    stringResource(
-        R.string.no_transactions_for_period,
-        period.toDisplay(
-            startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
-            timeProvider = LocalTimeProvider.current,
-            timeConverter = LocalTimeConverter.current,
-            timeFormatter = LocalTimeFormatter.current,
-            inSentence = true,
-        )
-    )
+    stringResource(R.string.no_transactions_for_period, period.toDisplay(inSentence = true))
 }
 
 // Rounded corners top effect: the list's surface starts under the header, its corners over the

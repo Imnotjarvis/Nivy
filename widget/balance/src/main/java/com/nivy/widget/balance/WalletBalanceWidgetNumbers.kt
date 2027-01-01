@@ -7,7 +7,7 @@ import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.resource.ResourceProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
-import com.nivy.base.time.localDate
+import com.nivy.base.time.startOf
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CurrencyRepository
@@ -18,10 +18,9 @@ import com.nivy.domain.usecase.split.RunningMonthUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
 import com.nivy.ui.R
-import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.data.model.toCloseTimeRange
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
+import com.nivy.wallet.domain.pure.data.PeriodMonth
 import com.nivy.wallet.domain.pure.data.periodMonths
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.flowKind
@@ -89,14 +88,14 @@ class WalletBalanceWidgetNumbers @Inject constructor(
         // This month with the person's start day: not the month the app happens to show, nor the
         // default start day a process started for the widget alone would have.
         val startDayOfMonth = appPreferences.startDayOfMonth()
-        val period = TimePeriod.currentMonth(startDayOfMonth, timeProvider)
-        val month = period.range(startDayOfMonth)
+        val today = timeProvider.localDateNow()
+        val month = periodMonths(today, today, startDayOfMonth).single()
         val incomeExpense = walletIncomeExpenseUseCase.incomeExpense(
             baseCurrency = currency,
             accounts = accountRepository.findAll(),
-            range = month,
+            range = month.range(timeConverter),
         )
-        val named = monthName(period, month, startDayOfMonth)
+        val named = monthName(month, startDayOfMonth, today)
         val toHide = if (appPreferences.hideAmounts.first()) appPreferences.amountsToHide.first() else emptySet()
         return Shown(
             appLocked = appPreferences.isAppLockEnabled(),
@@ -154,13 +153,7 @@ class WalletBalanceWidgetNumbers @Inject constructor(
         return Duration.between(since, comesIn ?: nextStart)
     }
 
-    private fun LocalDate.nextDay(): Instant = with(timeConverter) { plusDays(1).atStartOfDay().toUTC() }
-
-    private fun TimePeriod.range(startDayOfMonth: Int): ClosedTimeRange = toRange(
-        startDateOfMonth = startDayOfMonth,
-        timeConverter = timeConverter,
-        timeProvider = timeProvider,
-    ).toCloseTimeRange()
+    private fun LocalDate.nextDay(): Instant = timeConverter.startOf(plusDays(1))
 
     private class MonthName(val name: String, val inSentence: String, val inShortSentence: String)
 
@@ -168,11 +161,10 @@ class WalletBalanceWidgetNumbers @Inject constructor(
     // start on the 1st, otherwise its first and last days, as the app writes a range in the format
     // the settings choose: the last with its year whenever the first has its own. In a sentence it's
     // the month the name says, or the days since the first: short, without a year that goes without saying.
-    private suspend fun monthName(period: TimePeriod, month: ClosedTimeRange, startDayOfMonth: Int): MonthName {
-        val nameRes = period.month?.nameRes
-        val first = month.from.localDate(timeConverter)
-        if (startDayOfMonth == 1 && nameRes != null) {
-            val name = resourceProvider.getString(nameRes)
+    private suspend fun monthName(month: PeriodMonth, startDayOfMonth: Int, today: LocalDate): MonthName {
+        val first = month.monthFirst
+        if (startDayOfMonth == 1) {
+            val name = resourceProvider.getString(Month.fromMonthValue(month.month.monthValue).nameRes)
             return MonthName(
                 name = name,
                 inSentence = resourceProvider.getString(R.string.widget_in_month, name),
@@ -180,8 +172,7 @@ class WalletBalanceWidgetNumbers @Inject constructor(
             )
         }
         val format = appPreferences.dateFormat.first()
-        val today = timeProvider.localDateNow()
-        val last = month.to.localDate(timeConverter).written(format, today, withYear = first.year != today.year)
+        val last = month.monthLast.written(format, today, withYear = first.year != today.year)
         fun since(day: String) = resourceProvider.getString(R.string.widget_since_day, day)
         return MonthName(
             name = "${first.written(format, today)}$Dash$last",

@@ -17,11 +17,10 @@ import com.nivy.ui.testing.NarrowPhone
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.model.Month
-import com.nivy.wallet.data.model.TimePeriod
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.YearMonth
 
 /**
  * The net worth over how it changed, on a narrow phone: over a year; by six digits since a September, the
@@ -97,18 +96,18 @@ class NetWorthSummaryPaparazziTest(
 
         // 24 times as much, since September 2023, which it's measured from the end of.
         fun sinceSeptember(): TrendsDetail {
-            val september = TimePeriod(month = Month.fromMonthValue(9), year = 2023)
+            val september = YearMonth.of(2023, 9)
             return Sample.copy(
                 range = TrendsRange.All,
                 months = Sample.months.mapIndexed { index, month ->
                     month.copy(
                         netWorth = month.netWorth * 24,
-                        period = if (index == 0) september else month.period,
+                        month = if (index == 0) september else month.month,
                     )
                 }.toImmutableList(),
                 start = null,
                 adjustedNetWorth = AdjustedNetWorth(
-                    pricesOf = september.yearMonth(),
+                    pricesOf = september,
                     values = Adjusted.values.map { it * 24 / Factors.first() }.toImmutableList(),
                 ),
             )

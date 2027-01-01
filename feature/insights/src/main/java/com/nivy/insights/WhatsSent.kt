@@ -14,6 +14,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nivy.base.time.startOf
 import com.nivy.data.insights.SavedTurn
 import com.nivy.domain.usecase.insights.AccountCounts
 import com.nivy.domain.usecase.insights.Balance
@@ -522,10 +523,8 @@ private fun balanceGroup(balance: Balance, currency: String): SentGroup = SentGr
 @ReadOnlyComposable
 private fun daysOf(first: LocalDate, last: LocalDate): String {
     val converter = LocalTimeConverter.current
-    val range = with(converter) {
-        FromToTimeRange(from = first.atStartOfDay().toUTC(), to = last.atStartOfDay().toUTC())
-    }
-    return range.toDisplay(LocalTimeFormatter.current)
+    return FromToTimeRange(from = converter.startOf(first), to = converter.startOf(last))
+        .toDisplay(LocalTimeFormatter.current)
 }
 
 // A change as a percent to its tenth, with its sign: "+51.2%", "-6.5%"; hidden as any share is, without it.

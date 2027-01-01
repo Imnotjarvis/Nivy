@@ -6,16 +6,17 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.res.stringResource
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.ui.time.LocalTimeConverter
+import com.nivy.ui.time.LocalTimeFormatter
+import com.nivy.ui.time.LocalTimeProvider
+import com.nivy.wallet.LocalPeriodState
+import com.nivy.wallet.domain.pure.data.monthOf
+import com.nivy.wallet.domain.pure.data.wholeMonth
+import com.nivy.wallet.ui.component.monthName
 import com.nivy.wallet.utils.AmountKind
-import com.nivy.wallet.utils.endOfMonth
 import com.nivy.wallet.utils.formatLocal
-import com.nivy.wallet.utils.startOfMonth
-import com.nivy.wallet.utils.withDayOfMonthSafe
 import com.nivy.ui.R
-import com.nivy.ui.time.TimeFormatter
 import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 
@@ -27,41 +28,9 @@ data class TimePeriod(
     val lastNRange: LastNTimeRange? = null,
 ) {
     companion object {
-        /**
-         * Examples:
-         * 1. startDateOfMonth = 1, today = Nov. 10
-         * return Nov. 1 - Nov. 30
-         *
-         * 2. startDateOfMonth = 10, today = Nov. 9
-         * return Oct. 10 - Nov. 9
-         *
-         * 3. startDateOfMonth = 10, today = Nov. 10
-         * return Nov. 10 - Dec. 9
-         */
-        fun currentMonth(startDayOfMonth: Int, timeProvider: TimeProvider): TimePeriod {
-            val today = timeProvider.localDateNow()
-            val dayToday = today.dayOfMonth
-
-            // Examples month = Nov. startDate = 7; Period = from Nov (7) till Dec (6)
-            // => new period starts if today => startDayOfMonth
-            // A start day past the month's end (31 in April) is its last day, as toRange counts it.
-            val newPeriodStarted = dayToday >= minOf(startDayOfMonth, today.lengthOfMonth())
-
-            val periodDate = if (newPeriodStarted) {
-                // new monthly period has already started then observe it => current month
-                today
-            } else {
-                // new monthly period hasn't yet started then observe the ongoing one => previous month
-                today.minusMonths(1)
-            }
-
-            return TimePeriod(
-                month = Month.fromMonthValue(
-                    periodDate.monthValue
-                ),
-                year = periodDate.year
-            )
-        }
+        /** This month, as months starting on [startDayOfMonth] go. */
+        fun currentMonth(startDayOfMonth: Int, timeProvider: TimeProvider): TimePeriod =
+            monthOf(timeProvider.localDateNow(), startDayOfMonth).period()
 
         /** All time: a range with no first day, up to this time tomorrow, to take in what's dated later today. */
         fun allTime(timeProvider: TimeProvider) = TimePeriod(fromToRange = allTimeRange(timeProvider))
@@ -88,76 +57,27 @@ data class TimePeriod(
     fun isValid(): Boolean =
         month != null || fromToRange != null || lastNRange != null && lastNRange.periodN > 0
 
+    /** The month it is, this year's without a year of its own; null for a period that isn't one. */
+    fun yearMonth(timeProvider: TimeProvider): YearMonth? =
+        month?.let { YearMonth.of(year ?: timeProvider.localDateNow().year, it.monthValue) }
+
     /** Its first and last moments: all time's end is a day from now, not from when it was picked. */
     fun toRange(
         startDateOfMonth: Int,
         timeConverter: TimeConverter,
         timeProvider: TimeProvider,
-    ): FromToTimeRange = with(timeConverter) {
-        when {
-            month != null -> {
-                val date = month.firstDay(year ?: timeProvider.localDateNow().year)
-                val (from, to) = if (startDateOfMonth != 1) {
-                    customStartDayOfMonthPeriodRange(
-                        date = date,
-                        startDateOfMonth = startDateOfMonth,
-                        timeConverter = timeConverter,
-                    )
-                } else {
-                    Pair(startOfMonth(date, timeConverter), endOfMonth(date, timeConverter))
-                }
+    ): FromToTimeRange {
+        fun whole(month: YearMonth, startDayOfMonth: Int): FromToTimeRange =
+            wholeMonth(month, startDayOfMonth).range(timeConverter).let { FromToTimeRange(it.from, it.to) }
 
-                FromToTimeRange(
-                    from = from,
-                    to = to
-                )
-            }
-
-            isAllTime -> {
-                allTimeRange(timeProvider)
-            }
-
-            fromToRange != null -> {
-                fromToRange
-            }
-
-            lastNRange != null -> {
-                FromToTimeRange(
-                    from = lastNRange.fromDate(timeProvider),
-                    to = timeProvider.utcNow()
-                )
-            }
-
-            else -> {
-                val date = timeProvider.localDateNow()
-                FromToTimeRange(
-                    from = startOfMonth(date, timeConverter),
-                    to = endOfMonth(date, timeConverter)
-                )
-            }
+        val month = yearMonth(timeProvider)
+        return when {
+            month != null -> whole(month, startDateOfMonth)
+            isAllTime -> allTimeRange(timeProvider)
+            fromToRange != null -> fromToRange
+            lastNRange != null -> FromToTimeRange(from = lastNRange.fromDate(timeProvider), to = timeProvider.utcNow())
+            else -> whole(YearMonth.from(timeProvider.localDateNow()), startDayOfMonth = 1)
         }
-    }
-
-    private fun customStartDayOfMonthPeriodRange(
-        date: LocalDate,
-        startDateOfMonth: Int,
-        timeConverter: TimeConverter,
-    ): Pair<Instant, Instant> = with(timeConverter) {
-        val from = date
-            .withDayOfMonthSafe(startDateOfMonth)
-            .atStartOfDay()
-            .toUTC()
-
-        val to = date
-            // startDayOfMonth != 1 just shift N day the month forward so to should +1 month
-            .plusMonths(1)
-            .withDayOfMonthSafe(startDateOfMonth)
-            // e.g. Correct: 14.10-13.11 (Incorrect: 14.10-14.11)
-            .minusDays(1)
-            .atTime(LocalTime.MAX)
-            .toUTC()
-
-        from to to
     }
 
     /**
@@ -166,41 +86,36 @@ data class TimePeriod(
      */
     @Composable
     @ReadOnlyComposable
-    fun toDisplay(
-        startDateOfMonth: Int,
-        timeConverter: TimeConverter,
-        timeProvider: TimeProvider,
-        timeFormatter: TimeFormatter,
-        inSentence: Boolean = false,
-        shortMonth: Boolean = false,
-    ): String = when {
-        month != null && startDateOfMonth == 1 -> displayMonthStartingOn1st(month, timeProvider, shortMonth)
-        month != null -> toRange(startDateOfMonth, timeConverter, timeProvider).toDisplay(timeFormatter)
+    fun toDisplay(inSentence: Boolean = false, shortMonth: Boolean = false): String = when {
+        month != null -> monthOrDays(shortMonth)
         isAllTime -> stringResource(if (inSentence) R.string.all_time_in_a_sentence else R.string.all_time)
-        fromToRange != null -> fromToRange.toDisplay(timeFormatter)
+        fromToRange != null -> days()
         lastNRange != null -> "${if (inSentence) "the last" else "Last"} ${lastNRange.forDisplay()}"
         // No period picked: toRange takes this month.
-        inSentence -> toRange(startDateOfMonth, timeConverter, timeProvider).toDisplay(timeFormatter)
+        inSentence -> days()
         else -> "Custom"
     }
 
+    // Its first and last days.
+    @Composable
+    @ReadOnlyComposable
+    private fun days(): String =
+        toRange(LocalPeriodState.current.startDayOfMonth, LocalTimeConverter.current, LocalTimeProvider.current)
+            .toDisplay(LocalTimeFormatter.current)
+
     /**
-     * This year's [month] by its name, short where room is ("Nov"), and another year's short and
-     * then the year, as English writes them ("Jan 2023").
+     * This year's month by its name, short where room is ("Nov"), and another year's short and then the
+     * year, as English writes them ("Jan 2023"); its days where months start on another day than the 1st.
      */
     @Composable
     @ReadOnlyComposable
-    private fun displayMonthStartingOn1st(
-        month: Month,
-        timeProvider: TimeProvider,
-        shortMonth: Boolean,
-    ): String {
-        val thisYear = timeProvider.localNow().year
-        val year = year ?: thisYear
+    private fun monthOrDays(shortMonth: Boolean): String {
+        val timeProvider = LocalTimeProvider.current
+        val month = yearMonth(timeProvider).takeIf { LocalPeriodState.current.startDayOfMonth == 1 } ?: return days()
         return when {
-            year != thisYear -> month.firstDay(year).formatLocal("MMM yyyy")
-            shortMonth -> month.firstDay(year).formatLocal("MMM")
-            else -> month.displayName()
+            month.year != timeProvider.localDateNow().year -> month.atDay(1).formatLocal("MMM yyyy")
+            shortMonth -> month.atDay(1).formatLocal("MMM")
+            else -> monthName(month)
         }
     }
 }

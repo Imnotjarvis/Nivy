@@ -192,11 +192,11 @@ internal class ImportCashewUseCase @Inject constructor(
                 plannedPaymentsGenerator.generate(it, previous = null)
             }
             // What was due of each is paid: a one-time plan has nothing left, another goes on after it.
-            plan.paidPlans.forEach { (rule, paidUpTo) ->
+            plan.paidPlans.forEach { rule ->
                 if (rule.interval == null) {
                     plannedPaymentRuleRepository.deleteById(rule.id)
                 } else {
-                    plannedPaymentsGenerator.topUp(rule, handledUpTo = paidUpTo)
+                    plannedPaymentsGenerator.topUp(rule)
                 }
             }
             budgetRepository.saveMany(plan.budgets)

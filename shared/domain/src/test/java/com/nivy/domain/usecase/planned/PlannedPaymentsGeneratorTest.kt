@@ -127,8 +127,7 @@ class PlannedPaymentsGeneratorTest {
     @Test
     fun `an edit brings back neither a skipped nor a paid occurrence`() = runTest {
         // given: January skipped (deleted), February paid
-        val rule = monthlyFrom(date(2026, 1, 1))
-        generator.generate(rule, previous = null)
+        val rule = generator.generate(monthlyFrom(date(2026, 1, 1)), previous = null)
         stored.removeAll { it.time == date(2026, 1, 1) }
         pay(date(2026, 2, 1))
 
@@ -142,8 +141,7 @@ class PlannedPaymentsGeneratorTest {
     @Test
     fun `an edit doesn't bring back an occurrence skipped after the last paid one`() = runTest {
         // given: January paid, February skipped
-        val rule = monthlyFrom(date(2026, 1, 1))
-        generator.generate(rule, previous = null)
+        val rule = generator.generate(monthlyFrom(date(2026, 1, 1)), previous = null)
         pay(date(2026, 1, 1))
         stored.removeAll { it.time == date(2026, 2, 1) }
 
@@ -157,8 +155,7 @@ class PlannedPaymentsGeneratorTest {
     @Test
     fun `an edit doesn't bring back an occurrence skipped ahead of unpaid ones`() = runTest {
         // given: March skipped, January and February still to pay
-        val rule = monthlyFrom(date(2026, 1, 1))
-        generator.generate(rule, previous = null)
+        val rule = generator.generate(monthlyFrom(date(2026, 1, 1)), previous = null)
         stored.removeAll { it.time == date(2026, 3, 1) }
 
         // when
@@ -221,14 +218,13 @@ class PlannedPaymentsGeneratorTest {
     @Test
     fun `topping up adds occurrences after the latest one only`() = runTest {
         // given: a daily rule whose 72 occurrences were all handled, the first one skipped
-        val rule = dailyFrom(date(2026, 1, 1))
-        generator.generate(rule, previous = null)
+        val rule = generator.generate(dailyFrom(date(2026, 1, 1)), previous = null)
         val first = stored.minOf { it.time }
         stored.removeAll { it.time == first }
         stored.map { it.time }.forEach(::pay)
 
         // when
-        val added = generator.topUp(rule, handledUpTo = date(2026, 3, 13))
+        val added = generator.topUp(rule)
 
         // then: new ones start the day after the last paid one, and the skipped one stays gone
         unpaidDates().first() shouldBe date(2026, 3, 14)
@@ -268,12 +264,14 @@ class PlannedPaymentsGeneratorTest {
     @Test
     fun `a rule paid up to its end is removed once nothing is left to top up`() = runTest {
         // given: all three payments up to its end paid
-        val rule = monthlyFrom(date(2026, 1, 1)).copy(endDate = noon(2026, 3, 1))
-        generator.generate(rule, previous = null)
+        val rule = generator.generate(
+            monthlyFrom(date(2026, 1, 1)).copy(endDate = noon(2026, 3, 1)),
+            previous = null,
+        )
         listOf(date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1)).forEach(::pay)
 
         // when
-        generator.topUp(rule, handledUpTo = date(2026, 3, 1))
+        generator.topUp(rule)
 
         // then
         unpaidDates() shouldBe emptyList()
@@ -283,13 +281,15 @@ class PlannedPaymentsGeneratorTest {
     @Test
     fun `a rule whose last payments to its end were skipped is removed`() = runTest {
         // given: January paid, and February and March skipped, as a skip deletes them
-        val rule = monthlyFrom(date(2026, 1, 1)).copy(endDate = noon(2026, 3, 15))
-        generator.generate(rule, previous = null)
+        val rule = generator.generate(
+            monthlyFrom(date(2026, 1, 1)).copy(endDate = noon(2026, 3, 15)),
+            previous = null,
+        )
         pay(date(2026, 1, 1))
         stored.removeAll { !it.settled }
 
         // when
-        generator.topUp(rule, handledUpTo = date(2026, 3, 1))
+        generator.topUp(rule)
 
         // then: they don't come back
         unpaidDates() shouldBe emptyList()

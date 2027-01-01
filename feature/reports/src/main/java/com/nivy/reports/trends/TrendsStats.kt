@@ -3,7 +3,6 @@ package com.nivy.reports.trends
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.data.repository.ConsumerPrices
-import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.forecast.line
 import com.nivy.wallet.domain.pure.spending.BiggestPurchase
 import com.nivy.wallet.domain.pure.spending.CategoryShift
@@ -28,8 +27,8 @@ import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
 import kotlin.math.roundToLong
 
-/** A month of the trends: its period, its days, and whether it's over. */
-internal data class MonthSpan(val period: TimePeriod, val days: List<LocalDate>, val complete: Boolean)
+/** A [month] of the trends, its days, and whether it's over. */
+internal data class MonthSpan(val month: YearMonth, val days: List<LocalDate>, val complete: Boolean)
 
 /** The net worth months ahead of the current one that the outlook forecasts. */
 internal const val ForecastMonths = 3
@@ -116,7 +115,7 @@ internal fun monthTrend(
     val timed = purchases.filter { it.timed }
     val tracked = month.days.trackedSince(trackedSince).filter { !it.isAfter(today) }
     return MonthTrend(
-        period = month.period,
+        month = month.month,
         complete = month.complete,
         income = incomes.sumOf { it.amount },
         expense = expenses.sumOf { it.amount },
@@ -156,9 +155,9 @@ internal fun trendChange(values: List<Double>): Double? {
  * first of them: the first full one or, with none yet, the first finished one it was used in. Null when
  * it's the first, whose change is the whole range's, or when no finished month has anything.
  */
-internal fun changeSince(months: List<MonthTrend>): TimePeriod? {
+internal fun changeSince(months: List<MonthTrend>): YearMonth? {
     val since = months.firstOrNull { it.full } ?: months.firstOrNull { it.complete && it.habits.days > 0 }
-    return since?.period?.takeIf { it != months.first().period }
+    return since?.month?.takeIf { it != months.first().month }
 }
 
 /** Each account's balance at each month's end, debts as nothing: the largest now, then the rest. */
@@ -324,8 +323,8 @@ internal fun records(months: List<MonthTrend>, days: List<LocalDate>, flows: Lis
     val mostSpent = full.maxByOrNull { it.expense }?.takeIf { it.expense > 0 }
     val biggest = purchases.maxByOrNull { it.amount }
     return Records(
-        mostSaved = mostSaved?.let { MonthAmount(it.period, it.saved, it.savedKind) },
-        mostSpent = mostSpent?.let { MonthAmount(it.period, it.expense, it.expenseKind) },
+        mostSaved = mostSaved?.let { MonthAmount(it.month, it.saved, it.savedKind) },
+        mostSpent = mostSpent?.let { MonthAmount(it.month, it.expense, it.expenseKind) },
         biggest = biggest?.let { BiggestPurchase(it.amount, it.title, it.category, it.day) },
         noSpendStreak = longestWithout(days, byDay.keys),
         cheapestWeek = cheapestWeek(days, byDay),

@@ -17,17 +17,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.ui.R
-import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.data.model.period
+import com.nivy.wallet.ui.component.FigureLabel
+import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.signedAmount
 import com.nivy.wallet.utils.unbroken
+import java.time.YearMonth
 
 /**
  * The net worth now and, under it, how it changed over the range, beside the same adjusted for inflation
@@ -51,7 +51,7 @@ internal fun NetWorthSummary(detail: TrendsDetail, currency: String) {
         Spacer(Modifier.height(12.dp))
         SideBySide {
             Change(
-                label = changeLabel(detail.range, months.first().period),
+                label = changeLabel(detail.range, months.first().month),
                 from = from,
                 to = months.last().netWorth,
                 currency = currency,
@@ -67,7 +67,7 @@ internal fun NetWorthSummary(detail: TrendsDetail, currency: String) {
         }
         if (adjusted != null) {
             Spacer(Modifier.height(12.dp))
-            val month = monthYear(adjusted.pricesOf.period()).unbroken()
+            val month = monthYear(adjusted.pricesOf).unbroken()
             FigureLabel(stringResource(R.string.trends_adjusted_with_prices_as_in, month))
         }
     }
@@ -77,7 +77,7 @@ internal fun NetWorthSummary(detail: TrendsDetail, currency: String) {
 // long one has no room beside the other change on a narrow phone.
 @Composable
 @ReadOnlyComposable
-private fun changeLabel(range: TrendsRange, first: TimePeriod): String = when (range) {
+private fun changeLabel(range: TrendsRange, first: YearMonth): String = when (range) {
     TrendsRange.All -> stringResource(R.string.since_time, shortMonthYear(first))
     else -> overTitle(range, first)
 }
@@ -108,15 +108,6 @@ private fun Change(label: String, from: Double, to: Double, currency: String) {
             )
         }
     }
-}
-
-// A small grey label over a figure, in regular weight, so the figure leads.
-@Composable
-private fun FigureLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Normal),
-    )
 }
 
 // One or two [changes] in columns, the second from the middle of the row, or from as much before it as it

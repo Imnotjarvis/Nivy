@@ -21,10 +21,6 @@ import com.nivy.data.model.Tag
 import com.nivy.data.model.TagId
 import com.nivy.design.system.colors.Gray
 import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.LocalTimeProvider
-import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
@@ -81,13 +77,7 @@ internal fun reportScope(
 /** [period] as the filter's period row writes it: "December", "Oct 1 - Dec 31". */
 @Composable
 @ReadOnlyComposable
-internal fun periodInWords(period: TimePeriod): String = period.toDisplay(
-    startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
-    timeProvider = LocalTimeProvider.current,
-    timeConverter = LocalTimeConverter.current,
-    timeFormatter = LocalTimeFormatter.current,
-    inSentence = true,
-).capitalizeLocal()
+internal fun periodInWords(period: TimePeriod): String = period.toDisplay(inSentence = true).capitalizeLocal()
 
 @Composable
 @ReadOnlyComposable

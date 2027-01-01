@@ -26,8 +26,6 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.minimalTone
 import com.nivy.navigation.FigureScreen
 import com.nivy.ui.R
-import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.data.model.period
 import com.nivy.wallet.domain.pure.forecast.Shift
 import com.nivy.wallet.domain.pure.spending.CategoryShift
 import com.nivy.wallet.domain.pure.spending.FigureCategories.AllBut
@@ -44,6 +42,8 @@ import com.nivy.wallet.ui.component.TallRows
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.categoryColor
 import com.nivy.wallet.ui.component.dashedLine
+import com.nivy.wallet.ui.component.monthLabel
+import com.nivy.wallet.ui.component.monthName
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.component.tenthsOfWhole
@@ -52,6 +52,7 @@ import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.amountsUnbroken
 import com.nivy.wallet.utils.format
+import java.time.YearMonth
 import kotlin.math.abs
 
 // ---- Spending
@@ -65,7 +66,7 @@ internal fun CategoriesPanel(
     categories: List<CategorySeries>,
     axis: List<Pair<Float, String>>,
     selected: Int,
-    month: TimePeriod,
+    month: YearMonth,
     currency: String,
     onSelect: (Int) -> Unit,
     onOpen: (FigureScreen) -> Unit,
@@ -87,7 +88,7 @@ internal fun CategoriesPanel(
         val spentKind = categories.filter { it.values[selected] > 0 }.map { it.kinds[selected] }
             .distinct().singleOrNull() ?: AmountKind.Spending
         Spacer(Modifier.height(12.dp))
-        PanelNote(stringResource(R.string.trends_in_the_month, monthInYear(month)), fontWeight = FontWeight.Normal)
+        PanelNote(stringResource(R.string.trends_in_the_month, monthLabel(month)), fontWeight = FontWeight.Normal)
         Spacer(Modifier.height(4.dp))
         PanelNote(stringResource(R.string.amount_spent, amountAndCode(spent, currency, spentKind)))
         Spacer(Modifier.height(16.dp))
@@ -124,7 +125,7 @@ internal fun CategoriesPanel(
 @Composable
 internal fun ChangesPanel(
     changes: List<CategoryShift>,
-    current: TimePeriod,
+    current: YearMonth,
     currency: String,
     onOpen: (FigureScreen) -> Unit,
 ) {
@@ -190,7 +191,7 @@ internal fun ShiftsPanel(
                 val note = when (shift) {
                     is Shift.Step -> stringResource(
                         if (up) R.string.trends_up_since else R.string.trends_down_since,
-                        monthName(item.from.plusMonths(shift.at.toLong()).period()),
+                        monthName(item.from.plusMonths(shift.at.toLong())),
                         approxAmount(shift.before, kind),
                         approxAmount(shift.after, kind),
                         currency,

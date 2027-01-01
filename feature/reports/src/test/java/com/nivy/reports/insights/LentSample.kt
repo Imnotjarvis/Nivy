@@ -22,8 +22,6 @@ import com.nivy.reports.trends.TrendsDetail
 import com.nivy.reports.trends.TrendsRange
 import com.nivy.reports.trends.TrendsSample
 import com.nivy.reports.usecase.TrendsUseCase
-import com.nivy.wallet.data.model.Month
-import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.domain.pure.forecast.Shift
 import com.nivy.wallet.ui.insights.PanelInput
@@ -116,22 +114,16 @@ internal object LentSample {
             HabitShift(
                 category = previewCategory("Groceries and household", Palette.Green2, "groceries"),
                 values = persistentListOf(204.0, 212.0, 239.0, 236.0, 268.0, 262.0, 301.0, 297.0, 318.0, 341.0, 339.0),
-                periods = periods(YearMonth.of(2025, 12), 11),
+                from = YearMonth.of(2025, 12),
                 shift = Shift.Drift(perMonth = 14.39, before = 202.32, after = 346.23),
             ),
         ),
     )
 
-    /** The months from [first] on, [count] of them, as the trends have their periods. */
-    fun periods(first: YearMonth, count: Int): ImmutableList<TimePeriod> = List(count) { index ->
-        val month = first.plusMonths(index.toLong())
-        TimePeriod(month = Month.fromMonthValue(month.monthValue), year = month.year)
-    }.toImmutableList()
-
     /** The months from [first] on that ended at these net [worths], the last one running, with nothing else in them. */
     fun months(first: YearMonth, vararg worths: Double): ImmutableList<MonthTrend> = worths.mapIndexed { index, worth ->
         MonthTrend(
-            period = periods(first, worths.size)[index],
+            month = first.plusMonths(index.toLong()),
             complete = index < worths.lastIndex,
             full = index < worths.lastIndex,
             income = 0.0,

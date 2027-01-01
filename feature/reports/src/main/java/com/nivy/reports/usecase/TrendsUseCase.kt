@@ -3,6 +3,7 @@ package com.nivy.reports.usecase
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.base.time.localDate
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
@@ -24,8 +25,9 @@ import com.nivy.reports.trends.adjustedForInflation
 import com.nivy.reports.trends.habitShifts
 import com.nivy.reports.trends.netWorthOutlook
 import com.nivy.reports.trends.trends
-import com.nivy.wallet.data.model.FromToTimeRange
-import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.data.monthOf
+import com.nivy.wallet.domain.pure.data.wholeMonth
 import com.nivy.wallet.domain.pure.spending.ChangeMonths
 import com.nivy.wallet.domain.pure.util.roundNicely
 import com.nivy.wallet.domain.pure.util.smallPurchaseEdge
@@ -35,6 +37,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import kotlin.random.Random
 
@@ -60,20 +63,22 @@ class TrendsUseCase @Inject constructor(
             val rates = BaseCurrencyRates(exchangeUseCase, baseCurrency)
             val now = timeProvider.utcNow()
             val today = timeProvider.localDateNow()
-            val current = TimePeriod.currentMonth(startDayOfMonth, timeProvider)
-            val firstPaid = transactionRepository.findFirstPaidTime()
-            fun month(back: Int): Pair<MonthSpan, FromToTimeRange> {
-                val period = requireNotNull(current.month)
-                    .incrementMonthPeriod(-back.toLong(), current.year ?: today.year)
-                val bounds = period.toRange(startDayOfMonth, timeConverter, timeProvider)
-                return MonthSpan(period, bounds.days(timeConverter), complete = bounds.to().isBefore(now)) to bounds
+            val current = monthOf(today, startDayOfMonth)
+            val trackedSince = transactionRepository.findFirstPaidTime()?.localDate(timeConverter) ?: today
+            fun month(back: Int): Pair<MonthSpan, ClosedTimeRange> {
+                val month = wholeMonth(current.minusMonths(back.toLong()), startDayOfMonth)
+                val bounds = month.range(timeConverter)
+                return MonthSpan(month.month, month.days(), complete = bounds.to.isBefore(now)) to bounds
             }
 
-            val count = range.months ?: monthsSince(firstPaid, ::month)
+            // All the months are those from the first paid transaction's to the current one.
+            val count = range.months
+                ?: (monthOf(trackedSince, startDayOfMonth).until(current, ChronoUnit.MONTHS).toInt() + 1)
+                    .coerceIn(1, AllMonthsAtMost)
             val months = (count - 1 downTo 0).map(::month)
             // The categories' change looks at the 6 complete months before the current one.
             val changeMonths = (ChangeMonthsBack downTo 1).map(::month)
-            val from = minOf(months.first().second.from(), changeMonths.first().second.from())
+            val from = minOf(months.first().second.from, changeMonths.first().second.from)
 
             val accounts = accountRepository.findAll()
             val included = accounts.filter { it.includeInBalance }.map { it.id }.toSet()
@@ -84,7 +89,6 @@ class TrendsUseCase @Inject constructor(
             // Each account's balance at each month's end, or now for the current month: over the
             // range, and over the months before the current one the outlook draws on.
             val ends = (maxOf(count, OutlookMonths + 1) - 1 downTo 0).map(::month)
-            val trackedSince = firstPaid?.let { with(timeConverter) { it.toLocalDate() } } ?: today
             // The complete months that began once the app was in use, whose changes the outlook
             // draws on, and the instant as far into each as now is into the current month.
             val outlookMonths = ends.indices.drop(1).filter { index ->
@@ -92,7 +96,7 @@ class TrendsUseCase @Inject constructor(
                 span.complete && !span.days.first().isBefore(trackedSince)
             }.takeLast(OutlookMonths)
             val matching = matchingInstants(ends.map { it.second }, outlookMonths, now)
-            val times = ends.map { (_, bounds) -> minOf(bounds.to(), now) } + matching.values
+            val times = ends.map { (_, bounds) -> minOf(bounds.to, now) } + matching.values
             val held = accountBalanceUseCase.balances(accounts, times).map { balances ->
                 balances.map { rates.inBase(it.balance.toDouble(), it.account.asset) }
             }
@@ -139,13 +143,13 @@ class TrendsUseCase @Inject constructor(
                     start = worth.last(),
                     changes = changes,
                     rests = rests,
-                    now = current.yearMonth(today.year),
+                    now = current,
                     random = Random(today.toEpochDay()),
                     known = known,
                 ),
                 shifts = habitShifts(detail.months, months.map { it.first }, flows, roundNicely(ShiftEuros * perEuro))
                     .toImmutableList(),
-                start = before?.let { RangeStart(ends[it].first.period, worth[it]) },
+                start = before?.let { RangeStart(ends[it].first.month, worth[it]) },
                 // Italy's consumer prices are in euros.
                 adjustedNetWorth = if (baseCurrency == AssetCode.EUR && range in AdjustedRanges) {
                     val dated = months.map { it.first.dated(today) }
@@ -163,27 +167,16 @@ class TrendsUseCase @Inject constructor(
 
     // The instant as far into each of the months [at], indices of [bounds], as [now] is into the
     // last of [bounds]: none for a month that ends before it.
-    private fun matchingInstants(bounds: List<FromToTimeRange>, at: List<Int>, now: Instant): Map<Int, Instant> {
-        val elapsed = Duration.between(bounds.last().from(), now)
+    private fun matchingInstants(bounds: List<ClosedTimeRange>, at: List<Int>, now: Instant): Map<Int, Instant> {
+        val elapsed = Duration.between(bounds.last().from, now)
         return at.mapNotNull { index ->
-            bounds[index].from().plus(elapsed).takeIf { it.isBefore(bounds[index].to()) }?.let { index to it }
+            bounds[index].from.plus(elapsed).takeIf { it.isBefore(bounds[index].to) }?.let { index to it }
         }.toMap()
     }
 
     // The month its balance is dated in: its last day's, or today's for the current one. A month from
     // the 25th ends in the next one, so its balance goes by that one's prices.
     private fun MonthSpan.dated(today: LocalDate): YearMonth = YearMonth.from(minOf(days.last(), today))
-
-    private fun TimePeriod.yearMonth(fallbackYear: Int): YearMonth =
-        YearMonth.of(year ?: fallbackYear, requireNotNull(month).monthValue)
-
-    // How many months back the first paid transaction is, the current month counted; at most
-    // [AllMonthsAtMost].
-    private fun monthsSince(first: Instant?, month: (Int) -> Pair<MonthSpan, FromToTimeRange>): Int {
-        if (first == null) return 1
-        return (1..AllMonthsAtMost).firstOrNull { count -> !month(count - 1).second.from().isAfter(first) }
-            ?: AllMonthsAtMost
-    }
 
     private companion object {
         // The last 3 full months against the 3 before, as Insights sends them too.

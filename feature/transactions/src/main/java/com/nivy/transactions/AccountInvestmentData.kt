@@ -17,10 +17,9 @@ import com.nivy.transactions.investment.toUpdate
 import com.nivy.transactions.investment.valueHistory
 import com.nivy.transactions.investment.yearReturns
 import com.nivy.transactions.investment.yearlyReturn
-import com.nivy.wallet.data.model.period
-import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.monthOf
+import com.nivy.wallet.domain.pure.data.wholeMonth
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -82,8 +81,7 @@ class AccountInvestmentData @Inject constructor(
         val now = timeProvider.utcNow()
         return (ChartMonths - 1 downTo 0L).mapNotNull { monthsAgo ->
             val month = running.minusMonths(monthsAgo)
-            val range = month.period().toRange(startDayOfMonth, timeConverter, timeProvider)
-            val end = minOf(range.toCloseTimeRange().to, now)
+            val end = minOf(wholeMonth(month, startDayOfMonth).range(timeConverter).to, now)
             if (end < firstValue.time) return@mapNotNull null
             val output = accountBalanceUseCase.balance(account = account, at = end)
             val value = output.balance.toDouble()

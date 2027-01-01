@@ -25,18 +25,20 @@ import com.nivy.design.system.motion.InPlace
 import com.nivy.domain.usecase.simulator.SimulationSummary
 import com.nivy.navigation.FigureScreen
 import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeProvider
-import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.GroupTitle
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.StatTiles
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.evenly
+import com.nivy.wallet.ui.component.monthName
+import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.weekdayName
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import java.time.LocalDate
+import java.time.Month
+import java.time.YearMonth
 import java.time.format.TextStyle
 import kotlin.math.abs
 
@@ -88,11 +90,9 @@ private fun LazyListScope.netWorth(blocks: TrendsBlocks, onOpenSimulator: (Simul
     }
     block(blocks, "ahead") {
         detail.outlook?.takeIf { it.spread.isNotEmpty() }?.let { outlook ->
-            val ahead = ahead(blocks.months.last().period, outlook.spread.size)
-            if (ahead.size == outlook.spread.size) {
-                Spacer(Modifier.height(16.dp))
-                AheadPanel(outlook, ahead, blocks.currency, blocks.aheadLook)
-            }
+            val ahead = blocks.months.last().month.plusMonths(1).months(outlook.spread.size)
+            Spacer(Modifier.height(16.dp))
+            AheadPanel(outlook, ahead, blocks.currency, blocks.aheadLook)
         }
     }
     block(blocks, "what_if") {
@@ -148,7 +148,7 @@ private fun LazyListScope.spending(blocks: TrendsBlocks, onOpen: (FigureScreen) 
                 categories = detail.categories,
                 axis = blocks.axis,
                 selected = blocks.selected,
-                month = blocks.months[blocks.selected].period,
+                month = blocks.months[blocks.selected].month,
                 currency = blocks.currency,
                 onSelect = blocks.onSelect,
                 onOpen = onOpen,
@@ -158,7 +158,7 @@ private fun LazyListScope.spending(blocks: TrendsBlocks, onOpen: (FigureScreen) 
     }
     block(blocks, "changes") {
         if (detail.changes.isNotEmpty()) {
-            ChangesPanel(detail.changes, blocks.months.last().period, blocks.currency, onOpen)
+            ChangesPanel(detail.changes, blocks.months.last().month, blocks.currency, onOpen)
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -247,33 +247,29 @@ internal fun LegendRows(items: List<Pair<Color, String>>) {
 }
 
 /**
- * The labels under a chart of [periods], a slot each: short names for a few months, initials for
+ * The labels under a chart of [months], a slot each: short names for a few months, initials for
  * a year, and past that only each January's year, and the first month's unless a January is near.
  * The first [lead] of them come before the range the chart is over, and don't make it longer.
  */
 @Composable
 @ReadOnlyComposable
-internal fun monthAxis(periods: List<TimePeriod>, lead: Int = 0): List<Pair<Float, String>> {
-    val names = periods.map { monthName(it) }
+internal fun monthAxis(months: List<YearMonth>, lead: Int = 0): List<Pair<Float, String>> {
+    val names = months.map { monthName(it) }
     return when {
-        periods.size <= ShortNamesUpTo -> evenly(names.map { it.take(ShortName) })
-        periods.size - lead <= InitialsUpTo -> evenly(names.map { it.take(1) })
+        months.size <= ShortNamesUpTo -> evenly(names.map { it.take(ShortName) })
+        months.size - lead <= InitialsUpTo -> evenly(names.map { it.take(1) })
         else -> {
-            val januaries = periods.indices.filter { periods[it].month?.monthValue == 1 }
+            val januaries = months.indices.filter { months[it].month == Month.JANUARY }
             val first = 0.takeIf { januaries.none { january -> january < LabelRoom } }
             (listOfNotNull(first) + januaries).map { index ->
-                (index + Half) / periods.size to shortMonthYear(periods[index])
+                (index + Half) / months.size to shortMonthYear(months[index])
             }
         }
     }
 }
 
-// The months after [last], as many as [count].
-internal fun ahead(last: TimePeriod, count: Int): List<TimePeriod> {
-    val month = last.month ?: return emptyList()
-    val year = last.year ?: return emptyList()
-    return (1..count).map { month.incrementMonthPeriod(it.toLong(), year) }
-}
+/** This month and those after it, [count] in all. */
+internal fun YearMonth.months(count: Int): List<YearMonth> = (0L until count).map { plusMonths(it) }
 
 /**
  * The [range] as a change over it says it, its [first] month named where it has no length of its own;
@@ -281,7 +277,7 @@ internal fun ahead(last: TimePeriod, count: Int): List<TimePeriod> {
  */
 @Composable
 @ReadOnlyComposable
-internal fun rangePhrase(range: TrendsRange, first: TimePeriod, since: TimePeriod?): String =
+internal fun rangePhrase(range: TrendsRange, first: YearMonth, since: YearMonth?): String =
     when (range.takeIf { since == null }) {
         TrendsRange.ThreeMonths -> stringResource(R.string.trends_in_three_months)
         TrendsRange.SixMonths -> stringResource(R.string.trends_in_six_months)
@@ -291,35 +287,17 @@ internal fun rangePhrase(range: TrendsRange, first: TimePeriod, since: TimePerio
 
 @Composable
 @ReadOnlyComposable
-internal fun overTitle(range: TrendsRange, first: TimePeriod): String = when (range) {
+internal fun overTitle(range: TrendsRange, first: YearMonth): String = when (range) {
     TrendsRange.ThreeMonths -> stringResource(R.string.trends_over_three_months)
     TrendsRange.SixMonths -> stringResource(R.string.trends_over_six_months)
     TrendsRange.Year -> stringResource(R.string.trends_over_the_year)
     TrendsRange.All -> stringResource(R.string.since_time, monthYear(first))
 }
 
+/** The [month] short, with its year: "Jul 2025". */
 @Composable
 @ReadOnlyComposable
-internal fun monthName(period: TimePeriod): String = period.month?.displayName().orEmpty()
-
-/** The [period]'s month, with its year when it isn't this year's: "July", "July 2025". */
-@Composable
-@ReadOnlyComposable
-internal fun monthInYear(period: TimePeriod): String {
-    val thisYear = LocalTimeProvider.current.localDateNow().year
-    return if ((period.year ?: thisYear) == thisYear) monthName(period) else monthYear(period)
-}
-
-@Composable
-@ReadOnlyComposable
-internal fun monthYear(period: TimePeriod): String =
-    stringResource(R.string.trends_month_year, monthName(period), period.year ?: 0)
-
-/** The [period]'s month short, with its year: "Jul 2025". */
-@Composable
-@ReadOnlyComposable
-internal fun shortMonthYear(period: TimePeriod): String =
-    "${monthName(period).take(ShortName)} ${period.year ?: ""}".trim()
+internal fun shortMonthYear(month: YearMonth): String = "${monthName(month).take(ShortName)} ${month.year}"
 
 @Composable
 @ReadOnlyComposable

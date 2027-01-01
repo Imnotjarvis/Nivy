@@ -84,6 +84,7 @@ class SimulatorUseCaseTest {
         interval = PlannedPaymentInterval(PositiveInt.unsafe(1), IntervalType.MONTH),
         endDate = null,
         creditCard = null,
+        plannedUntil = Instant.parse("2027-02-10T10:00:00Z"),
     )
     private val rentPlanned = listOf("2026-11-10", "2026-12-10", "2027-01-10", "2027-02-10").map { day ->
         expense(bank, 500.0, "${day}T10:00:00Z", settled = day == "2026-11-10", rule = rent.id.value)
@@ -123,6 +124,7 @@ class SimulatorUseCaseTest {
         type = TransactionType.INCOME,
         amount = PositiveDouble.unsafe(2_000.0),
         startDate = Instant.parse("2026-12-01T09:00:00Z"),
+        plannedUntil = Instant.parse("2026-12-01T09:00:00Z"),
     )
     private val salaryPlanned = listOf(
         income(bank, 2_000.0, "2026-12-01T09:00:00Z", settled = false, rule = salary.id.value),
@@ -135,6 +137,7 @@ class SimulatorUseCaseTest {
         toAccount = savings.id,
         amount = PositiveDouble.unsafe(300.0),
         startDate = Instant.parse("2026-11-20T10:00:00Z"),
+        plannedUntil = Instant.parse("2026-11-20T10:00:00Z"),
     )
     private val savingPlanned = listOf(
         transfer(bank, savings, 300.0, "2026-11-20T10:00:00Z", settled = false, rule = saving.id.value),
@@ -160,9 +163,6 @@ class SimulatorUseCaseTest {
             val (from, to) = firstArg<Instant>() to secondArg<Instant>()
             (due + dueSalaries).filter { it.time in from..to }
         }
-        coEvery { findAllByRecurringRuleId(rent.id.value) } returns rentPlanned
-        coEvery { findAllByRecurringRuleId(saving.id.value) } answers { savingPlanned }
-        coEvery { findAllByRecurringRuleId(salary.id.value) } answers { dueSalaries }
         coEvery { balanceChanges(any(), any()) } answers { changes(firstArg(), secondArg()) }
     }
 
@@ -291,7 +291,7 @@ class SimulatorUseCaseTest {
         val without = monthsAhead().months.shouldNotBeNull()
         rules = listOf(
             rent,
-            saving.copy(account = savings.id, toAccount = bank.id, plannedUntil = saving.startDate),
+            saving.copy(account = savings.id, toAccount = bank.id),
         )
 
         // when
@@ -307,7 +307,7 @@ class SimulatorUseCaseTest {
         // given: one to come, and one overdue since October that the card charges on November 20th
         accounts = listOf(bank, savings, pocket)
         val without = monthsAhead()
-        rules = listOf(rent, saving.copy(toAccount = pocket.id, plannedUntil = saving.startDate))
+        rules = listOf(rent, saving.copy(toAccount = pocket.id))
         val overdue = transfer(bank, pocket, 40.0, "2026-10-25T10:00:00Z", settled = false)
         due = due + transfer(bank, pocket, 300.0, "2026-11-20T10:00:00Z", settled = false, rule = saving.id.value) +
             overdue.copy(metadata = overdue.metadata.copy(creditCard = bankCard.id))
@@ -419,7 +419,6 @@ class SimulatorUseCaseTest {
         val second = salary.copy(
             id = PlannedPaymentRuleId(UUID(3L, 5L)),
             amount = PositiveDouble.unsafe(800.0),
-            plannedUntil = Instant.parse("2026-12-01T09:00:00Z"),
         )
         rules = listOf(rent, first, second)
         dueSalaries = dueSalaries + income(bank, 800.0, "2026-12-01T09:00:00Z", settled = false, rule = second.id.value)

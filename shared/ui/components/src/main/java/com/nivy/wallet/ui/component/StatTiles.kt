@@ -108,6 +108,16 @@ internal fun TilesRow(modifier: Modifier = Modifier, tiles: @Composable () -> Un
     }
 }
 
+/** A small grey label over a figure, in regular weight, so the figure leads. */
+@Composable
+fun FigureLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        modifier = modifier,
+        style = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Normal),
+    )
+}
+
 // A tile: its label, in regular weight so the value leads, over the value and the note, 4 dp apart,
 // and the trend's line 8 dp under them, at the tile's foot. The label is whole, on as many lines as it
 // needs, and as many as the one [beside] it, so that their values are level. Nothing is cut silently: the
@@ -120,11 +130,10 @@ private fun StatTile(stat: Stat, modifier: Modifier = Modifier, beside: Stat? = 
             .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        val label = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Normal)
         Box {
             // The label beside it, unseen: only its lines count.
-            if (beside != null) Text(beside.label, Modifier.alpha(0f).clearAndSetSemantics {}, style = label)
-            Text(text = stat.label, style = label)
+            if (beside != null) FigureLabel(beside.label, Modifier.alpha(0f).clearAndSetSemantics {})
+            FigureLabel(stat.label)
         }
         Spacer(Modifier.height(4.dp))
         Text(

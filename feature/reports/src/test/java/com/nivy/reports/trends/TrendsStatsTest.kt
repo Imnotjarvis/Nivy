@@ -8,8 +8,6 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase.Companion.AdjustTitle
-import com.nivy.wallet.data.model.Month
-import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.spending.DayAmount
 import com.nivy.wallet.domain.pure.spending.EveningPart
 import com.nivy.wallet.domain.pure.spending.Flow
@@ -21,6 +19,7 @@ import io.kotest.matchers.shouldBe
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.util.UUID
 
 class TrendsStatsTest {
@@ -131,8 +130,8 @@ class TrendsStatsTest {
             changeSince(spans.map { monthTrend(it, emptyList(), 0.0, 15.0, Today, trackedSince = inUse) })
 
         // then: September, and with none full, October
-        since(LocalDate.of(2026, 8, 20)) shouldBe spans[1].period
-        since(LocalDate.of(2026, 10, 5)) shouldBe October.period
+        since(LocalDate.of(2026, 8, 20)) shouldBe spans[1].month
+        since(LocalDate.of(2026, 10, 5)) shouldBe October.month
         // from the first one, it's the whole range's; and with nothing finished, there's no month to count from
         since(LongAgo).shouldBeNull()
         since(LocalDate.of(2026, 11, 3)).shouldBeNull()
@@ -400,7 +399,7 @@ class TrendsStatsTest {
 
         val records = records(months, days, flows)
 
-        records.mostSaved shouldBe MonthAmount(month(9, complete = true).period, 900.0, AmountKind.Flow)
+        records.mostSaved shouldBe MonthAmount(month(9, complete = true).month, 900.0, AmountKind.Flow)
         records.mostSpent!!.amount shouldBe (874.0 plusOrMinus Cent)
         records.biggest!!.title shouldBe "Laptop"
         records.noSpendStreak shouldBe DaySpan(Sep(12), Sep(20))
@@ -442,7 +441,7 @@ class TrendsStatsTest {
         fun month(month: Int, complete: Boolean): MonthSpan {
             val first = LocalDate.of(2026, month, 1)
             return MonthSpan(
-                period = TimePeriod(month = Month.fromMonthValue(month), year = 2026),
+                month = YearMonth.of(2026, month),
                 days = (0 until first.lengthOfMonth()).map { first.plusDays(it.toLong()) },
                 complete = complete,
             )

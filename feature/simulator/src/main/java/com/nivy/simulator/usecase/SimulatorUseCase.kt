@@ -2,7 +2,6 @@ package com.nivy.simulator.usecase
 
 import androidx.compose.runtime.Immutable
 import com.nivy.base.model.TransactionType
-import com.nivy.base.model.incrementDate
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
@@ -23,6 +22,8 @@ import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.planned.DueMove
+import com.nivy.domain.usecase.planned.dates
+import com.nivy.domain.usecase.planned.isAfterEndOf
 import com.nivy.domain.usecase.planned.isPlannedAfter
 import com.nivy.domain.usecase.planned.monthlyAmount
 import com.nivy.domain.usecase.spending.balanceMoves
@@ -31,8 +32,11 @@ import com.nivy.domain.usecase.spending.toFlow
 import com.nivy.domain.usecase.transaction.newTransaction
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.simulator.SimulatorRange
-import com.nivy.wallet.data.model.FromToTimeRange
-import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.data.days
+import com.nivy.wallet.domain.pure.data.monthOf
+import com.nivy.wallet.domain.pure.data.monthsBefore
+import com.nivy.wallet.domain.pure.data.wholeMonth
 import com.nivy.wallet.domain.pure.simulator.KnownMonth
 import com.nivy.wallet.domain.pure.simulator.PastMonth
 import com.nivy.wallet.domain.pure.simulator.PlannedMonth
@@ -45,6 +49,7 @@ import com.nivy.wallet.domain.pure.simulator.restOfMonth
 import com.nivy.wallet.domain.pure.simulator.restsAfter
 import com.nivy.wallet.domain.pure.simulator.usualMonths
 import com.nivy.wallet.domain.pure.spending.Flow
+import com.nivy.wallet.domain.pure.spending.trackedWhole
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.YearMonth
@@ -96,25 +101,22 @@ class SimulatorUseCase @Inject constructor(
         withContext(dispatchers.io) {
             val rates = BaseCurrencyRates(exchangeUseCase, baseCurrency)
             val now = timeProvider.utcNow()
-            val current = TimePeriod.currentMonth(startDayOfMonth, timeProvider)
-            val year = current.year ?: timeProvider.localDateNow().year
-            fun month(offset: Int): Pair<YearMonth, FromToTimeRange> {
-                val period = requireNotNull(current.month).incrementMonthPeriod(offset.toLong(), year)
-                val month = YearMonth.of(period.year ?: year, requireNotNull(period.month).monthValue)
-                return month to period.toRange(startDayOfMonth, timeConverter, timeProvider)
-            }
-
+            val today = timeProvider.localDateNow()
+            val current = monthOf(today, startDayOfMonth)
             val first = transactionRepository.findFirstPaidTime()?.localDate(timeConverter)
-            val pastRanges = (PastMonthsCounted downTo 1).map { month(-it) }
-                .filter { (_, range) -> first != null && !range.from().localDate(timeConverter).isBefore(first) }
-            val (thisMonth, thisRange) = month(0)
-            val ahead = (1..SimulatorRange.FiveYears.months).map(::month)
+            val pastRanges = monthsBefore(today, PastMonthsCounted, startDayOfMonth)
+                .filter { first != null && trackedWhole(it.monthFirst, first) }
+                .map { it.month to it.range(timeConverter) }
+            val months = (0L..SimulatorRange.FiveYears.months)
+                .map { wholeMonth(current.plusMonths(it), startDayOfMonth) }
+                .map { it.month to it.range(timeConverter) }
+            val (thisMonth, thisRange) = months.first()
+            val ahead = months.drop(1)
 
             val everyAccount = accountRepository.findAll()
             val accounts = everyAccount.filter { it.includeInBalance }.associateBy { it.id }
-            val months = listOf(thisMonth to thisRange) + ahead
             val planned = planned(months, everyAccount, rates)
-            val since = pastRanges.firstOrNull()?.second?.from() ?: thisRange.from()
+            val since = pastRanges.firstOrNull()?.second?.from ?: thisRange.from
             val paid = transactionRepository.paidBetween(since, now, accounts.keys)
             val incomeRules = incomeRules(planned.incomes.keys, paid)
             val known = paidAhead(months, now, accounts, rates, incomeRules)
@@ -190,18 +192,18 @@ class SimulatorUseCase @Inject constructor(
      * past's flows are, those of the recurring [incomeRules] apart.
      */
     private suspend fun paidAhead(
-        months: List<Pair<YearMonth, FromToTimeRange>>,
+        months: List<Pair<YearMonth, ClosedTimeRange>>,
         now: Instant,
         accounts: Map<AccountId, Account>,
         rates: BaseCurrencyRates,
         incomeRules: Set<UUID>,
     ): Map<YearMonth, KnownMonth> {
         val after = now.plusMillis(1)
-        val end = months.last().second.to()
+        val end = months.last().second.to
         val moves = transactionRepository.balanceMoves(after, end, accounts.values, rates)
-        val moving = months.filter { (_, range) -> moves.any { (time, _) -> range.includes(time) } }
+        val moving = months.filter { (_, range) -> moves.any { (time, _) -> time in range } }
         val cash = moving.associate { (month, range) ->
-            month to moves.filter { (time, _) -> range.includes(time) }.sumOf { (_, amount) -> amount }
+            month to moves.filter { (time, _) -> time in range }.sumOf { (_, amount) -> amount }
         }
         val paid = transactionRepository.paidBetween(after, end, accounts.keys)
         val (flows, charged, byRule) = asFlows(paid, rates, incomeRules)
@@ -217,37 +219,33 @@ class SimulatorUseCase @Inject constructor(
      * from the one it starts in, the current one if it started before.
      */
     private suspend fun planned(
-        months: List<Pair<YearMonth, FromToTimeRange>>,
+        months: List<Pair<YearMonth, ClosedTimeRange>>,
         accounts: List<Account>,
         rates: BaseCurrencyRates,
     ): Planned {
-        val end = months.last().second.to()
+        val end = months.last().second.to
         val byId = accounts.associateBy { it.id }
         val inBalance = accounts.filter { it.includeInBalance }.map { it.id }.toSet()
         val rules = plannedPaymentRuleRepository.findAllByOneTime(oneTime = false)
-        val due = countedDueUseCase.balanceMoves(months.first().second.from(), end, inBalance, rates)
+        val due = countedDueUseCase.balanceMoves(months.first().second.from, end, inBalance, rates)
         val zone = timeProvider.getZoneId()
         val next = rules.flatMap { rule ->
             // Nothing more is planned to or from an account that's gone.
             val account = byId[rule.account].takeIf { rule.toAccount == null || rule.toAccount in byId }
                 ?: return@flatMap emptyList()
-            // Neither remembered nor left in a payment: every one so far was skipped, and there's
-            // nothing to follow.
-            val latest = rule.plannedUntil
-                ?: transactionRepository.findAllByRecurringRuleId(rule.id.value)
-                    .maxOfOrNull { it.metadata.paidForDateTime ?: it.time }
-                ?: return@flatMap emptyList()
+            // Without one planned so far there's nothing to follow.
+            val latest = rule.plannedUntil ?: return@flatMap emptyList()
             occurrences(rule, after = latest, until = end, zone = zone)
                 .map { rule.payment(due = it, value = PositiveValue(rule.amount, account.asset)) }
         }
         val inMonths = (due + countedDueUseCase.balanceMoves(next, inBalance, rates))
-            .mapNotNull { move -> months.firstOrNull { it.second.includes(move.time) }?.first?.to(move) }
+            .mapNotNull { move -> months.firstOrNull { move.time in it.second }?.first?.to(move) }
         val paying = inMonths.mapNotNull { (_, move) -> move.payment.metadata.recurringRuleId }.toSet()
         val incomes = rules.filter { it.type == TransactionType.INCOME && it.id.value in paying }
         return Planned(
             months = inMonths.groupBy({ it.first }, { it.second }).mapValues { (_, moves) -> plannedMonth(moves) },
             incomes = incomes.mapNotNull { rule ->
-                val from = months.firstOrNull { (_, range) -> !range.to().isBefore(rule.startDate) }?.first
+                val from = months.firstOrNull { (_, range) -> !range.to.isBefore(rule.startDate) }?.first
                 val account = byId[rule.account]
                 if (from == null || account == null) return@mapNotNull null
                 val aMonth = rule.monthlyAmount(rates.inBase(rule.amount.value, account.asset))
@@ -300,17 +298,9 @@ class SimulatorUseCase @Inject constructor(
     }
 }
 
-/**
- * The days a recurring [rule] falls on after [after], up to [until] and its own end, as the
- * planned payments generator counts them: each from the start date, so a monthly rule from 31
- * January falls on 28 February and then 31 March.
- */
-internal fun occurrences(rule: PlannedPaymentRule, after: Instant, until: Instant, zone: ZoneId): List<Instant> {
-    val interval = rule.interval ?: return emptyList()
-    val lastDay = rule.endDate?.atZone(zone)?.toLocalDate()
-    return generateSequence(0L) { it + 1 }
-        .map { step -> interval.type.incrementDate(rule.startDate, intervalN = step * interval.n.value, zone = zone) }
-        .takeWhile { !it.isAfter(until) && (lastDay == null || !it.atZone(zone).toLocalDate().isAfter(lastDay)) }
+/** The days a recurring [rule] falls on after [after], up to [until] and its own end. */
+internal fun occurrences(rule: PlannedPaymentRule, after: Instant, until: Instant, zone: ZoneId): List<Instant> =
+    rule.dates(zone)
+        .takeWhile { !it.isAfter(until) && !it.isAfterEndOf(rule, zone) }
         .filter { it.isPlannedAfter(after) }
         .toList()
-}
