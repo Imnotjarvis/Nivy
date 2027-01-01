@@ -37,7 +37,6 @@ import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.ui.theme.modal.retainState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import java.util.UUID
 
 /**
  * The report's filter, a sheet that rises over the page: what the report keeps, a section each,
@@ -194,7 +193,6 @@ internal fun BoxWithConstraintsScope.FilterSheet(
 
     // 0 clears a bound, as its × does.
     AmountModal(
-        id = retain(sheetId, localFilter.minAmount) { UUID.randomUUID() },
         visible = minAmountModalShown,
         title = stringResource(R.string.report_filter_minimum),
         currency = baseCurrency,
@@ -203,7 +201,6 @@ internal fun BoxWithConstraintsScope.FilterSheet(
     ) { amount -> localFilter = localFilter.copy(minAmount = amount.takeIf { it > 0 }) }
 
     AmountModal(
-        id = retain(sheetId, localFilter.maxAmount) { UUID.randomUUID() },
         visible = maxAmountModalShown,
         title = stringResource(R.string.report_filter_maximum),
         currency = baseCurrency,

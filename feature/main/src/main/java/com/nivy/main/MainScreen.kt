@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -32,7 +31,6 @@ import com.nivy.wallet.ui.component.quickadd.currency
 import com.nivy.wallet.ui.component.quickadd.name
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import kotlinx.collections.immutable.ImmutableList
-import java.util.UUID
 
 /**
  * The main screen: the tab the user's on, under the bottom bar. Budget and Trends come from their
@@ -95,9 +93,7 @@ internal fun BoxWithConstraintsScope.QuickAddAmount(
     // reads as it did while it closes. Each time it opens, it starts empty.
     var shown by remember { mutableStateOf(quickAdd) }
     if (quickAdd != null) shown = quickAdd
-    val id = retain(quickAdd) { UUID.randomUUID() }
     AmountModal(
-        id = id,
         visible = quickAdd != null,
         title = shown?.name(baseData).orEmpty(),
         currency = shown?.currency(baseData) ?: baseData.baseCurrency,

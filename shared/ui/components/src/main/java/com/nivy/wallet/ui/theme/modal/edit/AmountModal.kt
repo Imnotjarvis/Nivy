@@ -45,7 +45,6 @@ import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogOpening
 import com.nivy.wallet.ui.theme.modal.retainState
-import java.util.UUID
 
 /**
  * A sheet an amount is typed on, or a sum that comes to it: [title] says what the amount is. Enter takes
@@ -54,7 +53,6 @@ import java.util.UUID
 @Suppress("ParameterNaming")
 @Composable
 fun BoxWithConstraintsScope.AmountModal(
-    id: UUID,
     visible: Boolean,
     title: String,
     currency: String,
@@ -73,12 +71,13 @@ fun BoxWithConstraintsScope.AmountModal(
     // How a number that isn't typed is written, the first one or what a sum comes to: a rate, which
     // isn't an amount of money, with the decimals it has.
     asText: (Double) -> String = { it.formatAmount(currency, decimalCountMax) },
+    // Given where the amount can become another while the sheet's open: on another one of these, it starts again.
+    restart: Any? = null,
     onAmountChanged: (Double) -> Unit,
 ) {
     val rules = AmountRules(currency, decimalCountMax, canBeBelowZero, asText)
-    // Each time it opens, and on a new id while it's open, it starts from the amount it's given. On another
-    // number format too.
-    var typed by retainState(dialogOpening(visible, id), numbersWritten()) {
+    // Each time it opens it starts from the amount it's given, and on another number format too.
+    var typed by retainState(dialogOpening(visible, restart), numbersWritten()) {
         TypedAmount.of(initialAmount, rules)
     }
 

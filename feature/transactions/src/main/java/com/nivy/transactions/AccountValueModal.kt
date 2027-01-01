@@ -171,9 +171,7 @@ fun BoxWithConstraintsScope.AccountValueModal(
         Spacer(Modifier.height(24.dp))
     }
 
-    val amountModalId = remember(shown) { UUID.randomUUID() }
     AmountModal(
-        id = amountModalId,
         visible = amountModalVisible,
         title = stringResource(R.string.investments),
         currency = currency,
@@ -183,9 +181,7 @@ fun BoxWithConstraintsScope.AccountValueModal(
         amount = it
     }
 
-    val cashModalId = remember(shown) { UUID.randomUUID() }
     AmountModal(
-        id = cashModalId,
         visible = cashModalVisible,
         title = stringResource(R.string.cash),
         currency = currency,

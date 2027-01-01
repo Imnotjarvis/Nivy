@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import arrow.core.raise.either
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.CreditCard
@@ -35,7 +35,6 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.wallet.ui.NivyColorPicker
 import com.nivy.wallet.ui.displayName
 import com.nivy.wallet.ui.iconName
-import com.nivy.wallet.utils.isNotNullOrBlank
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
@@ -99,27 +98,7 @@ fun BoxWithConstraintsScope.AccountModal(
     // Closing clears the data: the dialog keeps showing the last while it fades out.
     val shown = dialogData(modal)
     val account = shown?.account
-    var nameTextFieldValue by remember(shown) {
-        mutableStateOf(selectEndTextFieldValue(account?.name?.value))
-    }
-    var color by remember(shown) {
-        mutableStateOf(account?.color?.let { Color(it.value) } ?: Palette.Nivy)
-    }
-    var amount by remember(shown) {
-        mutableDoubleStateOf(shown?.balance ?: 0.0)
-    }
-    var currencyCode by remember(shown) {
-        mutableStateOf(account?.asset?.code ?: shown?.baseCurrency ?: "")
-    }
-    var icon by remember(shown) {
-        mutableStateOf(account?.icon?.id)
-    }
-    var includeInBalance by remember(shown) {
-        mutableStateOf(account?.includeInBalance ?: true)
-    }
-    var typeSettings by remember(shown) {
-        mutableStateOf(AccountTypeSettings.of(account, shown?.creditCards))
-    }
+    var draft by remember(shown) { mutableStateOf(AccountDraft.of(shown)) }
     // A new account's cards are given its id once it's created.
     val accountId = remember(shown) { account?.id ?: AccountId(UUID.randomUUID()) }
 
@@ -132,26 +111,21 @@ fun BoxWithConstraintsScope.AccountModal(
     }
     var currencyQuestionVisible by remember(modal?.id) { mutableStateOf(false) }
 
-    val saveTyped = {
-        save(
-            account = account,
-            nameTextFieldValue = nameTextFieldValue,
-            currency = currencyCode,
-            color = color,
-            icon = icon,
-            amount = amount,
-            includeInBalance = includeInBalance,
-            typeSettings = typeSettings,
-
-            onCreateAccount = onCreateAccount,
-            onEditAccount = onEditAccount,
-            dismiss = dismiss
-        )
+    // A new account's dialog closes at once. The page closes an edited one's, once it's saved: refused or not
+    // written, it stays open as typed.
+    val saveTyped: () -> Unit = {
+        if (account != null) {
+            draft.edited(account)?.let { onEditAccount(it, draft.balance, draft.creditCards) }
+        } else {
+            onCreateAccount(draft.created())
+            dismiss()
+        }
     }
     val saveOrAsk = {
         when {
             saving -> Unit
-            shown?.asksCurrencyChange == true && currencyCode != account?.asset?.code -> currencyQuestionVisible = true
+            shown?.asksCurrencyChange == true && draft.currency != account?.asset?.code ->
+                currencyQuestionVisible = true
             else -> saveTyped()
         }
     }
@@ -163,7 +137,7 @@ fun BoxWithConstraintsScope.AccountModal(
         primaryAction = {
             ModalAddSave(
                 item = shown?.account,
-                enabled = nameTextFieldValue.text.isNotNullOrBlank(),
+                enabled = draft.name.text.isNotBlank(),
                 onClick = saveOrAsk,
             )
         }
@@ -191,13 +165,13 @@ fun BoxWithConstraintsScope.AccountModal(
         IconNameRow(
             hint = stringResource(R.string.account_name),
             defaultIcon = R.drawable.ic_custom_account_m,
-            color = color,
-            icon = icon,
+            color = draft.color,
+            icon = draft.icon,
 
             autoFocusKeyboard = shown?.autoFocusKeyboard ?: true,
 
-            nameTextFieldValue = nameTextFieldValue,
-            setNameTextFieldValue = { nameTextFieldValue = it },
+            nameTextFieldValue = draft.name,
+            setNameTextFieldValue = { draft = draft.copy(name = it) },
             showChooseIconModal = {
                 chooseIconModalVisible = true
             }
@@ -206,20 +180,20 @@ fun BoxWithConstraintsScope.AccountModal(
         Spacer(Modifier.height(24.dp))
 
         NivyColorPicker(
-            selectedColor = color,
-            icon = icon,
+            selectedColor = draft.color,
+            icon = draft.icon,
             defaultIcon = R.drawable.ic_custom_account_m,
-            onColorSelected = { color = it }
+            onColorSelected = { draft = draft.copy(color = it) }
         )
 
         Spacer(modifier = Modifier.height(24.dp))
 
         AccountTypeSection(
-            settings = typeSettings,
-            onSelectType = { typeSettings = typeSettings.copy(type = it) },
+            type = draft.type,
+            onSelectType = { draft = draft.copy(type = it) },
         )
 
-        typeSettings.creditCards?.let { cards ->
+        draft.creditCards?.let { cards ->
             Spacer(modifier = Modifier.height(32.dp))
 
             CreditCardsSection(
@@ -228,7 +202,7 @@ fun BoxWithConstraintsScope.AccountModal(
                     creditCardModalData = CreditCardModalData(
                         card = card,
                         account = accountId,
-                        currency = currencyCode,
+                        currency = draft.currency,
                         saved = shown?.creditCards.orEmpty().any { it.id == card.id },
                     )
                 },
@@ -236,7 +210,7 @@ fun BoxWithConstraintsScope.AccountModal(
                     creditCardModalData = CreditCardModalData(
                         card = null,
                         account = accountId,
-                        currency = currencyCode,
+                        currency = draft.currency,
                         saved = false,
                     )
                 },
@@ -250,7 +224,7 @@ fun BoxWithConstraintsScope.AccountModal(
                 Spacer(Modifier.height(16.dp))
 
                 AccountCurrency(
-                    currencyCode = currencyCode
+                    currencyCode = draft.currency
                 ) {
                     currencyModalVisible = true
                 }
@@ -260,24 +234,24 @@ fun BoxWithConstraintsScope.AccountModal(
                 NivyCheckboxWithText(
                     modifier = Modifier.align(Alignment.Start),
                     text = stringResource(R.string.include_account),
-                    checked = includeInBalance
+                    checked = draft.includeInBalance
                 ) {
-                    includeInBalance = it
+                    draft = draft.copy(includeInBalance = it)
                 }
 
                 if (account != null) {
                     NivyCheckboxWithText(
                         modifier = Modifier.align(Alignment.Start),
                         text = stringResource(R.string.archive_account),
-                        checked = typeSettings.archived
+                        checked = draft.archived
                     ) {
-                        typeSettings = typeSettings.copy(archived = it)
+                        draft = draft.copy(archived = it)
                     }
                 }
             },
             label = stringResource(R.string.enter_account_balance),
-            currency = currencyCode,
-            amount = amount,
+            currency = draft.currency,
+            amount = draft.balance,
             saved = shown?.balance,
             amountPaddingTop = 40.dp,
             amountPaddingBottom = 40.dp,
@@ -287,50 +261,46 @@ fun BoxWithConstraintsScope.AccountModal(
         }
     }
 
-    val amountModalId = remember(shown, amount) {
-        UUID.randomUUID()
-    }
     AmountModal(
-        id = amountModalId,
         visible = amountModalVisible,
         title = stringResource(R.string.enter_account_balance),
-        currency = currencyCode,
-        initialAmount = amount,
+        currency = draft.currency,
+        initialAmount = draft.balance,
         canBeBelowZero = true,
         dismiss = { amountModalVisible = false }
     ) { newAmount ->
-        amount = newAmount
+        draft = draft.copy(balance = newAmount)
 
         if (shown?.adjustBalanceMode == true) saveOrAsk()
     }
 
     CurrencyModal(
         title = stringResource(R.string.choose_currency),
-        initialCurrency = NivyCurrency.fromCode(currencyCode),
+        initialCurrency = NivyCurrency.fromCode(draft.currency),
         visible = currencyModalVisible,
         dismiss = { currencyModalVisible = false }
     ) {
-        currencyCode = it
+        draft = draft.copy(currency = it)
     }
 
     CreditCardModal(
         modal = creditCardModalData,
-        onSave = { typeSettings = typeSettings.withCreditCard(it) },
-        onDelete = { typeSettings = typeSettings.withoutCreditCard(it) },
+        onSave = { draft = draft.withCreditCard(it) },
+        onDelete = { draft = draft.withoutCreditCard(it) },
         dismiss = { creditCardModalData = null },
     )
 
     ChooseIconModal(
         visible = chooseIconModalVisible,
-        initialIcon = icon ?: "account",
+        initialIcon = draft.icon ?: "account",
         dismiss = { chooseIconModalVisible = false }
     ) {
-        icon = it
+        draft = draft.copy(icon = it)
     }
 
     AccountCurrencyQuestion(
         modal = shown,
-        currency = currencyCode,
+        currency = draft.currency,
         visible = currencyQuestionVisible,
         dismiss = { currencyQuestionVisible = false },
     ) {
@@ -339,65 +309,20 @@ fun BoxWithConstraintsScope.AccountModal(
     }
 }
 
-// A new account's dialog closes at once. The page closes an edited one's, once it's saved: refused or not
-// written, it stays open as typed.
-private fun save(
-    account: Account?,
-    nameTextFieldValue: TextFieldValue,
-    currency: String,
-    color: Color,
-    icon: String?,
-    amount: Double,
-    includeInBalance: Boolean,
-    typeSettings: AccountTypeSettings,
-
-    onCreateAccount: (CreateAccountData) -> Unit,
-    onEditAccount: (Account, balance: Double, creditCards: List<CreditCard>?) -> Unit,
-    dismiss: () -> Unit
-) {
-    if (account != null) {
-        val name = NotBlankTrimmedString.from(nameTextFieldValue.text).getOrNull()
-        val asset = AssetCode.from(currency).getOrNull()
-        if (name != null && asset != null) {
-            onEditAccount(
-                account.copy(
-                    name = name,
-                    asset = asset,
-                    includeInBalance = includeInBalance,
-                    icon = icon?.let(IconAsset::from)?.getOrNull(),
-                    color = ColorInt(color.toArgb()),
-                    type = typeSettings.type,
-                    archived = typeSettings.archived,
-                ),
-                amount,
-                typeSettings.creditCards,
-            )
-        }
-    } else {
-        onCreateAccount(
-            CreateAccountData(
-                name = nameTextFieldValue.text.trim(),
-                currency = currency,
-                color = color,
-                icon = icon,
-                balance = amount,
-                includeBalance = includeInBalance,
-                type = typeSettings.type,
-                creditCards = typeSettings.creditCards.orEmpty(),
-            )
-        )
-        dismiss()
-    }
-}
-
-/** The type fields of the dialog, and the account's credit cards: null where it doesn't show them. */
-private data class AccountTypeSettings(
+/** The dialog as it's filled in; [creditCards] are null where it doesn't show them. */
+private data class AccountDraft(
+    val name: TextFieldValue,
+    val color: Color,
+    val icon: String?,
     val type: AccountType,
-    val archived: Boolean,
     val creditCards: List<CreditCard>?,
+    val currency: String,
+    val includeInBalance: Boolean,
+    val archived: Boolean,
+    val balance: Double,
 ) {
     /** With [card] added, or in place of the card it edits. */
-    fun withCreditCard(card: CreditCard): AccountTypeSettings {
+    fun withCreditCard(card: CreditCard): AccountDraft {
         val cards = creditCards.orEmpty()
         return copy(
             creditCards = if (cards.any { it.id == card.id }) {
@@ -408,21 +333,54 @@ private data class AccountTypeSettings(
         )
     }
 
-    fun withoutCreditCard(card: CreditCard): AccountTypeSettings =
+    fun withoutCreditCard(card: CreditCard): AccountDraft =
         copy(creditCards = creditCards.orEmpty().filterNot { it.id == card.id })
 
-    companion object {
-        fun of(account: Account?, creditCards: List<CreditCard>?) = AccountTypeSettings(
-            type = account?.type ?: AccountType.OTHER,
-            archived = account?.archived ?: false,
-            creditCards = creditCards,
+    /** The [account] as it's edited here; null without a name or a currency. */
+    fun edited(account: Account): Account? = either {
+        account.copy(
+            name = NotBlankTrimmedString.from(name.text).bind(),
+            asset = AssetCode.from(currency).bind(),
+            includeInBalance = includeInBalance,
+            icon = icon?.let(IconAsset::from)?.getOrNull(),
+            color = ColorInt(color.toArgb()),
+            type = type,
+            archived = archived,
         )
+    }.getOrNull()
+
+    fun created() = CreateAccountData(
+        name = name.text.trim(),
+        currency = currency,
+        color = color,
+        icon = icon,
+        balance = balance,
+        includeBalance = includeInBalance,
+        type = type,
+        creditCards = creditCards.orEmpty(),
+    )
+
+    companion object {
+        fun of(modal: AccountModalData?): AccountDraft {
+            val account = modal?.account
+            return AccountDraft(
+                name = selectEndTextFieldValue(account?.name?.value),
+                color = account?.color?.let { Color(it.value) } ?: Palette.Nivy,
+                icon = account?.icon?.id,
+                type = account?.type ?: AccountType.OTHER,
+                creditCards = modal?.creditCards,
+                currency = account?.asset?.code ?: modal?.baseCurrency.orEmpty(),
+                includeInBalance = account?.includeInBalance ?: true,
+                archived = account?.archived ?: false,
+                balance = modal?.balance ?: 0.0,
+            )
+        }
     }
 }
 
 @Composable
 private fun AccountTypeSection(
-    settings: AccountTypeSettings,
+    type: AccountType,
     onSelectType: (AccountType) -> Unit,
 ) {
     SectionTitle(
@@ -438,7 +396,7 @@ private fun AccountTypeSection(
                 icon = item.iconName(),
                 defaultIcon = R.drawable.ic_custom_account_s,
                 text = item.displayName(),
-                selected = item == settings.type,
+                selected = item == type,
             ) {
                 onSelectType(item)
             }

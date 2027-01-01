@@ -184,9 +184,7 @@ fun BoxWithConstraintsScope.CreditCardModal(
         chargeDay = it
     }
 
-    val creditLimitModalId = remember(shown, creditLimit) { UUID.randomUUID() }
     AmountModal(
-        id = creditLimitModalId,
         visible = creditLimitModalVisible,
         title = stringResource(R.string.credit_limit),
         currency = currency,

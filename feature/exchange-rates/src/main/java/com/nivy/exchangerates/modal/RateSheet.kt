@@ -3,7 +3,6 @@ package com.nivy.exchangerates.modal
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.remember
 import com.nivy.exchangerates.RatesEvent
 import com.nivy.exchangerates.data.RateUi
 import com.nivy.exchangerates.data.SavedRate
@@ -13,11 +12,10 @@ import com.nivy.wallet.ui.theme.modal.edit.RateHeader
 import com.nivy.wallet.utils.MaxRateDecimals
 import com.nivy.wallet.utils.amountToDoubleOrNull
 import com.nivy.wallet.utils.rateText
-import java.util.UUID
 
 /**
  * The rate a sheet opens with, from [baseCurrency] to [currency], codes both: as it's [saved], null for
- * one being added. The currency's [name] heads the sheet. Every opening has an [id] of its own.
+ * one being added. The currency's [name] heads the sheet.
  */
 @Immutable
 internal data class RateSheetData(
@@ -25,7 +23,6 @@ internal data class RateSheetData(
     val currency: String,
     val name: String?,
     val saved: SavedRate?,
-    val id: UUID = UUID.randomUUID(),
 )
 
 /**
@@ -44,7 +41,6 @@ internal fun BoxWithConstraintsScope.RateSheet(
     val byHand = saved?.byHand == true
 
     AmountModal(
-        id = remember(shown) { shown?.id ?: UUID.randomUUID() },
         visible = sheet != null,
         title = shown?.let { it.name ?: it.currency }.orEmpty(),
         currency = "",

@@ -50,13 +50,11 @@ import com.nivy.wallet.ui.component.dashedLine
 import com.nivy.wallet.ui.component.heldMarker
 import com.nivy.wallet.ui.component.holdPoints
 import com.nivy.wallet.ui.component.wholeAmount
-import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.formatAlways
 import kotlinx.serialization.Serializable
-import java.util.UUID
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
@@ -284,11 +282,7 @@ internal fun floorBeside(title: Int, pill: Int, gap: Int, width: Int): Boolean =
 /** The floor's amount pad, open while the page is [SimulatorState.settingFloor]. */
 @Composable
 internal fun BoxWithConstraintsScope.FloorPad(state: SimulatorState, onEvent: (SimulatorEvent) -> Unit) {
-    // Opened with a new id each time the floor is another, so the pad starts from it.
-    val opened = dialogData(state.floor.takeIf { state.settingFloor })
-    val id = remember(opened) { UUID.randomUUID() }
     AmountModal(
-        id = id,
         visible = state.settingFloor,
         title = stringResource(R.string.simulator_room_keep),
         currency = state.currency,

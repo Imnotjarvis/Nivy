@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,7 +19,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -108,16 +106,6 @@ fun BoxWithConstraintsScope.DescriptionModal(
             hintColor = MaterialTheme.colorScheme.inverseSurface,
             contentAlignment = Alignment.TopStart,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            keyboardActions = KeyboardActions(
-                onAny = {
-                    descTextFieldValue = descTextFieldValue.copy(
-                        text = StringBuilder(descTextFieldValue.text)
-                            .insert(descTextFieldValue.selection.end, "\n")
-                            .toString(),
-                        selection = TextRange(descTextFieldValue.selection.end + 1)
-                    )
-                }
-            ),
             value = descTextFieldValue,
             hint = stringResource(R.string.description_text_field_hint),
         ) {

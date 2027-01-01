@@ -7,9 +7,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
+import androidx.compose.ui.unit.dp
 import com.nivy.ui.testing.FingerTest
 import com.nivy.ui.testing.PhoneWindow
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.domain.data.NivyCurrency
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 
@@ -55,8 +57,8 @@ class CurrencySearchTapTest : FingerTest() {
             CurrencyPicker(
                 // Once typed in, it was: the field loses the focus as the test ends.
                 modifier = Modifier.onFocusChanged { typedIn = typedIn || it.hasFocus },
-                initialSelectedCurrency = null,
-                includeKeyboardShownInsetSpacer = false,
+                selected = NivyCurrency.getDefault(),
+                endRoom = 0.dp,
             ) {}
         }
     }

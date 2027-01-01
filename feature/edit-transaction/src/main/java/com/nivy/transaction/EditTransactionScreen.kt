@@ -121,7 +121,6 @@ internal fun BoxWithConstraintsScope.UI(
 
     EditTransactionModals(
         open = open,
-        screen = screen,
         state = state,
         isAmountHidden = typing.isHidden,
         onEvent = onEvent,

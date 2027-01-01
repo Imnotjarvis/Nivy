@@ -32,7 +32,6 @@ import com.nivy.wallet.ui.theme.components.ChoiceChip
 import com.nivy.wallet.ui.theme.components.ListItemFlowRow
 import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.LaunchedEffect
-import java.util.UUID
 
 @Suppress("ParameterNaming")
 @Composable
@@ -63,10 +62,6 @@ fun BoxWithConstraintsScope.ShowTagModal(
 
     var selectedTag by remember {
         mutableStateOf<Tag?>(null)
-    }
-
-    var selectedTagId by remember(selectedTag) {
-        mutableStateOf(selectedTag?.id ?: TagId(UUID.randomUUID()))
     }
 
     var searchQueryTextFieldValue by remember(dialogOpening(visible)) {
@@ -135,18 +130,13 @@ fun BoxWithConstraintsScope.ShowTagModal(
     val view = LocalView.current
 
     AddOrEditTagModal(
-        id = selectedTagId,
         initialTag = selectedTag,
         visible = showTagAddModal,
         onDismiss = {
             showTagAddModal = false
             selectedTag = null
         },
-        onTagAdd = {
-            onTagAdd(it)
-            selectedTag = null
-            selectedTagId = TagId(UUID.randomUUID())
-        },
+        onTagAdd = onTagAdd,
         onTagDelete = {
             deleteTagModalVisible = true
             hideKeyboard(view)

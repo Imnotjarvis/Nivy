@@ -74,6 +74,33 @@ class ShowTagModalTapTest : PageTapTest() {
     }
 
     @Test
+    fun `a name typed for a new tag and given up isn't there the next time`() {
+        // when
+        onTheSheet(tap("Add new"), type("Trip", field = 1), closeSheet(), tap("Add new"))
+
+        // then
+        named shouldBe emptyList()
+        words shouldContain "Tag Name"
+        words shouldNotContain "Trip"
+    }
+
+    @Test
+    fun `nor is the name of the tag renamed last`() {
+        // when
+        onTheSheet(hold("#Holiday"), type("Trip", field = 1), closeSheet(), hold("#Family"))
+
+        // then
+        words shouldContainAll listOf("Edit Tag Name", "Family")
+
+        // when
+        onTheSheet(hold("#Holiday"), closeSheet(), tap("Add new"))
+
+        // then
+        words shouldContain "Tag Name"
+        words shouldNotContain "Holiday"
+    }
+
+    @Test
     fun `a tag needs a name to be added, more than a space`() {
         // when
         onTheSheet(tap("Add new"), type(" ", field = 1), tap("Add"))

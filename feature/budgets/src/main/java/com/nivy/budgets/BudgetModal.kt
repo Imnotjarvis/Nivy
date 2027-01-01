@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -188,9 +187,7 @@ internal fun BoxWithConstraintsScope.BudgetModal(
         }
     }
 
-    val amountModalId = retain(shown, amount) { UUID.randomUUID() }
     AmountModal(
-        id = amountModalId,
         visible = amountModalVisible,
         title = stringResource(R.string.budget_amount),
         currency = shown?.baseCurrency ?: "",

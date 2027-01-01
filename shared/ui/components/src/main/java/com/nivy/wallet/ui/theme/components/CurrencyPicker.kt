@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,7 +28,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.utils.isKeyboardVisible
-import com.nivy.design.utils.keyboardHeight
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.ui.SearchInput
@@ -37,76 +36,39 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberUpdatedState
 
-@Suppress("ParameterNaming")
+/**
+ * The [selected] currency, which is [preselected] until someone picks one, over a search and the currencies there
+ * are. With the keyboard open only the last two are, and [endRoom] is what the list leaves free at its end.
+ */
 @Composable
 fun CurrencyPicker(
-    initialSelectedCurrency: NivyCurrency?,
-    includeKeyboardShownInsetSpacer: Boolean,
+    selected: NivyCurrency,
+    endRoom: Dp,
     modifier: Modifier = Modifier,
-
-    preselectedCurrency: NivyCurrency = NivyCurrency.getDefault(),
-    lastItemSpacer: Dp = 0.dp,
-
-    onKeyboardShown: (keyboardVisible: Boolean) -> Unit = {},
-
-    onSelectedCurrencyChanged: (NivyCurrency) -> Unit
+    preselected: Boolean = false,
+    onSelect: (NivyCurrency) -> Unit
 ) {
-    val keyboardShown = isKeyboardVisible()
-    val latestOnKeyboardShown by rememberUpdatedState(onKeyboardShown)
-    LaunchedEffect(keyboardShown) {
-        latestOnKeyboardShown(keyboardShown)
-    }
+    Column(modifier) {
+        var search by remember { mutableStateOf(TextFieldValue("")) }
 
-    // Follows the keyboard as it opens and closes.
-    val keyboardShownInsetDp = keyboardHeight()
-
-    Column(
-        modifier = modifier
-    ) {
-        var preselected by remember {
-            mutableStateOf(initialSelectedCurrency == null)
-        }
-        var selectedCurrency by remember {
-            mutableStateOf(initialSelectedCurrency ?: preselectedCurrency)
-        }
-
-        var searchTextFieldValue by remember { mutableStateOf(TextFieldValue("")) }
-
-        if (!keyboardShown) {
-            SelectedCurrencyCard(
-                currency = selectedCurrency,
-                preselected = preselected
-            )
+        if (!isKeyboardVisible()) {
+            SelectedCurrencyCard(selected, preselected)
 
             Spacer(Modifier.height(20.dp))
         }
 
         SearchInput(
-            searchQueryTextFieldValue = searchTextFieldValue,
+            searchQueryTextFieldValue = search,
             hint = stringResource(R.string.rates_search),
             focus = false,
         ) {
-            searchTextFieldValue = it
+            search = it
         }
 
         Spacer(Modifier.height(20.dp))
 
-        CurrencyList(
-            searchQuery = searchTextFieldValue.text,
-            selectedCurrency = selectedCurrency,
-            lastItemSpacer = if (includeKeyboardShownInsetSpacer) {
-                keyboardShownInsetDp + lastItemSpacer
-            } else {
-                lastItemSpacer
-            },
-        ) {
-            preselected = false
-            selectedCurrency = it
-            onSelectedCurrencyChanged(it)
-        }
+        CurrencyList(query = search.text, selected, endRoom, onSelect)
     }
 }
 
@@ -171,78 +133,38 @@ private fun SelectedCurrencyCard(
     }
 }
 
+// The currencies the [query] finds under their first letters, and the crypto ones after them.
 @Composable
-@Suppress("ParameterNaming")
 private fun CurrencyList(
-    searchQuery: String,
-    selectedCurrency: NivyCurrency,
-    lastItemSpacer: Dp,
-    onCurrencySelected: (NivyCurrency) -> Unit
+    query: String,
+    selected: NivyCurrency,
+    endRoom: Dp,
+    onSelect: (NivyCurrency) -> Unit
 ) {
-    val currencies = NivyCurrency.getAvailable()
-        .matching(searchQuery)
-        .sortedBy { it.code }
-        .sortedBy { it.isCrypto }
+    val crypto = stringResource(R.string.crypto)
+    val groups = NivyCurrency.getAvailable()
+        .matching(query)
+        .sortedWith(compareBy({ it.isCrypto }, { it.code }))
+        .groupBy { if (it.isCrypto) crypto else it.code.take(1) }
 
-    val currenciesWithLetters = mutableListOf<Any>()
-
-    var lastFirstLetter: String? = null
-    for (currency in currencies) {
-        val firstLetter = if (currency.isCrypto) stringResource(R.string.crypto) else currency.code.first().toString()
-        if (firstLetter != lastFirstLetter) {
-            currenciesWithLetters.add(
-                LetterDivider(
-                    letter = firstLetter
-                )
-            )
-            lastFirstLetter = firstLetter
-        }
-
-        currenciesWithLetters.add(currency)
-    }
-
-    val listState = remember(searchQuery, selectedCurrency) {
-        LazyListState(
-            firstVisibleItemIndex = 0,
-            firstVisibleItemScrollOffset = 0
-        )
-    }
-
-    LazyColumn(
-        state = listState
-    ) {
-        itemsIndexed(
-            items = currenciesWithLetters,
-            key = { _, item ->
-                when (item) {
-                    is NivyCurrency -> item.code
-                    is LetterDivider -> "letter-${item.letter}"
-                    else -> item.toString()
-                }
-            },
-        ) { index, item ->
-            when (item) {
-                is NivyCurrency -> {
-                    CurrencyItemCard(
-                        currency = item,
-                        selected = item == selectedCurrency
-                    ) {
-                        onCurrencySelected(item)
-                    }
-                }
-                is LetterDivider -> {
-                    LetterDividerItem(
-                        spacerTop = if (index == 0) 12.dp else 32.dp,
-                        letterDivider = item
-                    )
+    // What another search finds shows from its top.
+    LazyColumn(state = remember(query) { LazyListState() }) {
+        groups.entries.forEachIndexed { index, (title, currencies) ->
+            item(key = "letter-$title") {
+                GroupTitle(title, spacerTop = if (index == 0) 12.dp else 32.dp)
+            }
+            items(currencies, key = { it.code }) { currency ->
+                CurrencyItemCard(
+                    currency = currency,
+                    selected = currency == selected
+                ) {
+                    onSelect(currency)
                 }
             }
         }
 
-        if (lastItemSpacer.value > 0) {
-            item {
-                Spacer(Modifier.height(lastItemSpacer))
-            }
+        item {
+            Spacer(Modifier.height(endRoom))
         }
     }
 }
@@ -300,17 +222,15 @@ private fun CurrencyItemCard(
 }
 
 @Composable
-private fun LetterDividerItem(
-    spacerTop: Dp,
-    letterDivider: LetterDivider
+private fun GroupTitle(
+    title: String,
+    spacerTop: Dp
 ) {
-    if (spacerTop > 0.dp) {
-        Spacer(Modifier.height(spacerTop))
-    }
+    Spacer(Modifier.height(spacerTop))
 
     Text(
         modifier = Modifier.padding(start = 24.dp),
-        text = letterDivider.letter,
+        text = title,
         style = MaterialTheme.typography.labelMedium.copy(
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.SemiBold
@@ -319,10 +239,6 @@ private fun LetterDividerItem(
 
     Spacer(Modifier.height(8.dp))
 }
-
-private data class LetterDivider(
-    val letter: String
-)
 
 /** The currencies whose code or name starts with [query], whatever the case; all of them while it's blank. */
 internal fun List<NivyCurrency>.matching(query: String): List<NivyCurrency> {

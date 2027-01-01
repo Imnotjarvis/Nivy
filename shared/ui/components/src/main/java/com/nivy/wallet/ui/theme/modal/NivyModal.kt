@@ -208,13 +208,13 @@ private class Kept<T>(var value: T)
 
 /**
  * One opening of a dialog, to remember what's typed or chosen in it by: another each time it opens, and
- * on another [id] while it's open, so that it starts anew; the same while it fades out, so that it stays
+ * on another [restart] while it's open, so that it starts anew; the same while it fades out, so that it stays
  * as it was left. It's the same too once the page is drawn anew under a dialog that's still open, as the app
  * is unlocked or Android recreates the page: what such a dialog has is still there with [retainState].
  */
 @Composable
-fun dialogOpening(visible: Boolean, id: UUID? = null): UUID =
-    dialogData(retain(visible, id) { UUID.randomUUID() }, visible)
+fun dialogOpening(visible: Boolean, restart: Any? = null): UUID =
+    dialogData(retain(visible, restart) { UUID.randomUUID() }, visible)
 
 /**
  * What's typed or chosen in a dialog, or whether its page has it open: [initial] at first, and again on other

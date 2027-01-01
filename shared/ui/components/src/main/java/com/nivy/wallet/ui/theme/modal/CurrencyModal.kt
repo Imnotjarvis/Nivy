@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nivy.design.utils.isKeyboardVisible
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.design.system.colors.Gray
@@ -52,11 +53,7 @@ fun BoxWithConstraintsScope.CurrencyModal(
         includeActionsRowPadding = false,
         scrollState = null
     ) {
-        var keyboardVisible by remember {
-            mutableStateOf(false)
-        }
-
-        if (!keyboardVisible) {
+        if (!isKeyboardVisible()) {
             Spacer(Modifier.height(32.dp))
 
             Row(
@@ -83,13 +80,8 @@ fun BoxWithConstraintsScope.CurrencyModal(
         CurrencyPicker(
             modifier = Modifier
                 .weight(1f),
-            initialSelectedCurrency = currency,
-
-            includeKeyboardShownInsetSpacer = false,
-            lastItemSpacer = 120.dp,
-            onKeyboardShown = { visible ->
-                keyboardVisible = visible
-            }
+            selected = currency,
+            endRoom = 120.dp
         ) {
             currency = it
         }

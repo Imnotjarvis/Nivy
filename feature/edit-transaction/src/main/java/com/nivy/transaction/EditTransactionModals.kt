@@ -5,10 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import com.nivy.navigation.EditTransactionScreen
 import com.nivy.transaction.EditTransactionViewEvent.TagEvent
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.tags.ShowTagModal
@@ -22,7 +20,6 @@ import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.ui.theme.modal.edit.DescriptionModal
 import com.nivy.wallet.ui.theme.modal.edit.RateHeader
 import com.nivy.wallet.utils.MaxRateDecimals
-import java.util.UUID
 
 /** Which of the editor's modals is open, and what the open one was opened with. */
 @Stable
@@ -42,7 +39,6 @@ internal class OpenModals : OpenDialogs() {
 @Composable
 internal fun BoxWithConstraintsScope.EditTransactionModals(
     open: OpenModals,
-    screen: EditTransactionScreen,
     state: EditTransactionViewState,
     isAmountHidden: Boolean,
     onEvent: (EditTransactionViewEvent) -> Unit,
@@ -117,9 +113,6 @@ internal fun BoxWithConstraintsScope.EditTransactionModals(
     )
 
     AmountModal(
-        id = remember(screen.initialTransactionId, state.customExchangeRateState.exchangeRate) {
-            UUID.randomUUID()
-        },
         visible = open.exchangeRate,
         title = stringResource(R.string.exchange_rate),
         currency = "",
