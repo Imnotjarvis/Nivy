@@ -1,6 +1,5 @@
 package com.nivy.data.backup
 
-import android.content.Context
 import androidx.datastore.preferences.core.edit
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.di.KotlinxSerializationModule
@@ -14,25 +13,15 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.InMemoryPreferencesDataStore
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 /** What Insights keeps stays on the phone: a backup made beside it carries none of it. */
 class BackupLeavesOutInsightsTest : BackupTestSetup {
     override val json = KotlinxSerializationModule.provideJson()
-
-    @get:Rule
-    val cache = TemporaryFolder()
-
-    // The app's cache directory is the temporary folder.
-    override val context = mockk<Context>(relaxed = true) { every { cacheDir } answers { cache.root } }
 
     @Test
     fun `a backup carries neither the OpenRouter key, nor the model, nor the chat`() = runTest {

@@ -32,6 +32,9 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.time.Instant
 import java.util.UUID
+import java.util.zip.Deflater
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class BackupDataUseCaseAndroidTest {
@@ -61,7 +64,6 @@ class BackupDataUseCaseAndroidTest {
             plannedPaymentRuleDao = db.plannedPaymentRuleDao,
             transactionDao = db.transactionDao,
             appPreferences = appPreferences,
-            context = appContext,
             json = json,
             dispatchersProvider = TestDispatchersProvider,
             fileSystem = FileSystem(appContext),
@@ -117,6 +119,26 @@ class BackupDataUseCaseAndroidTest {
         useCase.importBackupFile(exported.toUri(), onProgress = {}).error shouldBe null
         tables() shouldBe inFile
         shouldHaveTheBackupsSettingsAndBalances()
+    }
+
+    @Test
+    fun aZipWithMoreInItThanAPhoneHasMemoryForSaysWhatsWrong() = runBlocking<Unit> {
+        errorOf(bigZip("data1.json" to 257)) shouldBe "Zip inflates past the 256 MB limit: data1.json"
+        errorOf(bigZip("data1.json" to 120, "data2.json" to 120)) shouldBe "Didn't unzip exactly one file."
+    }
+
+    private suspend fun errorOf(file: File): String? =
+        useCase.importBackupFile(file.toUri(), onProgress = {}).error
+
+    // Files of so many MB each, which zip to about one.
+    private fun bigZip(vararg megabytes: Pair<String, Int>): File = tempAndroidFile("big", ".zip").also { file ->
+        ZipOutputStream(file.outputStream()).use { zip ->
+            zip.setLevel(Deflater.BEST_SPEED)
+            megabytes.forEach { (name, size) ->
+                zip.putNextEntry(ZipEntry(name))
+                repeat(size) { zip.write(ByteArray(1024 * 1024) { 1 }) }
+            }
+        }
     }
 
     private suspend fun tables() = NivyCompleteData(

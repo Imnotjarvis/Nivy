@@ -1,18 +1,13 @@
 package com.nivy.data.backup
 
-import android.content.Context
 import com.nivy.base.di.KotlinxSerializationModule
 import com.nivy.data.testResource
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.After
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import java.text.DecimalFormat
 import java.util.Locale
 
@@ -22,12 +17,6 @@ import java.util.Locale
  */
 class BackupNumbersTest : BackupTestSetup {
     override val json = KotlinxSerializationModule.provideJson()
-
-    @get:Rule
-    val cache = TemporaryFolder()
-
-    // The app's cache directory is the temporary folder.
-    override val context = mockk<Context>(relaxed = true) { every { cacheDir } answers { cache.root } }
 
     private val defaultLocale = Locale.getDefault()
 

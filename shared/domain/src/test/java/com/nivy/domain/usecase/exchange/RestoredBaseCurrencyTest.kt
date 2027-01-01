@@ -63,7 +63,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import org.junit.Test
-import java.io.File
 import java.io.IOException
 import java.time.Instant
 
@@ -84,9 +83,10 @@ class RestoredBaseCurrencyTest {
     private val recordDao = FakeLoanRecordDao()
     private val ratesDao = FakeExchangeRatesDao()
 
-    // How many database transactions run, one within the other, whether each download was made in one, and the
-    // base currency as the outer one ended.
+    // How many database transactions run, one within the other, how many outer ones were kept, whether each
+    // download was made in one, and the base currency as the outer one ended.
     private var transactions = 0
+    private var kept = 0
     private val downloads = mutableListOf<Boolean>()
     private var baseAsItEnded: String? = null
 
@@ -95,12 +95,16 @@ class RestoredBaseCurrencyTest {
     private val transaction = object : DatabaseTransaction(mockk(), mockk()) {
         override suspend fun <R> run(block: suspend () -> R): R {
             transactions++
-            return block().also {
-                transactions--
-                if (transactions == 0) {
-                    baseAsItEnded = preferences.baseCurrency()
-                    if (databaseFull) throw SQLiteFullException("database or disk is full")
+            try {
+                return block().also {
+                    if (transactions == 1) {
+                        baseAsItEnded = preferences.baseCurrency()
+                        if (databaseFull) throw SQLiteFullException("database or disk is full")
+                        kept++
+                    }
                 }
+            } finally {
+                transactions--
             }
         }
     }
@@ -283,6 +287,39 @@ class RestoredBaseCurrencyTest {
     }
 
     @Test
+    fun `a restore in the wallet's own currency is saved whole or not at all, its settings with it`() = runTest {
+        // given: room for the rows and for some of the settings, but not for all of them
+        coEvery { preferences.setNumberFormat(any()) } throws IOException("No space left on device")
+        val inEuros = NivyCompleteData(
+            settings = listOf(SettingsBackup(Theme.DARK, currency = "EUR", bufferAmount = 40.0, name = "")),
+            budgets = listOf(Trips),
+        )
+
+        listOf(inEuros, inEuros.copy(settings = emptyList())).forEach { backup ->
+            backup.sharedPrefs["hide_amounts"] = "true"
+            backup.sharedPrefs["number_format"] = NumberDisplayFormat.COMMA.name
+
+            // when
+            shouldThrow<IOException> { restore(backup) }
+
+            // then
+            kept shouldBe 0
+            preferences.hideAmounts.first() shouldBe false
+            preferences.settings() shouldBe AppSettings(Theme.LIGHT, baseCurrency = "EUR", bufferAmount = 0.0)
+        }
+
+        // when: there's room again
+        coEvery { preferences.setNumberFormat(any()) } answers { callOriginal() }
+        restore(inEuros)
+
+        // then
+        kept shouldBe 1
+        budgets() shouldBe mapOf("Trips" to 40.0)
+        preferences.hideAmounts.first() shouldBe true
+        preferences.settings() shouldBe AppSettings(Theme.DARK, baseCurrency = "EUR", bufferAmount = 40.0)
+    }
+
+    @Test
     fun `a restore the database has no room for leaves every setting as it was, as the rows are`() = runTest {
         // given
         rate("EUR", "USD", 2.0)
@@ -378,7 +415,6 @@ class RestoredBaseCurrencyTest {
             plannedPaymentRuleDao = planDao,
             transactionDao = transactionDao,
             appPreferences = preferences,
-            context = mockk { every { cacheDir } returns File("cache") },
             json = json,
             dispatchersProvider = TestDispatchersProvider,
             fileSystem = fileSystem,

@@ -1,6 +1,5 @@
 package com.nivy.data.backup
 
-import android.content.Context
 import com.nivy.base.di.KotlinxSerializationModule
 import com.nivy.base.model.TransactionType
 import com.nivy.data.db.dao.fake.FakeAccountDao
@@ -10,23 +9,13 @@ import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.testResource
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import java.time.Instant
 
 /** A transaction left out of the statistics, in a backup and back. */
 class BackupLeftOutTest : BackupTestSetup {
     override val json = KotlinxSerializationModule.provideJson()
-
-    @get:Rule
-    val cache = TemporaryFolder()
-
-    // The app's cache directory is the temporary folder.
-    override val context = mockk<Context>(relaxed = true) { every { cacheDir } answers { cache.root } }
 
     @Test
     fun `a backup keeps which transactions are left out of the statistics`() = runTest {

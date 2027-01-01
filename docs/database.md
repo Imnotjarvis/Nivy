@@ -3,7 +3,9 @@
 Nivy keeps everything in one Room database, `ivywallet.db`, defined by `NivyRoomDatabase`
 (`shared/data/core/src/main/java/com/nivy/data/db/`). It's at version 147. Versions up to 130 come
 from Ivy Wallet; Nivy's own start at 131. It's opened with a write-ahead log on every phone, so that
-it can be read while a transaction is open.
+it can be read while a transaction is open. Something can then be saved between two reads: those that
+have to agree, as a backup's do, are made in one `DatabaseTransaction.run { }`, with nothing else in
+it, as what's to be saved meanwhile waits.
 
 The oldest database the migrations upgrade is version 130, the one Nivy's first release had: Nivy
 is installed as an app of its own, so it never opens a database of Ivy Wallet's. `migrateAll` in

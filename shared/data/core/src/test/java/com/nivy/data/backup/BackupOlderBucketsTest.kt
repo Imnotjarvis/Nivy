@@ -1,27 +1,16 @@
 package com.nivy.data.backup
 
-import android.content.Context
 import com.nivy.base.di.KotlinxSerializationModule
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.InMemoryPreferencesDataStore
 import io.kotest.matchers.shouldBe
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import java.time.YearMonth
 
 /** Backups made before the buckets' newer settings, or with one of them damaged, as they come back. */
 class BackupOlderBucketsTest : BackupTestSetup {
     override val json = KotlinxSerializationModule.provideJson()
-
-    @get:Rule
-    val cache = TemporaryFolder()
-
-    // The app's cache directory is the temporary folder.
-    override val context = mockk<Context>(relaxed = true) { every { cacheDir } answers { cache.root } }
 
     // The settings here, which each test sets before restoring.
     private val appPreferences = AppPreferences(InMemoryPreferencesDataStore())

@@ -1,6 +1,5 @@
 package com.nivy.data.backup
 
-import android.content.Context
 import com.nivy.base.di.KotlinxSerializationModule
 import com.nivy.base.model.IntervalType
 import com.nivy.base.model.TransactionType
@@ -16,7 +15,6 @@ import com.nivy.data.db.entity.PlannedPaymentRuleEntity
 import com.nivy.data.db.entity.QuickAddEntity
 import com.nivy.data.db.entity.TransactionEntity
 import io.kotest.matchers.shouldBe
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import org.junit.Test
@@ -26,7 +24,6 @@ import java.util.UUID
 /** A backup that names categories it doesn't hold, as Ivy Wallet's do once one in use is deleted. */
 class BackupMissingCategoriesTest : BackupTestSetup {
     override val json = KotlinxSerializationModule.provideJson()
-    override val context = mockk<Context>(relaxed = true)
 
     private val transactions = FakeTransactionDao()
     private val plans = FakePlannedPaymentDao()

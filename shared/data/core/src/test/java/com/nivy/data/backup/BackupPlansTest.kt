@@ -1,6 +1,5 @@
 package com.nivy.data.backup
 
-import android.content.Context
 import com.nivy.base.di.KotlinxSerializationModule
 import com.nivy.base.model.IntervalType
 import com.nivy.base.model.TransactionType
@@ -14,7 +13,6 @@ import com.nivy.data.db.entity.PlannedPaymentRuleEntity
 import com.nivy.data.db.entity.TransactionEntity
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
@@ -26,7 +24,6 @@ import java.util.UUID
  */
 class BackupPlansTest : BackupTestSetup {
     override val json = KotlinxSerializationModule.provideJson()
-    override val context = mockk<Context>(relaxed = true)
 
     private val bank = UUID.randomUUID()
     private val accounts = FakeAccountDao()

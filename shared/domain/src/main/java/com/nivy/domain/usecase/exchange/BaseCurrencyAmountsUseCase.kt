@@ -83,8 +83,9 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
 
     /**
      * Converts what's in the base currency to [to], if it's another, and runs [save] in the same database
-     * transaction, with the rate: 1 without one, or with nothing to convert. What's [replaced] by a backup asks
-     * for no rate. Returns the rate when there's none to be had.
+     * transaction, with the rate: 1 without one, or with nothing to convert. All of it is saved or none, the
+     * settings with the database's rows. What's [replaced] by a backup asks for no rate. Returns the rate when
+     * there's none to be had.
      */
     private suspend fun change(
         to: AssetCode?,
@@ -93,26 +94,23 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
     ): MissingRate? = oneChange.withLock {
         // Before the switch: the stored rates are relative to the old base currency.
         val from = currencyRepository.getBaseCurrency()
-        if (to == null || to == from) {
-            save(1.0)
-            return@withLock null
-        }
-        val rate = if (hasAmounts(from, replaced)) exchangeRate(from, to) else 1.0
+        val base = to ?: from
+        val rate = if (hasAmounts(from, replaced)) exchangeRate(from, base) else 1.0
         // Stopped while it's saved, it's saved whole: the settings' file, which has the currency, isn't the
         // database's, and may be written by then. A full database can refuse as late as its transaction ends:
         // the settings are put back with its rows.
         withContext(NonCancellable) {
             appPreferences.allOrNone {
                 databaseTransaction.run {
-                    if (rate != null) {
-                        if (rate != 1.0) convertAmounts(to, rate)
-                        carryRatesByHand(from, to, rate)
+                    if (rate != null && base != from) {
+                        if (rate != 1.0) convertAmounts(base, rate)
+                        carryRatesByHand(from, base, rate)
                     }
                     save(rate ?: 1.0)
                 }
             }
         }
-        if (rate == null) MissingRate(from, to) else null
+        if (rate == null) MissingRate(from, base) else null
     }
 
     private suspend fun convertAmounts(to: AssetCode, rate: Double) {
