@@ -2,10 +2,10 @@ package com.nivy.planned.edit
 
 import androidx.compose.ui.semantics.Role
 import com.nivy.base.model.TransactionType
-import com.nivy.planned.edit.EditPlannedScreenEvent.OnAmountChanged
 import com.nivy.planned.edit.EditPlannedScreenEvent.OnAutomaticChanged
-import com.nivy.planned.edit.EditPlannedScreenEvent.OnPayWithChanged
-import com.nivy.planned.edit.EditPlannedScreenEvent.OnToAccountChanged
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnAmountChanged
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnPayWithChanged
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnToAccountChanged
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
@@ -56,9 +56,9 @@ class PlanRowsTest : PlanTapTest() {
 
     @Test
     fun `an income says where the money is added, and a transfer where from and where to`() {
-        rowsOf(SampleRent.copy(transactionType = TransactionType.INCOME)).first() shouldBe "Add money to: Bank"
+        rowsOf(SampleRent.withForm { copy(type = TransactionType.INCOME) }).first() shouldBe "Add money to: Bank"
         rowsOf(ToSavings).take(3) shouldBe listOf("From: Bank", "To: Savings", "Category: Add")
-        rowsOf(ToSavings.copy(toAccount = null))[1] shouldBe "To: Choose"
+        rowsOf(ToSavings.withForm { copy(toAccount = null) })[1] shouldBe "To: Choose"
     }
 
     @Test
@@ -122,7 +122,7 @@ class PlanRowsTest : PlanTapTest() {
     @Test
     fun `where a transfer goes is chosen among the accounts, without their cards`() {
         // when
-        open(ToSavings.copy(toAccount = null), tap("To"), look, tap("Savings"))
+        open(ToSavings.withForm { copy(toAccount = null) }, tap("To"), look, tap("Savings"))
 
         // then
         seen shouldNotContain "Visa"
@@ -162,7 +162,7 @@ class PlanRowsTest : PlanTapTest() {
     // The panel's rows from the top, each "Its name: what it has", as they're read after the text.
     private fun rowsOf(state: EditPlannedScreenState): List<String> {
         open(state)
-        val account = when (state.transactionType) {
+        val account = when (state.form.type) {
             TransactionType.EXPENSE -> "Pay with"
             TransactionType.INCOME -> "Add money to"
             TransactionType.TRANSFER -> "From"

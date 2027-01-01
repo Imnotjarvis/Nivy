@@ -2,13 +2,13 @@ package com.nivy.planned.edit
 
 import com.nivy.base.model.IntervalType
 import com.nivy.base.model.TransactionType
-import com.nivy.planned.edit.EditPlannedScreenEvent.OnAmountChanged
-import com.nivy.planned.edit.EditPlannedScreenEvent.OnCategoryChanged
-import com.nivy.planned.edit.EditPlannedScreenEvent.OnDelete
 import com.nivy.planned.edit.EditPlannedScreenEvent.OnRuleChanged
-import com.nivy.planned.edit.EditPlannedScreenEvent.OnSave
-import com.nivy.planned.edit.EditPlannedScreenEvent.OnSetTransactionType
-import com.nivy.planned.edit.EditPlannedScreenEvent.OnTitleChanged
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnAmountChanged
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnCategoryChanged
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnDelete
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnSave
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnTitleChanged
+import com.nivy.wallet.ui.edit.core.ItemFormEvent.OnTypeChanged
 import com.nivy.wallet.ui.theme.modal.PlanSchedule
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -71,7 +71,7 @@ class EditPlannedAsksTest : PlanTapTest() {
         // then
         asked shouldBe listOf("type", "amount", "category", "schedule", "title")
         events shouldBe listOf(
-            OnSetTransactionType(TransactionType.INCOME),
+            OnTypeChanged(TransactionType.INCOME),
             OnAmountChanged(950.0),
             OnCategoryChanged(SampleHousing),
             OnRuleChanged(monthly),
@@ -104,7 +104,7 @@ class EditPlannedAsksTest : PlanTapTest() {
     fun `made from a transaction without an amount, or a category, it asks for that first`() {
         // when
         open(
-            WithoutSchedule.copy(amount = 0.0),
+            WithoutSchedule.withForm { copy(amount = 0.0) },
             check,
             *keys("950"),
             tap("Enter"),
@@ -119,7 +119,7 @@ class EditPlannedAsksTest : PlanTapTest() {
         // when
         asked.clear()
         open(
-            WithoutSchedule.copy(category = null),
+            WithoutSchedule.withForm { copy(category = null) },
             check,
             tap("Housing"),
             check,
@@ -160,7 +160,7 @@ class EditPlannedAsksTest : PlanTapTest() {
     fun `no category at all is an answer too, and one made in the dialog`() {
         // when: Done without a category
         open(
-            WithoutSchedule.copy(category = null, initialTitle = null),
+            WithoutSchedule.withForm { copy(category = null, initialTitle = null) },
             tap("Done"),
             check,
             tap("Done"),
@@ -174,7 +174,7 @@ class EditPlannedAsksTest : PlanTapTest() {
         // when
         asked.clear()
         open(
-            WithoutSchedule.copy(category = null),
+            WithoutSchedule.withForm { copy(category = null) },
             tap("Add new"),
             type("Garden", field = NewCategory),
             tap("Add"),
@@ -187,10 +187,53 @@ class EditPlannedAsksTest : PlanTapTest() {
     }
 
     @Test
+    fun `no title at all is an answer too, not asked for again as something else changes`() {
+        // when
+        open(
+            SampleRent.withForm { copy(initialTitle = null) },
+            check,
+            pressDone(Title),
+            check,
+            tap("950.00 EUR"),
+            *keys("7"),
+            tap("Enter"),
+            check,
+            tap("Category"),
+            tap("Fun"),
+            check,
+            tap("Repeats"),
+            tap("Done"),
+            check,
+            screen = PlanOfTransaction.copy(title = null),
+        )
+
+        // then
+        asked shouldBe listOf("title", null, null, null, null)
+    }
+
+    @Test
+    fun `a schedule closed without an answer is asked for once the title is done`() {
+        // when
+        open(
+            WithoutSchedule.withForm { copy(initialTitle = null) },
+            check,
+            closeSheet(),
+            check,
+            type("Rent", field = Title),
+            pressDone(Title),
+            check,
+            screen = PlanOfTransaction.copy(title = null),
+        )
+
+        // then
+        asked shouldBe listOf("schedule", null, "schedule")
+    }
+
+    @Test
     fun `a saved plan is asked for nothing as it changes`() {
         // when
         open(
-            SampleRent.copy(initialTitle = null, category = null),
+            SampleRent.withForm { copy(initialTitle = null, category = null) },
             check,
             tap("950.00 EUR"),
             *keys("7"),
@@ -311,7 +354,7 @@ class EditPlannedAsksTest : PlanTapTest() {
     @Test
     fun `until its plan is read, the page shows nothing of the last one, and nothing to save`() {
         // when: the view model still has another plan
-        open(PaidByCard.copy(loaded = false), look, { state = Deposit })
+        open(PaidByCard.withForm { copy(loaded = false) }, look, { state = Deposit })
 
         // then
         seen shouldContainAll listOf("Expense title", "Add description", "Pay with", "Planned for", "Save")
@@ -324,7 +367,7 @@ class EditPlannedAsksTest : PlanTapTest() {
     fun `until a new plan is read, the page shows what it was opened with, and asks for nothing`() {
         // when: the view model still has another plan
         open(
-            Deposit.copy(category = null, loaded = false),
+            Deposit.withForm { copy(category = null, loaded = false) },
             check,
             look,
             { state = WithoutSchedule },
@@ -341,7 +384,7 @@ class EditPlannedAsksTest : PlanTapTest() {
     @Test
     fun `a title typed before a saved plan is read doesn't replace the plan's, a new plan's stays`() {
         // when
-        open(PaidByCard.copy(loaded = false), type("Flat", field = Title), { state = SampleRent })
+        open(PaidByCard.withForm { copy(loaded = false) }, type("Flat", field = Title), { state = SampleRent })
 
         // then
         events.shouldBeEmpty()
@@ -349,9 +392,9 @@ class EditPlannedAsksTest : PlanTapTest() {
 
         // when
         open(
-            WithoutSchedule.copy(initialTitle = null, loaded = false),
+            WithoutSchedule.withForm { copy(initialTitle = null, loaded = false) },
             type("Flat", field = Title),
-            { state = WithoutSchedule.copy(initialTitle = null) },
+            { state = WithoutSchedule.withForm { copy(initialTitle = null) } },
             screen = PlanOfTransaction.copy(title = null),
         )
 

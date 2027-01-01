@@ -2,21 +2,13 @@ package com.nivy.planned.edit
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import com.nivy.base.model.TransactionType
 import com.nivy.ui.R
 import com.nivy.wallet.ui.edit.core.AmountTyping
-import com.nivy.wallet.ui.edit.core.CategoryRow
-import com.nivy.wallet.ui.edit.core.EditorFold
 import com.nivy.wallet.ui.edit.core.EditorRow
 import com.nivy.wallet.ui.edit.core.EditorSwitchRow
-import com.nivy.wallet.ui.edit.core.PayWithRow
 import com.nivy.wallet.ui.edit.core.RowIcon
-import com.nivy.wallet.ui.edit.core.ToAccountRow
 
-/**
- * What the plan has besides its amount, title and description, each on a row of its own, always in this
- * order. A tap on any of them closes the number keys first ([typing]).
- */
+/** The rows only a plan has, its last. A tap on either closes the number keys first ([typing]). */
 @Composable
 internal fun PlanRows(
     state: EditPlannedScreenState,
@@ -24,23 +16,9 @@ internal fun PlanRows(
     open: OpenModals,
     onEvent: (EditPlannedScreenEvent) -> Unit,
 ) {
-    PayWithRow(
-        type = state.transactionType,
-        account = state.account,
-        creditCard = state.creditCard,
-        loaded = state.loaded,
-        onClick = typing.closing { open.payWith = true },
-    )
-
-    EditorFold(value = Unit.takeIf { state.transactionType == TransactionType.TRANSFER }, loaded = state.loaded) {
-        ToAccountRow(account = state.toAccount, onClick = typing.closing { open.toAccount = true })
-    }
-
-    CategoryRow(category = state.category, onClick = typing.closing { open.chooseCategory = true })
-
     ScheduleRow(
         schedule = state.schedule,
-        loaded = state.loaded,
+        loaded = state.form.loaded,
         onClick = typing.closing { open.schedule = state.scheduleModalData() },
     )
 

@@ -9,6 +9,8 @@ import com.nivy.base.model.Theme
 import com.nivy.navigation.EditQuickAddScreen
 import com.nivy.ui.testing.PhoneWindow
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.ui.edit.core.ItemFormEvent
+import com.nivy.wallet.ui.edit.core.ItemFormState
 
 /** The editor on a phone, in the app's [theme]. */
 @Composable
@@ -22,10 +24,10 @@ internal fun OnPhone(theme: Theme = Theme.LIGHT, content: @Composable BoxWithCon
 @Composable
 @NonRestartableComposable
 internal fun BoxWithConstraintsScope.Editor(
-    state: EditQuickAddState,
+    state: ItemFormState,
     screen: EditQuickAddScreen = SavedQuickAdd.copy(type = state.type),
     scrollState: ScrollState = rememberScrollState(),
-    onEvent: (EditQuickAddEvent) -> Unit = {},
+    onEvent: (ItemFormEvent) -> Unit = {},
 ) {
     UI(screen = screen, state = state, scrollState = scrollState, onEvent = onEvent)
 }

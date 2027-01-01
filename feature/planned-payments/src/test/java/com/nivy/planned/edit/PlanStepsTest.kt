@@ -7,6 +7,7 @@ import com.nivy.wallet.ui.edit.core.NewItemStep.Category
 import com.nivy.wallet.ui.edit.core.NewItemStep.Schedule
 import com.nivy.wallet.ui.edit.core.NewItemStep.Title
 import com.nivy.wallet.ui.edit.core.NewItemStep.Type
+import com.nivy.wallet.ui.edit.core.lacks
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 
@@ -40,6 +41,14 @@ class PlanStepsTest {
     private fun lackedBy(
         plan: EditPlannedScreenState,
         opened: EditPlannedScreen,
-        title: String = plan.initialTitle.orEmpty(),
-    ): List<NewItemStep> = NewItemStep.entries.filter { plan.lacks(it, opened, title) }
+        title: String = plan.form.initialTitle.orEmpty(),
+    ): List<NewItemStep> = NewItemStep.entries.filter {
+        plan.form.lacks(
+            step = it,
+            savedItem = opened.plannedPaymentRuleId,
+            typeGiven = opened.accountId != null,
+            scheduled = plan.schedule != ScheduleShown.None,
+            title = title,
+        )
+    }
 }

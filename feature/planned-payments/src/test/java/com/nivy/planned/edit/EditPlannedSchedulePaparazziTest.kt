@@ -39,7 +39,8 @@ class EditPlannedSchedulePaparazziTest(
     @Test
     fun `snapshot a plan every 2 weeks`() = shot {
         Editor(
-            SampleRent.copy(initialTitle = "Cleaning", amount = 60.0, intervalN = 2, intervalType = IntervalType.WEEK)
+            SampleRent.copy(intervalN = 2, intervalType = IntervalType.WEEK)
+                .withForm { copy(initialTitle = "Cleaning", amount = 60.0) }
         )
     }
 
