@@ -42,14 +42,7 @@ class BalanceMonthChangeTest {
     fun `the page waits for the month's content`() {
         // given
         val label = labelRows()
-        val loading = November.copy(
-            period = December,
-            contentPeriod = null,
-            plannedPaymentsAmount = Later.plannedPaymentsAmount,
-            balanceAfterPlannedPayments = Later.balanceAfterPlannedPayments,
-            plannedBy = Later.plannedBy,
-            detail = null,
-        )
+        val loading = Later.copy(contentPeriod = null)
 
         // when
         animate(to = loading)
@@ -70,7 +63,7 @@ class BalanceMonthChangeTest {
     @Test
     fun `the same month's content changes where it is`() {
         // given
-        val new = November.copy(plannedPaymentsAmount = -512.3, balanceAfterPlannedPayments = 5_788.6)
+        val new = November.copy(detail = November.detail?.copy(plannedAmount = -512.3))
         val rest = atRest(new)
 
         // when
@@ -183,17 +176,20 @@ private val November = BalanceSample.State
 private val Later = November.copy(
     period = TimePeriod(month = Month.fromMonthValue(12), year = 2026),
     contentPeriod = TimePeriod(month = Month.fromMonthValue(12), year = 2026),
-    plannedPaymentsAmount = -1_412.8,
-    balanceAfterPlannedPayments = 4_887.9,
-    plannedBy = LocalDate.of(2026, 12, 31),
-    detail = November.detail?.copy(today = null),
+    detail = November.detail?.copy(
+        today = null,
+        plannedAmount = -1_412.8,
+        plannedBy = LocalDate.of(2026, 12, 31),
+    ),
 )
 private val December = Later.period
 private val Earlier = November.copy(
     period = TimePeriod(month = Month.fromMonthValue(10), year = 2026),
     contentPeriod = TimePeriod(month = Month.fromMonthValue(10), year = 2026),
-    plannedPaymentsAmount = 0.0,
-    balanceAfterPlannedPayments = 6_300.7,
-    plannedBy = LocalDate.of(2026, 10, 31),
-    detail = November.detail?.copy(today = null, sinceStart = null),
+    detail = November.detail?.copy(
+        today = null,
+        sinceStart = null,
+        plannedAmount = 0.0,
+        plannedBy = LocalDate.of(2026, 10, 31),
+    ),
 )

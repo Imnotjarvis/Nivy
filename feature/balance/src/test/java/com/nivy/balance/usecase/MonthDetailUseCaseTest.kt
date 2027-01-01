@@ -615,8 +615,9 @@ class MonthDetailUseCaseTest {
         detail.spentByPoint[3] shouldBe (0.0 plusOrMinus Cent)
         detail.sinceStart!! shouldBe (949.70 plusOrMinus Cent)
         detail.lowest!!.day shouldBe LocalDate.of(2026, 12, 31)
-        // A balance a point, and the one before the range for how it moved since, worked out at once.
-        coVerify(exactly = 1) { walletBalanceUseCase.balances(any(), match { it.size == 5 }) }
+        // A balance a point, the one before the range for how it moved since, and those now and by its end for
+        // what's planned, worked out at once.
+        coVerify(exactly = 1) { walletBalanceUseCase.balances(any(), match { it.size == 7 }) }
     }
 
     @Test(timeout = 20_000)

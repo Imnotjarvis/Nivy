@@ -1,12 +1,9 @@
 package com.nivy.balance
 
 import com.nivy.balance.usecase.MonthDetailUseCase
-import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.time.impl.FixedTimeProvider
-import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.repository.CurrencyRepository
-import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.navigation.BalanceScreen
 import com.nivy.navigation.MainScreen
@@ -15,28 +12,19 @@ import com.nivy.navigation.SimulatorScreen
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
-import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Test
 import java.math.BigDecimal
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 
 class BalanceViewModelTest {
-
-    // 1,000 now; by the end of November, a card purchase of 300 is charged, and 100 more is due.
-    private val walletBalanceUseCase = mockk<WalletBalanceUseCase> {
-        coEvery { balance(any(), isNull()) } returns BigDecimal(1_000)
-        coEvery { balance(any(), isNull(inverse = true)) } returns BigDecimal(700)
-    }
 
     private val periodState = PeriodState(FixedTime)
     private val nav = Navigation().apply { navigateTo(BalanceScreen) }
@@ -45,62 +33,17 @@ class BalanceViewModelTest {
         coEvery { detail(any(), any(), any()) } returns EmptyMonth
     }
 
-    private val dueTransactionsUseCase = mockk<DueTransactionsUseCase> {
-        coEvery { dueBalance(any(), any()) } returns -100.0
-    }
-
     private val viewModel = BalanceViewModel(
-        dueTransactionsUseCase = dueTransactionsUseCase,
         periodState = periodState,
         currencyRepository = mockk<CurrencyRepository> {
             coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR")
         },
-        walletBalanceUseCase = walletBalanceUseCase,
-        timeProvider = FixedTime,
-        timeConverter = TestTimeConverter(),
+        walletBalanceUseCase = mockk<WalletBalanceUseCase> {
+            coEvery { balance("EUR") } returns BigDecimal(1_000)
+        },
         monthDetailUseCase = monthDetailUseCase,
-        dispatchers = TestDispatchersProvider,
         nav = nav,
     )
-
-    @Test
-    fun `the balance after planned payments counts the card purchases charged by the period's end`() {
-        viewModel.runTest {
-            currentBalance shouldBe 1_000.0
-            plannedPaymentsAmount shouldBe -400.0
-            balanceAfterPlannedPayments shouldBe 600.0
-        }
-    }
-
-    @Test
-    fun `the planned payments are counted to the period's last day, which the screen names`() {
-        viewModel.runTest {
-            plannedBy shouldBe LocalDate.of(2026, 11, 30)
-        }
-    }
-
-    @Test
-    fun `a range with only a first day is planned by today, or by that day when it's still to come`() {
-        viewModel.runTest(events = listOf(BalanceEvent.OnSetPeriod(from("2026-10-05T00:00:00Z")))) {
-            plannedBy shouldBe LocalDate.of(2026, 11, 15)
-        }
-        coVerify {
-            dueTransactionsUseCase.dueBalance(
-                Instant.parse("2026-11-01T00:00:00Z"),
-                Instant.parse("2026-11-15T23:59:59.999999999Z"),
-            )
-        }
-
-        viewModel.runTest(events = listOf(BalanceEvent.OnSetPeriod(from("2026-12-10T00:00:00Z")))) {
-            plannedBy shouldBe LocalDate.of(2026, 12, 10)
-        }
-        coVerify {
-            dueTransactionsUseCase.dueBalance(
-                Instant.parse("2026-11-01T00:00:00Z"),
-                Instant.parse("2026-12-10T23:59:59.999999999Z"),
-            )
-        }
-    }
 
     @Test
     fun `a period chosen for the Balance page is the one the app's screens show`() {
@@ -114,19 +57,18 @@ class BalanceViewModelTest {
     }
 
     @Test
-    fun `the month in detail loads under the balances`() {
-        viewModel.runTest {
-            detail shouldBe EmptyMonth
-        }
-    }
+    fun `opened for the first time, the page is whole only once its balance and its month are read`() {
+        // given
+        val states = mutableListOf<BalanceState>()
 
-    @Test
-    fun `a period that has ended adds no charges to come`() {
-        viewModel.runTest(events = listOf(BalanceEvent.OnPreviousMonth)) {
-            plannedPaymentsAmount shouldBe -100.0
-            balanceAfterPlannedPayments shouldBe 900.0
-            plannedBy shouldBe LocalDate.of(2026, 10, 31)
+        // when
+        runComposeTest(present = { viewModel.uiState().also { states += it } }) {
+            // then
+            contentPeriod shouldBe November
         }
+        states.first().contentPeriod shouldBe null
+        states.forEach { (it.contentPeriod != null) shouldBe (it.detail == EmptyMonth) }
+        states.forEach { it.currentBalance shouldBe if (it.detail == null) 0.0 else 1_000.0 }
     }
 
     @Test
@@ -251,9 +193,6 @@ class BalanceViewModelTest {
             picked shouldBe null
         }
     }
-
-    private fun from(first: String) =
-        TimePeriod(fromToRange = FromToTimeRange(from = Instant.parse(first), to = null))
 
     private companion object {
         val FifthOfNovember: LocalDate = LocalDate.of(2026, 11, 5)

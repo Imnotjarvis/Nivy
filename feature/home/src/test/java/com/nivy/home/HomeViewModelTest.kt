@@ -22,6 +22,7 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.repository.TransactionRepository
 import com.nivy.design.system.colors.Palette
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
@@ -31,10 +32,10 @@ import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.planned.NoTransferExchangeRate
 import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.domain.usecase.split.RunningMonthUseCase
+import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
 import com.nivy.home.customerjourney.CustomerJourneyCardsProvider
-import com.nivy.home.usecase.HistoryWithDateDividersUseCase
 import com.nivy.navigation.Navigation
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
@@ -46,7 +47,6 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
 import com.nivy.wallet.domain.data.TransactionHistoryItem
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewTransaction
@@ -86,8 +86,11 @@ class HomeViewModelTest : ComposeViewModelTest() {
     private val dueTransactions = mockk<DueTransactionsUseCase>(relaxed = true)
     private val toaster = mockk<Toaster>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
-    private val historyWithDateDividers = mockk<HistoryWithDateDividersUseCase> {
-        coEvery { history(any(), any()) } returns monthsTransactions
+    private val transactions = mockk<TransactionRepository> {
+        coEvery { findAllBetween(any(), any()) } returns emptyList()
+    }
+    private val withDateDividers = mockk<TransactionsWithDateDividersUseCase> {
+        coEvery { withDateDividers(any(), any()) } returns monthsTransactions
     }
 
     private val dueTransactionsInfo = mockk<DueTransactionsInfoUseCase> {
@@ -126,7 +129,8 @@ class HomeViewModelTest : ComposeViewModelTest() {
         nav = Navigation(),
         dueTransactionsUseCase = dueTransactions,
         customerJourneyLogic = cards,
-        historyWithDateDividersUseCase = historyWithDateDividers,
+        transactionRepository = transactions,
+        transactionsWithDateDividersUseCase = withDateDividers,
         walletIncomeExpenseUseCase = mockk<WalletIncomeExpenseUseCase> {
             coEvery { incomeExpense(any(), any(), any()) } returns monthsTotals
         },
@@ -172,7 +176,7 @@ class HomeViewModelTest : ComposeViewModelTest() {
     @Test
     fun `what's left a day in the running month comes with its totals, before its transactions`() {
         // given: the transactions don't come
-        coEvery { historyWithDateDividers.history(any(), any()) } coAnswers { awaitCancellation() }
+        coEvery { transactions.findAllBetween(any(), any()) } coAnswers { awaitCancellation() }
         val states = mutableListOf<HomeState>()
 
         // when
@@ -352,11 +356,7 @@ class HomeViewModelTest : ComposeViewModelTest() {
     fun `a month chosen after another shows its own transactions, even when the other one's load ends last`() {
         // December's transactions come slowly: January is chosen, and comes, before they do.
         val december = CompletableDeferred<Unit>()
-        coEvery { historyWithDateDividers.history(any(), any()) } coAnswers {
-            val month = firstArg<ClosedTimeRange>().from.atZone(ZoneId.of("UTC")).toLocalDate()
-            if (month.monthValue == 12) december.await()
-            persistentListOf(TransactionHistoryDateDivider(date = month, income = 0.0, expenses = 1.0))
-        }
+        listsEachMonth(slowly = december)
 
         runComposeTest(
             present = { viewModel.uiState() },
@@ -378,11 +378,7 @@ class HomeViewModelTest : ComposeViewModelTest() {
         // December's transactions come after Home has shown it picked.
         balance.complete(BigDecimal("1234.50"))
         val december = CompletableDeferred<Unit>()
-        coEvery { historyWithDateDividers.history(any(), any()) } coAnswers {
-            val month = firstArg<ClosedTimeRange>().from.atZone(ZoneId.of("UTC")).toLocalDate()
-            if (month.monthValue == 12) december.await()
-            persistentListOf(TransactionHistoryDateDivider(date = month, income = 0.0, expenses = 1.0))
-        }
+        listsEachMonth(slowly = december)
         val states = mutableListOf<HomeState>()
 
         // when
@@ -407,11 +403,7 @@ class HomeViewModelTest : ComposeViewModelTest() {
         // December's transactions don't come: November is picked again first.
         balance.complete(BigDecimal("1234.50"))
         val december = CompletableDeferred<Unit>()
-        coEvery { historyWithDateDividers.history(any(), any()) } coAnswers {
-            val month = firstArg<ClosedTimeRange>().from.atZone(ZoneId.of("UTC")).toLocalDate()
-            if (month.monthValue == 12) december.await()
-            persistentListOf(TransactionHistoryDateDivider(date = month, income = 0.0, expenses = 1.0))
-        }
+        listsEachMonth(slowly = december)
         val states = mutableListOf<HomeState>()
 
         // when
@@ -488,7 +480,7 @@ class HomeViewModelTest : ComposeViewModelTest() {
             period shouldBe October
         }
         // November, October as it's picked, and October each time Home opens and is back.
-        coVerify(exactly = 4) { historyWithDateDividers.history(any(), any()) }
+        coVerify(exactly = 4) { transactions.findAllBetween(any(), any()) }
     }
 
     @Test
@@ -500,9 +492,23 @@ class HomeViewModelTest : ComposeViewModelTest() {
         )
 
         // when
-        withOutsideChange({ coEvery { historyWithDateDividers.history(any(), any()) } returns lunch }) {
+        withOutsideChange({ coEvery { withDateDividers.withDateDividers(any(), any()) } returns lunch }) {
             // then
             history shouldBe lunch
+        }
+    }
+
+    // Each month lists a day, its first: December only once [slowly] completes.
+    private fun listsEachMonth(slowly: CompletableDeferred<Unit>) {
+        var month = LocalDate.EPOCH
+        coEvery { transactions.findAllBetween(any(), any()) } coAnswers {
+            val first = firstArg<Instant>().atZone(ZoneId.of("UTC")).toLocalDate()
+            if (first.monthValue == 12) slowly.await()
+            month = first
+            emptyList()
+        }
+        coEvery { withDateDividers.withDateDividers(any(), any()) } answers {
+            listOf(TransactionHistoryDateDivider(date = month, income = 0.0, expenses = 1.0))
         }
     }
 

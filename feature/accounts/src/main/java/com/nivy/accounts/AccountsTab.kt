@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -56,8 +57,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nivy.wallet.data.model.AccountData
-import com.nivy.design.utils.clickableNoIndication
-import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
@@ -153,31 +152,13 @@ internal fun BoxWithConstraintsScope.UI(
             }
         }
         itemsIndexed(state.shownAccountsData, key = { _, data -> data.account.id.value }) { index, accountData ->
-            Column(
-                if (animated) {
-                    Modifier.animateItem(
-                        fadeInSpec = appearTween(),
-                        placementSpec = appearTween(),
-                        fadeOutSpec = appearTween()
-                    )
-                } else {
-                    Modifier
-                }
-            ) {
+            Column(itemMotion(animated)) {
                 // The first card nearer the label over the cards, which it's about.
                 Spacer(Modifier.height(if (index == 0 && monthRow) 8.dp else 16.dp))
                 AccountCard(
                     baseCurrency = state.baseCurrency,
                     accountData = accountData,
                     compactModeEnabled = state.compactAccountsModeEnabled,
-                    onBalanceClick = {
-                        nav.navigateTo(
-                            TransactionsScreen(
-                                accountId = accountData.account.id.value,
-                                categoryId = null
-                            )
-                        )
-                    }
                 ) {
                     nav.navigateTo(
                         TransactionsScreen(
@@ -192,17 +173,7 @@ internal fun BoxWithConstraintsScope.UI(
         if (state.archivedCount > 0) {
             // Keyed, so that it slides with the cards above it rather than being taken for another.
             item(key = "show_archived") {
-                Column(
-                    if (animated) {
-                        Modifier.animateItem(
-                            fadeInSpec = appearTween(),
-                            placementSpec = appearTween(),
-                            fadeOutSpec = appearTween()
-                        )
-                    } else {
-                        Modifier
-                    }
-                ) {
+                Column(itemMotion(animated)) {
                     Spacer(Modifier.height(24.dp))
 
                     Text(
@@ -244,12 +215,18 @@ internal fun BoxWithConstraintsScope.UI(
     ) { it.account.name.value }
 }
 
+// How a card, or the line under them, comes, goes and slides to its new place.
+private fun LazyItemScope.itemMotion(animated: Boolean): Modifier = if (animated) {
+    Modifier.animateItem(fadeInSpec = appearTween(), placementSpec = appearTween(), fadeOutSpec = appearTween())
+} else {
+    Modifier
+}
+
 @Composable
 private fun AccountCard(
     baseCurrency: String,
     accountData: AccountData,
     compactModeEnabled: Boolean,
-    onBalanceClick: () -> Unit,
     onClick: () -> Unit
 ) {
     Column(
@@ -270,7 +247,6 @@ private fun AccountCard(
             accountData = accountData,
             currency = currency,
             baseCurrency = baseCurrency,
-            onBalanceClick = onBalanceClick
         )
 
         // One line per credit card, so that the label and the amounts share a baseline: the
@@ -362,7 +338,6 @@ private fun AccountHeader(
     accountData: AccountData,
     currency: String,
     baseCurrency: String,
-    onBalanceClick: () -> Unit
 ) {
     val account = accountData.account
     // A tint of the account's color, stronger on dark themes. Its labels are in the color itself,
@@ -434,11 +409,7 @@ private fun AccountHeader(
         Spacer(Modifier.height(4.dp))
 
         BalanceRow(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .clickableNoIndication(rememberInteractionSource()) {
-                    onBalanceClick()
-                },
+            modifier = Modifier.align(Alignment.CenterHorizontally),
             textColor = contrastColor,
             currency = currency,
             balance = accountData.balance,
@@ -453,9 +424,6 @@ private fun AccountHeader(
             BalanceRow(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
-                    .clickableNoIndication(rememberInteractionSource()) {
-                        onBalanceClick()
-                    }
                     .testTag("baseCurrencyEquivalent"),
                 textColor = contrastColor,
                 currency = baseCurrency,

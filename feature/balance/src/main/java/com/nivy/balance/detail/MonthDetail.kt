@@ -42,6 +42,10 @@ data class MonthDetail(
     val sinceStart: Double?,
     // The lowest balance planned ahead, when it's below today's.
     val lowest: DayAmount?,
+    // What's planned from now to the period's last day, [plannedBy]: what's due, and what's paid but dated
+    // later. Above zero when it brings the balance more than it takes out; nothing once the period is over.
+    val plannedAmount: Double,
+    val plannedBy: LocalDate,
     val freeToSpend: FreeToSpend?,
     // The current month with days left, and no salary set for the spending money left to come from.
     val needsSalary: Boolean = false,

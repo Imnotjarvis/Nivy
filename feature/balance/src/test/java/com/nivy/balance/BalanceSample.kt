@@ -195,6 +195,8 @@ internal object BalanceSample {
             actualPoints = elapsed.size,
             sinceStart = balances[8] - StartBalance,
             lowest = lowestAhead(Days, balances, elapsed.size),
+            plannedAmount = ComingUp.sumOf { it.amount },
+            plannedBy = Days.last(),
             freeToSpend = free,
             // A total budget, one with room left, and one gone over.
             budgets = listOf(
@@ -260,9 +262,6 @@ internal object BalanceSample {
         contentPeriod = TimePeriod(month = Month.fromMonthValue(11), year = 2026),
         baseCurrencyCode = "EUR",
         currentBalance = Detail.balances[8],
-        plannedPaymentsAmount = ComingUp.sumOf { it.amount },
-        balanceAfterPlannedPayments = Detail.balances.last(),
-        plannedBy = Days.last(),
         detail = Detail,
     )
 

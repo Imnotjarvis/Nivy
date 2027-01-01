@@ -103,7 +103,8 @@ class MonthDetailUseCase @Inject constructor(
             val rates = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency))
             val now = timeProvider.utcNow()
             val first = transactionRepository.findFirstPaidTime()?.localDate(timeConverter)
-            val range = bounded(period.toRange(startDayOfMonth, timeConverter, timeProvider), first)
+            val periodRange = period.toRange(startDayOfMonth, timeConverter, timeProvider)
+            val range = bounded(periodRange, first)
             val days = range.days(timeConverter)
             val today = timeProvider.localDateNow().takeIf { it in days }
             val elapsed = when {
@@ -157,7 +158,11 @@ class MonthDetailUseCase @Inject constructor(
                 accounts = inBalance.map { it.id }.toSet(),
                 rates = rates,
             )
-            val (startBalance, balances) = balances(range.from(), points, baseCurrency, now, dueMoves)
+            // What's planned is counted to the period's own end: of one with no first day, [range] ends later
+            // when nothing was paid by then.
+            val end = periodRange.lastMoment()
+            val (startBalance, chargesToCome, balances) =
+                balances(range.from(), end, points, baseCurrency, now, dueMoves)
 
             val due = dueMoves.map { it.payment }.filterIsInstance<Expense>()
             val dueInPeriod = due.filter { range.includes(it.time) }
@@ -196,6 +201,8 @@ class MonthDetailUseCase @Inject constructor(
                     null
                 },
                 lowest = if (today != null) lowestAhead(points.closing, balances, actualPoints) else null,
+                plannedAmount = chargesToCome + if (end.isBefore(startOfToday)) 0.0 else dueMoves.by(end),
+                plannedBy = end.localDate(timeConverter),
                 freeToSpend = free,
                 needsSalary = split != null && split.salary <= 0 && !split.fromIncome && split.daysLeft > 0,
                 budgets = budgets.map { budget ->
@@ -245,27 +252,40 @@ class MonthDetailUseCase @Inject constructor(
      */
     private fun bounded(range: FromToTimeRange, first: LocalDate?): FromToTimeRange {
         val from = range.from ?: startOf(first ?: timeProvider.localDateNow())
-        return FromToTimeRange(from, range.copy(from = from).lastMoment(timeConverter, timeProvider))
+        return FromToTimeRange(from, range.copy(from = from).lastMoment())
     }
 
     /**
-     * The balance just before the period, which starts at [from], and each of the [points]' at its
-     * closing day's end: the wallet's for those begun by today, to now at most; for those ahead, with
-     * what's due by then, [dueMoves], added.
+     * When the range ends, never before it starts: one with only a first day at today's end, or at that
+     * day's when it's still to come.
+     */
+    private fun FromToTimeRange.lastMoment(): Instant {
+        val lastDay = maxOf(timeProvider.localDateNow(), from().localDate(timeConverter))
+        return maxOf(to ?: endOf(lastDay), from())
+    }
+
+    /**
+     * The balance just before the period, which starts at [from]; what's paid but dated after [now], up to
+     * the period's [end], as a credit card's purchases are until the card charges them; and the balance of
+     * each of the [points] at its closing day's end: the wallet's for those begun by today, to now at most;
+     * for those ahead, with what's due by then, [dueMoves], added.
      */
     private suspend fun balances(
         from: Instant,
+        end: Instant,
         points: Points,
         baseCurrency: String,
         now: Instant,
         dueMoves: List<DueMove>,
-    ): Pair<Double, List<Double>> {
+    ): Triple<Double, Double, List<Double>> {
         val ends = points.closing.map(::endOf)
         val begun = ends.take(points.actual).map { minOf(it, now) }
         val ahead = ends.drop(points.actual)
-        val wallet = walletBalanceUseCase.balances(baseCurrency, listOf(from.minusMillis(1)) + begun + ahead)
-        val due = begun.map { 0.0 } + ahead.map { end -> dueMoves.filter { it.time <= end }.sumOf { it.amount } }
-        return wallet.first() to wallet.drop(1).zip(due, Double::plus)
+        val times = begun + ahead + listOf(from.minusMillis(1), now, maxOf(now, end))
+        val wallet = walletBalanceUseCase.balances(baseCurrency, times)
+        val (atStart, atNow, atEnd) = wallet.drop(ends.size)
+        val due = begun.map { 0.0 } + ahead.map(dueMoves::by)
+        return Triple(atStart, atEnd - atNow, wallet.zip(due, Double::plus))
     }
 
     /**
@@ -519,15 +539,8 @@ class MonthDetailUseCase @Inject constructor(
     }
 }
 
-/**
- * When the range ends, never before it starts: one with only a first day at today's end, or at that
- * day's when it's still to come.
- */
-internal fun FromToTimeRange.lastMoment(timeConverter: TimeConverter, timeProvider: TimeProvider): Instant =
-    with(timeConverter) {
-        val lastDay = maxOf(timeProvider.localDateNow(), from().toLocalDate())
-        maxOf(to ?: lastDay.atTime(LocalTime.MAX).toUTC(), from())
-    }
+// What's due by [time] moves the balance by.
+private fun List<DueMove>.by(time: Instant): Double = filter { it.time <= time }.sumOf { it.amount }
 
 // Whether a credit card pays it, on the day the card charges it.
 private val Transaction.byCard: Boolean get() = metadata.creditCard != null

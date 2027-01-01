@@ -3,6 +3,7 @@ package com.nivy.main
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import com.nivy.base.model.BottomBarStyle
+import com.nivy.base.model.TransactionType
 import com.nivy.data.model.QuickAdd
 import com.nivy.ui.testing.PxPerDp
 import com.nivy.wallet.data.AppBaseData
@@ -38,9 +39,15 @@ internal fun BoxWithConstraintsScope.SampleBottomBar(
         selectTab = {},
         expanded = expanded,
         setExpanded = { actions(if (it) BarAction.OPEN else BarAction.CLOSE) },
-        onAddIncome = { actions(BarAction.INCOME) },
-        onAddExpense = { actions(BarAction.EXPENSE) },
-        onAddTransfer = { actions(BarAction.TRANSFER) },
+        onAdd = {
+            actions(
+                when (it) {
+                    TransactionType.INCOME -> BarAction.INCOME
+                    TransactionType.EXPENSE -> BarAction.EXPENSE
+                    TransactionType.TRANSFER -> BarAction.TRANSFER
+                }
+            )
+        },
         onAddPlannedPayment = { actions(BarAction.PLANNED) },
         quickAdds = QuickAddsMenu(
             quickAdds = quickAdds,
