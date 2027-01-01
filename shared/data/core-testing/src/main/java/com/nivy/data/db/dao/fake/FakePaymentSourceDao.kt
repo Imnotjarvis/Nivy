@@ -1,12 +1,11 @@
 package com.nivy.data.db.dao.fake
 
-import com.nivy.data.db.dao.read.PaymentSourceDao
-import com.nivy.data.db.dao.write.WritePaymentSourceDao
+import com.nivy.data.db.dao.PaymentSourceDao
 import com.nivy.data.db.entity.PaymentSourceEntity
 import org.jetbrains.annotations.VisibleForTesting
 
 @VisibleForTesting
-class FakePaymentSourceDao : PaymentSourceDao, WritePaymentSourceDao {
+class FakePaymentSourceDao : PaymentSourceDao {
     private val items = mutableListOf<PaymentSourceEntity>()
 
     override suspend fun findAll(): List<PaymentSourceEntity> = items.toList()

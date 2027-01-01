@@ -39,15 +39,12 @@ class AccountValueFunctionsBalanceTest {
         val accounts = AccountRepository(
             mapper = AccountMapper(currencies),
             accountDao = accountDao,
-            writeAccountDao = accountDao,
-            dispatchersProvider = TestDispatchersProvider,
             memoFactory = fakeRepositoryMemoFactory(),
         )
         val accountTransactions = AccountTransactionsUseCase(
             transactionRepository = TransactionRepository(
                 mapper = TransactionMapper(accounts),
                 transactionDao = transactionDao,
-                writeTransactionDao = transactionDao,
                 dispatchersProvider = TestDispatchersProvider,
                 tagRepository = mockk(relaxed = true),
                 databaseTransaction = mockk(),

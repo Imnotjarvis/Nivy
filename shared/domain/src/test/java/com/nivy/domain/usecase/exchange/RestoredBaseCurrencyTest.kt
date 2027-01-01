@@ -112,7 +112,6 @@ class RestoredBaseCurrencyTest {
     private val rates = ExchangeRatesRepository(
         mapper = ExchangeRateMapper(),
         exchangeRatesDao = ratesDao,
-        writeExchangeRatesDao = ratesDao,
         remoteExchangeRatesDataSource = mockk<RemoteExchangeRatesDataSource> {
             coEvery { fetchEurExchangeRates() } answers {
                 downloads += transactions > 0
@@ -137,13 +136,11 @@ class RestoredBaseCurrencyTest {
         accountRepository = AccountRepository(
             mapper = AccountMapper(currencies),
             accountDao = accountDao,
-            writeAccountDao = accountDao,
-            dispatchersProvider = TestDispatchersProvider,
             memoFactory = fakeRepositoryMemoFactory(),
         ),
-        budgetRepository = BudgetRepository(budgetDao, budgetDao, BudgetMapper(), TestDispatchersProvider),
+        budgetRepository = BudgetRepository(budgetDao, BudgetMapper(), TestDispatchersProvider),
         loanRepository =
-        LoanRepository(loanDao, loanDao, recordDao, recordDao, LoanMapper(), TestDispatchersProvider),
+        LoanRepository(loanDao, recordDao, LoanMapper(), TestDispatchersProvider),
         databaseTransaction = transaction,
         dataObserver = dataObserver,
     )
@@ -374,38 +371,25 @@ class RestoredBaseCurrencyTest {
         val categoryDao = FakeCategoryDao(transactionDao, planDao)
         return BackupDataUseCase(
             accountDao = accountDao,
-            accountWriter = accountDao,
             budgetDao = budgetDao,
-            budgetWriter = budgetDao,
             categoryDao = categoryDao,
-            categoryWriter = categoryDao,
             loanDao = loanDao,
-            loanWriter = loanDao,
             loanRecordDao = recordDao,
-            loanRecordWriter = recordDao,
             plannedPaymentRuleDao = planDao,
-            plannedPaymentRuleWriter = planDao,
             transactionDao = transactionDao,
-            transactionWriter = transactionDao,
             appPreferences = preferences,
             context = mockk { every { cacheDir } returns File("cache") },
             json = json,
             dispatchersProvider = TestDispatchersProvider,
             fileSystem = fileSystem,
             dataObserver = dataObserver,
-            tagsReader = mockk(relaxed = true),
-            tagAssociationReader = mockk(relaxed = true),
-            tagsWriter = mockk(relaxed = true),
-            tagAssociationWriter = mockk(relaxed = true),
+            tagDao = mockk(relaxed = true),
+            tagAssociationDao = mockk(relaxed = true),
             creditCardDao = mockk(relaxed = true),
-            creditCardWriter = mockk(relaxed = true),
             accountValueDao = mockk(relaxed = true),
-            accountValueWriter = mockk(relaxed = true),
             exchangeRatesDao = ratesDao,
-            exchangeRatesWriter = ratesDao,
             transactionSources = mockk(relaxed = true),
             simulationDao = mockk(relaxed = true),
-            simulationWriter = mockk(relaxed = true),
             baseCurrency = amounts,
             transaction = transaction,
         )

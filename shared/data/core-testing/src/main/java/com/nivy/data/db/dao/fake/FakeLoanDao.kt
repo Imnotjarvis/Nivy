@@ -1,13 +1,12 @@
 package com.nivy.data.db.dao.fake
 
-import com.nivy.data.db.dao.read.LoanDao
-import com.nivy.data.db.dao.write.WriteLoanDao
+import com.nivy.data.db.dao.LoanDao
 import com.nivy.data.db.entity.LoanEntity
 import org.jetbrains.annotations.VisibleForTesting
 import java.util.UUID
 
 @VisibleForTesting
-class FakeLoanDao : LoanDao, WriteLoanDao {
+class FakeLoanDao : LoanDao {
     private val items = mutableListOf<LoanEntity>()
 
     override suspend fun findAll(): List<LoanEntity> {

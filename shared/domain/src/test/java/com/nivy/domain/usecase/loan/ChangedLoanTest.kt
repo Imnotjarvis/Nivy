@@ -50,7 +50,7 @@ class ChangedLoanTest {
     private val home = HomeNumbers()
     private val loanDao = FakeLoanDao()
     private val recordDao = FakeLoanRecordDao()
-    private val loans = LoanRepository(loanDao, loanDao, recordDao, recordDao, LoanMapper(), TestDispatchersProvider)
+    private val loans = LoanRepository(loanDao, recordDao, LoanMapper(), TestDispatchersProvider)
     private val categoryDao = FakeCategoryDao()
     private val charge = CreditCardChargeUseCase(home.creditCards, HomeNumbers.timeConverter)
     private val useCase = LoanTransactionsUseCase(
@@ -58,9 +58,7 @@ class ChangedLoanTest {
         loanRepository = loans,
         categoryRepository = CategoryRepository(
             mapper = CategoryMapper(),
-            writeCategoryDao = categoryDao,
             categoryDao = categoryDao,
-            dispatchersProvider = TestDispatchersProvider,
             memoFactory = fakeRepositoryMemoFactory(),
         ),
         accountRepository = home.accounts,

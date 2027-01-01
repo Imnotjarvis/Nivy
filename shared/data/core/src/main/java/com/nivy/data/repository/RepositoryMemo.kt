@@ -41,10 +41,10 @@ class RepositoryMemo<T : Identifiable<TID>, TID : UniqueId> internal constructor
 ) {
 
     private val _memo = ConcurrentHashMap<TID, T>()
-    val items: Map<TID, T> = _memo
+    internal val items: Map<TID, T> = _memo
 
     @Volatile
-    var findAllMemoized = false
+    internal var findAllMemoized = false
         private set
 
     private val mutex = Mutex()

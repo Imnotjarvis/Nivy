@@ -3,8 +3,7 @@ package com.nivy.data.repository
 import arrow.core.Either
 import arrow.core.left
 import com.nivy.base.TestDispatchersProvider
-import com.nivy.data.db.dao.read.ExchangeRatesDao
-import com.nivy.data.db.dao.write.WriteExchangeRatesDao
+import com.nivy.data.db.dao.ExchangeRatesDao
 import com.nivy.data.model.ExchangeRate
 import com.nivy.data.remote.RemoteExchangeRatesDataSource
 import com.nivy.data.remote.responses.ExchangeRatesResponse
@@ -22,7 +21,6 @@ import org.junit.Test
 class ExchangeRatesRepositoryTest {
     private val mapper = mockk<ExchangeRateMapper>()
     private val exchangeRatesDao = mockk<ExchangeRatesDao>()
-    private val writeExchangeRatesDao = mockk<WriteExchangeRatesDao>()
     private val remoteExchangeRatesDataSource = mockk<RemoteExchangeRatesDataSource>()
 
     private lateinit var repository: ExchangeRatesRepository
@@ -32,7 +30,6 @@ class ExchangeRatesRepositoryTest {
         repository = ExchangeRatesRepository(
             mapper = mapper,
             exchangeRatesDao = exchangeRatesDao,
-            writeExchangeRatesDao = writeExchangeRatesDao,
             remoteExchangeRatesDataSource = remoteExchangeRatesDataSource,
             dispatchers = TestDispatchersProvider,
         )

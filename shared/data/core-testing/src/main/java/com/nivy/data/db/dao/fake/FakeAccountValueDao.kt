@@ -1,13 +1,12 @@
 package com.nivy.data.db.dao.fake
 
-import com.nivy.data.db.dao.read.AccountValueDao
-import com.nivy.data.db.dao.write.WriteAccountValueDao
+import com.nivy.data.db.dao.AccountValueDao
 import com.nivy.data.db.entity.AccountValueEntity
 import org.jetbrains.annotations.VisibleForTesting
 import java.util.UUID
 
 @VisibleForTesting
-class FakeAccountValueDao : AccountValueDao, WriteAccountValueDao {
+class FakeAccountValueDao : AccountValueDao {
     private val items = mutableListOf<AccountValueEntity>()
 
     override suspend fun findAll(): List<AccountValueEntity> = items.sortedBy { it.time }

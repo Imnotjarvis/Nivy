@@ -78,7 +78,6 @@ class SyncExchangeRatesUseCaseTest {
 
         val repository = ExchangeRatesRepository(
             exchangeRatesDao = db.exchangeRatesDao,
-            writeExchangeRatesDao = db.writeExchangeRatesDao,
             mapper = ExchangeRateMapper(),
             remoteExchangeRatesDataSource = RemoteExchangeRatesDataSource(ktorClient = { client }),
             dispatchers = TestDispatchersProvider,

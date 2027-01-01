@@ -8,32 +8,19 @@ import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.DataObserver
 import com.nivy.data.DataWriteEvent
 import com.nivy.data.db.DatabaseTransaction
-import com.nivy.data.db.dao.read.AccountDao
-import com.nivy.data.db.dao.read.AccountValueDao
-import com.nivy.data.db.dao.read.BudgetDao
-import com.nivy.data.db.dao.read.CategoryDao
-import com.nivy.data.db.dao.read.CreditCardDao
-import com.nivy.data.db.dao.read.ExchangeRatesDao
-import com.nivy.data.db.dao.read.LoanDao
-import com.nivy.data.db.dao.read.LoanRecordDao
-import com.nivy.data.db.dao.read.PlannedPaymentRuleDao
-import com.nivy.data.db.dao.read.SimulationDao
-import com.nivy.data.db.dao.read.TagAssociationDao
-import com.nivy.data.db.dao.read.TagDao
-import com.nivy.data.db.dao.read.TransactionDao
-import com.nivy.data.db.dao.write.WriteAccountDao
-import com.nivy.data.db.dao.write.WriteAccountValueDao
-import com.nivy.data.db.dao.write.WriteBudgetDao
-import com.nivy.data.db.dao.write.WriteCategoryDao
-import com.nivy.data.db.dao.write.WriteCreditCardDao
-import com.nivy.data.db.dao.write.WriteExchangeRatesDao
-import com.nivy.data.db.dao.write.WriteLoanDao
-import com.nivy.data.db.dao.write.WriteLoanRecordDao
-import com.nivy.data.db.dao.write.WritePlannedPaymentRuleDao
-import com.nivy.data.db.dao.write.WriteSimulationDao
-import com.nivy.data.db.dao.write.WriteTagAssociationDao
-import com.nivy.data.db.dao.write.WriteTagDao
-import com.nivy.data.db.dao.write.WriteTransactionDao
+import com.nivy.data.db.dao.AccountDao
+import com.nivy.data.db.dao.AccountValueDao
+import com.nivy.data.db.dao.BudgetDao
+import com.nivy.data.db.dao.CategoryDao
+import com.nivy.data.db.dao.CreditCardDao
+import com.nivy.data.db.dao.ExchangeRatesDao
+import com.nivy.data.db.dao.LoanDao
+import com.nivy.data.db.dao.LoanRecordDao
+import com.nivy.data.db.dao.PlannedPaymentRuleDao
+import com.nivy.data.db.dao.SimulationDao
+import com.nivy.data.db.dao.TagAssociationDao
+import com.nivy.data.db.dao.TagDao
+import com.nivy.data.db.dao.TransactionDao
 import com.nivy.data.db.entity.AccountEntity
 import com.nivy.data.db.entity.PlannedPaymentRuleEntity
 import com.nivy.data.db.entity.TransactionEntity
@@ -78,33 +65,20 @@ class BackupDataUseCase @Inject constructor(
     private val loanDao: LoanDao,
     private val plannedPaymentRuleDao: PlannedPaymentRuleDao,
     private val transactionDao: TransactionDao,
-    private val transactionWriter: WriteTransactionDao,
     private val appPreferences: AppPreferences,
-    private val accountWriter: WriteAccountDao,
-    private val categoryWriter: WriteCategoryDao,
-    private val budgetWriter: WriteBudgetDao,
-    private val loanWriter: WriteLoanDao,
-    private val loanRecordWriter: WriteLoanRecordDao,
-    private val plannedPaymentRuleWriter: WritePlannedPaymentRuleDao,
     @ApplicationContext
     private val context: Context,
     private val json: Json,
     private val dispatchersProvider: DispatchersProvider,
     private val fileSystem: FileSystem,
     private val dataObserver: DataObserver,
-    private val tagsReader: TagDao,
-    private val tagAssociationReader: TagAssociationDao,
-    private val tagsWriter: WriteTagDao,
-    private val tagAssociationWriter: WriteTagAssociationDao,
+    private val tagDao: TagDao,
+    private val tagAssociationDao: TagAssociationDao,
     private val creditCardDao: CreditCardDao,
-    private val creditCardWriter: WriteCreditCardDao,
     private val accountValueDao: AccountValueDao,
-    private val accountValueWriter: WriteAccountValueDao,
     private val exchangeRatesDao: ExchangeRatesDao,
-    private val exchangeRatesWriter: WriteExchangeRatesDao,
     private val transactionSources: TransactionSourcesInBackup,
     private val simulationDao: SimulationDao,
-    private val simulationWriter: WriteSimulationDao,
     private val baseCurrency: BaseCurrencyOnRestore,
     private val transaction: DatabaseTransaction,
 ) {
@@ -155,8 +129,8 @@ class BackupDataUseCase @Inject constructor(
             }
             val transactions = async { transactionDao.findAll() }
             val sharedPrefs = async { getSharedPrefsData() }
-            val tags = async { tagsReader.findAll() }
-            val tagAssociations = async { tagAssociationReader.findAll() }
+            val tags = async { tagDao.findAll() }
+            val tagAssociations = async { tagAssociationDao.findAll() }
             val creditCards = async { creditCardDao.findAll() }
             val accountValues = async { accountValueDao.findAll() }
             val exchangeRates = async { exchangeRatesDao.findAllManuallyOverridden() }
@@ -338,38 +312,38 @@ class BackupDataUseCase @Inject constructor(
         transaction.run {
             // Before the backup's payments join those here.
             val plannedPaymentRules = inPlaceOfThoseHere(completeData)
-            transactionWriter.saveMany(completeData.transactions)
+            transactionDao.saveMany(completeData.transactions)
             onProgress(ImportProgress.TRANSACTIONS_SAVED)
 
             // An account the backup holds without a currency takes the backup's base currency, as
             // the app that wrote it showed it, not whatever the base currency is when it's read.
             val currency = completeData.settings.firstOrNull()?.currency ?: appPreferences.baseCurrency()
-            accountWriter.saveMany(completeData.accounts.map { it.withCurrency(currency) })
-            categoryWriter.saveMany(completeData.categories)
+            accountDao.saveMany(completeData.accounts.map { it.withCurrency(currency) })
+            categoryDao.saveMany(completeData.categories)
             val categories = categoryDao.findAll().mapTo(mutableSetOf()) { CategoryId(it.id) }
-            budgetWriter.saveMany(completeData.budgets.withoutMissing(categories))
+            budgetDao.saveMany(completeData.budgets.withoutMissing(categories))
             onProgress(ImportProgress.BUDGETS_AND_CATEGORIES_SAVED)
 
-            loanWriter.saveMany(completeData.loans)
-            loanRecordWriter.saveMany(completeData.loanRecords)
+            loanDao.saveMany(completeData.loans)
+            loanRecordDao.saveMany(completeData.loanRecords)
             onProgress(ImportProgress.LOANS_SAVED)
 
-            tagsWriter.save(completeData.tags)
-            tagAssociationWriter.save(completeData.tagAssociations)
+            tagDao.save(completeData.tags)
+            tagAssociationDao.save(completeData.tagAssociations)
             // Backups from before a deleted transaction took its tags' links with it still carry them.
-            tagAssociationWriter.deleteLinksOfDeletedTransactions()
-            plannedPaymentRuleWriter.saveMany(plannedPaymentRules)
-            creditCardWriter.saveMany(completeData.creditCards)
-            accountValueWriter.saveMany(completeData.accountValues)
-            exchangeRatesWriter.saveMany(completeData.exchangeRates)
+            tagAssociationDao.deleteLinksOfDeletedTransactions()
+            plannedPaymentRuleDao.saveMany(plannedPaymentRules)
+            creditCardDao.saveMany(completeData.creditCards)
+            accountValueDao.saveMany(completeData.accountValues)
+            exchangeRatesDao.saveMany(completeData.exchangeRates)
             transactionSources.restore(completeData)
-            simulationWriter.saveMany(completeData.simulations)
-            simulationWriter.saveItems(completeData.simulationItems)
+            simulationDao.saveMany(completeData.simulations)
+            simulationDao.saveItems(completeData.simulationItems)
             // Backups from before deleting an account kept its transfers still carry the ones
             // left behind: they're kept as the database keeps them.
-            keepTransfersOfDeletedAccounts(accountDao, transactionDao, transactionWriter)
+            keepTransfersOfDeletedAccounts(accountDao, transactionDao)
             // Ivy Wallet deleted a category alone, and its backups still name it where it was used.
-            categoryWriter.uncategorizeMissing()
+            categoryDao.uncategorizeMissing()
             onProgress(ImportProgress.EVERYTHING_SAVED)
         }
     }
@@ -391,7 +365,7 @@ class BackupDataUseCase @Inject constructor(
             val here = plannedPaymentRuleDao.findById(rule.id)
             val changed = here != null && here.dates() != rule.dates()
             if (changed) {
-                transactionWriter.deletedByRecurringRuleIdAndNoDateTime(rule.id)
+                transactionDao.deletedByRecurringRuleIdAndNoDateTime(rule.id)
             } else if (here != null) {
                 bringOntoBackup(rule, here, payments[rule.id].orEmpty(), currencies)
             }
@@ -415,9 +389,9 @@ class BackupDataUseCase @Inject constructor(
         val ids = payments.mapTo(HashSet()) { it.id }
         val comingBack = inBackup.filter { it.id !in ids }.mapTo(HashSet()) { it.plannedFor() }
         val (again, since) = payments.filter { it.dateTime == null }.partition { it.dueDate in comingBack }
-        again.forEach { transactionWriter.deleteById(it.id) }
+        again.forEach { transactionDao.deleteById(it.id) }
         val due = inBackup.filter { it.dateTime == null }
-        transactionWriter.saveMany(since.map { it.onBackupPlan(rule, here, planned = due, currencies) })
+        transactionDao.saveMany(since.map { it.onBackupPlan(rule, here, planned = due, currencies) })
     }
 
     // What the days a plan's payments fall on come from.

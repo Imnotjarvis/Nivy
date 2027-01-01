@@ -1,14 +1,13 @@
 package com.nivy.data.db.dao.fake
 
-import com.nivy.data.db.dao.read.ExchangeRatesDao
-import com.nivy.data.db.dao.write.WriteExchangeRatesDao
+import com.nivy.data.db.dao.ExchangeRatesDao
 import com.nivy.data.db.entity.ExchangeRateEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.annotations.VisibleForTesting
 
 @VisibleForTesting
-class FakeExchangeRatesDao : ExchangeRatesDao, WriteExchangeRatesDao {
+class FakeExchangeRatesDao : ExchangeRatesDao {
     private val items = MutableStateFlow<List<ExchangeRateEntity>>(emptyList())
 
     override fun findAll(): Flow<List<ExchangeRateEntity>> = items

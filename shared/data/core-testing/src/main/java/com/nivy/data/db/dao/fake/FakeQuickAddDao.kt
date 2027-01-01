@@ -1,13 +1,12 @@
 package com.nivy.data.db.dao.fake
 
-import com.nivy.data.db.dao.read.QuickAddDao
-import com.nivy.data.db.dao.write.WriteQuickAddDao
+import com.nivy.data.db.dao.QuickAddDao
 import com.nivy.data.db.entity.QuickAddEntity
 import org.jetbrains.annotations.VisibleForTesting
 import java.util.UUID
 
 @VisibleForTesting
-class FakeQuickAddDao : QuickAddDao, WriteQuickAddDao {
+class FakeQuickAddDao : QuickAddDao {
     private val items = mutableListOf<QuickAddEntity>()
 
     override suspend fun findAll(): List<QuickAddEntity> = items.sortedBy { it.orderNum }

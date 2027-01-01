@@ -1,8 +1,7 @@
 package com.nivy.data.repository
 
 import com.nivy.base.threading.DispatchersProvider
-import com.nivy.data.db.dao.read.QuickAddDao
-import com.nivy.data.db.dao.write.WriteQuickAddDao
+import com.nivy.data.db.dao.QuickAddDao
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.QuickAdd
 import com.nivy.data.model.QuickAddId
@@ -13,7 +12,6 @@ import javax.inject.Inject
 /** Quick adds that aren't valid are left out. */
 class QuickAddRepository @Inject constructor(
     private val quickAddDao: QuickAddDao,
-    private val writeQuickAddDao: WriteQuickAddDao,
     private val mapper: QuickAddMapper,
     private val dispatchersProvider: DispatchersProvider,
 ) {
@@ -27,22 +25,22 @@ class QuickAddRepository @Inject constructor(
     }
 
     suspend fun save(value: QuickAdd): Unit = withContext(dispatchersProvider.io) {
-        writeQuickAddDao.save(with(mapper) { value.toEntity() })
+        quickAddDao.save(with(mapper) { value.toEntity() })
     }
 
     suspend fun saveMany(values: List<QuickAdd>): Unit = withContext(dispatchersProvider.io) {
-        writeQuickAddDao.saveMany(values.map { with(mapper) { it.toEntity() } })
+        quickAddDao.saveMany(values.map { with(mapper) { it.toEntity() } })
     }
 
     suspend fun deleteById(id: QuickAddId): Unit = withContext(dispatchersProvider.io) {
-        writeQuickAddDao.deleteById(id.value)
+        quickAddDao.deleteById(id.value)
     }
 
     suspend fun deleteAllByAccountId(accountId: AccountId): Unit = withContext(dispatchersProvider.io) {
-        writeQuickAddDao.deleteAllByAccountId(accountId.value)
+        quickAddDao.deleteAllByAccountId(accountId.value)
     }
 
     suspend fun deleteAll(): Unit = withContext(dispatchersProvider.io) {
-        writeQuickAddDao.deleteAll()
+        quickAddDao.deleteAll()
     }
 }

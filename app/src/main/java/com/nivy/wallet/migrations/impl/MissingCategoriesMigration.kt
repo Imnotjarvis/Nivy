@@ -1,6 +1,6 @@
 package com.nivy.wallet.migrations.impl
 
-import com.nivy.data.db.dao.write.WriteCategoryDao
+import com.nivy.data.db.dao.CategoryDao
 import com.nivy.wallet.migrations.Migration
 import javax.inject.Inject
 
@@ -9,12 +9,12 @@ import javax.inject.Inject
  * before left it. Importing a backup does it for what it brings.
  */
 class MissingCategoriesMigration @Inject constructor(
-    private val writeCategoryDao: WriteCategoryDao,
+    private val categoryDao: CategoryDao,
 ) : Migration {
     override val key: String
         get() = "missing_categories"
 
     override suspend fun migrate() {
-        writeCategoryDao.uncategorizeMissing()
+        categoryDao.uncategorizeMissing()
     }
 }

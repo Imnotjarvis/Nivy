@@ -21,11 +21,8 @@ class PaymentNotificationRepositoryTest {
     private val shopDao = FakeKnownShopDao()
     private val repository = PaymentNotificationRepository(
         paymentNotificationDao = notificationDao,
-        writePaymentNotificationDao = notificationDao,
         paymentSourceDao = sourceDao,
-        writePaymentSourceDao = sourceDao,
         knownShopDao = shopDao,
-        writeKnownShopDao = shopDao,
         dispatchersProvider = TestDispatchersProvider,
     )
 

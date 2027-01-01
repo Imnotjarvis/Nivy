@@ -70,11 +70,11 @@ class BaseCurrencyAmountsUseCaseTest {
     }
 
     private val budgetDao = FakeBudgetDao()
-    private val budgetRepository = BudgetRepository(budgetDao, budgetDao, BudgetMapper(), TestDispatchersProvider)
+    private val budgetRepository = BudgetRepository(budgetDao, BudgetMapper(), TestDispatchersProvider)
     private val loanDao = FakeLoanDao()
     private val recordDao = FakeLoanRecordDao()
     private val loanRepository =
-        LoanRepository(loanDao, loanDao, recordDao, recordDao, LoanMapper(), TestDispatchersProvider)
+        LoanRepository(loanDao, recordDao, LoanMapper(), TestDispatchersProvider)
 
     // The amount of the first budget as the base currency is switched, and whether it's all within
     // the database transaction.

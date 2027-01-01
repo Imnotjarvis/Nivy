@@ -60,8 +60,6 @@ class ChangedAccountsTest {
     private val accounts = AccountRepository(
         mapper = AccountMapper(currencies),
         accountDao = accountDao,
-        writeAccountDao = accountDao,
-        dispatchersProvider = TestDispatchersProvider,
         memoFactory = fakeRepositoryMemoFactory(dataObserver),
     )
 

@@ -1,12 +1,9 @@
 package com.nivy.data.repository
 
 import com.nivy.base.threading.DispatchersProvider
-import com.nivy.data.db.dao.read.KnownShopDao
-import com.nivy.data.db.dao.read.PaymentNotificationDao
-import com.nivy.data.db.dao.read.PaymentSourceDao
-import com.nivy.data.db.dao.write.WriteKnownShopDao
-import com.nivy.data.db.dao.write.WritePaymentNotificationDao
-import com.nivy.data.db.dao.write.WritePaymentSourceDao
+import com.nivy.data.db.dao.KnownShopDao
+import com.nivy.data.db.dao.PaymentNotificationDao
+import com.nivy.data.db.dao.PaymentSourceDao
 import com.nivy.data.db.entity.KnownShopEntity
 import com.nivy.data.db.entity.PaymentNotificationEntity
 import com.nivy.data.db.entity.PaymentSourceEntity
@@ -18,11 +15,8 @@ import javax.inject.Inject
 /** The payments the chosen apps' notifications told of, the apps and cards they're paid from, and their shops. */
 class PaymentNotificationRepository @Inject constructor(
     private val paymentNotificationDao: PaymentNotificationDao,
-    private val writePaymentNotificationDao: WritePaymentNotificationDao,
     private val paymentSourceDao: PaymentSourceDao,
-    private val writePaymentSourceDao: WritePaymentSourceDao,
     private val knownShopDao: KnownShopDao,
-    private val writeKnownShopDao: WriteKnownShopDao,
     private val dispatchersProvider: DispatchersProvider,
 ) {
     /** Those posted from [since] on, the newest first. */
@@ -35,11 +29,11 @@ class PaymentNotificationRepository @Inject constructor(
     }
 
     suspend fun save(value: PaymentNotificationEntity): Unit = withContext(dispatchersProvider.io) {
-        writePaymentNotificationDao.save(value)
+        paymentNotificationDao.save(value)
     }
 
     suspend fun deleteOlderThan(before: Instant): Unit = withContext(dispatchersProvider.io) {
-        writePaymentNotificationDao.deleteOlderThan(before)
+        paymentNotificationDao.deleteOlderThan(before)
     }
 
     suspend fun findSources(): List<PaymentSourceEntity> = withContext(dispatchersProvider.io) {
@@ -47,12 +41,12 @@ class PaymentNotificationRepository @Inject constructor(
     }
 
     suspend fun saveSource(value: PaymentSourceEntity): Unit = withContext(dispatchersProvider.io) {
-        writePaymentSourceDao.save(value)
+        paymentSourceDao.save(value)
     }
 
     /** [kind] and [id] as [PaymentSourceEntity] has them. */
     suspend fun deleteSource(kind: String, id: String): Unit = withContext(dispatchersProvider.io) {
-        writePaymentSourceDao.delete(kind, id)
+        paymentSourceDao.delete(kind, id)
     }
 
     /** The shop a payment was from, by its [name] as [KnownShopEntity] has it. */
@@ -61,13 +55,13 @@ class PaymentNotificationRepository @Inject constructor(
     }
 
     suspend fun saveShop(value: KnownShopEntity): Unit = withContext(dispatchersProvider.io) {
-        writeKnownShopDao.save(value)
+        knownShopDao.save(value)
     }
 
     /** Every payment read, app, card and shop, as Delete all does in its one database transaction. */
     suspend fun deleteAll(): Unit = withContext(dispatchersProvider.io) {
-        writePaymentNotificationDao.deleteAll()
-        writePaymentSourceDao.deleteAll()
-        writeKnownShopDao.deleteAll()
+        paymentNotificationDao.deleteAll()
+        paymentSourceDao.deleteAll()
+        knownShopDao.deleteAll()
     }
 }

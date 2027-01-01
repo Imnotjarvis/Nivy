@@ -1,14 +1,13 @@
 package com.nivy.data.db.dao.fake
 
-import com.nivy.data.db.dao.read.CreditCardDao
-import com.nivy.data.db.dao.write.WriteCreditCardDao
+import com.nivy.data.db.dao.CreditCardDao
 import com.nivy.data.db.entity.CreditCardEntity
 import org.jetbrains.annotations.VisibleForTesting
 import java.util.UUID
 
 /** The cards alone: it has no transactions, planned payments or anything else to unlink from a deleted card. */
 @VisibleForTesting
-class FakeCreditCardDao : CreditCardDao, WriteCreditCardDao {
+class FakeCreditCardDao : CreditCardDao {
     private val items = mutableListOf<CreditCardEntity>()
 
     override suspend fun findAll(): List<CreditCardEntity> = items.sortedBy { it.name.lowercase() }

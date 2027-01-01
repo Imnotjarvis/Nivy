@@ -26,7 +26,6 @@ class SimulationRepositoryTest {
     private val dao = FakeSimulationDao()
     private val repository = SimulationRepository(
         simulationDao = dao,
-        writeSimulationDao = dao,
         mapper = SimulationMapper(),
         databaseTransaction = FakeDatabaseTransaction(),
         dispatchersProvider = TestDispatchersProvider,

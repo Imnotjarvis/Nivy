@@ -1,13 +1,12 @@
 package com.nivy.data.db.dao.fake
 
-import com.nivy.data.db.dao.read.BudgetDao
-import com.nivy.data.db.dao.write.WriteBudgetDao
+import com.nivy.data.db.dao.BudgetDao
 import com.nivy.data.db.entity.BudgetEntity
 import org.jetbrains.annotations.VisibleForTesting
 import java.util.UUID
 
 @VisibleForTesting
-class FakeBudgetDao : BudgetDao, WriteBudgetDao {
+class FakeBudgetDao : BudgetDao {
     private val items = mutableListOf<BudgetEntity>()
 
     override suspend fun findAll(): List<BudgetEntity> {

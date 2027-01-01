@@ -103,8 +103,6 @@ class DeleteAllDataTest {
             mapper = TagMapper(),
             tagDao = db.tagDao,
             tagAssociationDao = db.tagAssociationDao,
-            writeTagDao = db.writeTagDao,
-            writeTagAssociationDao = db.writeTagAssociationDao,
             dispatchersProvider = dispatchers,
             memoFactory = memoFactory,
             databaseTransaction = databaseTransaction,
@@ -112,8 +110,6 @@ class DeleteAllDataTest {
         val accountRepository = AccountRepository(
             mapper = AccountMapper(CurrencyRepository(AppPreferences(dataStore), dispatchers)),
             accountDao = db.accountDao,
-            writeAccountDao = db.writeAccountDao,
-            dispatchersProvider = dispatchers,
             memoFactory = memoFactory,
         )
         useCase = DeleteAllDataUseCase(
@@ -125,78 +121,63 @@ class DeleteAllDataTest {
             transactionRepository = TransactionRepository(
                 mapper = TransactionMapper(accountRepository),
                 transactionDao = db.transactionDao,
-                writeTransactionDao = db.writeTransactionDao,
                 dispatchersProvider = dispatchers,
                 tagRepository = tagRepository,
                 databaseTransaction = databaseTransaction,
             ),
             categoryRepository = CategoryRepository(
                 mapper = CategoryMapper(),
-                writeCategoryDao = db.writeCategoryDao,
                 categoryDao = db.categoryDao,
-                dispatchersProvider = dispatchers,
                 memoFactory = memoFactory,
             ),
             tagRepository = tagRepository,
             creditCardRepository = CreditCardRepository(
                 creditCardDao = db.creditCardDao,
-                writeCreditCardDao = db.writeCreditCardDao,
                 mapper = CreditCardMapper(),
                 dispatchersProvider = dispatchers,
             ),
             accountValueRepository = AccountValueRepository(
                 accountValueDao = db.accountValueDao,
-                writeAccountValueDao = db.writeAccountValueDao,
                 mapper = AccountValueMapper(),
                 dispatchersProvider = dispatchers,
             ),
             exchangeRatesRepository = ExchangeRatesRepository(
                 mapper = ExchangeRateMapper(),
                 exchangeRatesDao = db.exchangeRatesDao,
-                writeExchangeRatesDao = db.writeExchangeRatesDao,
                 remoteExchangeRatesDataSource = RemoteExchangeRatesDataSource { error("No downloads here") },
                 dispatchers = dispatchers,
             ),
             plannedPaymentRuleRepository = PlannedPaymentRuleRepository(
                 plannedPaymentRuleDao = db.plannedPaymentRuleDao,
-                writePlannedPaymentRuleDao = db.writePlannedPaymentRuleDao,
                 mapper = PlannedPaymentRuleMapper(),
                 dispatchersProvider = dispatchers,
             ),
             budgetRepository = BudgetRepository(
                 budgetDao = db.budgetDao,
-                writeBudgetDao = db.writeBudgetDao,
                 mapper = BudgetMapper(),
                 dispatchersProvider = dispatchers,
             ),
             loanRepository = LoanRepository(
                 loanDao = db.loanDao,
-                writeLoanDao = db.writeLoanDao,
                 loanRecordDao = db.loanRecordDao,
-                writeLoanRecordDao = db.writeLoanRecordDao,
                 mapper = LoanMapper(),
                 dispatchersProvider = dispatchers,
             ),
             quickAddRepository = QuickAddRepository(
                 quickAddDao = db.quickAddDao,
-                writeQuickAddDao = db.writeQuickAddDao,
                 mapper = QuickAddMapper(),
                 dispatchersProvider = dispatchers,
             ),
             simulationRepository = SimulationRepository(
                 simulationDao = db.simulationDao,
-                writeSimulationDao = db.writeSimulationDao,
                 mapper = SimulationMapper(),
                 databaseTransaction = databaseTransaction,
                 dispatchersProvider = dispatchers,
             ),
             paymentNotificationRepository = PaymentNotificationRepository(
                 paymentNotificationDao = db.paymentNotificationDao,
-                writePaymentNotificationDao = db.writePaymentNotificationDao,
                 paymentSourceDao = db.paymentSourceDao,
-                writePaymentSourceDao = db.writePaymentSourceDao,
                 knownShopDao = db.knownShopDao,
-                writeKnownShopDao = db.writeKnownShopDao,
                 dispatchersProvider = dispatchers,
             ),
             insightsSettings = InsightsSettings(dataStore, KeystoreKeyCipher(), dispatchers),
@@ -247,11 +228,11 @@ class DeleteAllDataTest {
 
     private suspend fun fillEveryTable() {
         val account = AccountEntity(name = "Bank", color = 0)
-        db.writeAccountDao.save(account)
-        db.writeCategoryDao.save(CategoryEntity(name = "Food", color = 0))
+        db.accountDao.save(account)
+        db.categoryDao.save(CategoryEntity(name = "Food", color = 0))
         val transaction = TransactionEntity(accountId = account.id, type = TransactionType.EXPENSE, amount = 12.0)
-        db.writeTransactionDao.save(transaction)
-        db.writeBudgetDao.save(
+        db.transactionDao.save(transaction)
+        db.budgetDao.save(
             BudgetEntity(
                 name = "Groceries",
                 amount = 300.0,
@@ -261,9 +242,9 @@ class DeleteAllDataTest {
             )
         )
         val loan = LoanEntity(name = "Car", amount = 500.0, type = LoanType.BORROW)
-        db.writeLoanDao.save(loan)
-        db.writeLoanRecordDao.save(LoanRecordEntity(loanId = loan.id, amount = 100.0, dateTime = Instant.EPOCH))
-        db.writePlannedPaymentRuleDao.save(
+        db.loanDao.save(loan)
+        db.loanRecordDao.save(LoanRecordEntity(loanId = loan.id, amount = 100.0, dateTime = Instant.EPOCH))
+        db.plannedPaymentRuleDao.save(
             PlannedPaymentRuleEntity(
                 startDate = Instant.EPOCH,
                 intervalN = 1,
@@ -284,8 +265,8 @@ class DeleteAllDataTest {
             isDeleted = false,
             lastSyncedTime = Instant.EPOCH,
         )
-        db.writeTagDao.save(tag)
-        db.writeTagAssociationDao.save(
+        db.tagDao.save(tag)
+        db.tagAssociationDao.save(
             TagAssociationEntity(
                 tagId = tag.id,
                 associatedId = transaction.id,
@@ -293,7 +274,7 @@ class DeleteAllDataTest {
                 isDeleted = false,
             )
         )
-        db.writeCreditCardDao.saveMany(
+        db.creditCardDao.saveMany(
             listOf(
                 CreditCardEntity(
                     accountId = account.id,
@@ -305,14 +286,14 @@ class DeleteAllDataTest {
                 )
             )
         )
-        db.writeAccountValueDao.save(
+        db.accountValueDao.save(
             AccountValueEntity(accountId = account.id, time = Instant.EPOCH, value = 1_000.0, id = UUID.randomUUID())
         )
-        db.writeExchangeRatesDao.save(ExchangeRateEntity(baseCurrency = "EUR", currency = "USD", rate = 1.08))
-        db.writeQuickAddDao.save(QuickAddEntity(type = TransactionType.EXPENSE, accountId = account.id, amount = 2.2))
+        db.exchangeRatesDao.save(ExchangeRateEntity(baseCurrency = "EUR", currency = "USD", rate = 1.08))
+        db.quickAddDao.save(QuickAddEntity(type = TransactionType.EXPENSE, accountId = account.id, amount = 2.2))
         val simulation = SimulationEntity(name = "First car", currency = "EUR")
-        db.writeSimulationDao.save(simulation)
-        db.writeSimulationDao.saveItem(
+        db.simulationDao.save(simulation)
+        db.simulationDao.saveItem(
             SimulationItemEntity(
                 simulationId = simulation.id,
                 title = "Winter tyres",
@@ -322,11 +303,11 @@ class DeleteAllDataTest {
                 amount = 420.0,
             )
         )
-        db.writePaymentSourceDao.save(
+        db.paymentSourceDao.save(
             PaymentSourceEntity(PaymentSourceEntity.App, "com.example.bank", name = "Bank", accountId = account.id)
         )
-        db.writeKnownShopDao.save(KnownShopEntity("bakery", transactionId = transaction.id))
-        db.writePaymentNotificationDao.save(
+        db.knownShopDao.save(KnownShopEntity("bakery", transactionId = transaction.id))
+        db.paymentNotificationDao.save(
             PaymentNotificationEntity(
                 id = UUID.randomUUID(),
                 packageName = "com.example.bank",

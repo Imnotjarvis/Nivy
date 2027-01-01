@@ -1,8 +1,7 @@
 package com.nivy.wallet.migrations.impl
 
-import com.nivy.data.db.dao.read.AccountDao
-import com.nivy.data.db.dao.read.TransactionDao
-import com.nivy.data.db.dao.write.WriteTransactionDao
+import com.nivy.data.db.dao.AccountDao
+import com.nivy.data.db.dao.TransactionDao
 import com.nivy.data.db.keepTransfersOfDeletedAccounts
 import com.nivy.wallet.migrations.Migration
 import javax.inject.Inject
@@ -14,12 +13,11 @@ import javax.inject.Inject
 class KeepTransfersWithDeletedAccountsMigration @Inject constructor(
     private val accountDao: AccountDao,
     private val transactionDao: TransactionDao,
-    private val writeTransactionDao: WriteTransactionDao,
 ) : Migration {
     override val key: String
         get() = "keep_transfers_with_deleted_accounts"
 
     override suspend fun migrate() {
-        keepTransfersOfDeletedAccounts(accountDao, transactionDao, writeTransactionDao)
+        keepTransfersOfDeletedAccounts(accountDao, transactionDao)
     }
 }

@@ -1,6 +1,6 @@
 package com.nivy.wallet.domain.logic
 
-import com.nivy.data.db.dao.read.TransactionDao
+import com.nivy.data.db.dao.TransactionDao
 import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId

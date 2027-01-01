@@ -84,16 +84,12 @@ abstract class InsightsPayloadFixture {
             accountRepository = numbers.accounts,
             categoryRepository = CategoryRepository(
                 mapper = CategoryMapper(),
-                writeCategoryDao = categoryDao,
                 categoryDao = categoryDao,
-                dispatchersProvider = TestDispatchersProvider,
                 memoFactory = fakeRepositoryMemoFactory(),
             ),
-            budgetRepository = BudgetRepository(budgetDao, budgetDao, BudgetMapper(), TestDispatchersProvider),
+            budgetRepository = BudgetRepository(budgetDao, BudgetMapper(), TestDispatchersProvider),
             loanRepository = LoanRepository(
                 loanDao,
-                loanDao,
-                loanRecordDao,
                 loanRecordDao,
                 LoanMapper(),
                 TestDispatchersProvider,

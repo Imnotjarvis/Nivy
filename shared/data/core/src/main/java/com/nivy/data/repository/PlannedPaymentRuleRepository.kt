@@ -1,8 +1,7 @@
 package com.nivy.data.repository
 
 import com.nivy.base.threading.DispatchersProvider
-import com.nivy.data.db.dao.read.PlannedPaymentRuleDao
-import com.nivy.data.db.dao.write.WritePlannedPaymentRuleDao
+import com.nivy.data.db.dao.PlannedPaymentRuleDao
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.data.model.PlannedPaymentRuleId
@@ -13,7 +12,6 @@ import javax.inject.Inject
 /** Rules that aren't valid are left out. */
 class PlannedPaymentRuleRepository @Inject constructor(
     private val plannedPaymentRuleDao: PlannedPaymentRuleDao,
-    private val writePlannedPaymentRuleDao: WritePlannedPaymentRuleDao,
     private val mapper: PlannedPaymentRuleMapper,
     private val dispatchersProvider: DispatchersProvider,
 ) {
@@ -42,19 +40,19 @@ class PlannedPaymentRuleRepository @Inject constructor(
     }
 
     suspend fun save(value: PlannedPaymentRule): Unit = withContext(dispatchersProvider.io) {
-        writePlannedPaymentRuleDao.save(with(mapper) { value.toEntity() })
+        plannedPaymentRuleDao.save(with(mapper) { value.toEntity() })
     }
 
     suspend fun deleteById(id: PlannedPaymentRuleId): Unit = withContext(dispatchersProvider.io) {
-        writePlannedPaymentRuleDao.deleteById(id.value)
+        plannedPaymentRuleDao.deleteById(id.value)
     }
 
     suspend fun deleteAllByAccountId(accountId: AccountId): Unit =
         withContext(dispatchersProvider.io) {
-            writePlannedPaymentRuleDao.deleteAllByAccountId(accountId.value)
+            plannedPaymentRuleDao.deleteAllByAccountId(accountId.value)
         }
 
     suspend fun deleteAll(): Unit = withContext(dispatchersProvider.io) {
-        writePlannedPaymentRuleDao.deleteAll()
+        plannedPaymentRuleDao.deleteAll()
     }
 }

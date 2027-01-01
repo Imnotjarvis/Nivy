@@ -16,7 +16,7 @@ class AccountsWithoutCurrencyTest {
         accounts.save(AccountEntity(name = "Dollars", color = 0, currency = "USD"))
 
         // when
-        val given = giveAccountsWithoutCurrency("EUR", accounts, accounts)
+        val given = giveAccountsWithoutCurrency("EUR", accounts)
 
         // then
         given shouldBe 2

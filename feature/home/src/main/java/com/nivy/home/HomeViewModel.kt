@@ -11,7 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
-import com.nivy.data.db.dao.read.TransactionDao
+import com.nivy.data.db.dao.TransactionDao
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.model.Transaction
 import com.nivy.data.preferences.AppPreferences

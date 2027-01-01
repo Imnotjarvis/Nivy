@@ -1,9 +1,8 @@
 package com.nivy.data.db
 
 import com.nivy.base.model.TransactionType
-import com.nivy.data.db.dao.read.AccountDao
-import com.nivy.data.db.dao.read.TransactionDao
-import com.nivy.data.db.dao.write.WriteTransactionDao
+import com.nivy.data.db.dao.AccountDao
+import com.nivy.data.db.dao.TransactionDao
 import com.nivy.data.db.entity.TransactionEntity
 import java.util.UUID
 
@@ -19,11 +18,10 @@ import java.util.UUID
 suspend fun keepTransfersOfDeletedAccounts(
     accountDao: AccountDao,
     transactionDao: TransactionDao,
-    transactionWriter: WriteTransactionDao,
 ) {
     val accounts = accountDao.findAll().map { it.id }.toSet()
     val kept = transactionDao.findAll().mapNotNull { it.keptWith(accounts) }
-    if (kept.isNotEmpty()) transactionWriter.saveMany(kept)
+    if (kept.isNotEmpty()) transactionDao.saveMany(kept)
 }
 
 /** This transfer as a plain transaction of its account still in [accounts], or null to leave it. */
