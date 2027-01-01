@@ -16,6 +16,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.format
@@ -28,10 +29,12 @@ data class AddedUpLine(val values: List<Double>, val color: Color, val kind: Amo
 /**
  * A period's money added up a point at a time, on a chart of [count] points: the [lines], each in
  * its color, to the point the period got to, ending in a ringed one; the period [before]'s, grey
- * and thinner under them, a smaller point where it was by then. With a [currency], each end is
- * labeled with what it came to, the highest over it, the others under theirs. While amounts are
- * hidden the labels are left out, their room kept, so the lines stay as they were; one hidden beside
- * one that shows is left out whole ([AmountPrivacy.hidesBeside]).
+ * and thinner under them, a smaller point where it was by then, or where it's [comparedAt]. With the
+ * [ahead] bands, one a point from the one the period got to, where the first line is likely heading is
+ * drawn too ([likelyAhead]). With a [currency], each end is labeled with what it came to, the highest
+ * over it, the others under theirs. While amounts are hidden the labels are left out, their room kept,
+ * so the lines stay as they were; one hidden beside one that shows is left out whole
+ * ([AmountPrivacy.hidesBeside]).
  */
 @Composable
 fun AddedUpLines(
@@ -40,6 +43,8 @@ fun AddedUpLines(
     currency: String?,
     modifier: Modifier = Modifier,
     before: List<Double>? = null,
+    comparedAt: Int? = lines.first().values.lastIndex,
+    ahead: List<Band>? = null,
 ) {
     val shown = lines.filterNot { line -> lines.any { AmountPrivacy.hidesBeside(line.kind, it.kind) } }
     val ring = MaterialTheme.colorScheme.surfaceVariant
@@ -58,19 +63,22 @@ fun AddedUpLines(
             .testTag("added_up_lines")
     ) {
         if (count < 2) return@Canvas
-        val highest = (shown.map { it.values.last() } + listOfNotNull(before?.last())).max()
-        val max = highest.takeIf { it > 0 }?.times(LinesHeadroom) ?: 1.0
+        val highest = shown.map { it.values.last() } + listOfNotNull(before?.lastOrNull(), ahead?.lastOrNull()?.high)
+        val max = highest.max().takeIf { it > 0 }?.times(LinesHeadroom) ?: 1.0
         val top = if (currency != null) LabelSpace.toPx() else ChartPointRing.toPx()
         val bottom = size.height - ChartPointRing.toPx()
         fun x(index: Int) = index / (count - 1f) * size.width
         fun y(value: Double) = bottom - (value / max).toFloat() * (bottom - top)
         fun points(values: List<Double>) = values.indices.map { Offset(x(it), y(values[it])) }
         if (before != null) chartLine(points(before), Gray, BeforeWidth)
-        shown.forEach { chartLine(points(it.values), it.color) }
-        val reached = shown.first().values.lastIndex
-        before?.getOrNull(reached)?.let {
-            pointInRing(Offset(x(reached), y(it)), Gray, ring, SmallPoint, SmallRing)
+        fun smallPoint(at: Offset, color: Color) = pointInRing(at, color, ring, SmallPoint, SmallRing)
+        if (ahead != null && ahead.size > 1) {
+            val (values, color) = shown.first()
+            val likely = likelyAhead(ahead, color) { index, amount -> Offset(x(values.lastIndex + index), y(amount)) }
+            smallPoint(likely.last(), color)
         }
+        shown.forEach { chartLine(points(it.values), it.color) }
+        if (comparedAt != null) before?.getOrNull(comparedAt)?.let { smallPoint(Offset(x(comparedAt), y(it)), Gray) }
         fun end(values: List<Double>) = Offset(x(values.lastIndex), y(values.last()))
         shown.forEach { pointInRing(end(it.values), it.color, ring) }
         if (ends == null) return@Canvas

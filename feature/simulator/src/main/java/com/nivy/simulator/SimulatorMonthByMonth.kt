@@ -2,7 +2,6 @@ package com.nivy.simulator
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -23,8 +23,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
@@ -61,6 +61,7 @@ import com.nivy.wallet.ui.component.pickedSlot
 import com.nivy.wallet.ui.component.placeLabels
 import com.nivy.wallet.ui.component.pressureName
 import com.nivy.wallet.ui.component.roundBar
+import com.nivy.wallet.ui.component.selects
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.formatAmount
 import java.time.YearMonth
@@ -108,7 +109,8 @@ internal fun PressureLegend(less: Boolean = false) {
  * the simulation adds. Where it takes some off, the usual part is what's still spent, and the part taken
  * off is over it, up to the usual share, outlined as it isn't spent. All of the money in and four fifths
  * of it are a line each, named at its end, where no bar comes under its name; the months are under their
- * bars. The [selected] month's slot stands out; with an [onSelect], a tap tells it the month it's on.
+ * bars. The [selected] month's slot stands out; with an [onSelect], a tap or
+ * a drag across tells it the month it's on.
  */
 @Composable
 internal fun PressureBars(
@@ -130,13 +132,15 @@ internal fun PressureBars(
     val density = LocalDensity.current
     val headroom = maxOf(OverRoom, with(density) { all.size.height.toDp() })
     val beside = with(density) { all.size.width.toDp() } + GuideGap
+    val select = rememberUpdatedState(onSelect)
+    val haptics = LocalHapticFeedback.current
     Column(Modifier.absolutePadding(right = beside)) {
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(headroom + BarsHeight)
                 .testTag("simulator_pressure_bars")
-                .then(if (onSelect != null) Modifier.selects(months.size, onSelect) else Modifier)
+                .selects(months.size, select, haptics)
         ) {
             val chart = BarsHeight.toPx()
             val slot = size.width / months.size
@@ -186,11 +190,6 @@ private fun DrawScope.guide(name: TextLayoutResult, y: Float, beside: Dp, line: 
     val left = size.width + beside.toPx() - name.size.width
     line(Offset(0f, y), Offset(left - GuideGap.toPx(), y))
     drawText(name, topLeft = Offset(left, y - name.size.height / 2f))
-}
-
-// Tells [onSelect] which of the [months] across the chart is tapped.
-private fun Modifier.selects(months: Int, onSelect: (Int) -> Unit): Modifier = pointerInput(months) {
-    detectTapGestures { onSelect((it.x / size.width * months).toInt().coerceIn(0, months - 1)) }
 }
 
 private fun DrawScope.fillBar(color: Color, left: Float, width: Float, top: Float, bottom: Float) {

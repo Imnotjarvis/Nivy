@@ -15,6 +15,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.nivy.design.utils.outlineBehind
 import com.nivy.design.system.colors.Gray
 import com.nivy.domain.usecase.account.invested
+import com.nivy.wallet.ui.component.Animated
 import com.nivy.wallet.ui.displayName
 import com.nivy.wallet.ui.iconName
 import com.nivy.wallet.ui.theme.components.BarRoom
@@ -42,7 +43,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -152,7 +152,7 @@ internal fun BoxWithConstraintsScope.UI(
             }
         }
         itemsIndexed(state.shownAccountsData, key = { _, data -> data.account.id.value }) { index, accountData ->
-            Column(itemMotion(animated)) {
+            Animated(moves = animated) {
                 // The first card nearer the label over the cards, which it's about.
                 Spacer(Modifier.height(if (index == 0 && monthRow) 8.dp else 16.dp))
                 AccountCard(
@@ -173,7 +173,7 @@ internal fun BoxWithConstraintsScope.UI(
         if (state.archivedCount > 0) {
             // Keyed, so that it slides with the cards above it rather than being taken for another.
             item(key = "show_archived") {
-                Column(itemMotion(animated)) {
+                Animated(moves = animated) {
                     Spacer(Modifier.height(24.dp))
 
                     Text(
@@ -213,13 +213,6 @@ internal fun BoxWithConstraintsScope.UI(
         },
         color = { accountColor(it.account.color.value) },
     ) { it.account.name.value }
-}
-
-// How a card, or the line under them, comes, goes and slides to its new place.
-private fun LazyItemScope.itemMotion(animated: Boolean): Modifier = if (animated) {
-    Modifier.animateItem(fadeInSpec = appearTween(), placementSpec = appearTween(), fadeOutSpec = appearTween())
-} else {
-    Modifier
 }
 
 @Composable

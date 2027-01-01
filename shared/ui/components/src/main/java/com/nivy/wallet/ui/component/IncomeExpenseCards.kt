@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -27,7 +26,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
@@ -100,7 +98,7 @@ fun IncomeExpensesCards(
     if (!showIncome && !showExpenses) return
 
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
-    TilesRow(modifier) {
+    TilesRow(modifier.padding(horizontal = 16.dp)) {
         if (showIncome) {
             Tile(
                 glyph = R.drawable.ic_income,
@@ -153,7 +151,7 @@ fun IncomeExpensesTotals(
     expensesKind: AmountKind = AmountKind.Mixed,
 ) {
     val tileColor = MaterialTheme.colorScheme.surfaceVariant
-    TilesRow(modifier) {
+    TilesRow(modifier.padding(horizontal = 16.dp)) {
         Tile(
             glyph = R.drawable.ic_income,
             label = stringResource(R.string.income),
@@ -226,7 +224,7 @@ fun InvestmentCards(
 ) {
     val text = readableOn(tileColor)
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
-    TilesRow(modifier) {
+    TilesRow(modifier.padding(horizontal = 16.dp)) {
         Tile(
             label = stringResource(R.string.invested),
             figure = figureAndCode(invested.format(currency, AmountKind.Invested), currency),
@@ -299,7 +297,7 @@ fun TotalsTiles(
 ) {
     if (tiles.isEmpty()) return
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
-    TilesRow(modifier) {
+    TilesRow(modifier.padding(horizontal = 16.dp)) {
         tiles.forEach { tile ->
             Tile(
                 label = tile.label,
@@ -311,46 +309,6 @@ fun TotalsTiles(
         }
     }
 }
-
-// Two tiles side by side, 16 dp from the screen's sides and 12 dp apart, as tall as each other:
-// their buttons line up. One alone takes the whole width, and so do two where either one's figure
-// is wider than half of it: they go one above the other, as a figure is never cut or made smaller.
-@Composable
-private fun TilesRow(modifier: Modifier = Modifier, tiles: @Composable () -> Unit) {
-    Layout(
-        content = tiles,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-    ) { measurables, constraints ->
-        val gap = TilesGap.roundToPx()
-        val width = constraints.maxWidth
-        val half = (width - gap) / 2
-        // A tile is no narrower than its widest word, with the space after it: the figure's number,
-        // which doesn't break.
-        val sideBySide = measurables.size == 2 &&
-            measurables.all { it.minIntrinsicWidth(Constraints.Infinity) <= half }
-        if (sideBySide) {
-            val height = measurables.maxOf { it.minIntrinsicHeight(half) }
-            val (start, end) = measurables.map { it.measure(Constraints.fixed(half, height)) }
-            layout(width, height) {
-                start.placeRelative(0, 0)
-                end.placeRelative(width - half, 0)
-            }
-        } else {
-            val placeables = measurables.map { it.measure(Constraints.fixedWidth(width)) }
-            layout(width, placeables.sumOf { it.height } + gap * (placeables.size - 1).coerceAtLeast(0)) {
-                var y = 0
-                placeables.forEach {
-                    it.placeRelative(0, y)
-                    y += it.height + gap
-                }
-            }
-        }
-    }
-}
-
-private val TilesGap = 12.dp
 
 // "2 transactions": the count and the word on one line.
 @Composable

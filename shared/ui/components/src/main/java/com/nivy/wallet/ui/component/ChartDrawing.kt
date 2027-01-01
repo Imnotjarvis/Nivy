@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nivy.wallet.domain.pure.forecast.Band
 
 // What the charts of the stats screens, and of an account's value, draw alike.
 
@@ -36,12 +37,8 @@ const val ShadeAlpha = 0.2f
 /** A line through [points] in [color], over a light, even fill in that color down to [bottom]. */
 fun DrawScope.lineOverArea(points: List<Offset>, color: Color, bottom: Float = size.height) {
     if (points.isEmpty()) return
-    val area = linePath(points).apply {
-        lineTo(points.last().x, bottom)
-        lineTo(points.first().x, bottom)
-        close()
-    }
-    drawPath(area, color.copy(alpha = AreaAlpha))
+    val foot = listOf(Offset(points.first().x, bottom), Offset(points.last().x, bottom))
+    drawPath(areaBetween(points, foot), color.copy(alpha = AreaAlpha))
     chartLine(points, color)
 }
 
@@ -69,6 +66,16 @@ internal fun DrawScope.plannedStroke(): Stroke = Stroke(
 /** A line through [points] in [color], dotted, as what's likely ahead is drawn. */
 fun DrawScope.likelyLine(points: List<Offset>, color: Color) {
     drawPath(linePath(points), color, style = likelyStroke())
+}
+
+/**
+ * What's likely ahead, a band for each of [bands], which [at] gives the place of an amount on: the range
+ * that 8 runs in 10 stay within and, dotted through it, the likely line, whose points it gives.
+ */
+fun DrawScope.likelyAhead(bands: List<Band>, color: Color, at: (index: Int, amount: Double) -> Offset): List<Offset> {
+    fun line(amount: (Band) -> Double) = bands.mapIndexed { index, band -> at(index, amount(band)) }
+    drawPath(areaBetween(line(Band::high), line(Band::low)), color.copy(alpha = LikelyBandAlpha))
+    return line(Band::likely).also { likelyLine(it, color) }
 }
 
 /** A line through [points] in [color], dashed, as what's planned or known ahead is drawn. */
@@ -128,6 +135,10 @@ fun DrawScope.pointInRing(
 fun linePath(points: List<Offset>): Path = Path().apply {
     points.forEachIndexed { index, point -> if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y) }
 }
+
+/** What's between a [line] and [another], from their first points to their last. */
+fun areaBetween(line: List<Offset>, another: List<Offset>): Path =
+    linePath(line + another.asReversed()).apply { close() }
 
 private const val AreaAlpha = 0.12f
 private val PlannedWidth = 2.5.dp

@@ -13,7 +13,6 @@ import com.nivy.balance.detail.DailyBars
 import com.nivy.balance.detail.LikelyLowestNotes
 import com.nivy.balance.detail.LowestAheadNote
 import com.nivy.balance.detail.MonthBalanceChart
-import com.nivy.balance.detail.PaceAxis
 import com.nivy.balance.detail.PaceChart
 import com.nivy.balance.detail.PaceLegend
 import com.nivy.balance.detail.PaceNotes
@@ -22,7 +21,6 @@ import com.nivy.balance.detail.SpentAxis
 import com.nivy.balance.detail.SpentLegend
 import com.nivy.balance.detail.comparedAt
 import com.nivy.balance.detail.likelyLowestText
-import com.nivy.balance.detail.paceDays
 import com.nivy.balance.detail.staysAboveText
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.chart.ChartStep
@@ -145,7 +143,6 @@ internal fun LentPace(shown: PaceShown) {
         legend = { PaceLegend(monthName(month), before) },
     ) {
         PaceChart(shown.current, shown.previous, comparedAt, forecast)
-        PaceAxis(day, paceDays(shown.current, shown.previous, forecast))
         PaceNotes(
             spent = shown.current.last(),
             before = comparedAt?.let(shown.previous::getOrNull),

@@ -32,11 +32,11 @@ import com.nivy.transactions.amountAxis
 import com.nivy.transactions.hidesInvested
 import com.nivy.transactions.investedLine
 import com.nivy.wallet.ui.component.ShadeAlpha
+import com.nivy.wallet.ui.component.areaBetween
 import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.heldMarker
 import com.nivy.wallet.ui.component.holdPoints
 import com.nivy.wallet.ui.component.likelyLine
-import com.nivy.wallet.ui.component.linePath
 
 /**
  * A [graph] of an account's value over the money invested in it, each amount at its time, with the [dates] under
@@ -105,11 +105,11 @@ private class DrawnGraph(
     fun invested() = with(scope) {
         val invested = graph.invested.map(::at)
         val putIn = graph.putIn?.map(::at)
-        gainAndLoss(area(valueLine, putIn ?: invested))
+        gainAndLoss(areaBetween(valueLine, putIn ?: invested))
         if (putIn != null) {
             // Up to the value where that's lower.
-            val underValue = area(valueLine, listOf(Offset(0f, size.height), Offset(size.width, size.height)))
-            clipPath(underValue) { drawPath(area(putIn, invested), Gray.copy(alpha = ShadeAlpha)) }
+            val underValue = areaBetween(valueLine, listOf(Offset(0f, size.height), Offset(size.width, size.height)))
+            clipPath(underValue) { drawPath(areaBetween(putIn, invested), Gray.copy(alpha = ShadeAlpha)) }
         }
         investedLine(invested)
     }
@@ -148,9 +148,6 @@ private class DrawnGraph(
         if (marked != null) heldMarker(marked, Nivy, panel, Gray)
     }
 }
-
-// Between a line and [another], both from the graph's start to its end.
-private fun area(line: List<Offset>, another: List<Offset>) = linePath(line + another.asReversed()).apply { close() }
 
 /**
  * How large the dots of updates this far [across] a graph are, in order: smaller where two come close, and none where

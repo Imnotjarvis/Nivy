@@ -46,7 +46,6 @@ import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
-import com.nivy.wallet.ui.component.ProgressBar
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.monthLabel
@@ -55,6 +54,7 @@ import com.nivy.wallet.ui.component.monthsSpan
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.ui.component.transaction.label
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
+import com.nivy.wallet.ui.theme.components.ProgressBar
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountAndCode
@@ -102,7 +102,11 @@ internal fun FreeToSpendPanel(
                 Spacer(Modifier.height(16.dp))
                 val whole = (free.spent + free.left).coerceAtLeast(Double.MIN_VALUE)
                 val likely = outlook?.left?.let { free.left - it.likely }
-                ProgressBar(free.spent / whole, Nivy, likely = likely?.let { (free.spent + it) / whole })
+                ProgressBar(
+                    fraction = free.spent / whole,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    likely = likely?.let { (free.spent + it) / whole },
+                )
             }
         } else {
             BigNumber("-${amountAndCode(-free.left, currency, AmountKind.Flow)}", expenseRed(panel))
@@ -110,7 +114,7 @@ internal fun FreeToSpendPanel(
             Subtext(stringResource(R.string.month_over))
             CountedOver(free.over, currency)
             Spacer(Modifier.height(16.dp))
-            ProgressBar(1.0, expenseRed(panel))
+            ProgressBar(1.0, Modifier.padding(horizontal = 8.dp), color = expenseRed(panel))
         }
         Spacer(Modifier.height(8.dp))
         SpentAndLeft(free, currency, showsLeft = free.left >= 0 && !hidesHint)
@@ -323,7 +327,6 @@ internal fun ComingUpPanel(detail: MonthDetail, currency: String, lastDay: Local
                 lead = dayLabel(upcoming.day),
                 title = upcoming.title ?: upcoming.category?.name?.value ?: stringResource(upcoming.type.label()),
                 note = upcoming.account?.name?.value,
-                wholeNote = true,
                 value = when (upcoming.type) {
                     TransactionType.INCOME -> "+$amount"
                     TransactionType.EXPENSE -> "-$amount"
@@ -334,7 +337,6 @@ internal fun ComingUpPanel(detail: MonthDetail, currency: String, lastDay: Local
                     TransactionType.INCOME -> incomeGreen(panel)
                     TransactionType.EXPENSE, TransactionType.TRANSFER -> MaterialTheme.colorScheme.onSurface
                 },
-                wrapsTitle = true,
             )
         }
         if (detail.moreComingUp > 0) {
@@ -461,10 +463,8 @@ internal fun PacePanel(
         legend = { PaceLegend(month?.displayName().orEmpty(), previousName) },
     ) {
         val ahead = outlook?.spending
-        val day = pace.current.lastIndex
         val comparedAt = comparedAt(pace.comparedTo, pace.previous, days.first())
         PaceChart(pace.current, pace.previous, comparedAt, ahead)
-        PaceAxis(day, paceDays(pace.current, pace.previous, ahead))
         PaceNotes(
             spent = pace.current.last(),
             before = comparedAt?.let(pace.previous::getOrNull),

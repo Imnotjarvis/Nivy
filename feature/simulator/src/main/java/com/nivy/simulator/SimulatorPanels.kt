@@ -242,11 +242,9 @@ internal fun MonthRow(
         title = title,
         value = value,
         note = note,
-        noteLines = 2,
-        wholeNote = true,
+        topAligned = true,
         dot = dot,
         valueColor = valueColor,
-        wrapsTitle = true,
     )
 }
 

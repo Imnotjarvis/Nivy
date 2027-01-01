@@ -218,7 +218,6 @@ private fun PartRow(
             valueColor = text,
             trailing = share,
             trailingColor = choiceColor(filled, off = Gray),
-            wrapsTitle = true,
         )
     }
 }

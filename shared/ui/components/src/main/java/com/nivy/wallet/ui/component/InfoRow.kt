@@ -29,21 +29,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.HorizontalAlignmentLine
-import androidx.compose.ui.layout.IntrinsicMeasurable
-import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.Measurable
-import androidx.compose.ui.layout.MeasureResult
-import androidx.compose.ui.layout.MeasureScope
-import androidx.compose.ui.layout.MultiContentMeasurePolicy
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,15 +46,12 @@ import com.nivy.wallet.ui.theme.components.NivyIcon
 
 /**
  * A row of a list in a panel: a [dot] of color, or a tick in its place as far as the row is [ticked],
- * whole on a chosen one, or a short [lead], a [title], in [titleColor], over a [note] of
- * up to two lines, or [noteLines] where that's more, a [value], and a [trailing] share or change. A
- * note too long ends in an ellipsis, unless it's to be [whole][wholeNote], and so does a title,
- * unless it's a name that [wrapsTitle]: that goes on onto more lines, as a name is never cut, and
- * where one of its words has no room beside the value, the value goes under it, on as many lines as
- * it needs. With a note of several lines, or a note or a title that wraps, the row lines up at its
- * top. A row that opens what's behind its amount, [onOpen], has the amount underlined and answers
- * all across it: it's [tall], 48 dp at least, and so is one with nothing to open among those that do;
- * they go in [TallRows].
+ * whole on a chosen one, or a short [lead], a [title], in [titleColor], over a [note], a [value], and a
+ * [trailing] share or change. Nothing is cut: the title and the note go on onto more lines, and where
+ * one of the title's words has no room beside the value, the value goes under it, on as many lines as
+ * it needs. A row with any of these lines up at its top, and one [topAligned] always does. A row that
+ * opens what's behind its amount, [onOpen], has the amount underlined and answers all across it: it's
+ * [tall], 48 dp at least, and so is one with nothing to open among those that do; they go in [TallRows].
  */
 @Composable
 fun InfoRow(
@@ -70,8 +59,7 @@ fun InfoRow(
     value: String,
     modifier: Modifier = Modifier,
     note: String? = null,
-    noteLines: Int = 1,
-    wholeNote: Boolean = false,
+    topAligned: Boolean = false,
     lead: String? = null,
     dot: Color? = null,
     ticked: Float = 0f,
@@ -79,7 +67,6 @@ fun InfoRow(
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
     trailing: String? = null,
     trailingColor: Color = Gray,
-    wrapsTitle: Boolean = false,
     onOpen: (() -> Unit)? = null,
     tall: Boolean = onOpen != null,
 ) {
@@ -90,9 +77,9 @@ fun InfoRow(
     val titleWraps = remember { mutableStateOf(false) }
     val valueUnder = remember { mutableStateOf(false) }
     val hasNote = note != null
-    val fromTop = remember(noteLines, hasNote, wrapsTitle) {
+    val fromTop = remember(topAligned, hasNote) {
         {
-            noteLines > 1 || (hasNote && wraps.value) || (wrapsTitle && (titleWraps.value || valueUnder.value))
+            topAligned || (hasNote && wraps.value) || titleWraps.value || valueUnder.value
         }
     }
     val alignment = remember(fromTop) {
@@ -133,15 +120,12 @@ fun InfoRow(
         }
         TitleAndValue(
             modifier = Modifier.weight(1f),
-            whole = wrapsTitle,
             alignment = alignment,
             onUnder = { valueUnder.value = it },
             title = {
                 Column {
                     Text(
                         text = title,
-                        maxLines = if (wrapsTitle) Int.MAX_VALUE else 1,
-                        overflow = if (wrapsTitle) TextOverflow.Clip else TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             color = titleColor,
                             fontWeight = FontWeight.Bold,
@@ -151,15 +135,22 @@ fun InfoRow(
                     if (note != null) {
                         Text(
                             text = note,
-                            maxLines = if (wholeNote) Int.MAX_VALUE else maxOf(noteLines, 2),
-                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelSmall.copy(color = Gray),
                             onTextLayout = { wraps.value = it.lineCount > 1 },
                         )
                     }
                 }
             },
-            value = { Value(value, valueColor, opens = onOpen != null, wraps = wrapsTitle) },
+            value = {
+                Text(
+                    text = value,
+                    textAlign = TextAlign.End,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = valueColor,
+                        textDecoration = if (onOpen != null) TextDecoration.Underline else null,
+                    ),
+                )
+            },
             trailing = {
                 if (trailing != null) {
                     Text(
@@ -179,21 +170,6 @@ fun InfoRow(
             },
         )
     }
-}
-
-// A row's [value], underlined where a tap [opens] what's behind it: on one line, or, if it [wraps], on as many as it
-// needs, each up to the row's end.
-@Composable
-private fun Value(value: String, color: Color, opens: Boolean, wraps: Boolean) {
-    Text(
-        text = value,
-        maxLines = if (wraps) Int.MAX_VALUE else 1,
-        textAlign = if (wraps) TextAlign.End else null,
-        style = MaterialTheme.typography.bodyMedium.copy(
-            color = color,
-            textDecoration = if (opens) TextDecoration.Underline else null,
-        ),
-    )
 }
 
 // A row's mark: its [dot], giving way to a [tick] of that color as far as the row is [ticked].
@@ -220,13 +196,12 @@ private fun DotOrTick(dot: Color?, ticked: Float, tick: Color, modifier: Modifie
 
 /**
  * A row's [title] with its [value] and its [trailing], if it has one, at the end, each where
- * [alignment] puts it. Where the title is to be [whole] and one of its words has no room beside them,
- * as in large text on a narrow phone, they go under it, still at the end, one under the other where
- * the two don't fit a line: none of them is cut. [onUnder] hears if they did.
+ * [alignment] puts it. Where one of the title's words has no room beside them, as in large text on a
+ * narrow phone, they go under it, still at the end, one under the other where the two don't fit a
+ * line: none of them is cut. [onUnder] hears if they did.
  */
 @Composable
 private fun TitleAndValue(
-    whole: Boolean,
     alignment: Alignment.Vertical,
     onUnder: (Boolean) -> Unit,
     title: @Composable () -> Unit,
@@ -234,32 +209,18 @@ private fun TitleAndValue(
     trailing: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Layout(
-        contents = listOf(title, value, trailing),
-        modifier = modifier,
-        measurePolicy = remember(whole, alignment, onUnder) { TitleAndValuePolicy(whole, alignment, onUnder) },
-    )
-}
-
-private class TitleAndValuePolicy(
-    private val whole: Boolean,
-    private val alignment: Alignment.Vertical,
-    private val onUnder: (Boolean) -> Unit,
-) : MultiContentMeasurePolicy {
-    override fun MeasureScope.measure(measurables: List<List<Measurable>>, constraints: Constraints): MeasureResult {
-        val (titles, values, trailings) = measurables
+    Layout(contents = listOf(title, value, trailing), modifier = modifier) { (titles, values, trailings), constraints ->
         val width = constraints.maxWidth
         val start = titles.single()
         val amount = values.single().measure(Constraints(maxWidth = width))
-        val besideAmount = besideAmount(width, amount.width)
-        val share = trailings.singleOrNull()?.measure(Constraints(maxWidth = if (whole) width else besideAmount))
+        val share = trailings.singleOrNull()?.measure(Constraints(maxWidth = width))
         val shareWidth = share?.width ?: 0
-        val besideBoth = besideAmount - shareWidth
-        val under = goesUnder(start, besideBoth)
+        val beside = (width - 8.dp.roundToPx() - amount.width).coerceAtLeast(0) - shareWidth
+        val under = start.minIntrinsicWidth(Constraints.Infinity) > beside
         onUnder(under)
-        return if (under) {
+        if (under) {
             val text = start.measure(Constraints(maxWidth = width))
-            val top = text.height + UnderTitle.roundToPx()
+            val top = text.height + 4.dp.roundToPx()
             val oneLine = amount.width + shareWidth <= width
             val shareTop = if (oneLine) top else top + amount.height
             layout(width, maxOf(top + amount.height, shareTop + (share?.height ?: 0))) {
@@ -268,7 +229,7 @@ private class TitleAndValuePolicy(
                 share?.placeRelative(width - shareWidth, shareTop)
             }
         } else {
-            val text = start.measure(Constraints(maxWidth = besideBoth))
+            val text = start.measure(Constraints(maxWidth = beside))
             val height = maxOf(text.height, amount.height, share?.height ?: 0)
             layout(width, height) {
                 text.placeRelative(0, alignment.align(text.height, height))
@@ -277,48 +238,7 @@ private class TitleAndValuePolicy(
             }
         }
     }
-
-    // Asked by what's as tall as its rows, as a day's block with a bar along it: as measured above.
-    // What Compose works out by itself has the value as wide as the row, and so always under the title.
-    override fun IntrinsicMeasureScope.minIntrinsicHeight(
-        measurables: List<List<IntrinsicMeasurable>>,
-        width: Int,
-    ): Int = height(measurables, width)
-
-    override fun IntrinsicMeasureScope.maxIntrinsicHeight(
-        measurables: List<List<IntrinsicMeasurable>>,
-        width: Int,
-    ): Int = height(measurables, width)
-
-    private fun Density.height(measurables: List<List<IntrinsicMeasurable>>, width: Int): Int {
-        val (titles, values, trailings) = measurables
-        val start = titles.single()
-        val amount = values.single()
-        val share = trailings.singleOrNull()
-        val amountWidth = amount.maxIntrinsicWidth(Constraints.Infinity).coerceAtMost(width)
-        val besideAmount = besideAmount(width, amountWidth)
-        val shareWidth = share?.maxIntrinsicWidth(Constraints.Infinity)
-            ?.coerceAtMost(if (whole) width else besideAmount) ?: 0
-        val besideBoth = besideAmount - shareWidth
-        val amountHeight = amount.minIntrinsicHeight(amountWidth)
-        val shareHeight = share?.minIntrinsicHeight(shareWidth) ?: 0
-        return if (goesUnder(start, besideBoth)) {
-            val oneLine = amountWidth + shareWidth <= width
-            start.minIntrinsicHeight(width) + UnderTitle.roundToPx() +
-                if (oneLine) maxOf(amountHeight, shareHeight) else amountHeight + shareHeight
-        } else {
-            maxOf(start.minIntrinsicHeight(besideBoth), amountHeight, shareHeight)
-        }
-    }
-
-    private fun Density.besideAmount(width: Int, amountWidth: Int) =
-        (width - 8.dp.roundToPx() - amountWidth).coerceAtLeast(0)
-
-    private fun goesUnder(title: IntrinsicMeasurable, room: Int) =
-        whole && title.minIntrinsicWidth(Constraints.Infinity) > room
 }
-
-private val UnderTitle = 4.dp
 
 // As tall as a finger needs, and 16 dp from its text to the next one's; with an [onOpen], it answers
 // all across, a tap filling the [shape].

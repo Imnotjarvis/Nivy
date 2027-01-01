@@ -296,9 +296,9 @@ private fun PaidBackPanel(
             Spacer(Modifier.height(12.dp))
 
             ProgressBar(
+                fraction = progress.percentPaid,
                 modifier = Modifier.padding(horizontal = 16.dp),
-                notFilledColor = MaterialTheme.colorScheme.surfaceVariant,
-                percent = progress.percentPaid
+                track = MaterialTheme.colorScheme.surfaceVariant,
             )
 
             Spacer(Modifier.height(8.dp))

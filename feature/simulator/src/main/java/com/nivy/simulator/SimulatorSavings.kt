@@ -15,7 +15,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -38,8 +37,10 @@ import com.nivy.wallet.ui.component.LikelyBandAlpha
 import com.nivy.wallet.ui.component.MonthLabels
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
+import com.nivy.wallet.ui.component.areaBetween
 import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.dashedLine
+import com.nivy.wallet.ui.component.linePath
 import com.nivy.wallet.ui.component.monthName
 import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.component.pointInRing
@@ -249,6 +250,7 @@ internal fun SavingsChart(
         // Room under the lines for the lowest point's label.
         val plot = size.height - LowestLabelRoom.toPx()
         fun y(value: Double) = plot - ((value - min) / (max - min)).toFloat() * plot
+        fun points(amount: (Band) -> Double) = with.mapIndexed { index, band -> Offset(x(index), y(amount(band))) }
         guide?.let { (index, label) ->
             dashedLine(Gray, Offset(x(index), 0f), Offset(x(index), size.height))
             val text = measurer.measure(label, guideStyle)
@@ -257,20 +259,10 @@ internal fun SavingsChart(
             val fits = left + text.size.width <= size.width
             drawText(text, topLeft = Offset(if (fits) left else x(index) - 6.dp.toPx() - text.size.width, 0f))
         }
-        val band = Path().apply {
-            moveTo(x(0), y(with[0].high))
-            for (index in 1 until count) lineTo(x(index), y(with[index].high))
-            for (index in count - 1 downTo 0) lineTo(x(index), y(with[index].low))
-            close()
-        }
-        drawPath(band, Nivy.copy(alpha = LikelyBandAlpha))
+        drawPath(areaBetween(points(Band::high), points(Band::low)), Nivy.copy(alpha = LikelyBandAlpha))
         if (without != null) {
-            val line = Path().apply {
-                moveTo(x(0), y(without[0]))
-                for (index in 1 until count) lineTo(x(index), y(without[index]))
-            }
             drawPath(
-                line,
+                linePath(without.mapIndexed { index, amount -> Offset(x(index), y(amount)) }),
                 Gray,
                 style = Stroke(
                     2.dp.toPx(),
@@ -280,7 +272,7 @@ internal fun SavingsChart(
                 ),
             )
         }
-        chartLine(with.indices.map { Offset(x(it), y(with[it].likely)) }, Nivy)
+        chartLine(points(Band::likely), Nivy)
         val point = Offset(x(lowest), y(with[lowest].likely))
         pointInRing(point, Nivy, panel)
         if (AmountPrivacy.hidden) return@Canvas

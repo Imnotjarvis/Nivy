@@ -1,9 +1,7 @@
 package com.nivy.wallet.ui.component
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -106,55 +104,49 @@ class InfoRowLayoutTest {
     }
 
     @Test
-    fun `a note is on two lines at most, but one that's to be whole takes as many as it needs`() {
+    fun `a note takes as many lines as it needs`() {
         val note = "Shopping a month at 200.00 EUR, Groceries a month at 150.00 EUR and Eating out at 80.00 EUR"
-        listOf(false to 2, true to 4).forEach { (whole, lines) ->
-            // when
-            draw(textSize = 1f) { InfoRow(title = "Asked", value = "550.00 EUR", note = note, wholeNote = whole) }
 
-            // then: a note on several lines has the row line up at its top
-            lines(note) shouldBe lines
-            text("550.00 EUR").top shouldBe (text("Asked").top plusOrMinus Pixel)
-        }
+        // when
+        draw(textSize = 1f) { InfoRow(title = "Asked", value = "550.00 EUR", note = note) }
+
+        // then: a note on several lines has the row line up at its top
+        lines(note) shouldBe 4
+        text("550.00 EUR").top shouldBe (text("Asked").top plusOrMinus Pixel)
         nothingIsCut()
     }
 
     @Test
-    fun `a note of one line leaves the row's amount in the middle, also when it's to be whole`() {
-        listOf(false, true).forEach { whole ->
+    fun `a note of one line leaves the row's amount in the middle, unless the row lines up at its top`() {
+        listOf(false, true).forEach { topAligned ->
             // when
             draw(textSize = 1f) {
-                InfoRow(
-                    title = "Asked",
-                    value = "550.00 EUR",
-                    note = "Last year",
-                    wholeNote = whole,
-                    wrapsTitle = whole,
-                )
+                InfoRow(title = "Asked", value = "550.00 EUR", note = "Last year", topAligned = topAligned)
             }
 
             // then
-            text("550.00 EUR").center.y shouldBe (row().center.y plusOrMinus Pixel)
+            val amount = text("550.00 EUR")
+            if (topAligned) {
+                amount.top shouldBe (text("Asked").top plusOrMinus Pixel)
+            } else {
+                amount.center.y shouldBe (row().center.y plusOrMinus Pixel)
+            }
         }
     }
 
     @Test
-    fun `a value with no room on a line goes on onto more under a name that wraps, at the row's end`() {
+    fun `a value with no room on a line goes on onto more under the name, at the row's end`() {
         val days = "Nov 25, 2025 - Dec 24, 2025"
         listOf(1f to 1, 2f to 2).forEach { (textSize, lines) ->
-            val (alone, inBlock) = listOf(Modifier, Modifier.height(IntrinsicSize.Min)).map { height ->
-                // when
-                draw(textSize) { Column(height) { InfoRow(title = "Overview", value = days, wrapsTitle = true) } }
+            // when
+            draw(textSize) { InfoRow(title = "Overview", value = days) }
 
-                // then
-                lines(days) shouldBe lines
-                text(days).top shouldBe (text("Overview").bottom + 4f plusOrMinus Pixel)
-                text(days).right shouldBe (row().width - 8f plusOrMinus Pixel)
-                endsOfLines(days).forEach { it shouldBe (endsOfLines(days).first() plusOrMinus Pixel) }
-                nothingIsCut()
-                row().height
-            }
-            inBlock shouldBe (alone plusOrMinus Pixel)
+            // then
+            lines(days) shouldBe lines
+            text(days).top shouldBe (text("Overview").bottom + 4f plusOrMinus Pixel)
+            text(days).right shouldBe (row().width - 8f plusOrMinus Pixel)
+            endsOfLines(days).forEach { it shouldBe (endsOfLines(days).first() plusOrMinus Pixel) }
+            nothingIsCut()
         }
     }
 
@@ -162,7 +154,7 @@ class InfoRowLayoutTest {
     fun `a date before the name is whole, in larger text and with its year`() {
         listOf(1f to "Jan 5, 2027", 1.3f to "Nov 14").forEach { (textSize, date) ->
             // when
-            draw(textSize) { InfoRow(title = "Rent", value = "550.00 EUR", lead = date, wrapsTitle = true) }
+            draw(textSize) { InfoRow(title = "Rent", value = "550.00 EUR", lead = date) }
 
             // then
             text("Rent").left shouldBeGreaterThanOrEqual text(date).right + 8f - Pixel
@@ -184,7 +176,7 @@ class InfoRowLayoutTest {
         listOf(1f, 1.3f).forEach { textSize ->
             // when
             val (one, two) = listOf("Rent" to 1, "Home and car insurance" to 2).map { (name, on) ->
-                draw(textSize) { InfoRow(title = name, value = "5 EUR", lead = "Nov 14", wrapsTitle = true) }
+                draw(textSize) { InfoRow(title = name, value = "5 EUR", lead = "Nov 14") }
                 lines(name) shouldBe on
                 baseline(name) - baseline("Nov 14")
             }
@@ -213,7 +205,7 @@ class InfoRowLayoutTest {
                 draw(textSize) {
                     TallRows {
                         shown.forEach { (name, note) ->
-                            InfoRow(title = name, value = "30.30 EUR", note = note, wrapsTitle = true, onOpen = {})
+                            InfoRow(title = name, value = "30.30 EUR", note = note, onOpen = {})
                         }
                     }
                 }
@@ -226,21 +218,6 @@ class InfoRowLayoutTest {
         }
     }
 
-    @Test
-    fun `a block as tall as its rows leaves no room under them`() {
-        listOf("Gas" to 1f, "Eating out with friends" to 1f, "Entertainment" to 1.5f, "Entertainment" to 2f)
-            .forEach { (name, textSize) ->
-                val (alone, inBlock) = listOf(Modifier, Modifier.height(IntrinsicSize.Min)).map { height ->
-                    // when
-                    draw(textSize) { Column(height) { Category(name, "1,250.00 EUR") } }
-                    row().height
-                }
-
-                // then
-                inBlock shouldBe (alone plusOrMinus Pixel)
-            }
-    }
-
     @Composable
     private fun Category(name: String, amount: String, onOpen: (() -> Unit)? = {}) {
         InfoRow(
@@ -248,7 +225,6 @@ class InfoRowLayoutTest {
             value = amount,
             dot = Color.Red,
             trailing = "25.4%",
-            wrapsTitle = true,
             onOpen = onOpen,
             tall = true,
         )

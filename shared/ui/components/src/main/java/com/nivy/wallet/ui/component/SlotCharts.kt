@@ -77,6 +77,34 @@ fun DrawScope.pickedSlot(index: Int, count: Int, color: Color) {
     )
 }
 
+// A chart of [count] equal slots, [tag]ged for its tests, on the [selected] one picked out: [draw] gets a
+// slot's width. With an [onSelect], a tap or a drag across picks one.
+@Composable
+private fun Slots(
+    count: Int,
+    selected: Int?,
+    tag: String,
+    onSelect: ((Int) -> Unit)?,
+    modifier: Modifier = Modifier,
+    height: Dp = BarsHeight,
+    draw: DrawScope.(width: Float) -> Unit,
+) {
+    val highlight = MaterialTheme.colorScheme.surface
+    val select = rememberUpdatedState(onSelect)
+    val haptics = LocalHapticFeedback.current
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .testTag(tag)
+            .selects(count, select, haptics)
+    ) {
+        if (count == 0) return@Canvas
+        if (selected != null) pickedSlot(selected, count, highlight)
+        draw(size.width / count)
+    }
+}
+
 /**
  * Income beside expenses, slot by slot, in green and in the text's color as on Home's cards; each
  * slot's bars as its [looks] has them, filled without one. The bars hidden by [incomeKind] or
@@ -99,23 +127,12 @@ fun PairedBars(
     val panel = MaterialTheme.colorScheme.surfaceVariant
     val incomeColor = incomeGreen(panel)
     val expenseColor = MaterialTheme.colorScheme.onSurface
-    val highlight = MaterialTheme.colorScheme.surface
-    val select = rememberUpdatedState(onSelect)
-    val haptics = LocalHapticFeedback.current
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(BarsHeight)
-            .testTag("income_expense_chart")
-            .selects(income.size, select, haptics)
-    ) {
-        if (income.isEmpty()) return@Canvas
-        val width = size.width / income.size
+    Slots(income.size, selected, tag = "income_expense_chart", onSelect, modifier) { width ->
         val bar = width * PairedBarFraction
         val gap = BarGap.toPx()
         val shown = listOfNotNull(income.takeUnless { hidesIncome }, expenses.takeUnless { hidesExpenses })
         val max = shown.maxOf { it.max() }.takeIf { it > 0 }?.times(Headroom) ?: 1.0
-        if (selected != null) pickedSlot(selected, income.size, highlight)
+
         // A bar standing on the chart's bottom.
         fun bar(index: Int, amount: Double, color: Color, left: Float) {
             val height = (amount / max).toFloat() * size.height
@@ -153,24 +170,12 @@ fun SavedBars(
     val panel = MaterialTheme.colorScheme.surfaceVariant
     val up = incomeGreen(panel)
     val down = expenseRed(panel)
-    val highlight = MaterialTheme.colorScheme.surface
-    val select = rememberUpdatedState(onSelect)
-    val haptics = LocalHapticFeedback.current
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(BarsHeight)
-            .testTag("saved_chart")
-            .selects(saved.size, select, haptics)
-    ) {
-        if (saved.isEmpty()) return@Canvas
-        val width = size.width / saved.size
+    Slots(saved.size, selected, tag = "saved_chart", onSelect, modifier) { width ->
         val bar = width * SlotBarFraction
         val highest = saved.max().coerceAtLeast(0.0)
         val lowest = -saved.min().coerceAtMost(0.0)
         val span = (highest + lowest).takeIf { it > 0 } ?: 1.0
         val zero = (highest / span).toFloat() * size.height
-        if (selected != null) pickedSlot(selected, saved.size, highlight)
         saved.forEachIndexed { index, amount ->
             val height = (abs(amount) / span).toFloat() * size.height
             lookBar(
@@ -214,27 +219,18 @@ fun RateLine(
         fontWeight = FontWeight.ExtraBold,
     )
     val chosen = selected?.let(rates::getOrNull)?.let { measurer.measure(written(it), label) }
-    val select = rememberUpdatedState(onSelect)
-    val haptics = LocalHapticFeedback.current
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(RateHeight)
-            .testTag("rate_chart")
-            .selects(rates.size, select, haptics)
-    ) {
-        val known = rates.filterNotNull()
-        if (known.isEmpty()) return@Canvas
+    val known = rates.filterNotNull()
+    val picked = selected.takeIf { known.isNotEmpty() }
+    Slots(rates.size, picked, tag = "rate_chart", onSelect, modifier) { width ->
+        if (known.isEmpty()) return@Slots
         val shareRoom = (chosen?.size?.height ?: 0) + LabelGap.toPx()
         val top = ChartPointRing.toPx() + if (writtenUnder) 0f else shareRoom
         val bottom = size.height - ChartPointRing.toPx() - if (writtenUnder) shareRoom else 0f
         val max = maxOf(known.max(), 0.0) + RateMargin
         val min = minOf(known.min(), 0.0) - RateMargin
-        val width = size.width / rates.size
         fun x(index: Int) = index * width + width / 2
         fun y(rate: Double) = top + ((max - rate) / (max - min)).toFloat() * (bottom - top)
 
-        if (selected != null) pickedSlot(selected, rates.size, highlight)
         val across = listOf(listOf(Offset(0f, y(0.0)), Offset(size.width, y(0.0)))) +
             listOfNotNull(average?.let { listOf(Offset(0f, y(it)), Offset(size.width, y(it))) })
         drawLine(Gray.copy(alpha = ZeroAlpha), across[0][0], across[0][1], ZeroWidth.toPx())
@@ -294,24 +290,12 @@ fun StackedBars(
     onSelect: ((Int) -> Unit)? = null,
 ) {
     val gap = MaterialTheme.colorScheme.surfaceVariant
-    val highlight = MaterialTheme.colorScheme.surface
     val count = series.firstOrNull()?.size ?: 0
-    val select = rememberUpdatedState(onSelect)
-    val haptics = LocalHapticFeedback.current
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .testTag(tag)
-            .selects(count, select, haptics)
-    ) {
-        if (count == 0) return@Canvas
-        val width = size.width / count
+    Slots(count, selected, tag, onSelect, modifier, height) { width ->
         val bar = width * SlotBarFraction
         val radius = minOf(StackRadius.toPx(), bar / 2)
         val highest = (0 until count).maxOf { slot -> series.sumOf { it[slot] } }
         val max = highest.takeIf { it > 0 }?.times(Headroom) ?: 1.0
-        if (selected != null) pickedSlot(selected, count, highlight)
         for (slot in 0 until count) {
             val left = slot * width + (width - bar) / 2
             val look = looks?.getOrNull(slot) ?: BarLook.Whole
@@ -339,7 +323,6 @@ private const val SlotBarFraction = 0.55f
 private const val PairedBarFraction = 0.28f
 private const val RateMargin = 0.05
 private val BarsHeight = 130.dp
-private val RateHeight = 130.dp
 private val SlotRadius = 8.dp
 private val RateWidth = 2.5.dp
 private val RatePoint = 3.dp

@@ -14,11 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,6 +36,8 @@ import com.nivy.wallet.domain.pure.forecast.SpreadPoints
 import com.nivy.wallet.ui.component.ChartLabel
 import com.nivy.wallet.ui.component.LabelRoom
 import com.nivy.wallet.ui.component.approxAmount
+import com.nivy.wallet.ui.component.areaBetween
+import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.drawLabel
 import com.nivy.wallet.ui.component.placeLabels
 import com.nivy.wallet.utils.AmountKind
@@ -128,21 +126,13 @@ private fun Density.ridgeLayout(width: Float, height: Float, curves: List<Curve>
 private fun DrawScope.ridge(layout: RidgeLayout, month: Int, target: Double, under: Color, over: Color, panel: Color) {
     val base = layout.base(month)
     val top = (0 until SpreadPoints).map { Offset(layout.pointX(month, it), layout.pointY(month, it)) }
-    val body = Path().apply {
-        moveTo(top.first().x, base)
-        top.forEach { lineTo(it.x, it.y) }
-        lineTo(top.last().x, base)
-        close()
-    }
+    val floor = listOf(Offset(top.first().x, base), Offset(top.last().x, base))
+    val body = areaBetween(top, floor)
     val cut = layout.x(target, month)
     clipRect(right = cut) { drawPath(body, under) }
     clipRect(left = cut) { drawPath(body, over) }
-    drawPath(
-        Path().apply { top.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } },
-        panel,
-        style = Stroke(EdgeWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-    )
-    drawLine(panel, Offset(top.first().x, base), Offset(top.last().x, base), EdgeWidth.toPx())
+    chartLine(top, panel, EdgeWidth)
+    drawLine(panel, floor.first(), floor.last(), EdgeWidth.toPx())
 }
 
 // The target up from the furthest month's floor, over its ridge, its amount over it, inside the canvas.
@@ -225,12 +215,7 @@ internal fun FaceChart(
             val below = along.toInt().coerceAtMost(SpreadPoints - 2)
             return points[below].y + (points[below + 1].y - points[below].y) * (along - below)
         }
-        val body = Path().apply {
-            moveTo(points.first().x, base)
-            points.forEach { lineTo(it.x, it.y) }
-            lineTo(points.last().x, base)
-            close()
-        }
+        val body = areaBetween(points, listOf(Offset(points.first().x, base), Offset(points.last().x, base)))
         val cut = x(target).coerceIn(0f, size.width)
         clipRect(right = cut) { drawPath(body, under) }
         clipRect(left = cut) { drawPath(body, forecast) }

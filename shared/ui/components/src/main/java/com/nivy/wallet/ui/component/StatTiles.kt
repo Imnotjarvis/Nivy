@@ -20,10 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -61,7 +57,7 @@ fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier, fillsRows: Boole
         stats.chunked(2).forEachIndexed { row, pair ->
             if (row > 0) Spacer(Modifier.height(TileGap))
             if (fillsRows) {
-                FilledTilesRow(pair)
+                TilesRow { pair.forEachIndexed { index, stat -> StatTile(stat, beside = pair.getOrNull(1 - index)) } }
             } else {
                 Row(Modifier.height(IntrinsicSize.Min)) {
                     pair.forEachIndexed { index, stat ->
@@ -79,13 +75,14 @@ fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier, fillsRows: Boole
     }
 }
 
-// A row of [tiles] that it fills: two side by side, as tall as each other, where each word of both
-// fits in half the row; otherwise each the whole row, one above the other, as a tile alone is.
+/**
+ * A row of one tile or two that fills it: two side by side, [TileGap] apart and as tall as each other,
+ * where each word of both, as a figure's number, which doesn't break, fits in half the row; otherwise
+ * each the whole row, one above the other, as a tile alone is.
+ */
 @Composable
-private fun FilledTilesRow(tiles: List<Stat>) {
-    Layout(
-        content = { tiles.forEachIndexed { index, stat -> StatTile(stat, beside = tiles.getOrNull(1 - index)) } },
-    ) { measurables, constraints ->
+internal fun TilesRow(modifier: Modifier = Modifier, tiles: @Composable () -> Unit) {
+    Layout(content = tiles, modifier = modifier) { measurables, constraints ->
         val gap = TileGap.roundToPx()
         val width = constraints.maxWidth
         val half = (width - gap) / 2
@@ -93,17 +90,17 @@ private fun FilledTilesRow(tiles: List<Stat>) {
             measurables.all { it.minIntrinsicWidth(Constraints.Infinity) <= half }
         if (sideBySide) {
             val height = measurables.maxOf { it.minIntrinsicHeight(half) }
-            val placeables = measurables.map { it.measure(Constraints.fixed(half, height)) }
+            val (start, end) = measurables.map { it.measure(Constraints.fixed(half, height)) }
             layout(width, height) {
-                placeables.first().place(0, 0)
-                placeables.last().place(width - half, 0)
+                start.placeRelative(0, 0)
+                end.placeRelative(width - half, 0)
             }
         } else {
-            val placeables = measurables.map { it.measure(Constraints.fixed(width, it.minIntrinsicHeight(width))) }
+            val placeables = measurables.map { it.measure(Constraints.fixedWidth(width)) }
             layout(width, placeables.sumOf { it.height } + gap * placeables.lastIndex) {
                 var y = 0
                 placeables.forEach {
-                    it.place(0, y)
+                    it.placeRelative(0, y)
                     y += it.height + gap
                 }
             }
@@ -168,13 +165,9 @@ private fun Sparkline(values: List<Double>, color: Color, modifier: Modifier = M
         val span = (values.max() - min).takeIf { it > 0 } ?: 1.0
         val step = size.width / (values.size - 1)
         fun y(value: Double) = size.height - ((value - min) / span).toFloat() * size.height
-        val line = Path().apply {
-            values.forEachIndexed { index, value ->
-                if (index == 0) moveTo(0f, y(value)) else lineTo(index * step, y(value))
-            }
-        }
-        drawPath(line, color, style = Stroke(SparkWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawCircle(color, SparkPoint.toPx(), Offset(size.width, y(values.last())))
+        val line = values.mapIndexed { index, value -> Offset(index * step, y(value)) }
+        chartLine(line, color, SparkWidth)
+        drawCircle(color, SparkPoint.toPx(), line.last())
     }
 }
 

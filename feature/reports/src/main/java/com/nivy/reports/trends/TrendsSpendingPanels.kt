@@ -106,7 +106,6 @@ internal fun CategoriesPanel(
                 InfoRow(
                     dot = colors[index],
                     title = name,
-                    wrapsTitle = true,
                     value = amountAndCode(taken[index], currency, series.kinds[selected]),
                     trailing = percentTenths(shares[index]),
                     onOpen = { onOpen(figure) }.takeIf { taken[index] > 0 },
@@ -141,13 +140,11 @@ internal fun ChangesPanel(
                 InfoRow(
                     dot = categoryColor(shift.category),
                     title = name,
-                    wrapsTitle = true,
                     note = if (shift.before > 0) {
                         stringResource(R.string.trends_from, shift.before.format(currency, shift.kind), currency)
                     } else {
                         stringResource(R.string.trends_a_month_plain)
                     },
-                    wholeNote = true,
                     value = amountAndCode(shift.average, currency, shift.kind),
                     trailing = when {
                         change == null -> stringResource(R.string.month_new)
@@ -207,8 +204,7 @@ internal fun ShiftsPanel(
                 InfoRow(
                     dot = color,
                     title = item.category?.name ?: stringResource(R.string.unspecified),
-                    wrapsTitle = true,
-                    noteLines = Int.MAX_VALUE,
+                    topAligned = true,
                     note = note.amountsUnbroken(currency),
                     value = "${approxAmount(shift.after, kind)} $currency",
                     trailing = signedPercent((shift.after - shift.before) / shift.before)
