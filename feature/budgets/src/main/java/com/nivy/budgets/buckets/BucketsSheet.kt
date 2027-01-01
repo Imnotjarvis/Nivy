@@ -113,12 +113,6 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
     }
     var draft by remember(shown) { mutableStateOf(untyped) }
     var pad by remember(shown) { mutableStateOf<PadField?>(null) }
-    // The pad keeps what's typed in it by its id: a new one each time it opens, or the form changes.
-    var padId by remember(shown) { mutableStateOf(UUID.randomUUID()) }
-    val openPad: (PadField) -> Unit = {
-        pad = it
-        padId = UUID.randomUUID()
-    }
 
     NivyModal(
         visible = id != null,
@@ -136,9 +130,9 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
         Spacer(Modifier.height(4.dp))
         LegendText(stringResource(R.string.buckets_caption), Modifier.padding(horizontal = 24.dp))
         Spacer(Modifier.height(24.dp))
-        SalaryLines(draft, untyped, currency, onDraft = { draft = it }) { openPad(PadField.Salary) }
+        SalaryLines(draft, untyped, currency, onDraft = { draft = it }) { pad = PadField.Salary }
         Spacer(Modifier.height(24.dp))
-        BucketLines(split, draft, untyped, currency) { openPad(PadField.SetAside) }
+        BucketLines(split, draft, untyped, currency) { pad = PadField.SetAside }
         Spacer(Modifier.height(24.dp))
         DraftSplitBar(split, draft, untyped, currency)
         CarryOverSection(
@@ -153,7 +147,6 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
     }
 
     DraftPad(
-        id = padId,
         field = pad,
         draft = draft,
         currency = currency,
@@ -161,7 +154,6 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
         onSwitch = {
             untyped = draft.untypedOnceSwitched(untyped, currency)
             draft = draft.switched()
-            padId = UUID.randomUUID()
         },
         onDraft = { draft = it },
     )
@@ -308,12 +300,11 @@ private fun ColumnScope.CarryOverSection(
     }
 }
 
-// The amount pad over the sheet, open while [field] isn't null, a new [id] each time it opens: the
-// salary, or what's set aside in the form it's set in, the currency or a share in percent, which its
-// header switches between, [onSwitch]. What's entered changes the [draft], through [onDraft].
+// The amount pad over the sheet, open while [field] isn't null: the salary, or what's set aside in the
+// form it's set in, the currency or a share in percent, which its header switches between, [onSwitch],
+// and the pad starts again. What's entered changes the [draft], through [onDraft].
 @Composable
 private fun BoxWithConstraintsScope.DraftPad(
-    id: UUID,
     field: PadField?,
     draft: BucketsDraft,
     currency: String,
@@ -325,7 +316,6 @@ private fun BoxWithConstraintsScope.DraftPad(
     val shown = dialogData(field)
     val asShare = shown == PadField.SetAside && draft.share != null
     AmountModal(
-        id = id,
         visible = field != null,
         title = when (shown) {
             PadField.Salary -> stringResource(R.string.buckets_salary)
@@ -336,6 +326,7 @@ private fun BoxWithConstraintsScope.DraftPad(
         initialAmount = if (shown == PadField.SetAside) draft.padValue else draft.salary,
         dismiss = dismiss,
         decimalCountMax = if (asShare) 0 else 2,
+        restart = asShare,
         header = {
             if (shown == PadField.SetAside) {
                 Spacer(Modifier.height(16.dp))

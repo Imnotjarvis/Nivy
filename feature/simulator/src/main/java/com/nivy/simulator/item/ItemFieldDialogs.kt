@@ -24,10 +24,10 @@ import com.nivy.wallet.ui.theme.components.MonthPicker
 import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import com.nivy.wallet.ui.theme.modal.dialogOpening
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.utils.formatAlways
 import java.time.YearMonth
-import java.util.UUID
 import kotlin.math.roundToInt
 
 // The dialog a field opens: the amount pad, the months, or how often.
@@ -36,7 +36,6 @@ internal fun BoxWithConstraintsScope.FieldDialogs(
     draft: ItemDraft,
     field: Field?,
     visible: Boolean,
-    id: UUID,
     first: YearMonth,
     currency: String,
     change: (ItemDraft) -> Unit,
@@ -44,7 +43,6 @@ internal fun BoxWithConstraintsScope.FieldDialogs(
 ) {
     val amountField = field?.takeIf { it in AmountFields }
     AmountModal(
-        id = id,
         visible = visible && amountField != null,
         title = amountField?.let { fieldLabel(it) }.orEmpty(),
         currency = if (amountField in PlainNumbers) "" else currency,
@@ -57,7 +55,6 @@ internal fun BoxWithConstraintsScope.FieldDialogs(
 
     val monthField = field?.takeIf { it == Field.Month || it == Field.Until }
     MonthModal(
-        id = id,
         visible = visible && monthField != null,
         title = monthField?.let { fieldLabel(it) }.orEmpty(),
         selected = if (monthField == Field.Until) draft.until else draft.month,
@@ -76,7 +73,6 @@ internal fun BoxWithConstraintsScope.FieldDialogs(
     }
 
     EveryModal(
-        id = id,
         visible = visible && field == Field.Every,
         selected = draft.every,
         dismiss = close,
@@ -135,7 +131,6 @@ private fun ItemDraft.with(field: Field, value: Double): ItemDraft = when (field
  */
 @Composable
 internal fun BoxWithConstraintsScope.MonthModal(
-    id: UUID,
     visible: Boolean,
     title: String,
     selected: YearMonth?,
@@ -145,8 +140,9 @@ internal fun BoxWithConstraintsScope.MonthModal(
     dismiss: () -> Unit,
     onSet: (YearMonth?) -> Unit,
 ) {
-    var chosen by remember(id) { mutableStateOf(selected) }
-    var year by remember(id) { mutableIntStateOf((selected ?: first).year) }
+    val opening = dialogOpening(visible)
+    var chosen by remember(opening) { mutableStateOf(selected) }
+    var year by remember(opening) { mutableIntStateOf((selected ?: first).year) }
     NivyModal(
         visible = visible,
         dismiss = dismiss,
@@ -184,13 +180,12 @@ internal fun BoxWithConstraintsScope.MonthModal(
 /** How often a repeating amount falls: every month, every few months, or every year. */
 @Composable
 internal fun BoxWithConstraintsScope.EveryModal(
-    id: UUID,
     visible: Boolean,
     selected: Int,
     dismiss: () -> Unit,
     onSet: (Int) -> Unit,
 ) {
-    var chosen by remember(id) { mutableIntStateOf(selected) }
+    var chosen by remember(dialogOpening(visible)) { mutableIntStateOf(selected) }
     NivyModal(
         visible = visible,
         dismiss = dismiss,

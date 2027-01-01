@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import arrow.core.raise.either
 import com.nivy.data.model.Tag
 import com.nivy.data.model.primitive.NotBlankTrimmedString
-import com.nivy.data.model.TagId
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.wallet.ui.theme.components.DeleteButton
 import com.nivy.wallet.ui.theme.components.NivyTitleTextField
@@ -28,11 +27,11 @@ import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.dialogData
+import com.nivy.wallet.ui.theme.modal.dialogOpening
 import com.nivy.ui.R
 
 @Composable
 fun BoxWithConstraintsScope.AddOrEditTagModal(
-    id: TagId,
     modifier: Modifier = Modifier,
     visible: Boolean = false,
     initialTag: Tag? = null,
@@ -43,12 +42,11 @@ fun BoxWithConstraintsScope.AddOrEditTagModal(
 ) {
     val titleFocus = remember { FocusRequester() }
 
-    val opened = initialTag to remember(id) {
+    // Closing clears the tag: the dialog keeps showing the last while it fades out.
+    val tag = dialogData(initialTag, visible)
+    var name by remember(dialogOpening(visible)) {
         mutableStateOf(selectEndTextFieldValue(initialTag?.name?.value))
     }
-    // Closing clears the tag and starts a new name: the dialog keeps showing the last while it fades out.
-    val (tag, typed) = dialogData(opened.takeIf { visible }) ?: opened
-    var name by typed
 
     NivyModal(
         modifier = modifier,

@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -28,7 +27,6 @@ import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import org.junit.After
 import org.junit.Test
-import java.util.UUID
 
 /**
  * A dialog drawn anew while its page's view model holds it open, as once the app is unlocked or as Android recreates
@@ -175,7 +173,6 @@ class DialogsDrawnAnewTest : PageTapTest() {
 
     @Composable
     private fun BoxWithConstraintsScope.AmountPad() = AmountModal(
-        id = retain { UUID.randomUUID() },
         visible = open,
         title = "Amount",
         currency = "EUR",

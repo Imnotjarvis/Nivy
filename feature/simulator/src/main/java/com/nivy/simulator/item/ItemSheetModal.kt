@@ -92,11 +92,6 @@ internal fun BoxWithConstraintsScope.ItemSheetModal(
     // A new sheet, and its fields, each time it opens.
     val sheetId = remember(sheet != null, sheet?.draft?.id) { UUID.randomUUID() }
     var field by remember(sheetId) { mutableStateOf<Field?>(null) }
-    var fieldId by remember { mutableStateOf(UUID.randomUUID()) }
-    val open = { opened: Field ->
-        fieldId = UUID.randomUUID()
-        field = opened
-    }
     val change = { changed: ItemDraft -> onEvent(SimulatorEvent.ChangeDraft(changed)) }
     val ready = draft?.name() != null && draft.kind() != null
 
@@ -119,11 +114,11 @@ internal fun BoxWithConstraintsScope.ItemSheetModal(
             null
         },
     ) {
-        if (shown != null) SheetContent(shown, sheetId, currency, baseCurrency, change, open)
+        if (shown != null) SheetContent(shown, sheetId, currency, baseCurrency, change) { field = it }
     }
 
     if (draft != null) {
-        FieldDialogs(draft, dialogData(field), visible = field != null, fieldId, shown.first, currency, change) {
+        FieldDialogs(draft, dialogData(field), visible = field != null, shown.first, currency, change) {
             field = null
         }
     }

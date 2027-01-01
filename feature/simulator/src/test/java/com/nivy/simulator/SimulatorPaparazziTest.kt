@@ -19,7 +19,6 @@ import com.nivy.wallet.NivyPreview
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.YearMonth
-import java.util.UUID
 
 /**
  * The first car a year ahead, part by part; five years ahead; the add sheet; the empty pages; and
@@ -100,7 +99,6 @@ class SimulatorPaparazziTest(
         page(0) {
             SimulatorUi(state = SimulatorSample.state(), onEvent = {}, scrollState = it)
             MonthModal(
-                id = PickerId,
                 visible = true,
                 title = "When",
                 selected = YearMonth.of(2027, 3),
@@ -116,7 +114,7 @@ class SimulatorPaparazziTest(
     fun `snapshot how often`() {
         page(0) {
             SimulatorUi(state = SimulatorSample.state(), onEvent = {}, scrollState = it)
-            EveryModal(id = PickerId, visible = true, selected = 12, dismiss = {}) {}
+            EveryModal(visible = true, selected = 12, dismiss = {}) {}
         }
     }
 
@@ -155,7 +153,5 @@ class SimulatorPaparazziTest(
     private companion object {
         // Down to the savings, which five years ahead come after the items.
         const val PageWithoutMonths = 780
-
-        val PickerId: UUID = UUID(5L, 5L)
     }
 }

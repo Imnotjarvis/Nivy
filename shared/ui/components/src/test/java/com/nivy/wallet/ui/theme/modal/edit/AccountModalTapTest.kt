@@ -4,13 +4,18 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalInspectionMode
+import com.nivy.base.model.AccountType
+import com.nivy.data.model.Account
 import com.nivy.data.model.CreditCard
 import com.nivy.data.model.CreditCardId
+import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.design.system.colors.Palette
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.ui.previewAccount
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
@@ -36,6 +41,11 @@ class AccountModalTapTest : PageTapTest() {
     private val created = mutableListOf<String>()
     private val saved = mutableListOf<String>()
     private val savedCards = mutableListOf<List<String>>()
+
+    /** The last of the new accounts, and the last saved with its balance. */
+    private var new: CreateAccountData? = null
+    private var edited: Account? = null
+    private var balance: Double? = null
 
     /** What the dialog read as the test took a [look]. */
     private var seen = emptyList<String>()
@@ -154,14 +164,75 @@ class AccountModalTapTest : PageTapTest() {
         words.shouldBeEmpty()
     }
 
+    @Test
+    fun `all that's typed and chosen in the dialog is saved, and the rest stays as it was`() {
+        // when
+        on(
+            type("Main bank", field = 0),
+            type(OrangeCode, field = 1),
+            tap("Savings"),
+            tap("Include account"),
+            tap("Archive (hide from lists)"),
+            tap("1,240.50 EUR"),
+            *keys("75"),
+            tap("Enter"),
+            tap("Save"),
+        )
+
+        // then
+        edited shouldBe Bank.copy(
+            name = NotBlankTrimmedString.unsafe("Main bank"),
+            color = ColorInt(Palette.Orange.toArgb()),
+            type = AccountType.SAVINGS,
+            includeInBalance = false,
+            archived = true,
+        )
+        balance shouldBe 75.0
+        savedCards shouldBe listOf(listOf("Visa"))
+    }
+
+    @Test
+    fun `a new account is added with all that's typed and chosen in its dialog`() {
+        // given
+        dialog = AccountModalData(account = null, baseCurrency = "EUR", balance = 0.0, autoFocusKeyboard = false)
+
+        // when
+        on(
+            type(" Savings ", field = 0),
+            type(OrangeCode, field = 1),
+            tap("Savings"),
+            tap("Include account"),
+            tap("0.00 EUR"),
+            *keys("75"),
+            tap("Enter"),
+            tap("Add"),
+        )
+
+        // then
+        new shouldBe CreateAccountData(
+            name = "Savings",
+            currency = "EUR",
+            color = Palette.Orange,
+            icon = null,
+            balance = 75.0,
+            includeBalance = false,
+            type = AccountType.SAVINGS,
+        )
+    }
+
     private fun on(vararg steps: () -> Unit) = tapThrough(*steps) {
         NivyPreview {
             // The keypad asks the app for a setting of its own, which a preview doesn't have.
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 AccountModal(
                     modal = dialog,
-                    onCreateAccount = { created += it.name },
-                    onEditAccount = { account, _, cards ->
+                    onCreateAccount = {
+                        new = it
+                        created += it.name
+                    },
+                    onEditAccount = { account, newBalance, cards ->
+                        edited = account
+                        balance = newBalance
                         saved += account.name.value
                         savedCards += cards.orEmpty().map { it.name.value }
                     },
@@ -175,7 +246,9 @@ class AccountModalTapTest : PageTapTest() {
         // After the account's name and its color's code.
         const val CardName = 2
 
-        val Bank = previewAccount("Bank", color = Palette.Blue, currency = "EUR", id = UUID(0, 10))
+        val OrangeCode = "%06X".format(Palette.Orange.toArgb() and 0xFFFFFF)
+
+        val Bank = previewAccount("Bank", color = Palette.Blue, icon = "bank", currency = "EUR", id = UUID(0, 10))
         val Visa = CreditCard(
             id = CreditCardId(UUID(0, 20)),
             account = Bank.id,

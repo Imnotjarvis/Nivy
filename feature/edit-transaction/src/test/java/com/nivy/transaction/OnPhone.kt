@@ -49,7 +49,6 @@ internal fun BoxWithConstraintsScope.EditorSheet(state: EditTransactionViewState
     Editor(state)
     EditTransactionModals(
         open = remember { OpenModals().apply(open) },
-        screen = state.saved(),
         state = state,
         isAmountHidden = false,
         onEvent = {},

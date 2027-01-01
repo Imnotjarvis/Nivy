@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.utils.blockTouchesBefore
 import com.nivy.ui.R
@@ -67,6 +68,7 @@ internal fun ColumnScope.QuestionWords(
     title: String,
     description: String,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    roomBelow: Dp = 48.dp,
 ) {
     Spacer(Modifier.height(32.dp))
 
@@ -83,5 +85,5 @@ internal fun ColumnScope.QuestionWords(
         )
     )
 
-    Spacer(Modifier.height(48.dp))
+    Spacer(Modifier.height(roomBelow))
 }

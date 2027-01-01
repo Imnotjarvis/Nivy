@@ -21,6 +21,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.utils.StatusBarDarkText
+import com.nivy.design.utils.isKeyboardVisible
+import com.nivy.design.utils.keyboardHeight
 import com.nivy.design.utils.uncoveredNavigationBar
 import com.nivy.onboarding.components.OnboardingToolbar
 import com.nivy.ui.R
@@ -40,7 +42,8 @@ internal fun BoxWithConstraintsScope.OnboardingSetCurrency(
 ) {
     StatusBarDarkText(darkText = MaterialTheme.colorScheme.isLight())
 
-    var currency by remember { mutableStateOf(preselectedCurrency) }
+    var picked: NivyCurrency? by remember { mutableStateOf(null) }
+    val currency = picked ?: preselectedCurrency
 
     // The list's end leaves this much room for the button, and the page fades out over no more of
     // it: scrolled to the end, the last currency stands clear of both.
@@ -51,13 +54,9 @@ internal fun BoxWithConstraintsScope.OnboardingSetCurrency(
             .fillMaxSize()
             .statusBarsPadding(),
     ) {
-        var keyboardVisible by remember {
-            mutableStateOf(false)
-        }
-
         OnboardingToolbar(onBack = rememberOnBack())
 
-        if (!keyboardVisible) {
+        if (!isKeyboardVisible()) {
             Spacer(Modifier.height(8.dp))
 
             Text(
@@ -75,15 +74,11 @@ internal fun BoxWithConstraintsScope.OnboardingSetCurrency(
         CurrencyPicker(
             modifier = Modifier
                 .fillMaxSize(),
-            initialSelectedCurrency = null,
-            preselectedCurrency = preselectedCurrency,
-            includeKeyboardShownInsetSpacer = true,
-            lastItemSpacer = foot,
-            onKeyboardShown = { keyboardShown ->
-                keyboardVisible = keyboardShown
-            }
+            selected = currency,
+            preselected = picked == null,
+            endRoom = foot + keyboardHeight()
         ) {
-            currency = it
+            picked = it
         }
     }
 

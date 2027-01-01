@@ -6,14 +6,18 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.nivy.base.model.NumberDisplayFormat
+import com.nivy.base.model.TransactionType
+import com.nivy.base.model.TransactionType.EXPENSE
+import com.nivy.base.model.TransactionType.INCOME
+import com.nivy.base.model.TransactionType.TRANSFER
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.ui.previewCategory
+import com.nivy.wallet.ui.theme.components.ChangeTransactionTypeModal
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.ui.theme.modal.edit.ChooseCategoryModal
 import com.nivy.wallet.ui.theme.modal.edit.DescriptionModal
@@ -25,7 +29,6 @@ import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import org.junit.After
 import org.junit.Test
-import java.util.UUID
 
 /**
  * A dialog keeps what's typed or picked in it until it's gone, and starts anew the next time it opens;
@@ -38,6 +41,7 @@ class DialogsClosingTapTest : PageTapTest() {
     private var description by mutableStateOf<String?>(null)
     private var title by mutableStateOf("Currency")
     private var savedCurrency: String? = null
+    private var type: TransactionType? = null
 
     /** What the dialog read as the test took a [look]. */
     private var seen = emptyList<String>()
@@ -332,6 +336,47 @@ class DialogsClosingTapTest : PageTapTest() {
         savedCurrency shouldBe "USD"
     }
 
+    @Test
+    fun `a currency's name of two words can be typed a letter at a time, the space between them too`() {
+        // when
+        on({ Currency() }, type("swiss ", field = 0), look, type("swiss f", field = 0), tap("CHF"), tap("Save"))
+
+        // then
+        seen shouldContain "swiss "
+        savedCurrency shouldBe "CHF"
+    }
+
+    @Test
+    fun `a transaction's type is set as it's tapped, and Done leaves it as it is`() {
+        listOf("Income" to INCOME, "Expense" to EXPENSE, "Transfer" to TRANSFER).forEach { (name, chosen) ->
+            // when
+            on({ Type() }, tap(name))
+
+            // then
+            type shouldBe chosen
+            open shouldBe false
+
+            // when
+            type = null
+            on({ Type(initial = chosen) }, openAgain, tap("Done"))
+
+            // then
+            type shouldBe chosen
+            open shouldBe false
+            open = true
+        }
+    }
+
+    @Test
+    fun `what can't be a transfer isn't asked whether it's one`() {
+        // when
+        on({ Type(transfer = false) })
+
+        // then
+        words shouldContainAll listOf("Income", "Expense")
+        words shouldNotContain "Transfer"
+    }
+
     @Composable
     private fun BoxWithConstraintsScope.CategoryPicker() = ChooseCategoryModal(
         visible = open,
@@ -349,8 +394,6 @@ class DialogsClosingTapTest : PageTapTest() {
         decimals: Int = 2,
         emptyAmount: String? = null,
     ) = AmountModal(
-        // As the pages give it: another for each amount.
-        id = remember(amount) { UUID.randomUUID() },
         visible = open,
         title = "Amount",
         currency = currency,
@@ -358,6 +401,7 @@ class DialogsClosingTapTest : PageTapTest() {
         canBeBelowZero = canBeBelowZero,
         decimalCountMax = decimals,
         emptyAmount = emptyAmount,
+        restart = amount,
         dismiss = close,
     ) { amount = it }
 
@@ -411,6 +455,15 @@ class DialogsClosingTapTest : PageTapTest() {
         visible = open,
         dismiss = close,
     ) { savedCurrency = it }
+
+    @Composable
+    private fun BoxWithConstraintsScope.Type(initial: TransactionType = EXPENSE, transfer: Boolean = true) =
+        ChangeTransactionTypeModal(
+            visible = open,
+            includeTransferType = transfer,
+            initialType = initial,
+            dismiss = close,
+        ) { type = it }
 
     private fun on(dialog: @Composable BoxWithConstraintsScope.() -> Unit, vararg steps: () -> Unit) =
         tapThrough(*steps) {

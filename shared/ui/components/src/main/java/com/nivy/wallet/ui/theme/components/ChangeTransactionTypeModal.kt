@@ -1,5 +1,7 @@
 package com.nivy.wallet.ui.theme.components
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -9,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -38,89 +41,60 @@ fun BoxWithConstraintsScope.ChangeTransactionTypeModal(
         mutableStateOf(initialType)
     }
 
+    fun pick(type: TransactionType) {
+        transactionType = type
+        onTransactionTypeChanged(type)
+        dismiss()
+    }
+
     NivyModal(
         modifier = modifier,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
-            ModalDone {
-                save(
-                    transactionType = transactionType,
-                    onTransactionTypeChanged = onTransactionTypeChanged,
-                    dismiss = dismiss,
-                )
-            }
+            ModalDone { pick(transactionType) }
         }
     ) {
+        @Composable
+        fun Option(
+            type: TransactionType,
+            @StringRes name: Int,
+            @DrawableRes icon: Int,
+            fill: Color,
+            content: Color = White
+        ) = SelectableOptionRow(
+            modifier = Modifier.testTag("modal_type_${type.name}"),
+            text = stringResource(name),
+            icon = icon,
+            selected = transactionType == type,
+            selectedFill = fill,
+            selectedContent = content,
+        ) { pick(type) }
+
         Spacer(Modifier.height(32.dp))
 
         ModalTitle(text = title)
 
         Spacer(Modifier.height(32.dp))
 
-        SelectableOptionRow(
-            modifier = Modifier.testTag("modal_type_INCOME"),
-            text = stringResource(R.string.income),
-            icon = R.drawable.ic_income,
-            selected = transactionType == TransactionType.INCOME,
-            selectedFill = Green,
-            selectedContent = White,
-        ) {
-            transactionType = TransactionType.INCOME
-            save(
-                transactionType = transactionType,
-                onTransactionTypeChanged = onTransactionTypeChanged,
-                dismiss = dismiss,
-            )
-        }
+        Option(TransactionType.INCOME, R.string.income, R.drawable.ic_income, fill = Green)
 
         Spacer(Modifier.height(12.dp))
 
-        SelectableOptionRow(
-            modifier = Modifier.testTag("modal_type_EXPENSE"),
-            text = stringResource(R.string.expense),
-            icon = R.drawable.ic_expense,
-            selected = transactionType == TransactionType.EXPENSE,
-            selectedFill = MaterialTheme.colorScheme.onSurface,
-            selectedContent = MaterialTheme.colorScheme.surface,
-        ) {
-            transactionType = TransactionType.EXPENSE
-            save(
-                transactionType = transactionType,
-                onTransactionTypeChanged = onTransactionTypeChanged,
-                dismiss = dismiss,
-            )
-        }
+        Option(
+            TransactionType.EXPENSE,
+            R.string.expense,
+            R.drawable.ic_expense,
+            fill = MaterialTheme.colorScheme.onSurface,
+            content = MaterialTheme.colorScheme.surface,
+        )
 
         if (includeTransferType) {
             Spacer(Modifier.height(12.dp))
 
-            SelectableOptionRow(
-                modifier = Modifier.testTag("modal_type_TRANSFER"),
-                text = stringResource(R.string.transfer),
-                icon = R.drawable.ic_transfer,
-                selected = transactionType == TransactionType.TRANSFER,
-                selectedFill = Nivy,
-                selectedContent = White,
-            ) {
-                transactionType = TransactionType.TRANSFER
-                save(
-                    transactionType = transactionType,
-                    onTransactionTypeChanged = onTransactionTypeChanged,
-                    dismiss = dismiss,
-                )
-            }
+            Option(TransactionType.TRANSFER, R.string.transfer, R.drawable.ic_transfer, fill = Nivy)
         }
 
         Spacer(Modifier.height(48.dp))
     }
-}
-
-private fun save(
-    transactionType: TransactionType,
-    onTransactionTypeChanged: (TransactionType) -> Unit,
-    dismiss: () -> Unit
-) {
-    onTransactionTypeChanged(transactionType)
-    dismiss()
 }

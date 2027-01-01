@@ -299,11 +299,7 @@ fun BoxWithConstraintsScope.LoanModal(
         Spacer(modifier = Modifier.height(24.dp))
     }
 
-    val amountModalId = remember(shown, form.amount) {
-        UUID.randomUUID()
-    }
     AmountModal(
-        id = amountModalId,
         visible = amountModalVisible,
         title = stringResource(R.string.loan_amount),
         currency = form.currency,

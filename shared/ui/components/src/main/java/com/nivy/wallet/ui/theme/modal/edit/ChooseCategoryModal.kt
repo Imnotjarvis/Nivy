@@ -86,12 +86,8 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
     fun onSelected(category: Category?) {
         selectedCategory = category
         if (category != null) hideKeyboard(view)
-        save(
-            shouldDismissModal = category != null,
-            category = category,
-            onCategoryChanged = onCategoryChanged,
-            dismiss = dismiss
-        )
+        onCategoryChanged(category)
+        if (category != null) dismiss()
     }
 
     NivyModal(
@@ -101,11 +97,8 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
         primaryAction = {
             // Keeps what's chosen, or no category, and closes.
             ModalDone {
-                save(
-                    category = selectedCategory,
-                    onCategoryChanged = onCategoryChanged,
-                    dismiss = dismiss
-                )
+                onCategoryChanged(selectedCategory)
+                dismiss()
             }
         }
     ) {
@@ -170,19 +163,6 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
         )
 
         Spacer(Modifier.height(24.dp))
-    }
-}
-
-private fun save(
-    shouldDismissModal: Boolean = true,
-
-    category: Category?,
-    onCategoryChanged: (Category?) -> Unit,
-    dismiss: () -> Unit
-) {
-    onCategoryChanged(category)
-    if (shouldDismissModal) {
-        dismiss()
     }
 }
 
