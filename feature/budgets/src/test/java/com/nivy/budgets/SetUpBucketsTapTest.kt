@@ -3,6 +3,7 @@ package com.nivy.budgets
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.nivy.budgets.buckets.BucketsSheet
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
 import io.kotest.matchers.collections.shouldContainAll
@@ -20,7 +21,7 @@ class SetUpBucketsTapTest : PageTapTest() {
         val state = SampleRangeState.copy(
             range = SampleRange.copy(parts = parts, months = parts),
             setUpSplit = SampleSplit.copy(salary = 0.0),
-            setAsideShare = null,
+            buckets = BucketsSettings(setAside = 400.0),
         )
         val events = mutableListOf<BudgetScreenEvent>()
 
@@ -33,13 +34,13 @@ class SetUpBucketsTapTest : PageTapTest() {
 
         // then
         lastOf("Set aside") shouldContainAll listOf("560.00 EUR", "400.00 EUR")
-        events shouldBe listOf(BudgetScreenEvent.OnSaveBuckets(salary = 0.0, setAside = 400.0, share = null))
+        events shouldBe listOf(BudgetScreenEvent.OnSaveBuckets(BucketsSettings(setAside = 400.0)))
     }
 
     @Test
     fun `the pad starts again as what's set aside is switched to a share, without what was typed on it`() {
         // given
-        val saved = mutableListOf<BudgetScreenEvent>()
+        val saved = mutableListOf<BucketsSettings>()
 
         // when: 400 of a salary of 2,000
         tapThrough(tap("400.00 EUR"), tap("7"), tap("%"), *keys("30"), tap("Enter"), tap("Save")) {
@@ -49,10 +50,7 @@ class SetUpBucketsTapTest : PageTapTest() {
                     BucketsSheet(
                         id = UUID(0, 1),
                         split = SampleSplit,
-                        setAsideShare = null,
-                        salary = SampleSplit.salary,
-                        fromIncome = false,
-                        carrySince = null,
+                        buckets = BucketsSettings(salary = 2_000.0, setAside = 400.0),
                         firstMonth = null,
                         currency = "EUR",
                         dismiss = {},
@@ -63,6 +61,6 @@ class SetUpBucketsTapTest : PageTapTest() {
         }
 
         // then
-        saved shouldBe listOf(BudgetScreenEvent.OnSaveBuckets(salary = 2_000.0, setAside = 600.0, share = 0.3))
+        saved shouldBe listOf(BucketsSettings(salary = 2_000.0, setAside = 600.0, share = 0.3))
     }
 }

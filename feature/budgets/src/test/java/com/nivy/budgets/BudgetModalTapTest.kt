@@ -52,6 +52,25 @@ class BudgetModalTapTest : PageTapTest() {
     }
 
     @Test
+    fun `a picked category tapped again is taken back, and the account stays`() {
+        // given
+        val budget = Budget(
+            id = BudgetId(UUID.randomUUID()),
+            name = NotBlankTrimmedString.unsafe("Eating"),
+            amount = PositiveDouble.unsafe(450.0),
+            categories = listOf(food.id),
+            accounts = listOf(cash.id),
+            orderNum = 0.0,
+        )
+
+        // when
+        open(budget, tap("Food"), tap("Save"))
+
+        // then
+        saved shouldBe listOf(budget.copy(categories = emptyList()))
+    }
+
+    @Test
     fun `a new budget half filled in as the app locks is there once it's unlocked, and is added with all of it`() {
         // when
         open(

@@ -27,6 +27,7 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.data.preferences.InMemoryPreferencesDataStore
 import com.nivy.data.remote.RemoteExchangeRatesDataSource
 import com.nivy.data.remote.responses.ExchangeRatesResponse
@@ -443,7 +444,7 @@ class OnboardingCurrencyTest {
     private suspend fun inBaseCurrency() = listOf(
         budgetDao.findAll().single().amount,
         loanDao.findAll().single().amount,
-        preferences.salary(),
+        preferences.buckets().salary,
         preferences.settings()?.bufferAmount,
     )
 
@@ -455,7 +456,7 @@ class OnboardingCurrencyTest {
         budgetDao.save(BudgetEntity("Food", 500.0, null, null, orderId = 0.0))
         loanDao.save(LoanEntity(name = "Anna", amount = 1_000.0, type = LoanType.LEND))
         preferences.saveSettings(AppSettings(Theme.LIGHT, baseCurrency = "EUR", bufferAmount = 0.0))
-        preferences.setBuckets(salary = 3_000.0, setAside = 300.0, share = null)
+        preferences.setBuckets(BucketsSettings(salary = 3_000.0, setAside = 300.0, share = null))
         viewModel.importFinished(success = true)
     }
 

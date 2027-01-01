@@ -3,6 +3,7 @@ package com.nivy.budgets
 import app.cash.paparazzi.Paparazzi
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.ui.testing.phoneAt2x
@@ -60,7 +61,7 @@ class BudgetPagePaparazziTest(
             NivyMaterial3Theme(dark = theme == PaparazziTheme.Dark) {
                 BudgetScreenUiTest(
                     theme == PaparazziTheme.Dark,
-                    SampleBudgetState.copy(split = split, salaryFromIncome = true),
+                    SampleBudgetState.copy(split = split, buckets = BucketsSettings(fromIncome = true)),
                 )
             }
         }

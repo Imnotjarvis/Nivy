@@ -5,7 +5,6 @@ import arrow.core.right
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.LoanRecordType
 import com.nivy.base.model.LoanType
-import com.nivy.base.model.Theme
 import com.nivy.data.DataObserver
 import com.nivy.data.DataWriteEvent
 import com.nivy.data.db.DatabaseTransaction
@@ -27,7 +26,7 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.preferences.AppSettings
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CurrencyRepository
@@ -82,8 +81,7 @@ class BaseCurrencyAmountsUseCaseTest {
     private val announcedInTransaction = mutableListOf<Boolean>()
     private val switchedWith = mutableListOf<Pair<Double?, Boolean>>()
     private val appPreferences = mockk<AppPreferences> {
-        coEvery { salary() } returns 0.0
-        coEvery { settings() } returns AppSettings(Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0)
+        coEvery { buckets() } returns BucketsSettings()
         coEvery { allOrNone(any()) } coAnswers { firstArg<suspend () -> Unit>()() }
         coEvery { setBaseCurrency(any(), any()) } coAnswers {
             switchedWith += budgetRepository.findAll().firstOrNull()?.amount?.value to inTransaction
@@ -299,15 +297,13 @@ class BaseCurrencyAmountsUseCaseTest {
     @Test
     fun `a salary or an amount set aside is reason enough to download the rate`() = runTest {
         // given
-        coEvery { appPreferences.salary() } returns 2_000.0
+        coEvery { appPreferences.buckets() } returns BucketsSettings(salary = 2_000.0)
 
         // then
         useCase.changeBaseCurrency(to = Bgn) shouldBe MissingRate(from = Eur, to = Bgn)
 
         // given
-        coEvery { appPreferences.salary() } returns 0.0
-        coEvery { appPreferences.settings() } returns
-            AppSettings(Theme.AUTO, baseCurrency = "EUR", bufferAmount = 300.0)
+        coEvery { appPreferences.buckets() } returns BucketsSettings(setAside = 300.0)
 
         // then
         useCase.changeBaseCurrency(to = Bgn) shouldBe MissingRate(from = Eur, to = Bgn)

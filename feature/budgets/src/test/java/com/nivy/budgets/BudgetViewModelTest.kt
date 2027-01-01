@@ -5,6 +5,7 @@ import com.nivy.budgets.model.DisplayBudget
 import com.nivy.budgets.range.EarlierSalary
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.domain.usecase.split.Carried
 import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
@@ -97,9 +98,7 @@ class BudgetViewModelTest : BudgetTabTest() {
 
         openBudgets {
             split shouldBe split(Instant.parse("2026-11-01T00:00:00Z"))
-            setAsideShare shouldBe 0.2
-            fixedSalary shouldBe 2500.0
-            salaryFromIncome shouldBe true
+            buckets shouldBe Buckets
         }
 
         coVerify(exactly = 1) {
@@ -133,7 +132,7 @@ class BudgetViewModelTest : BudgetTabTest() {
     fun `without a salary, a range has the running month's split for the buckets to be set up from`() {
         // given
         transactions = listOf(expense(bank, 30.0, "2026-11-03T10:00:00Z"))
-        coEvery { appPreferences.salaryFromIncome() } returns false
+        coEvery { appPreferences.buckets() } returns Buckets.copy(fromIncome = false)
         coEvery { budgetRangeUseCase.range(any(), any(), any()) } answers {
             val range = sampleRange(budgets = arg(2))
             range.copy(parts = range.parts.map { it.copy(salary = 0.0) }.toImmutableList())
@@ -151,30 +150,30 @@ class BudgetViewModelTest : BudgetTabTest() {
     @Test
     fun `a range with a salary, or with each month's income as one, has no buckets to set up`() {
         openBudgets(BudgetScreenEvent.OnSetPeriod(AllTime)) { setUpSplit shouldBe null }
-        coEvery { appPreferences.salaryFromIncome() } returns false
+        coEvery { appPreferences.buckets() } returns Buckets.copy(fromIncome = false)
         openBudgets { setUpSplit shouldBe null }
     }
 
     @Test
     fun `saving the buckets stores them and loads again`() {
-        openBudgets(BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 400.0, share = null))
+        openBudgets(BudgetScreenEvent.OnSaveBuckets(Saved))
 
-        coVerify { appPreferences.setBuckets(salary = 2000.0, setAside = 400.0, share = null) }
+        coVerify { appPreferences.setBuckets(Saved) }
         coVerify(exactly = 2) { monthSplitUseCase.split(NovemberDates, any()) }
     }
 
     @Test
     fun `saving the buckets with the salary taken from each month's income stores that too`() {
-        openBudgets(BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 400.0, share = null, fromIncome = true))
+        openBudgets(BudgetScreenEvent.OnSaveBuckets(Saved.copy(fromIncome = true)))
 
-        coVerify { appPreferences.setBuckets(salary = 2000.0, setAside = 400.0, share = null, fromIncome = true) }
+        coVerify { appPreferences.setBuckets(Saved.copy(fromIncome = true)) }
     }
 
     @Test
     fun `saving the buckets stores the month the spending money carries over from`() {
-        openBudgets(BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 400.0, share = null, carrySince = June))
+        openBudgets(BudgetScreenEvent.OnSaveBuckets(Saved.copy(carrySince = June)))
 
-        coVerify { appPreferences.setBuckets(salary = 2000.0, setAside = 400.0, share = null, carrySince = June) }
+        coVerify { appPreferences.setBuckets(Saved.copy(carrySince = June)) }
     }
 
     @Test
@@ -187,7 +186,7 @@ class BudgetViewModelTest : BudgetTabTest() {
                 accounts = emptyList(),
             ),
             BudgetScreenEvent.OnEditBudget(budget("Food")),
-            BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 400.0, share = null),
+            BudgetScreenEvent.OnSaveBuckets(Saved),
         )
 
         verify(exactly = 3) { saveHaptics.ended(saved = true) }
@@ -224,11 +223,11 @@ class BudgetViewModelTest : BudgetTabTest() {
 
     @Test
     fun `the running month gets what the months from the one picked didn't spend`() {
-        coEvery { appPreferences.carrySince() } returns June
+        coEvery { appPreferences.buckets() } returns Buckets.copy(carrySince = June)
         coEvery { carriedOverUseCase.carried(any(), any(), any()) } returns Carried(430.0, June)
 
         openBudgets {
-            carrySince shouldBe June
+            buckets.carrySince shouldBe June
             carried shouldBe Carried(430.0, June)
         }
 
@@ -244,12 +243,12 @@ class BudgetViewModelTest : BudgetTabTest() {
 
     @Test
     fun `another month doesn't ask what the months before it didn't spend`() {
-        coEvery { appPreferences.carrySince() } returns June
+        coEvery { appPreferences.buckets() } returns Buckets.copy(carrySince = June)
         coEvery { carriedOverUseCase.carried(any(), any(), any()) } returns Carried(430.0, June)
 
         openBudgets(BudgetScreenEvent.OnPreviousMonth) {
             period shouldBe October
-            carrySince shouldBe June
+            buckets.carrySince shouldBe June
             carried shouldBe null
         }
 
@@ -270,18 +269,16 @@ class BudgetViewModelTest : BudgetTabTest() {
     fun `saved with another month to carry over from, the page loads again with it and what it carried`() {
         // given: carrying over from June, then August saved
         var since: YearMonth? = June
-        coEvery { appPreferences.carrySince() } answers { since }
-        coEvery {
-            appPreferences.setBuckets(any(), any(), any(), any(), any())
-        } answers { since = arg(4) }
+        coEvery { appPreferences.buckets() } answers { Buckets.copy(carrySince = since) }
+        coEvery { appPreferences.setBuckets(any()) } answers { since = firstArg<BucketsSettings>().carrySince }
         coEvery { carriedOverUseCase.carried(any(), any(), any()) } answers {
             val from = firstArg<YearMonth>()
             Carried(if (from == June) 430.0 else 120.0, from)
         }
 
-        val save = BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 400.0, share = null, carrySince = August)
+        val save = BudgetScreenEvent.OnSaveBuckets(Saved.copy(carrySince = August))
         openBudgets(save) {
-            carrySince shouldBe August
+            buckets.carrySince shouldBe August
             carried shouldBe Carried(120.0, August)
         }
 
@@ -292,10 +289,10 @@ class BudgetViewModelTest : BudgetTabTest() {
 
     @Test
     fun `carrying over from the running month, there's nothing before it to ask for`() {
-        coEvery { appPreferences.carrySince() } returns YearMonth.of(2026, 11)
+        coEvery { appPreferences.buckets() } returns Buckets.copy(carrySince = YearMonth.of(2026, 11))
 
         openBudgets {
-            carrySince shouldBe YearMonth.of(2026, 11)
+            buckets.carrySince shouldBe YearMonth.of(2026, 11)
             carried shouldBe null
         }
 
@@ -360,9 +357,9 @@ class BudgetViewModelTest : BudgetTabTest() {
 
     @Test
     fun `set as a share, what's set aside is stored as its part of the salary`() {
-        openBudgets(BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 123.0, share = 0.25))
+        openBudgets(BudgetScreenEvent.OnSaveBuckets(BucketsSettings(salary = 2000.0, setAside = 123.0, share = 0.25)))
 
-        coVerify { appPreferences.setBuckets(salary = 2000.0, setAside = 500.0, share = 0.25) }
+        coVerify { appPreferences.setBuckets(BucketsSettings(salary = 2000.0, setAside = 500.0, share = 0.25)) }
     }
 
     @Test
@@ -398,3 +395,5 @@ class BudgetViewModelTest : BudgetTabTest() {
         }
     }
 }
+
+private val Saved = BucketsSettings(salary = 2000.0, setAside = 400.0)

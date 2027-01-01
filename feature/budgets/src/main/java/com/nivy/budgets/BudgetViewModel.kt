@@ -2,7 +2,6 @@ package com.nivy.budgets
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
 import com.nivy.base.time.TimeConverter
@@ -25,6 +24,7 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CategoryRepository
@@ -79,10 +79,7 @@ class BudgetViewModel @Inject constructor(
     private val content = mutableStateOf<Content?>(null)
     private val categories = mutableStateOf<ImmutableList<Category>>(persistentListOf())
     private val accounts = mutableStateOf<ImmutableList<Account>>(persistentListOf())
-    private val setAsideShare = mutableStateOf<Double?>(null)
-    private val fixedSalary = mutableDoubleStateOf(0.0)
-    private val salaryFromIncome = mutableStateOf(false)
-    private val carrySince = mutableStateOf<YearMonth?>(null)
+    private val buckets = mutableStateOf(BucketsSettings())
     private val firstMonth = mutableStateOf<YearMonth?>(null)
     private val reorderModalVisible = mutableStateOf(false)
     private val budgetModalData = mutableStateOf<BudgetModalData?>(null)
@@ -104,10 +101,7 @@ class BudgetViewModel @Inject constructor(
             split = content?.split,
             range = content?.range,
             setUpSplit = content?.setUpSplit,
-            setAsideShare = setAsideShare.value,
-            fixedSalary = fixedSalary.doubleValue,
-            salaryFromIncome = salaryFromIncome.value,
-            carrySince = carrySince.value,
+            buckets = buckets.value,
             carried = content?.carried,
             firstMonth = firstMonth.value,
             earlierSalary = content?.earlierSalary,
@@ -163,7 +157,7 @@ class BudgetViewModel @Inject constructor(
 
             is BudgetScreenEvent.OnSetPeriod -> show(event.period)
 
-            is BudgetScreenEvent.OnSaveBuckets -> saveBuckets(event)
+            is BudgetScreenEvent.OnSaveBuckets -> saveBuckets(event.buckets)
         }
     }
 
@@ -177,23 +171,17 @@ class BudgetViewModel @Inject constructor(
             // The period picked here or on a budget's page; the current month until one is.
             val selectedPeriod = budgetsPeriod.toLoad()
             val budgets = budgetRepository.findAll()
-            val since = appPreferences.carrySince()
+            val buckets = appPreferences.buckets()
             // A month has its split; any other period, a range, the last N, all time, its months'.
             val content = if (selectedPeriod.month != null) {
-                monthContent(selectedPeriod, startDateOfMonth, budgets, baseCurrency, since)
+                monthContent(selectedPeriod, startDateOfMonth, budgets, baseCurrency, buckets.carrySince)
             } else {
-                rangeContent(selectedPeriod, startDateOfMonth, budgets)
+                rangeContent(selectedPeriod, startDateOfMonth, budgets, buckets.fromIncome)
             }
             val first = budgetRangeUseCase.firstMonth(startDateOfMonth)
-            val share = appPreferences.setAsideShare()
-            val salary = appPreferences.salary()
-            val fromIncome = appPreferences.salaryFromIncome()
             // Written together, nothing awaited in between, and the content last: the tab shows it once
             // all of what it's drawn with is there.
-            setAsideShare.value = share
-            fixedSalary.doubleValue = salary
-            salaryFromIncome.value = fromIncome
-            carrySince.value = since
+            this@BudgetViewModel.buckets.value = buckets
             firstMonth.value = first
             this@BudgetViewModel.baseCurrency.value = baseCurrency.code
             // Names the month Budgets opens on, or moves on to; one picked while a load ran stays.
@@ -245,17 +233,18 @@ class BudgetViewModel @Inject constructor(
 
     // Another period's months, and its budgets with what they spent over all of it, as the reorder
     // dialog lists them. Without a salary it has the way to set up the buckets, from the running month.
-    private suspend fun rangeContent(period: TimePeriod, startDayOfMonth: Int, budgets: List<Budget>): Content {
+    private suspend fun rangeContent(
+        period: TimePeriod,
+        startDayOfMonth: Int,
+        budgets: List<Budget>,
+        salaryFromIncome: Boolean,
+    ): Content {
         val budgetRange = budgetRangeUseCase.range(period, startDayOfMonth, budgets)
         return Content(
             period = period,
             budgets = budgetRange.budgets.map { DisplayBudget(it.budget, it.spent.sum()) }.toImmutableList(),
             range = budgetRange,
-            setUpSplit = if (budgetRange.hasSalary(appPreferences.salaryFromIncome())) {
-                null
-            } else {
-                runningSplit(startDayOfMonth)
-            },
+            setUpSplit = if (budgetRange.hasSalary(salaryFromIncome)) null else runningSplit(startDayOfMonth),
         )
     }
 
@@ -291,15 +280,8 @@ class BudgetViewModel @Inject constructor(
     }
 
     // Set as a share, what's set aside is that part of the salary.
-    private fun saveBuckets(event: BudgetScreenEvent.OnSaveBuckets) = save {
-        val setAside = event.share?.let { it * event.salary } ?: event.setAside
-        appPreferences.setBuckets(
-            salary = event.salary,
-            setAside = setAside,
-            share = event.share,
-            fromIncome = event.fromIncome,
-            carrySince = event.carrySince,
-        )
+    private fun saveBuckets(buckets: BucketsSettings) = save {
+        appPreferences.setBuckets(buckets.copy(setAside = buckets.setAsideOf(buckets.salary)))
     }
 
     private fun createBudget(

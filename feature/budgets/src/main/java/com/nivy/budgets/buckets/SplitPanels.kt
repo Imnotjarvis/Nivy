@@ -19,6 +19,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.domain.pure.split.Investments
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
@@ -42,77 +43,51 @@ import kotlinx.collections.immutable.ImmutableList
 /** The salary's split of the month [split] splits, as [shown] says. [onChange] opens the buckets' sheet. */
 @Composable
 internal fun SalarySplitPanel(shown: SplitShown, split: MonthSplit, currency: String, onChange: () -> Unit) {
-    when (shown) {
-        SplitShown.Own -> SplitPanel(split, currency, onChange)
-        is SplitShown.Planned -> PlannedSplitPanel(shown, currency, onChange)
-        SplitShown.Folded -> FoldedSplitPanel(split, currency, onChange)
-        SplitShown.NoIncome -> NoIncomeSplitPanel(split, currency, onChange)
-    }
-}
-
-// The month's own split, its salary beside the title: the bar of it, then a row a bucket.
-@Composable
-private fun SplitPanel(split: MonthSplit, currency: String, onChange: () -> Unit) {
     ChartPanel(
         title = stringResource(R.string.buckets_how_split),
-        legend = { LegendText(amountAndCode(split.salary, currency, AmountKind.Income)) },
+        legend = {
+            if (shown == SplitShown.Own) LegendText(amountAndCode(split.salary, currency, AmountKind.Income))
+        },
     ) {
-        SplitOverview(split)
-        Steps(split, currency)
-        LeftOutRows(salaryLeftOut(split.leftOut, split.fromIncome), currency)
-        Spacer(Modifier.height(20.dp))
-        ChangeButton(onChange)
-    }
-}
-
-// Before the month's income comes in, its split as planned from an earlier month's salary, which a
-// note over it names in the salary's place; its bar light-filled, as what isn't final yet is.
-@Composable
-private fun PlannedSplitPanel(plan: SplitShown.Planned, currency: String, onChange: () -> Unit) {
-    ChartPanel(title = stringResource(R.string.buckets_how_split), legend = {}) {
-        ContextNote(plannedFromText(plan.from, currency))
-        Spacer(Modifier.height(16.dp))
-        SplitOverview(plan.split, planned = true)
-        Steps(plan.split, currency)
-        LeftOutRows(salaryLeftOut(plan.split.leftOut, plan.split.fromIncome), currency)
-        Spacer(Modifier.height(20.dp))
-        ChangeButton(onChange)
-    }
-}
-
-// Before the month's income comes in, with no earlier salary to plan from: a note in the split's
-// place, and what the salary leaves out, as that may be why nothing has come in.
-@Composable
-private fun FoldedSplitPanel(split: MonthSplit, currency: String, onChange: () -> Unit) {
-    ChartPanel(title = stringResource(R.string.buckets_how_split), legend = {}) {
-        ContextNote(stringResource(R.string.buckets_split_once_salary))
-        LeftOutRows(salaryLeftOut(split.leftOut, split.fromIncome), currency)
-        Spacer(Modifier.height(20.dp))
-        ChangeButton(onChange)
-    }
-}
-
-// A finished month that had no income, as the spending money's panel says: what went out of it,
-// bucket by bucket, with no salary for it to come out of, so with no bar or shares.
-@Composable
-private fun NoIncomeSplitPanel(split: MonthSplit, currency: String, onChange: () -> Unit) {
-    ChartPanel(title = stringResource(R.string.buckets_how_split), legend = {}) {
-        wentOut(split).forEachIndexed { index, (bucket, amount) ->
-            if (index > 0) Spacer(Modifier.height(16.dp))
-            PairRow(
-                dot = bucketColor(bucket),
-                title = bucketName(bucket),
-                value = amountAndCode(amount, currency, BucketKinds.OnTab.wentTo(bucket)),
-                note = if (bucket == Bucket.SpendingMoney) {
-                    stringResource(R.string.buckets_spent)
-                } else {
-                    stepNote(bucket, split, currency)
-                },
-            )
+        when (shown) {
+            SplitShown.Own -> {
+                SplitOverview(split)
+                Steps(split, currency)
+            }
+            // The note names the month it's planned from in the salary's place; its bar is light-filled,
+            // as what isn't final yet is.
+            is SplitShown.Planned -> {
+                ContextNote(plannedFromText(shown.from, currency))
+                Spacer(Modifier.height(16.dp))
+                SplitOverview(shown.split, planned = true)
+                Steps(shown.split, currency)
+            }
+            SplitShown.Folded -> ContextNote(stringResource(R.string.buckets_split_once_salary))
+            SplitShown.NoIncome -> WentOut(split, currency)
         }
+        // Of a split folded to a note too: it may be why nothing has come in.
         LeftOutRows(salaryLeftOut(split.leftOut, split.fromIncome), currency)
         Spacer(Modifier.height(20.dp))
         ChangeButton(onChange)
+    }
+}
+
+// What went out of a finished month that had no income, bucket by bucket, with no salary for it to
+// come out of, so with no bar or shares.
+@Composable
+private fun WentOut(split: MonthSplit, currency: String) {
+    wentOut(split).forEachIndexed { index, (bucket, amount) ->
+        if (index > 0) Spacer(Modifier.height(16.dp))
+        PairRow(
+            dot = bucketColor(bucket),
+            title = bucketName(bucket),
+            value = amountAndCode(amount, currency, BucketKinds.OnTab.wentTo(bucket)),
+            note = if (bucket == Bucket.SpendingMoney) {
+                stringResource(R.string.buckets_spent)
+            } else {
+                stepNote(bucket, split, currency)
+            },
+        )
     }
 }
 
@@ -205,29 +180,43 @@ private fun ChangeButton(onChange: () -> Unit) {
     )
 }
 
+/** What a step of the split says of its [bucket]: of the spending money, nothing while only some amounts are hidden. */
 @Composable
 @ReadOnlyComposable
-private fun stepNote(bucket: Bucket, split: MonthSplit, currency: String): String? = when (bucket) {
-    Bucket.Bills -> when (val note = billsNote(split)) {
-        is BillsNote.StillDue ->
-            stringResource(R.string.buckets_still_due, amountAndCode(note.amount, currency, AmountKind.Spending))
-        BillsNote.AllPaid -> stringResource(R.string.buckets_all_paid)
-        BillsNote.NoPlanned -> stringResource(R.string.no_planned_payments)
+internal fun stepNote(bucket: Bucket, split: MonthSplit, currency: String): String? = when (bucket) {
+    Bucket.Bills -> when {
+        split.bills.stillDue > 0 ->
+            stringResource(
+                R.string.buckets_still_due,
+                amountAndCode(split.bills.stillDue, currency, AmountKind.Spending),
+            )
+        split.bills.paid > 0 -> stringResource(R.string.buckets_all_paid)
+        else -> stringResource(R.string.no_planned_payments)
     }
-    Bucket.Investments -> when (val note = investmentsNote(split)) {
-        is InvestmentsNote.StillToMove ->
-            stringResource(R.string.buckets_still_to_move, amountAndCode(note.amount, currency, AmountKind.Spending))
-        is InvestmentsNote.MovedTo -> stringResource(R.string.buckets_moved_to, note.account)
-        is InvestmentsNote.MovedToMany ->
-            pluralStringResource(R.plurals.buckets_moved_to_accounts, note.accounts, note.accounts)
-        InvestmentsNote.NothingMoved -> stringResource(R.string.buckets_nothing_moved)
-    }
+    Bucket.Investments -> investmentsNote(split.investments, currency)
     Bucket.SetAside -> stringResource(R.string.buckets_kept_locked)
     Bucket.SpendingMoney -> when {
         // Neither left nor over: with what it is hidden, either could be wrong.
         BucketKinds.OnTab.hidesHints -> null
         split.left < 0 -> stringResource(R.string.buckets_over, amountAndCode(-split.left, currency, AmountKind.Flow))
         else -> stringResource(R.string.buckets_left, amountAndCode(split.left, currency, AmountKind.Flow))
+    }
+}
+
+@Composable
+@ReadOnlyComposable
+private fun investmentsNote(investments: Investments, currency: String): String = when {
+    investments.planned > 0 ->
+        stringResource(
+            R.string.buckets_still_to_move,
+            amountAndCode(investments.planned, currency, AmountKind.Spending),
+        )
+    // As much came back out as went in: the accounts are still named, but nothing stayed.
+    investments.moved <= 0 -> stringResource(R.string.buckets_nothing_moved)
+    investments.accounts.size == 1 -> stringResource(R.string.buckets_moved_to, investments.accounts.single())
+    else -> {
+        val accounts = investments.accounts.size
+        pluralStringResource(R.plurals.buckets_moved_to_accounts, accounts, accounts)
     }
 }
 

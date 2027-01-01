@@ -36,16 +36,16 @@ class BudgetsScreenPanels @Inject constructor(
     override val panels: List<ScreenPanel<*>> = listOf(SpendingLeft, SalaryBars, BucketsHeld)
 
     override suspend fun ready(asked: PanelsAsked): List<ReadyPanel> {
-        val fromIncome = appPreferences.salaryFromIncome()
+        val buckets = appPreferences.buckets()
         // Without a salary, set or from the income, there are no buckets, nor anything to read.
-        if (!fromIncome && appPreferences.salary() <= 0) return emptyList()
+        if (!buckets.fromIncome && buckets.salary <= 0) return emptyList()
         val startDay = asked.startDayOfMonth
         val month = runningMonthUseCase.running(startDay)
-        val carry = carryLines(month.split, appPreferences.carrySince(), month.carried)
+        val carry = carryLines(month.split, buckets.carrySince, month.carried)
         val months = range(asked)
         return listOfNotNull(
             spendingLeftShown(month.split, asked.currency, carry)?.let(SpendingLeft::ready),
-            months?.let { salaryBarsShown(it, asked.currency, startDay, fromIncome) }?.let(SalaryBars::ready),
+            months?.let { salaryBarsShown(it, asked.currency, startDay, buckets.fromIncome) }?.let(SalaryBars::ready),
             months?.let { bucketsHeldShown(it, asked.currency, startDay) }?.let(BucketsHeld::ready),
         )
     }

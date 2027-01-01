@@ -3,8 +3,11 @@ package com.nivy.budgets.buckets
 import androidx.compose.runtime.Immutable
 import com.nivy.base.kotlinxserilzation.KSerializerLocalDate
 import com.nivy.budgets.range.EarlierSalary
+import com.nivy.budgets.range.aMonth
 import com.nivy.data.model.primitive.ColorInt
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.wallet.domain.pure.data.LeftOut
+import com.nivy.wallet.domain.pure.split.CategorySpend
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.component.LeftOutLine
 import com.nivy.wallet.ui.component.lines
@@ -17,18 +20,6 @@ import java.time.LocalDate
 import kotlin.math.abs
 
 // What the Budget tab's buckets show of a month's split, worked out apart from how it's drawn.
-
-/** What the legend of "Spending money left" says of the month's days: none outside the current month. */
-internal sealed interface DaysLegend {
-    data class Left(val days: Int) : DaysLegend
-    data object LastDay : DaysLegend
-}
-
-internal fun daysLegend(split: MonthSplit): DaysLegend? = if (split.current) daysLegend(split.daysLeft) else null
-
-/** The current month's legend, with [daysLeft] still to come after today. */
-internal fun daysLegend(daysLeft: Int): DaysLegend =
-    if (daysLeft > 0) DaysLegend.Left(daysLeft) else DaysLegend.LastDay
 
 /**
  * Whether the month has no income: its salary is what comes in, and nothing has, nor is planned.
@@ -256,18 +247,15 @@ internal sealed interface SplitShown {
 
 /**
  * What the salary's split shows of the month [split] splits. While it waits for its income, its split
- * with the [earlier] salary, what's set aside the [setAsideShare] of it when it's set as one; without
- * one, a note. A finished month that had no income, what went out of it. Otherwise, its own split.
+ * with the [earlier] salary, what's set aside of it as the [buckets] have it; without one, a note. A
+ * finished month that had no income, what went out of it. Otherwise, its own split.
  */
-internal fun splitShown(split: MonthSplit, earlier: EarlierSalary?, setAsideShare: Double?): SplitShown = when {
+internal fun splitShown(split: MonthSplit, earlier: EarlierSalary?, buckets: BucketsSettings): SplitShown = when {
     !noIncome(split) -> SplitShown.Own
     !awaitsIncome(split) -> SplitShown.NoIncome
     earlier == null || earlier.amount <= 0 -> SplitShown.Folded
     else -> SplitShown.Planned(
-        split = split.copy(
-            salary = earlier.amount,
-            setAside = setAsideShare?.let { it * earlier.amount } ?: split.setAside,
-        ),
+        split = split.copy(salary = earlier.amount, setAside = buckets.setAsideOf(earlier.amount)),
         from = earlier,
     )
 }
@@ -282,38 +270,6 @@ internal fun wentOut(split: MonthSplit): List<Pair<Bucket, Double>> = listOf(
     Bucket.SetAside to split.setAside,
     Bucket.SpendingMoney to split.spent,
 )
-
-/** What the bills' step says of them. */
-internal sealed interface BillsNote {
-    data class StillDue(val amount: Double) : BillsNote
-    data object AllPaid : BillsNote
-    data object NoPlanned : BillsNote
-}
-
-internal fun billsNote(split: MonthSplit): BillsNote = when {
-    split.bills.stillDue > 0 -> BillsNote.StillDue(split.bills.stillDue)
-    split.bills.paid > 0 -> BillsNote.AllPaid
-    else -> BillsNote.NoPlanned
-}
-
-/** What the investments' step says of them. */
-internal sealed interface InvestmentsNote {
-    data class StillToMove(val amount: Double) : InvestmentsNote
-    data class MovedTo(val account: String) : InvestmentsNote
-    data class MovedToMany(val accounts: Int) : InvestmentsNote
-    data object NothingMoved : InvestmentsNote
-}
-
-internal fun investmentsNote(split: MonthSplit): InvestmentsNote {
-    val investments = split.investments
-    return when {
-        investments.planned > 0 -> InvestmentsNote.StillToMove(investments.planned)
-        // As much came back out as went in: the accounts are still named, but nothing stayed.
-        investments.moved <= 0 -> InvestmentsNote.NothingMoved
-        investments.accounts.size == 1 -> InvestmentsNote.MovedTo(investments.accounts.single())
-        else -> InvestmentsNote.MovedToMany(investments.accounts.size)
-    }
-}
 
 /** Whether "From spending money" has anything to title: "Where it went", or the [budgets] that follow. */
 internal fun showsSpendingSection(split: MonthSplit, budgets: Boolean): Boolean = showsWhereItWent(split) || budgets
@@ -347,25 +303,33 @@ internal data class SpendRow(
     val tenths: Int = 0,
 )
 
-/** The rows with their shares as they're written: all of what was spent between them. */
-internal fun List<SpendRow>.withTenths(): List<SpendRow> {
-    val tenths = tenthsOfWhole(map { it.share })
-    return mapIndexed { index, row -> row.copy(tenths = tenths[index]) }
-}
+/** The biggest categories of what the month spent, then the rest of them in one row. */
+internal fun whereItWent(split: MonthSplit): List<SpendRow> =
+    spendRows(split.whereItWent, split.spent, BiggestCategories)
 
-/** The biggest categories of what was spent, then the rest of them in one row; shares of all that was spent. */
-internal fun whereItWent(split: MonthSplit): List<SpendRow> {
-    val spent = split.spent
-    val rows = split.whereItWent.take(BiggestCategories).map {
-        SpendRow(it.name, it.amount, it.amount / spent, color = it.color)
-    }
-    val rest = split.whereItWent.drop(BiggestCategories).sumOf { it.amount }
-    val all = if (split.whereItWent.size > BiggestCategories) {
-        rows + SpendRow(name = null, amount = rest, share = rest / spent, rest = true)
+/**
+ * The [most] of the [categories] that took the most of what was [spent], then the rest of them in one
+ * row, with their shares of all that was spent; over a range, each with what it comes to a month over the
+ * [months] so far. None when nothing was spent.
+ */
+internal fun spendRows(
+    categories: List<CategorySpend>,
+    spent: Double,
+    most: Int,
+    months: Double? = null,
+): List<SpendRow> {
+    if (spent <= 0) return emptyList()
+    val biggest = categories.take(most).map { SpendRow(it.name, it.amount, it.amount / spent, color = it.color) }
+    val rest = categories.drop(most).sumOf { it.amount }
+    val rows = if (categories.size > most) {
+        biggest + SpendRow(name = null, amount = rest, share = rest / spent, rest = true)
     } else {
-        rows
+        biggest
     }
-    return all.withTenths()
+    val tenths = tenthsOfWhole(rows.map { it.share })
+    return rows.mapIndexed { index, row ->
+        row.copy(aMonth = months?.let { aMonth(row.amount, it) }, tenths = tenths[index])
+    }
 }
 
 /**

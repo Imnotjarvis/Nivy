@@ -194,14 +194,11 @@ internal fun BoxWithConstraintsScope.UI(
     BucketsSheet(
         id = bucketsSheet,
         split = month.shown.split ?: month.shown.setUpSplit,
-        setAsideShare = month.shown.setAsideShare,
-        salary = month.shown.fixedSalary,
-        fromIncome = month.shown.salaryFromIncome,
-        carrySince = month.shown.carrySince,
+        buckets = month.shown.buckets,
         firstMonth = month.shown.firstMonth,
         currency = state.baseCurrency,
         dismiss = { bucketsSheet = null },
-        onSave = onEvent,
+        onSave = { onEvent(BudgetScreenEvent.OnSaveBuckets(it)) },
     )
 }
 
@@ -224,7 +221,7 @@ private fun ColumnScope.MonthContent(
         range != null -> RangeSections(
             range = range,
             currency = state.baseCurrency,
-            salaryFromIncome = state.salaryFromIncome,
+            salaryFromIncome = state.buckets.fromIncome,
             onSetUp = onBuckets,
             onBudget = { budget -> nav.navigateTo(BudgetPageScreen(budget)) },
             onAddBudget = onAddBudget,
@@ -234,8 +231,8 @@ private fun ColumnScope.MonthContent(
             split = split,
             currency = state.baseCurrency,
             budgets = state.budgets.isNotEmpty(),
-            carry = carryLines(split, state.carrySince, state.carried),
-            splitShown = splitShown(split, state.earlierSalary, state.setAsideShare),
+            carry = carryLines(split, state.buckets.carrySince, state.carried),
+            splitShown = splitShown(split, state.earlierSalary, state.buckets),
             onChange = onBuckets,
         )
         else -> SetUpBucketsPanel(onSetUp = onBuckets, onAddBudget = onAddBudget)

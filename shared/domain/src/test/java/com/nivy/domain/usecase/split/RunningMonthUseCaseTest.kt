@@ -3,6 +3,7 @@ package com.nivy.domain.usecase.split
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.domain.usecase.HomeNumbers
 import com.nivy.wallet.domain.pure.split.Cent
 import io.kotest.matchers.doubles.plusOrMinus
@@ -32,11 +33,9 @@ class RunningMonthUseCaseTest {
 
     private val transactions = spyk(numbers.transactions)
     private val appPreferences = mockk<AppPreferences> {
-        coEvery { salary() } answers { salary }
-        coEvery { salaryFromIncome() } answers { fromIncome }
-        coEvery { setAsideShare() } returns null
-        coEvery { settings() } returns null
-        coEvery { carrySince() } answers { carrySince }
+        coEvery { buckets() } answers {
+            BucketsSettings(salary = salary, fromIncome = fromIncome, carrySince = carrySince)
+        }
     }
 
     @Test

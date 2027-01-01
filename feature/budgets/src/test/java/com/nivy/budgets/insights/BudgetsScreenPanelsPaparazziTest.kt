@@ -14,6 +14,7 @@ import com.nivy.budgets.range.BudgetRangeUseCase
 import com.nivy.budgets.sampleRange
 import com.nivy.data.insights.PanelKind
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.domain.usecase.split.Carried
 import com.nivy.domain.usecase.split.RunningMonth
 import com.nivy.domain.usecase.split.RunningMonthUseCase
@@ -96,9 +97,8 @@ class BudgetsScreenPanelsPaparazziTest(
                 coEvery { running(any(), any()) } returns RunningMonth(split, carried)
             },
             appPreferences = mockk<AppPreferences> {
-                coEvery { salary() } returns 2_000.0
-                coEvery { salaryFromIncome() } returns fromIncome
-                coEvery { carrySince() } returns carried?.first
+                coEvery { buckets() } returns
+                    BucketsSettings(salary = 2_000.0, fromIncome = fromIncome, carrySince = carried?.first)
             },
             timeProvider = SampleToday,
         )

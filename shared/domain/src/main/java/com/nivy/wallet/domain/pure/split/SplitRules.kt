@@ -2,6 +2,7 @@ package com.nivy.wallet.domain.pure.split
 
 import com.nivy.base.model.AccountType
 import com.nivy.data.model.Account
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.spending.chosen
@@ -19,28 +20,24 @@ internal data class Move(val from: Account?, val to: Account?, val sent: Double?
  * The split of the month of [days], seen [today], amounts in the base currency. [paid] are the
  * month's paid flows of every account, and [moves] its paid transfers; [due] are the flows still
  * due that count in it, and [planned] the transfers due in it. Only what's paid, or due, out of the
- * accounts in the balance counts: a bill counts the same before and after it's paid. The [salary] is
- * a fixed amount, or, [fromIncome], the month's [incomes] into those accounts, paid or still planned,
- * a loan's money left out by the caller. What's set aside is [setAside], or the [setAsideShare] of
- * the salary.
+ * accounts in the balance counts: a bill counts the same before and after it's paid. The salary and
+ * what's set aside of it are as the [buckets] have them: from the income, it's the month's [incomes]
+ * into those accounts, paid or still planned, a loan's money left out by the caller.
  */
 internal fun monthSplit(
-    salary: Double,
-    setAside: Double,
+    buckets: BucketsSettings,
     days: List<LocalDate>,
     today: LocalDate,
     paid: List<Flow>,
     due: List<Flow>,
     moves: List<Move>,
     planned: List<Move>,
-    setAsideShare: Double? = null,
-    fromIncome: Boolean = false,
     incomes: List<Flow> = emptyList(),
     leftOut: LeftOut = LeftOut(),
 ): MonthSplit {
     val elapsed = elapsed(days, today)
     val income = incomes.filter { it.income && it.inBalance() }.sumOf { it.amount }
-    val monthSalary = if (fromIncome) income else salary
+    val monthSalary = if (buckets.fromIncome) income else buckets.salary
     val flows = paid.filter { it.inBalance() }
     // What's paid on a day still to come, as a card's purchase dated the day it's charged, is
     // already spent: it counts in the month it's charged in.
@@ -56,7 +53,7 @@ internal fun monthSplit(
                 .toImmutableList(),
         ),
         investments = investments(moves, planned),
-        setAside = setAsideShare?.let { it * monthSalary } ?: setAside,
+        setAside = buckets.setAsideOf(monthSalary),
         firstDay = days.first(),
         days = days.size,
         current = today in days,
@@ -69,7 +66,7 @@ internal fun monthSplit(
             .sortedByDescending { it.amount }
             .toImmutableList(),
         income = income,
-        fromIncome = fromIncome,
+        fromIncome = buckets.fromIncome,
         leftOut = leftOut,
     )
 }

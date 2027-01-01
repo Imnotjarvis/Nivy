@@ -155,8 +155,8 @@ class MonthDetailCarriedOverTest {
         salary = 0.0
         detail()
 
-        // then
-        coVerify(exactly = 0) { numbers.preferences.carrySince() }
+        // then: the first recorded day is read once for each, and not again for what's carried over
+        coVerify(exactly = 2) { numbers.transactionRepository.findFirstPaidTime() }
     }
 
     // The month running today, unless another, months starting on [startDay].

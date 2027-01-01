@@ -14,6 +14,7 @@ import com.nivy.data.db.entity.LoanEntity
 import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.model.Account
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.LoanRepository
 import com.nivy.data.repository.mapper.BudgetMapper
@@ -42,11 +43,7 @@ abstract class InsightsPayloadFixture {
     protected var carrySince: YearMonth? = null
     protected val preferences = mockk<AppPreferences> {
         every { dateFormat } returns flowOf(DateDisplayFormat.Default)
-        coEvery { salary() } answers { salary }
-        coEvery { setAsideShare() } returns null
-        coEvery { salaryFromIncome() } returns false
-        coEvery { settings() } returns null
-        coEvery { carrySince() } answers { carrySince }
+        coEvery { buckets() } answers { BucketsSettings(salary = salary, carrySince = carrySince) }
     }
     protected val useCase = useCase(HomeNumbers.Today)
 

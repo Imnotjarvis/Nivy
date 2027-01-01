@@ -1,6 +1,7 @@
 package com.nivy.budgets.buckets
 
 import com.nivy.base.model.AmountGroup
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.shouldBe
 import org.junit.After
@@ -12,8 +13,8 @@ import java.util.Locale
 class BucketsDraftHiddenTest {
     private val phoneLanguage = Locale.getDefault()
 
-    private val asAmount = BucketsDraft(salary = 2000.0, amount = 400.0, share = null, income = 1500.0)
-    private val asShare = BucketsDraft(salary = 2000.0, amount = 400.0, share = 0.2, income = 1500.0)
+    private val asAmount = BucketsDraft(BucketsSettings(salary = 2000.0, setAside = 400.0), income = 1500.0)
+    private val asShare = asAmount.change { copy(share = 0.2) }
 
     @Before
     fun hideAmounts() {
@@ -34,15 +35,15 @@ class BucketsDraftHiddenTest {
 
         asAmount.written() shouldBe ("2,000.00 EUR" to "400.00 EUR")
         asShare.written() shouldBe ("2,000.00 EUR" to "400.00 EUR")
-        asShare.copy(fromIncome = true).written() shouldBe ("1,500.00 EUR" to "300.00 EUR")
+        asShare.change { copy(fromIncome = true) }.written() shouldBe ("1,500.00 EUR" to "300.00 EUR")
     }
 
     @Test
     fun `a salary is hidden until another is typed`() {
         asAmount.written() shouldBe ("**** EUR" to "**** EUR")
-        asAmount.copy(salary = 2500.0).written(untyped = asAmount) shouldBe ("2,500.00 EUR" to "**** EUR")
+        asAmount.change { copy(salary = 2500.0) }.written(untyped = asAmount) shouldBe ("2,500.00 EUR" to "**** EUR")
         // Typed back as it was, it's hidden again.
-        asAmount.copy(salary = 2500.0).copy(salary = 2000.0).written(untyped = asAmount) shouldBe
+        asAmount.change { copy(salary = 2500.0) }.change { copy(salary = 2000.0) }.written(untyped = asAmount) shouldBe
             ("**** EUR" to "**** EUR")
     }
 
@@ -55,19 +56,19 @@ class BucketsDraftHiddenTest {
     fun `a share of a hidden salary comes to a hidden amount, also the share typed`() {
         asShare.withPadValue(25.0).written(untyped = asShare) shouldBe ("**** EUR" to "**** EUR")
         // Of a salary typed, it's worked out from what's in sight.
-        asShare.copy(salary = 3000.0).written(untyped = asShare) shouldBe ("3,000.00 EUR" to "600.00 EUR")
+        asShare.change { copy(salary = 3000.0) }.written(untyped = asShare) shouldBe ("3,000.00 EUR" to "600.00 EUR")
     }
 
     @Test
     fun `the month's income is never typed, so it's always hidden, and so is a share of it`() {
-        asAmount.copy(fromIncome = true).written(untyped = asAmount) shouldBe ("**** EUR" to "**** EUR")
-        asShare.copy(fromIncome = true).withPadValue(30.0).written(untyped = asShare) shouldBe
+        asAmount.change { copy(fromIncome = true) }.written(untyped = asAmount) shouldBe ("**** EUR" to "**** EUR")
+        asShare.change { copy(fromIncome = true) }.withPadValue(30.0).written(untyped = asShare) shouldBe
             ("**** EUR" to "**** EUR")
     }
 
     @Test
     fun `with nothing saved yet, both read 0`() {
-        val anew = BucketsDraft(salary = 0.0, amount = 0.0, share = null)
+        val anew = BucketsDraft(BucketsSettings())
 
         anew.written() shouldBe ("0.00 EUR" to "0.00 EUR")
     }
@@ -76,12 +77,12 @@ class BucketsDraftHiddenTest {
     fun `the salary hides with the income, and what's set aside with either`() {
         hide(setOf(AmountGroup.BALANCES))
         asAmount.written() shouldBe ("2,000.00 EUR" to "400.00 EUR")
-        asShare.copy(fromIncome = true).written() shouldBe ("1,500.00 EUR" to "300.00 EUR")
+        asShare.change { copy(fromIncome = true) }.written() shouldBe ("1,500.00 EUR" to "300.00 EUR")
 
         listOf(setOf(AmountGroup.INCOME), setOf(AmountGroup.BALANCES, AmountGroup.INCOME)).forEach { groups ->
             hide(groups)
             asAmount.written() shouldBe ("**** EUR" to "**** EUR")
-            asShare.copy(fromIncome = true).written() shouldBe ("**** EUR" to "**** EUR")
+            asShare.change { copy(fromIncome = true) }.written() shouldBe ("**** EUR" to "**** EUR")
         }
 
         hide(setOf(AmountGroup.SPENDING))
@@ -108,7 +109,7 @@ class BucketsDraftHiddenTest {
         asAmount.hidesShares(untyped = asAmount, "EUR") shouldBe false
         // 450.00 at 22.5% is a salary of 2,000.00, and 3,000.00 at 18.7% bills of 560.00.
         asAmount.withPadValue(450.0).hidesShares(untyped = asAmount, "EUR") shouldBe true
-        asAmount.copy(salary = 3000.0).hidesShares(untyped = asAmount, "EUR") shouldBe true
+        asAmount.change { copy(salary = 3000.0) }.hidesShares(untyped = asAmount, "EUR") shouldBe true
         // A share typed comes to a hidden amount, and nothing at 0.0% tells nothing.
         asShare.withPadValue(25.0).hidesShares(untyped = asShare, "EUR") shouldBe false
         asAmount.withPadValue(0.0).hidesShares(untyped = asAmount, "EUR") shouldBe false

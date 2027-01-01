@@ -170,8 +170,8 @@ class BackupDataUseCaseAndroidTest {
         appPreferences.transfersAsIncomeExpense() shouldBe true
         appPreferences.numberFormat.first() shouldBe NumberDisplayFormat.COMMA
         // The buckets: the salary, and the buffer amount set aside as a share of it.
-        appPreferences.salary() shouldBe 2_000.0
-        appPreferences.setAsideShare() shouldBe 0.075
+        appPreferences.buckets().salary shouldBe 2_000.0
+        appPreferences.buckets().share shouldBe 0.075
         // All of them are as in the file but the lock, which it has on: it's never taken from a file;
         // and Hide amounts, in the place of the two settings the file has for it, with what it hides.
         appPreferences.isAppLockEnabled() shouldBe false

@@ -161,7 +161,7 @@ class LeftADayAgreesTest : ComposeViewModelTest() {
     // What the "Left a day" tile says, as the tab picks it: null without the tile.
     private fun tile(tab: BudgetScreenState): Double? {
         val split = checkNotNull(tab.split)
-        val carried = carryLines(split, tab.carrySince, tab.carried)?.let { carriedADay(split, it) }
+        val carried = carryLines(split, tab.buckets.carrySince, tab.carried)?.let { carriedADay(split, it) }
         return if (carried != null) carried.aDay else tileFigures(split)?.perDay
     }
 

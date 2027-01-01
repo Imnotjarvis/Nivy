@@ -2,6 +2,7 @@ package com.nivy.domain.usecase.split
 
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.domain.usecase.HomeNumbers
 import com.nivy.domain.usecase.HomeNumbers.Companion.timeConverter
 import com.nivy.wallet.domain.pure.split.Cent
@@ -27,11 +28,7 @@ class CarriedOverUseCaseTest {
     private val bank = runBlocking { numbers.account("Bank") }
     private var carrySince: YearMonth? = null
     private val appPreferences = mockk<AppPreferences> {
-        coEvery { salary() } returns 1_000.0
-        coEvery { salaryFromIncome() } returns false
-        coEvery { setAsideShare() } returns null
-        coEvery { settings() } returns null
-        coEvery { carrySince() } answers { carrySince }
+        coEvery { buckets() } answers { BucketsSettings(salary = 1_000.0, carrySince = carrySince) }
     }
     private val monthSplitUseCase = spyk(numbers.monthSplit(appPreferences))
     private val useCase = CarriedOverUseCase(

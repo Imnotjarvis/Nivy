@@ -3,7 +3,6 @@ package com.nivy.domain.usecase.split
 import arrow.core.None
 import arrow.core.Some
 import com.nivy.base.TestDispatchersProvider
-import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
@@ -22,7 +21,7 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.preferences.AppSettings
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
@@ -114,12 +113,7 @@ class MonthSplitUseCaseTest {
     }
 
     private val appPreferences = mockk<AppPreferences> {
-        coEvery { salary() } answers { salary }
-        coEvery { setAsideShare() } answers { share }
-        coEvery { salaryFromIncome() } answers { fromIncome }
-        coEvery { settings() } answers {
-            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = setAside)
-        }
+        coEvery { buckets() } answers { BucketsSettings(salary, setAside, share, fromIncome) }
     }
 
     private val countedDueUseCase = CountedDueUseCase(
@@ -306,8 +300,7 @@ class MonthSplitUseCaseTest {
     @Test
     fun `before a salary and an amount set aside are set, both are 0`() = runTest {
         // given
-        salary = 0.0
-        coEvery { appPreferences.settings() } returns null
+        coEvery { appPreferences.buckets() } returns BucketsSettings()
 
         // when
         val split = split()

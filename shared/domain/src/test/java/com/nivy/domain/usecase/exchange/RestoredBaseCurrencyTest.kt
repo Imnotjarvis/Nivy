@@ -34,6 +34,7 @@ import com.nivy.data.model.MissingRate
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.data.preferences.InMemoryPreferencesDataStore
 import com.nivy.data.remote.RemoteExchangeRatesDataSource
 import com.nivy.data.remote.responses.ExchangeRatesResponse
@@ -158,7 +159,7 @@ class RestoredBaseCurrencyTest {
         val anna = loan("Anna", 1_000.0)
         loanDao.save(anna)
         recordDao.save(payment(anna, 100.0))
-        preferences.setBuckets(salary = 3_000.0, setAside = 300.0, share = null)
+        preferences.setBuckets(BucketsSettings(salary = 3_000.0, setAside = 300.0, share = null))
 
         // when: a backup from before the buckets, which has no salary
         val result = restore(inDollars(budgets = listOf(Trips.copy(amount = 700.0)), loans = listOf(loan("Ben", 80.0))))
@@ -167,7 +168,7 @@ class RestoredBaseCurrencyTest {
         budgets() shouldBe mapOf("Food" to 1_000.0, "Trips" to 700.0)
         loanDao.findAll().associate { it.name to it.amount } shouldBe mapOf("Anna" to 2_000.0, "Ben" to 80.0)
         recordDao.findAll().map { it.amount } shouldBe listOf(200.0)
-        preferences.salary() shouldBe 6_000.0
+        preferences.buckets().salary shouldBe 6_000.0
         preferences.settings() shouldBe AppSettings(Theme.LIGHT, baseCurrency = "USD", bufferAmount = 40.0)
         result.missingRate shouldBe null
         downloads shouldBe emptyList()
@@ -213,14 +214,14 @@ class RestoredBaseCurrencyTest {
         // given
         download = "No connection".left()
         budgetDao.save(budget("Food", 500.0))
-        preferences.setBuckets(salary = 3_000.0, setAside = 0.0, share = null)
+        preferences.setBuckets(BucketsSettings(salary = 3_000.0, setAside = 0.0, share = null))
 
         // when
         val result = restore(inDollars())
 
         // then
         budgets() shouldBe mapOf("Food" to 500.0)
-        preferences.salary() shouldBe 3_000.0
+        preferences.buckets().salary shouldBe 3_000.0
         preferences.baseCurrency() shouldBe "USD"
         result.missingRate shouldBe MissingRate(from = AssetCode.EUR, to = AssetCode.USD)
     }
@@ -235,7 +236,7 @@ class RestoredBaseCurrencyTest {
 
         // when: into one whose every amount the backup has too, the salary with them
         preferences.saveSettings(AppSettings(Theme.LIGHT, baseCurrency = "EUR", bufferAmount = 0.0))
-        preferences.setBuckets(salary = 3_000.0, setAside = 300.0, share = null)
+        preferences.setBuckets(BucketsSettings(salary = 3_000.0, setAside = 300.0, share = null))
         restore(inDollars(budgets = listOf(Trips), salary = 5_000.0)).missingRate shouldBe null
 
         // when: in the wallet's currency, or without one
@@ -246,7 +247,7 @@ class RestoredBaseCurrencyTest {
         // then
         downloads shouldBe emptyList()
         budgets() shouldBe mapOf("Trips" to Trips.amount, "Food" to 500.0)
-        preferences.salary() shouldBe 5_000.0
+        preferences.buckets().salary shouldBe 5_000.0
     }
 
     @Test
@@ -323,7 +324,7 @@ class RestoredBaseCurrencyTest {
     fun `a restore the database has no room for leaves every setting as it was, as the rows are`() = runTest {
         // given
         rate("EUR", "USD", 2.0)
-        preferences.setBuckets(salary = 3_000.0, setAside = 300.0, share = null)
+        preferences.setBuckets(BucketsSettings(salary = 3_000.0, setAside = 300.0, share = null))
         val backup = inDollars(salary = 5_000.0)
         backup.sharedPrefs["number_format"] = NumberDisplayFormat.COMMA.name
         databaseFull = true
@@ -334,7 +335,7 @@ class RestoredBaseCurrencyTest {
         // then
         baseAsItEnded shouldBe "USD"
         preferences.settings() shouldBe AppSettings(Theme.LIGHT, baseCurrency = "EUR", bufferAmount = 300.0)
-        preferences.salary() shouldBe 3_000.0
+        preferences.buckets().salary shouldBe 3_000.0
         preferences.numberFormat.first() shouldBe NumberDisplayFormat.Default
     }
 

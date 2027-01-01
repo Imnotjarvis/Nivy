@@ -5,6 +5,7 @@ import com.nivy.budgets.range.BudgetRange
 import com.nivy.budgets.range.EarlierSalary
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.domain.usecase.split.Carried
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.split.MonthSplit
@@ -25,15 +26,10 @@ data class BudgetScreenState(
     // The running month's split, for the buckets set up from such a period to start from: null once
     // there's a salary, as the period then has no way to set them up.
     val setUpSplit: MonthSplit? = null,
-    // What's set aside as a share of the salary, from 0 to 1, when it's set as one: null as an amount.
-    val setAsideShare: Double?,
-    // The salary as a fixed amount, and whether each month's is what comes in that month instead.
-    val fixedSalary: Double = 0.0,
-    val salaryFromIncome: Boolean = false,
-    // The month the spending money carries over from: null while it's off. And on the running month,
-    // when it carries over from a month before it, what the months from that one didn't spend, from
-    // the first recorded month at the earliest.
-    val carrySince: YearMonth? = null,
+    // The buckets as they're set.
+    val buckets: BucketsSettings = BucketsSettings(),
+    // On the running month, when the spending money carries over from a month before it, what the
+    // months from that one didn't spend, from the first recorded month at the earliest.
     val carried: Carried? = null,
     // The month of the first paid transaction, the earliest to carry over from: null without one.
     val firstMonth: YearMonth? = null,

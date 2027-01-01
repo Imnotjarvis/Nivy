@@ -15,6 +15,7 @@ import com.nivy.budgets.buckets.LeftOutRows
 import com.nivy.budgets.buckets.PairRow
 import com.nivy.budgets.buckets.bucketColor
 import com.nivy.budgets.buckets.bucketName
+import com.nivy.budgets.buckets.salaryLeftOut
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.ChartPanel
@@ -90,7 +91,8 @@ internal fun SalaryWentPanel(
                 noteLines = noteLines(wholeNotes, onPage = 2),
             )
         }
-        LeftOutRows(went.leftOut.lines, currency, kinds)
+        // Its income is there only while the salary is taken from it.
+        LeftOutRows(salaryLeftOut(went.leftOut, fromIncome = true), currency, kinds)
         foot()
     }
 }

@@ -14,6 +14,7 @@ import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
 import com.nivy.budgets.SampleSplit
 import com.nivy.budgets.SampleToday
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
@@ -40,7 +41,7 @@ class SplitBarPaparazziTest(
     enum class Colors { Default, Minimal }
 
     // The sample as it's saved: a salary of 2,000 and 400 set aside.
-    private val saved = BucketsDraft(salary = 2000.0, amount = 400.0, share = null)
+    private val saved = BucketsDraft(BucketsSettings(salary = 2000.0, setAside = 400.0))
 
     @Test
     fun `snapshot the bar with nothing edited`() {
@@ -49,7 +50,7 @@ class SplitBarPaparazziTest(
 
     @Test
     fun `snapshot the bar with more set aside`() {
-        scene(Phone, SampleSplit, saved.copy(amount = 500.0))
+        scene(Phone, SampleSplit, saved.change { copy(setAside = 500.0) })
     }
 
     // Six-digit amounts a day on a narrow phone, edited: the first text takes a second line.
@@ -61,7 +62,7 @@ class SplitBarPaparazziTest(
             investments = Investments(moved = 1_300_000.0, planned = 0.0, accounts = persistentListOf("Broker")),
             setAside = 1_300_000.0,
         )
-        scene(NarrowPhone, big, BucketsDraft(salary = 6_500_000.0, amount = 1_400_000.0, share = null))
+        scene(NarrowPhone, big, BucketsDraft(BucketsSettings(salary = 6_500_000.0, setAside = 1_400_000.0)))
     }
 
     @Test
@@ -71,7 +72,7 @@ class SplitBarPaparazziTest(
 
     @Test
     fun `snapshot the bar with more set aside than is left`() {
-        scene(Phone, SampleSplit, saved.copy(amount = 1500.0))
+        scene(Phone, SampleSplit, saved.change { copy(setAside = 1500.0) })
     }
 
     private fun scene(width: Dp, split: MonthSplit, draft: BucketsDraft) {

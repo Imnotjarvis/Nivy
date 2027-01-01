@@ -61,10 +61,7 @@ class BucketsSheetLinesTest : LaidOutTest() {
                     BucketsSheet(
                         id = UUID(0, 1),
                         split = SampleSplit.copy(income = SampleSplit.salary),
-                        setAsideShare = setAsideShare,
-                        salary = SampleSplit.salary,
-                        fromIncome = fromIncome,
-                        carrySince = null,
+                        buckets = SampleBudgetState.buckets.copy(share = setAsideShare, fromIncome = fromIncome),
                         firstMonth = SampleBudgetState.firstMonth,
                         currency = "EUR",
                         dismiss = {},

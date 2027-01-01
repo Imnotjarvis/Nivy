@@ -1,5 +1,7 @@
 package com.nivy.budgets
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,8 +43,6 @@ import com.nivy.wallet.ui.theme.modal.retainState
 import com.nivy.wallet.utils.AmountKind
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.toImmutableList
 
 data class BudgetModalData(
     val budget: Budget?,
@@ -154,23 +155,27 @@ internal fun BoxWithConstraintsScope.BudgetModal(
 
         Spacer(Modifier.height(24.dp))
 
-        CategoriesRow(
-            categories = shown?.categories ?: emptyList(),
-            budgetCategoryIds = categoryIds.toImmutableList(),
-            onSetBudgetCategoryIds = {
-                categoryIds = it
-            }
-        )
+        PickSection(
+            title = R.string.categories,
+            none = R.string.budget_categories_none,
+            some = R.string.budget_categories_picked,
+            tag = "budget_categories_row",
+            defaultIcon = R.drawable.ic_custom_category_s,
+            items = remember(shown) { shown?.categories.orEmpty().map { Pick(it.id, it.name.value, it.icon?.id) } },
+            picked = categoryIds,
+        ) { categoryIds = it }
 
         Spacer(Modifier.height(24.dp))
 
-        AccountsRow(
-            accounts = shown?.accounts ?: emptyList(),
-            budgetAccountIds = accountIds.toImmutableList(),
-            onSetBudgetAccountIds = {
-                accountIds = it
-            }
-        )
+        PickSection(
+            title = R.string.accounts,
+            none = R.string.budget_accounts_none,
+            some = R.string.budget_accounts_picked,
+            tag = "budget_accounts_row",
+            defaultIcon = R.drawable.ic_custom_account_s,
+            items = remember(shown) { shown?.accounts.orEmpty().map { Pick(it.id, it.name.value, it.icon?.id) } },
+            picked = accountIds,
+        ) { accountIds = it }
 
         Spacer(Modifier.height(24.dp))
 
@@ -198,95 +203,49 @@ internal fun BoxWithConstraintsScope.BudgetModal(
     }
 }
 
-// A section's title, and under it a grey line on what its choice means, at the dialog's edges.
+// A category or an account to pick.
+private class Pick<Id>(val id: Id, val name: String, val icon: String?)
+
+// A section to pick some of [items] in, or none of them: its title, and under it a grey line on what
+// that means, at the dialog's edges, then the items, a tap picking one or taking it back.
 @Composable
-private fun SectionHeading(title: String, context: String) {
+private fun <Id> PickSection(
+    @StringRes title: Int,
+    @StringRes none: Int,
+    @StringRes some: Int,
+    tag: String,
+    @DrawableRes defaultIcon: Int,
+    items: List<Pick<Id>>,
+    picked: List<Id>,
+    onPick: (List<Id>) -> Unit,
+) {
     SectionTitle(
         modifier = Modifier.padding(horizontal = 24.dp),
-        text = title,
+        text = stringResource(title),
     )
 
     Spacer(Modifier.height(4.dp))
 
     Text(
         modifier = Modifier.padding(horizontal = 24.dp),
-        text = context,
+        text = if (picked.isEmpty()) stringResource(none) else stringResource(some, picked.size),
         style = MaterialTheme.typography.bodyMedium.copy(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Normal
         )
     )
-}
-
-@Composable
-private fun CategoriesRow(
-    categories: List<Category>,
-    budgetCategoryIds: ImmutableList<CategoryId>,
-
-    onSetBudgetCategoryIds: (List<CategoryId>) -> Unit,
-) {
-    SectionHeading(
-        title = stringResource(R.string.categories),
-        context = if (budgetCategoryIds.isEmpty()) {
-            stringResource(R.string.budget_categories_none)
-        } else {
-            stringResource(R.string.budget_categories_picked, budgetCategoryIds.size)
-        },
-    )
 
     Spacer(Modifier.height(16.dp))
 
-    ListItemFlowRow(modifier = Modifier.testTag("budget_categories_row")) {
-        categories.forEach { category ->
+    ListItemFlowRow(modifier = Modifier.testTag(tag)) {
+        items.forEach { item ->
             ListItem(
-                icon = category.icon?.id,
-                defaultIcon = R.drawable.ic_custom_category_s,
-                text = category.name.value,
-                selected = budgetCategoryIds.contains(category.id)
+                icon = item.icon,
+                defaultIcon = defaultIcon,
+                text = item.name,
+                selected = item.id in picked,
             ) { selected ->
-                if (selected) {
-                    // remove category
-                    onSetBudgetCategoryIds(budgetCategoryIds.filter { it != category.id })
-                } else {
-                    // add category
-                    onSetBudgetCategoryIds(budgetCategoryIds.plus(category.id))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AccountsRow(
-    accounts: List<Account>,
-    budgetAccountIds: ImmutableList<AccountId>,
-
-    onSetBudgetAccountIds: (List<AccountId>) -> Unit,
-) {
-    SectionHeading(
-        title = stringResource(R.string.accounts),
-        context = if (budgetAccountIds.isEmpty()) {
-            stringResource(R.string.budget_accounts_none)
-        } else {
-            stringResource(R.string.budget_accounts_picked, budgetAccountIds.size)
-        },
-    )
-
-    Spacer(Modifier.height(16.dp))
-
-    ListItemFlowRow(modifier = Modifier.testTag("budget_accounts_row")) {
-        accounts.forEach { account ->
-            ListItem(
-                icon = account.icon?.id,
-                defaultIcon = R.drawable.ic_custom_account_s,
-                text = account.name.value,
-                selected = budgetAccountIds.contains(account.id)
-            ) { selected ->
-                if (selected) {
-                    onSetBudgetAccountIds(budgetAccountIds.filter { it != account.id })
-                } else {
-                    onSetBudgetAccountIds(budgetAccountIds.plus(account.id))
-                }
+                onPick(if (selected) picked.filter { it != item.id } else picked + item.id)
             }
         }
     }

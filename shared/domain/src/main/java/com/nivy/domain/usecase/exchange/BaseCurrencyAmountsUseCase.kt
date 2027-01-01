@@ -143,10 +143,10 @@ class BaseCurrencyAmountsUseCase @Inject constructor(
      * and needs no rate.
      */
     private suspend fun hasAmounts(base: AssetCode, replaced: NivyCompleteData): Boolean {
-        val setAside = appPreferences.settings()?.bufferAmount ?: 0.0
+        val buckets = appPreferences.buckets()
         val budgets = replaced.budgets.mapTo(mutableSetOf()) { it.id }
-        return (appPreferences.salary() != 0.0 && AppPreferences.BackupSalary !in replaced.sharedPrefs) ||
-            (setAside != 0.0 && replaced.settings.isEmpty()) ||
+        return (buckets.salary != 0.0 && AppPreferences.BackupSalary !in replaced.sharedPrefs) ||
+            (buckets.setAside != 0.0 && replaced.settings.isEmpty()) ||
             budgetRepository.findAll().any { it.id.value !in budgets } ||
             hasLoans(replaced) ||
             exchangeRatesRepository.findAllManuallyOverridden().any { it.baseCurrency == base }

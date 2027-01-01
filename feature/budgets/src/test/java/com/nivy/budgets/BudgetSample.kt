@@ -12,7 +12,9 @@ import com.nivy.data.model.CategoryId
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.design.system.colors.Palette
+import com.nivy.domain.usecase.split.Carried
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.Month
@@ -90,7 +92,7 @@ internal val SampleBudgetState = BudgetScreenState(
     categories = persistentListOf(),
     accounts = persistentListOf(),
     split = SampleSplit,
-    setAsideShare = 0.2,
+    buckets = BucketsSettings(salary = 2000.0, setAside = 400.0, share = 0.2),
     period = TimePeriod(month = Month.fromMonthValue(11), year = 2026),
     contentPeriod = TimePeriod(month = Month.fromMonthValue(11), year = 2026),
     // Long before the months the sheet offers: all of them are there to pick.
@@ -98,6 +100,15 @@ internal val SampleBudgetState = BudgetScreenState(
     reorderModalVisible = false,
     budgetModalData = null,
 )
+
+/** The sample month carrying over what June to October didn't spend, [amount], or went over, below zero. */
+internal fun carryingOver(amount: Double): BudgetScreenState {
+    val june = YearMonth.of(2026, 6)
+    return SampleBudgetState.copy(
+        buckets = SampleBudgetState.buckets.copy(carrySince = june),
+        carried = Carried(amount, june),
+    )
+}
 
 private fun sampleBudget(name: String, amount: Double, spent: Double, categories: Int) = DisplayBudget(
     budget = Budget(

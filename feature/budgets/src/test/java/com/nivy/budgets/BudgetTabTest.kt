@@ -3,7 +3,6 @@ package com.nivy.budgets
 import arrow.core.Some
 import com.nivy.base.SaveHaptics
 import com.nivy.base.model.AccountType
-import com.nivy.base.model.Theme
 import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
@@ -28,7 +27,7 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.preferences.AppSettings
+import com.nivy.data.preferences.BucketsSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CategoryRepository
@@ -102,13 +101,7 @@ abstract class BudgetTabTest : ComposeViewModelTest() {
             transactions.filter { it.time in from..to }
         }
         coEvery { appPreferences.startDayOfMonth() } returns 1
-        coEvery { appPreferences.settings() } answers {
-            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0)
-        }
-        coEvery { appPreferences.setAsideShare() } returns 0.2
-        coEvery { appPreferences.salary() } returns 2500.0
-        coEvery { appPreferences.salaryFromIncome() } returns true
-        coEvery { appPreferences.carrySince() } returns null
+        coEvery { appPreferences.buckets() } returns Buckets
         coEvery { budgetRangeUseCase.firstMonth(any()) } returns FirstMonth
         // Each month's own split: its first day is the range's.
         coEvery { monthSplitUseCase.split(any(), any()) } answers {
@@ -227,6 +220,9 @@ abstract class BudgetTabTest : ComposeViewModelTest() {
             loanRecordId = null,
             purchaseDateTime = null,
         )
+
+        /** The buckets the settings have: a fifth of each month's income set aside. */
+        val Buckets = BucketsSettings(salary = 2500.0, share = 0.2, fromIncome = true)
 
         val October = TimePeriod(month = Month.fromMonthValue(10), year = 2026)
         val June: YearMonth = YearMonth.of(2026, 6)

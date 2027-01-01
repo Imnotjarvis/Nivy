@@ -30,7 +30,6 @@ import com.nivy.wallet.ui.component.ChartPointRing
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
-import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.dashedLine
@@ -48,16 +47,15 @@ import com.nivy.wallet.utils.format
 // What "Spending money left" is made of, the same on the month's page and in an answer the Budgets
 // tab lends it to: its legend, the amount, the chart, and what's said under it.
 
-/** What's left of the month's days, as the panel's legend: "15 days left", or "Last day". */
+/** What's left of the running month's days, as the panel's legend: "15 days left", or "Last day". */
 @Composable
-internal fun DaysLeftText(legend: DaysLegend) {
-    LegendText(
-        when (legend) {
-            is DaysLegend.Left -> pluralStringResource(R.plurals.buckets_days_left, legend.days, legend.days)
-            DaysLegend.LastDay -> stringResource(R.string.buckets_last_day)
-        }
-    )
-}
+@ReadOnlyComposable
+internal fun daysLeftText(daysLeft: Int): String =
+    if (daysLeft > 0) {
+        pluralStringResource(R.plurals.buckets_days_left, daysLeft, daysLeft)
+    } else {
+        stringResource(R.string.buckets_last_day)
+    }
 
 /** The spending money [left], the panel's headline: in red below zero, where that shows. */
 @Composable
