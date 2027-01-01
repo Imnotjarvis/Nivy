@@ -1,6 +1,5 @@
 package com.nivy.data.backup
 
-import android.content.Context
 import com.nivy.base.di.KotlinxSerializationModule
 import com.nivy.data.db.dao.fake.FakeAccountDao
 import com.nivy.data.db.dao.fake.FakeCategoryDao
@@ -17,7 +16,6 @@ import com.nivy.data.testResource
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
-import io.mockk.mockk
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
@@ -28,7 +26,6 @@ import java.util.UUID
 /** The apps, cards and shops of the payments read from notifications, as a backup brings them back or not. */
 class BackupPaymentSourcesTest : BackupTestSetup {
     override val json = KotlinxSerializationModule.provideJson()
-    override val context = mockk<Context>(relaxed = true)
 
     private val accounts = FakeAccountDao()
     private val categories = FakeCategoryDao()

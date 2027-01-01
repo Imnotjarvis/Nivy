@@ -1,6 +1,5 @@
 package com.nivy.data.backup
 
-import android.content.Context
 import arrow.core.left
 import arrow.core.right
 import com.nivy.base.di.KotlinxSerializationModule
@@ -36,7 +35,6 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
 import com.nivy.data.preferences.InMemoryPreferencesDataStore
 import com.nivy.data.testResource
-import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
@@ -49,10 +47,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.time.Instant
@@ -61,12 +56,6 @@ import java.util.UUID
 
 class BackupDataUseCaseTest : BackupTestSetup {
     override val json = KotlinxSerializationModule.provideJson()
-
-    @get:Rule
-    val cache = TemporaryFolder()
-
-    // The app's cache directory is the temporary folder.
-    override val context = mockk<Context>(relaxed = true) { every { cacheDir } answers { cache.root } }
 
     private suspend fun backupTestCase(backupVersion: String) {
         // given
@@ -99,10 +88,10 @@ class BackupDataUseCaseTest : BackupTestSetup {
 
     @Test
     fun `a zip refused for what it holds says why, and isn't read as the JSON`() = runTest {
-        // given: an archive with an entry that would land outside its folder
+        // given
         val fileSystem = mockk<FileSystem>(relaxed = true) {
             every { isZip(any()) } returns true
-            every { unzip(any(), any()) } throws IOException(ZipSlip)
+            every { readZip(any()) } throws IOException(NotOneJson)
             every { read(any(), any()) } returns "not JSON".right()
         }
 
@@ -110,7 +99,7 @@ class BackupDataUseCaseTest : BackupTestSetup {
         val result = newBackupDataUseCase(fileSystem = fileSystem).importBackupFile(mockk(), onProgress = {})
 
         // then
-        result.error shouldBe ZipSlip
+        result.error shouldBe NotOneJson
     }
 
     @Test
@@ -126,51 +115,6 @@ class BackupDataUseCaseTest : BackupTestSetup {
 
         // then
         result.error shouldBe NoFile
-    }
-
-    @Test
-    fun `an import deletes the files it unzipped, and nothing else in the cache`() = runTest {
-        // given
-        cache.newFile("thumbnail.png")
-        val fileSystem = mockk<FileSystem>(relaxed = true) {
-            every { isZip(any()) } returns true
-            every { unzip(any(), any()) } answers {
-                secondArg<File>().apply { mkdirs() }.resolve("backup.json").writeText("{}")
-            }
-            every { read(any(), any()) } returns "{}".right()
-        }
-
-        // when
-        newBackupDataUseCase(fileSystem = fileSystem).importBackupFile(mockk(), onProgress = {})
-
-        // then
-        cache.root.list()!!.toList() shouldBe listOf("thumbnail.png")
-    }
-
-    @Test
-    fun `an export deletes its own temporary file, and nothing else in the cache`() = runTest {
-        // given
-        cache.newFile("thumbnail.png")
-
-        // when
-        newBackupDataUseCase().exportToFile(mockk())
-
-        // then
-        cache.root.list()!!.toList() shouldBe listOf("thumbnail.png")
-    }
-
-    @Test
-    fun `an export that fails leaves no backup behind in the cache`() = runTest {
-        // given
-        val fileSystem = mockk<FileSystem>(relaxed = true) {
-            every { zip(any(), any()) } throws IOException("No space left on device")
-        }
-
-        // when
-        shouldThrow<IOException> { newBackupDataUseCase(fileSystem = fileSystem).exportToFile(mockk()) }
-
-        // then
-        cache.root.list()!!.toList() shouldBe emptyList()
     }
 
     @Test
@@ -911,7 +855,7 @@ class BackupDataUseCaseTest : BackupTestSetup {
     }
 
     private companion object {
-        const val ZipSlip = "Zip entry outside the destination folder: ../databases/x.json"
+        const val NotOneJson = "Didn't unzip exactly one file."
         const val NoFile = "The provider gave no file to open"
     }
 }

@@ -1,8 +1,6 @@
 package com.nivy.data.backup
 
-import android.content.Context
 import android.net.Uri
-import androidx.core.net.toUri
 import arrow.core.getOrElse
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.DataObserver
@@ -31,16 +29,12 @@ import com.nivy.data.model.CategoryId
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
 import com.nivy.data.preferences.yearMonthOrNull
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import timber.log.Timber
-import java.io.File
-import java.io.FileOutputStream
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
@@ -48,8 +42,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 // How far the backup import is (0 to 1) after each of its stages.
 private object ImportProgress {
-    const val UNZIPPED = 0.05
-    const val FILES_FOUND = 0.1
+    const val UNZIPPED = 0.1
     const val PARSED = 0.4
     const val TRANSACTIONS_SAVED = 0.6
     const val BUDGETS_AND_CATEGORIES_SAVED = 0.7
@@ -66,8 +59,6 @@ class BackupDataUseCase @Inject constructor(
     private val plannedPaymentRuleDao: PlannedPaymentRuleDao,
     private val transactionDao: TransactionDao,
     private val appPreferences: AppPreferences,
-    @ApplicationContext
-    private val context: Context,
     private val json: Json,
     private val dispatchersProvider: DispatchersProvider,
     private val fileSystem: FileSystem,
@@ -86,37 +77,21 @@ class BackupDataUseCase @Inject constructor(
         zipFileUri: Uri
     ) {
         val jsonString = generateJsonBackup()
-        val file = createJsonDataFile(jsonString)
-        // Only the backup's own temporary file goes, whether the zip was written or not.
-        try {
-            fileSystem.zip(zipFileUri, listOf(file))
-        } finally {
-            file.delete()
-        }
+        // With a number of its own, so that two backups unzipped into the same folder both stay.
+        fileSystem.writeZip(zipFileUri, name = "data${System.currentTimeMillis()}.json", text = jsonString)
     }
 
-    private fun createJsonDataFile(jsonString: String): File {
-        val fileNamePrefix = "data"
-        val fileNameSuffix = ".json"
-        val outputDir = context.cacheDir
-
-        val file = File.createTempFile(fileNamePrefix, fileNameSuffix, outputDir)
-        FileOutputStream(file).use { it.write(jsonString.toByteArray(Charsets.UTF_16)) }
-
-        return file
-    }
-
-    suspend fun generateJsonBackup(): String {
-        return withContext(dispatchersProvider.io) {
-            val accounts = async { accountDao.findAll() }
-            val budgets = async { budgetDao.findAll() }
-            val categories = async { categoryDao.findAll() }
-            val loanRecords = async { loanRecordDao.findAll() }
-            val loans = async { loanDao.findAll() }
-            val plannedPaymentRules =
-                async { plannedPaymentRuleDao.findAll() }
-            val settings = async {
-                listOfNotNull(
+    suspend fun generateJsonBackup(): String = withContext(dispatchersProvider.io) {
+        // The wallet as it is at one moment: what's saved meanwhile waits until it's read, and no longer.
+        val completeData = transaction.run {
+            NivyCompleteData(
+                accounts = accountDao.findAll(),
+                budgets = budgetDao.findAll(),
+                categories = categoryDao.findAll(),
+                loanRecords = loanRecordDao.findAll(),
+                loans = loanDao.findAll(),
+                plannedPaymentRules = plannedPaymentRuleDao.findAll(),
+                settings = listOfNotNull(
                     appPreferences.settings()?.let {
                         SettingsBackup(
                             theme = it.theme,
@@ -125,45 +100,22 @@ class BackupDataUseCase @Inject constructor(
                             name = "",
                         )
                     }
-                )
-            }
-            val transactions = async { transactionDao.findAll() }
-            val sharedPrefs = async { getSharedPrefsData() }
-            val tags = async { tagDao.findAll() }
-            val tagAssociations = async { tagAssociationDao.findAll() }
-            val creditCards = async { creditCardDao.findAll() }
-            val accountValues = async { accountValueDao.findAll() }
-            val exchangeRates = async { exchangeRatesDao.findAllManuallyOverridden() }
-            val quickAdds = async { transactionSources.quickAdds() }
-            val paymentSources = async { transactionSources.paymentSources() }
-            val knownShops = async { transactionSources.knownShops() }
-            val simulations = async { simulationDao.findAll() }
-            val simulationItems = async { simulationDao.findAllItems() }
-
-            val completeData = NivyCompleteData(
-                accounts = accounts.await(),
-                budgets = budgets.await(),
-                categories = categories.await(),
-                loanRecords = loanRecords.await(),
-                loans = loans.await(),
-                plannedPaymentRules = plannedPaymentRules.await(),
-                settings = settings.await(),
-                transactions = transactions.await(),
-                sharedPrefs = sharedPrefs.await(),
-                tags = tags.await(),
-                tagAssociations = tagAssociations.await(),
-                creditCards = creditCards.await(),
-                accountValues = accountValues.await(),
-                exchangeRates = exchangeRates.await(),
-                quickAdds = quickAdds.await(),
-                simulations = simulations.await(),
-                simulationItems = simulationItems.await(),
-                paymentSources = paymentSources.await(),
-                knownShops = knownShops.await(),
+                ),
+                transactions = transactionDao.findAll(),
+                sharedPrefs = getSharedPrefsData(),
+                tags = tagDao.findAll(),
+                tagAssociations = tagAssociationDao.findAll(),
+                creditCards = creditCardDao.findAll(),
+                accountValues = accountValueDao.findAll(),
+                exchangeRates = exchangeRatesDao.findAllManuallyOverridden(),
+                quickAdds = transactionSources.quickAdds(),
+                simulations = simulationDao.findAll(),
+                simulationItems = simulationDao.findAllItems(),
+                paymentSources = transactionSources.paymentSources(),
+                knownShops = transactionSources.knownShops(),
             )
-
-            json.encodeToString(completeData)
         }
+        json.encodeToString(completeData)
     }
 
     // The settings as text, and the buckets' salary, share set aside (none when it's set aside as an
@@ -183,12 +135,11 @@ class BackupDataUseCase @Inject constructor(
         backupFileUri: Uri,
         onProgress: suspend (progressPercent: Double) -> Unit
     ): ImportResult = withContext(dispatchersProvider.io) {
-        val unzipped = File(context.cacheDir, "backup" + System.currentTimeMillis())
-        return@withContext try {
+        try {
             // A zip with the JSON inside, or the JSON itself; a file either refuses or can't be
             // read says why.
             val jsonString = if (fileSystem.isZip(backupFileUri)) {
-                extractAndReadBackupZip(backupFileUri, unzipped, onProgress)
+                fileSystem.readZip(backupFileUri).also { onProgress(ImportProgress.UNZIPPED) }
             } else {
                 fileSystem.read(backupFileUri, Charsets.UTF_16).getOrElse { throw it }
             }
@@ -197,7 +148,7 @@ class BackupDataUseCase @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // The database is as it was: the import's writes are one transaction.
+            // The wallet is as it was: the import's writes are one transaction, and its settings are put back.
             Timber.e(e, "Import failed")
             ImportResult(
                 rowsFound = 0,
@@ -208,40 +159,10 @@ class BackupDataUseCase @Inject constructor(
                 error = e.message ?: e.javaClass.simpleName,
             )
         } finally {
-            // Only what this import unzipped goes.
-            unzipped.deleteRecursively()
             // Whatever happened, what's in memory may not match the database any more: also when it's
             // stopped, as what was being saved then can be in.
             withContext(NonCancellable) { dataObserver.post(DataWriteEvent.AllDataChange) }
         }
-    }
-
-    private suspend fun extractAndReadBackupZip(
-        backupFileUri: Uri,
-        folder: File,
-        onProgress: suspend (progressPercent: Double) -> Unit
-    ): String {
-        fileSystem.unzip(backupFileUri, folder)
-
-        val filesArray = folder.listFiles()
-
-        onProgress(ImportProgress.UNZIPPED)
-
-        if (filesArray == null || filesArray.isEmpty()) {
-            error("Couldn't unzip")
-        }
-
-        val filesList = filesArray.toList().filter {
-            hasJsonExtension(it)
-        }
-
-        onProgress(ImportProgress.FILES_FOUND)
-
-        if (filesList.size != 1) {
-            error("Didn't unzip exactly one file.")
-        }
-
-        return fileSystem.read(filesList[0].toUri(), Charsets.UTF_16).getOrElse { throw it }
     }
 
     suspend fun importJson(
@@ -479,14 +400,4 @@ class BackupDataUseCase @Inject constructor(
     /** The rows whose key no other row shares, by that key. */
     private fun <T> List<T>.uniqueBy(key: (T) -> String): Map<String, T> =
         groupBy(key).filterValues { it.size == 1 }.mapValues { it.value.single() }
-
-    private fun hasJsonExtension(file: File): Boolean {
-        val name = file.name
-        val lastIndexOf = name.lastIndexOf(".")
-        if (lastIndexOf == -1) {
-            return false
-        }
-
-        return (name.substring(lastIndexOf).equals(".json", true))
-    }
 }

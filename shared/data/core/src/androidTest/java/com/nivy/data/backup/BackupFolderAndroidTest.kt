@@ -12,7 +12,6 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /** The folder the weekly backups go to, through Android and an app that keeps files. */
 @RunWith(AndroidJUnit4::class)
@@ -30,19 +29,16 @@ class BackupFolderAndroidTest {
     fun aZipSavedInTheFolderReadsBackAndCanBeDeleted() {
         // given
         val fileSystem = FileSystem(context)
-        val data = File.createTempFile("data", ".json", context.cacheDir).apply { writeText("everything") }
-        val unzipped = File(context.cacheDir, "unzipped-${System.nanoTime()}")
 
         // when
         val zip = backupFolder.newZip(Folder, "backup.zip")
-        fileSystem.zip(zip, listOf(data))
+        fileSystem.writeZip(zip, name = "data.json", text = "everything")
 
         // then: in the folder, and whole
         TestFolderProvider.files(context) shouldBe listOf("backup.zip")
         backupFolder.currentName(zip) shouldBe "backup.zip"
         fileSystem.isZip(zip) shouldBe true
-        fileSystem.unzip(zip, unzipped)
-        File(unzipped, data.name).readText() shouldBe "everything"
+        fileSystem.readZip(zip) shouldBe "everything"
 
         // when
         backupFolder.delete(zip)

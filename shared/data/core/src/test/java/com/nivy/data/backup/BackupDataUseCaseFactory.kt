@@ -4,6 +4,7 @@ import com.nivy.base.TestDispatchersProvider
 import com.nivy.data.DataObserver
 import com.nivy.data.backup.fake.FakeBaseCurrencyOnRestore
 import com.nivy.data.db.DatabaseTransaction
+import com.nivy.data.db.dao.LoanRecordDao
 import com.nivy.data.db.dao.fake.FakeAccountDao
 import com.nivy.data.db.dao.fake.FakeAccountValueDao
 import com.nivy.data.db.dao.fake.FakeBudgetDao
@@ -27,8 +28,8 @@ import io.mockk.mockk
 import kotlinx.serialization.json.Json
 
 /**
- * A backup test's use case, on fakes unless a test hands it its own, in the test's cache folder:
- * kept apart from the tests, which it would make too long a class.
+ * A backup test's use case, on fakes unless a test hands it its own: kept apart from the tests, which it
+ * would make too long a class.
  */
 internal fun BackupTestSetup.newBackupDataUseCase(
     accountDao: FakeAccountDao = FakeAccountDao(),
@@ -37,7 +38,7 @@ internal fun BackupTestSetup.newBackupDataUseCase(
     budgetDao: FakeBudgetDao = FakeBudgetDao(),
     appPreferences: AppPreferences = AppPreferences(InMemoryPreferencesDataStore()),
     loanDao: FakeLoanDao = FakeLoanDao(),
-    loanRecordDao: FakeLoanRecordDao = FakeLoanRecordDao(),
+    loanRecordDao: LoanRecordDao = FakeLoanRecordDao(),
     tagDao: FakeTagDao = FakeTagDao(),
     tagAssociationDao: FakeTagAssociationDao = FakeTagAssociationDao(),
     creditCardDao: FakeCreditCardDao = FakeCreditCardDao(),
@@ -50,6 +51,7 @@ internal fun BackupTestSetup.newBackupDataUseCase(
     knownShopDao: FakeKnownShopDao = FakeKnownShopDao(),
     fileSystem: FileSystem = mockk(relaxed = true),
     json: Json = this.json,
+    transaction: DatabaseTransaction = FakeDatabaseTransaction(),
 ): BackupDataUseCase {
     return BackupDataUseCase(
         accountDao = accountDao,
@@ -59,8 +61,6 @@ internal fun BackupTestSetup.newBackupDataUseCase(
         loanDao = loanDao,
         plannedPaymentRuleDao = plannedPaymentDao,
         transactionDao = transactionDao,
-
-        context = context,
         appPreferences = appPreferences,
         json = json,
         dispatchersProvider = TestDispatchersProvider,
@@ -79,7 +79,7 @@ internal fun BackupTestSetup.newBackupDataUseCase(
         ),
         simulationDao = simulationDao,
         baseCurrency = FakeBaseCurrencyOnRestore(),
-        transaction = FakeDatabaseTransaction(),
+        transaction = transaction,
     )
 }
 

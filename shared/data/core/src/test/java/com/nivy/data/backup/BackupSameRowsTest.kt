@@ -1,6 +1,5 @@
 package com.nivy.data.backup
 
-import android.content.Context
 import com.nivy.base.di.KotlinxSerializationModule
 import com.nivy.base.model.TransactionType
 import com.nivy.data.db.dao.fake.FakeAccountDao
@@ -10,7 +9,6 @@ import com.nivy.data.db.entity.AccountEntity
 import com.nivy.data.db.entity.CategoryEntity
 import com.nivy.data.db.entity.TransactionEntity
 import io.kotest.matchers.shouldBe
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import org.junit.Test
@@ -18,7 +16,6 @@ import org.junit.Test
 /** A backup restored into the wallet it came from, whose accounts and categories were renamed since. */
 class BackupSameRowsTest : BackupTestSetup {
     override val json = KotlinxSerializationModule.provideJson()
-    override val context = mockk<Context>(relaxed = true)
 
     private val accounts = FakeAccountDao()
     private val categories = FakeCategoryDao()

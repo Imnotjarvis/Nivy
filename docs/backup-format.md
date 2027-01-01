@@ -6,8 +6,14 @@ Backups are the only way to move data between phones: the app opts out of Androi
 ## The file
 
 Settings > Back up now writes a zip holding one JSON file, encoded as UTF-16, and so does the weekly
-backup. Importing takes that zip or the JSON file itself; a zip has to hold exactly one `.json` file
-and unzip to at most 256 MB.
+backup. It holds the wallet as it is at one moment: every table and the settings are read in one
+database transaction, and what's saved meanwhile waits for that alone, not for the file.
+
+Importing takes that zip or the JSON file itself. A zip has to hold exactly one `.json` file, those in
+its folders aside (a Mac adds one), and unzip to at most 256 MB. It's read straight from the zip, so
+nothing else is ever written to the phone, wherever the zip says it goes. A file that isn't a zip is
+read up to 32 million characters, a backup of about 100,000 transactions: any file on the phone can be
+picked, and a film would take more memory than the app has.
 
 The JSON is one object, `NivyCompleteData`. Every key is optional and an absent one reads as
 empty, so a backup from an older version imports, and an older version can import a newer backup
@@ -50,8 +56,8 @@ deleted. Nivy gets into that folder alone, without a storage permission.
 
 ## Importing
 
-- Every write happens in one database transaction: an import that fails leaves the wallet as it
-  was.
+- Every write happens in one database transaction, and the settings are put back when it fails: an
+  import that fails leaves the wallet as it was.
 - Rows an older version marked as deleted (`isDeleted`, for its cloud sync) are left out, before
   names are compared: one's name counts for nothing.
 - An account or category with the same name as one already in the app (and, for an account, the
@@ -82,9 +88,8 @@ deleted. Nivy gets into that folder alone, without a storage permission.
   before, and the backup doesn't replace, is converted first, as when the currency is changed in
   Settings (`BaseCurrencyOnRestore`): the budgets, the loans and their records without an account,
   the salary, and the exchange rates set by hand, where one of the backup's wins. All of it is in
-  the same transaction, and so are the settings then, put back if it fails. A rate the phone doesn't
-  have is downloaded before it starts; with none to be had the numbers stay as they are, and a
-  message says so.
+  the same transaction. A rate the phone doesn't have is downloaded before it starts; with none to be
+  had the numbers stay as they are, and a message says so.
 - A backup from before "Hide amounts" has the two settings it took the place of, `hide_current_balance`
   and `hide_income`: either one on turns it on, and both off leave it as it is.
 - A backup from before there was a choice of which amounts it hides (`amounts_to_hide`), or one that

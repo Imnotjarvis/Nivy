@@ -9,6 +9,7 @@ import io.mockk.every
 import io.mockk.mockk
 import org.junit.Test
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
@@ -55,15 +56,55 @@ class FileSystemTest {
 
         // when
         files.writeToFile(uri, "Date,Amount")
-        shouldThrow<IOException> { files.zip(uri, emptyList()) }
+        shouldThrow<IOException> { files.writeZip(uri, "data.json", "{}") }
 
         // then: cut to nothing first
         modes shouldBe listOf("wt", "wt")
     }
 
     @Test
+    fun `a CSV or a backup there's no room for says so`() {
+        // given: a file that takes nothing, as on a full phone
+        val full = FileSystem(
+            openFile = { _, _ ->
+                mockk(relaxUnitFun = true) { every { fileDescriptor } returns FileOutputStream("/dev/full").fd }
+            }
+        )
+
+        // when, then
+        full.writeToFile(uri, "Date,Amount").leftOrNull().shouldBeInstanceOf<IOException>()
+        shouldThrow<IOException> { full.writeZip(uri, "data.json", "{}") }
+    }
+
+    @Test
     fun `a read the provider gives no file for fails, as not found`() {
         fileSystem.read(uri).leftOrNull().shouldBeInstanceOf<FileNotFoundException>()
+        shouldThrow<FileNotFoundException> { fileSystem.readZip(uri) }
+    }
+
+    @Test
+    fun `a file is read as it was written, however long its lines are`() {
+        // given: letters of one to four bytes, so that some fall where one part read ends and the next starts
+        val text = "Café, 5 €, 😀 ".repeat(20_000) + "\n" + "last\n"
+        val file = File.createTempFile("backup", ".json")
+
+        // when, then
+        listOf(Charsets.UTF_8, Charsets.UTF_16).forEach { charset ->
+            file.writeText("-$text", charset)
+            reading(file).read(uri, charset).getOrNull() shouldBe "-$text"
+            file.writeText(text, charset)
+            reading(file).read(uri, charset).getOrNull() shouldBe text
+        }
+    }
+
+    @Test
+    fun `a file too long to be a backup or a CSV, as a film is, can't be read`() {
+        // given: one that never ends
+        val film = reading(File("/dev/zero"))
+
+        // when, then
+        film.read(uri, Charsets.UTF_8).leftOrNull().shouldBeInstanceOf<IOException>()
+        film.read(uri, Charsets.UTF_16).leftOrNull().shouldBeInstanceOf<IOException>()
     }
 
     @Test
@@ -88,6 +129,12 @@ class FileSystemTest {
 
         // then: none of them throws
     }
+
+    private fun reading(file: File) = FileSystem(
+        openFile = { _, _ ->
+            mockk(relaxUnitFun = true) { every { fileDescriptor } returns FileInputStream(file).fd }
+        }
+    )
 
     // Which files, by the size the provider gives for each, are deleted.
     private fun sizesDeleted(vararg sizes: Long): List<Long> = sizes.filter { size ->
