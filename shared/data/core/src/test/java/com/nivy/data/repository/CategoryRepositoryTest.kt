@@ -1,8 +1,6 @@
 package com.nivy.data.repository
 
-import com.nivy.base.TestDispatchersProvider
-import com.nivy.data.db.dao.read.CategoryDao
-import com.nivy.data.db.dao.write.WriteCategoryDao
+import com.nivy.data.db.dao.CategoryDao
 import com.nivy.data.db.entity.CategoryEntity
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
@@ -25,7 +23,6 @@ import java.util.UUID
 
 class CategoryRepositoryTest {
     private val categoryDao = mockk<CategoryDao>()
-    private val writeCategoryDao = mockk<WriteCategoryDao>()
 
     private lateinit var repository: CategoryRepository
 
@@ -34,8 +31,6 @@ class CategoryRepositoryTest {
         repository = CategoryRepository(
             mapper = CategoryMapper(),
             categoryDao = categoryDao,
-            writeCategoryDao = writeCategoryDao,
-            dispatchersProvider = TestDispatchersProvider,
             memoFactory = fakeRepositoryMemoFactory(),
         )
     }
@@ -201,7 +196,7 @@ class CategoryRepositoryTest {
     @Test
     fun `find max order num - null from the source`() = runTest {
         // given
-        coEvery { categoryDao.findMaxOrderNum() } returns null
+        coEvery { categoryDao.findAll() } returns emptyList()
 
         // when
         val num = repository.findMaxOrderNum()
@@ -213,7 +208,10 @@ class CategoryRepositoryTest {
     @Test
     fun `find max order num - number from the source`() = runTest {
         // given
-        coEvery { categoryDao.findMaxOrderNum() } returns 15.0
+        coEvery { categoryDao.findAll() } returns listOf(
+            CategoryEntity(name = "Home", color = 42, orderNum = 15.0),
+            CategoryEntity(name = "Fun", color = 42, orderNum = 1.0),
+        )
 
         // when
         val num = repository.findMaxOrderNum()
@@ -233,14 +231,14 @@ class CategoryRepositoryTest {
             orderNum = 3.0,
             id = CategoryId(id)
         )
-        coEvery { writeCategoryDao.save(any()) } just runs
+        coEvery { categoryDao.save(any()) } just runs
 
         // when
         repository.save(category)
 
         // then
         coVerify(exactly = 1) {
-            writeCategoryDao.save(
+            categoryDao.save(
                 CategoryEntity(
                     name = "Home",
                     color = 42,
@@ -257,28 +255,28 @@ class CategoryRepositoryTest {
     fun `delete by id`() = runTest {
         // given
         val categoryId = CategoryId(UUID.randomUUID())
-        coEvery { writeCategoryDao.deleteById(any()) } just runs
+        coEvery { categoryDao.deleteById(any()) } just runs
 
         // when
         repository.deleteById(categoryId)
 
         // then
         coVerify(exactly = 1) {
-            writeCategoryDao.deleteById(categoryId.value)
+            categoryDao.deleteById(categoryId.value)
         }
     }
 
     @Test
     fun `delete all`() = runTest {
         // given
-        coEvery { writeCategoryDao.deleteAll() } just runs
+        coEvery { categoryDao.deleteAll() } just runs
 
         // when
         repository.deleteAll()
 
         // then
         coVerify(exactly = 1) {
-            writeCategoryDao.deleteAll()
+            categoryDao.deleteAll()
         }
     }
 }

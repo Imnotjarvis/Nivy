@@ -6,11 +6,10 @@ import arrow.core.identity
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.TransactionType
 import com.nivy.data.db.DatabaseTransaction
+import com.nivy.data.db.dao.TransactionDao
 import com.nivy.data.db.dao.fake.FakeTagAssociationDao
 import com.nivy.data.db.dao.fake.FakeTagDao
 import com.nivy.data.db.dao.fake.FakeTransactionDao
-import com.nivy.data.db.dao.read.TransactionDao
-import com.nivy.data.db.dao.write.WriteTransactionDao
 import com.nivy.data.db.entity.TagAssociationEntity
 import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.invalidTransactionEntity
@@ -50,7 +49,6 @@ class TransactionRepositoryTest {
 
     private val mapper = mockk<TransactionMapper>()
     private val transactionDao = mockk<TransactionDao>()
-    private val writeTransactionDao = mockk<WriteTransactionDao>()
     private val tagRepository = mockk<TagRepository>(relaxed = true)
 
     // The database transaction's block runs as it is; writes says, for each write in turn,
@@ -80,7 +78,6 @@ class TransactionRepositoryTest {
     ): TransactionRepository = TransactionRepository(
         mapper = mapper,
         transactionDao = fakeDao ?: transactionDao,
-        writeTransactionDao = fakeDao ?: writeTransactionDao,
         dispatchersProvider = TestDispatchersProvider,
         tagRepository = tagRepository,
         databaseTransaction = databaseTransaction,
@@ -419,14 +416,11 @@ class TransactionRepositoryTest {
         repository = TransactionRepository(
             mapper = mapper,
             transactionDao = dao,
-            writeTransactionDao = dao,
             dispatchersProvider = TestDispatchersProvider,
             tagRepository = TagRepository(
                 mapper = TagMapper(),
                 tagDao = tags,
                 tagAssociationDao = links,
-                writeTagDao = tags,
-                writeTagAssociationDao = links,
                 dispatchersProvider = TestDispatchersProvider,
                 memoFactory = fakeRepositoryMemoFactory(),
                 databaseTransaction = databaseTransaction,
@@ -457,9 +451,9 @@ class TransactionRepositoryTest {
     @Test
     fun `a transaction and its tags' links are deleted in one database transaction`() = runTest {
         // given
-        coEvery { writeTransactionDao.deleteById(any()) } answers { writes += inTransaction }
-        coEvery { writeTransactionDao.deletedByRecurringRuleIdAndNoDateTime(any()) } answers { writes += inTransaction }
-        coEvery { writeTransactionDao.deleteAllByAccountId(any()) } answers { writes += inTransaction }
+        coEvery { transactionDao.deleteById(any()) } answers { writes += inTransaction }
+        coEvery { transactionDao.deletedByRecurringRuleIdAndNoDateTime(any()) } answers { writes += inTransaction }
+        coEvery { transactionDao.deleteAllByAccountId(any()) } answers { writes += inTransaction }
         coEvery { tagRepository.deleteLinksOfDeletedTransactions() } answers { writes += inTransaction }
 
         // when

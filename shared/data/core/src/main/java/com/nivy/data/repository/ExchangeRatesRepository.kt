@@ -3,8 +3,7 @@ package com.nivy.data.repository
 import arrow.core.Either
 import arrow.core.raise.either
 import com.nivy.base.threading.DispatchersProvider
-import com.nivy.data.db.dao.read.ExchangeRatesDao
-import com.nivy.data.db.dao.write.WriteExchangeRatesDao
+import com.nivy.data.db.dao.ExchangeRatesDao
 import com.nivy.data.model.ExchangeRate
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.remote.RemoteExchangeRatesDataSource
@@ -18,7 +17,6 @@ import javax.inject.Inject
 class ExchangeRatesRepository @Inject constructor(
     private val mapper: ExchangeRateMapper,
     private val exchangeRatesDao: ExchangeRatesDao,
-    private val writeExchangeRatesDao: WriteExchangeRatesDao,
     private val remoteExchangeRatesDataSource: RemoteExchangeRatesDataSource,
     private val dispatchers: DispatchersProvider,
 ) {
@@ -55,13 +53,13 @@ class ExchangeRatesRepository @Inject constructor(
 
     suspend fun save(value: ExchangeRate) {
         withContext(dispatchers.io) {
-            writeExchangeRatesDao.save(with(mapper) { value.toEntity() })
+            exchangeRatesDao.save(with(mapper) { value.toEntity() })
         }
     }
 
     suspend fun saveManyRates(values: List<ExchangeRate>) {
         withContext(dispatchers.io) {
-            writeExchangeRatesDao.saveMany(
+            exchangeRatesDao.saveMany(
                 values.map {
                     with(mapper) { it.toEntity() }
                 },
@@ -71,7 +69,7 @@ class ExchangeRatesRepository @Inject constructor(
 
     suspend fun deleteAll() {
         withContext(dispatchers.io) {
-            writeExchangeRatesDao.deleteAll()
+            exchangeRatesDao.deleteAll()
         }
     }
 
@@ -79,7 +77,7 @@ class ExchangeRatesRepository @Inject constructor(
         baseCurrency: AssetCode,
         currency: AssetCode
     ): Unit = withContext(dispatchers.io) {
-        writeExchangeRatesDao.deleteByBaseCurrencyAndCurrency(
+        exchangeRatesDao.deleteByBaseCurrencyAndCurrency(
             baseCurrency = baseCurrency.code,
             currency = currency.code
         )

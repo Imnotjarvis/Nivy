@@ -18,7 +18,6 @@ class CreditCardRepositoryTest {
     private val dao = FakeCreditCardDao()
     private val repository = CreditCardRepository(
         creditCardDao = dao,
-        writeCreditCardDao = dao,
         mapper = CreditCardMapper(),
         dispatchersProvider = TestDispatchersProvider,
     )

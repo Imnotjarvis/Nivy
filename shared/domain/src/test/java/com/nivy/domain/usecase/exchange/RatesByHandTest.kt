@@ -8,8 +8,8 @@ import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.DataObserver
 import com.nivy.data.db.DatabaseTransaction
+import com.nivy.data.db.dao.ExchangeRatesDao
 import com.nivy.data.db.dao.fake.FakeExchangeRatesDao
-import com.nivy.data.db.dao.write.WriteExchangeRatesDao
 import com.nivy.data.db.entity.ExchangeRateEntity
 import com.nivy.data.model.MissingRate
 import com.nivy.data.model.primitive.AssetCode
@@ -46,7 +46,7 @@ class RatesByHandTest {
 
     // Whether the phone has no room for the rates of a download.
     private var full = false
-    private val writeDao = object : WriteExchangeRatesDao by dao {
+    private val phoneDao = object : ExchangeRatesDao by dao {
         override suspend fun saveMany(value: List<ExchangeRateEntity>) {
             if (full) throw SQLiteFullException("database or disk is full")
             dao.saveMany(value)
@@ -57,8 +57,7 @@ class RatesByHandTest {
         ExchangeRatesResponse(mapOf("eur" to 1.0, "usd" to 2.0, "gbp" to 0.5, "jpy" to 160.0)).right()
     private val repository = ExchangeRatesRepository(
         mapper = ExchangeRateMapper(),
-        exchangeRatesDao = dao,
-        writeExchangeRatesDao = writeDao,
+        exchangeRatesDao = phoneDao,
         remoteExchangeRatesDataSource = mockk<RemoteExchangeRatesDataSource> {
             coEvery { fetchEurExchangeRates() } answers { download }
         },

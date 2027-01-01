@@ -16,7 +16,7 @@ class KeepTransfersWithDeletedAccountsMigrationTest {
 
     private val accountDao = FakeAccountDao()
     private val transactionDao = FakeTransactionDao(accounts = accountDao)
-    private val migration = KeepTransfersWithDeletedAccountsMigration(accountDao, transactionDao, transactionDao)
+    private val migration = KeepTransfersWithDeletedAccountsMigration(accountDao, transactionDao)
 
     private val revolut = AccountEntity(name = "Revolut", currency = "USD", color = 0)
     private val cash = AccountEntity(name = "Cash", currency = "USD", color = 0)

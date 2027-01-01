@@ -192,7 +192,7 @@ One that looks smaller than those around it gives way to another drawing, as
   the month it's charged in: it's then dated by the card's days as they are, and so is a copy of it.
   One saved again with its loan keeps it too (`LoanTransactionsUseCase`).
   A card removed leaves what it paid on the day it's charged, and a transfer keeps when it was made
-  too, from when the account it went to has the money (`WriteCreditCardDao`), until the person
+  too, from when the account it went to has the money (`CreditCardDao`), until the person
   changes its day, its card or its type.
 - **A category's page opened from a total:** it counts the accounts that total counts, in the
   month before and in what's due too: from Expenses those in the balance, from a budget the

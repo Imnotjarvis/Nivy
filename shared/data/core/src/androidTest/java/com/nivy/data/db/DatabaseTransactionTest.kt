@@ -47,9 +47,9 @@ class DatabaseTransactionTest {
 
         val cut = runCatching {
             DatabaseTransaction(db, DataObserver()).run {
-                db.writeAccountDao.save(cash)
+                db.accountDao.save(cash)
                 // As a repository writes: on the IO dispatcher, still in the transaction.
-                withContext(Dispatchers.IO) { db.writeAccountDao.save(bank) }
+                withContext(Dispatchers.IO) { db.accountDao.save(bank) }
                 error("Cut short")
             }
         }
@@ -79,7 +79,7 @@ class DatabaseTransactionTest {
         val cut = runCatching {
             DatabaseTransaction(db, observer).run {
                 memo.save(cash) {
-                    db.writeAccountDao.save(AccountEntity(name = "Cash", currency = "EUR", color = 0, id = it.id.value))
+                    db.accountDao.save(AccountEntity(name = "Cash", currency = "EUR", color = 0, id = it.id.value))
                 }
                 error("Cut short")
             }

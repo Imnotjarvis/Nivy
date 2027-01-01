@@ -65,8 +65,6 @@ internal class HomeNumbers {
     val accounts = AccountRepository(
         mapper = AccountMapper(currencies),
         accountDao = accountDao,
-        writeAccountDao = accountDao,
-        dispatchersProvider = TestDispatchersProvider,
         memoFactory = fakeRepositoryMemoFactory(),
     )
     private val databaseTransaction = object : DatabaseTransaction(mockk(), mockk()) {
@@ -78,8 +76,6 @@ internal class HomeNumbers {
         mapper = TagMapper(),
         tagDao = tagDao,
         tagAssociationDao = tagLinkDao,
-        writeTagDao = tagDao,
-        writeTagAssociationDao = tagLinkDao,
         dispatchersProvider = TestDispatchersProvider,
         memoFactory = fakeRepositoryMemoFactory(),
         databaseTransaction = databaseTransaction,
@@ -87,7 +83,6 @@ internal class HomeNumbers {
     val transactions = TransactionRepository(
         mapper = TransactionMapper(accounts),
         transactionDao = transactionDao,
-        writeTransactionDao = transactionDao,
         dispatchersProvider = TestDispatchersProvider,
         tagRepository = tags,
         databaseTransaction = databaseTransaction,
@@ -96,7 +91,6 @@ internal class HomeNumbers {
         exchangeRatesRepository = ExchangeRatesRepository(
             mapper = ExchangeRateMapper(),
             exchangeRatesDao = ratesDao,
-            writeExchangeRatesDao = ratesDao,
             remoteExchangeRatesDataSource = mockk(),
             dispatchers = TestDispatchersProvider,
         ),
@@ -105,7 +99,6 @@ internal class HomeNumbers {
     private val creditCardDao = FakeCreditCardDao()
     val creditCards = CreditCardRepository(
         creditCardDao = creditCardDao,
-        writeCreditCardDao = creditCardDao,
         mapper = CreditCardMapper(),
         dispatchersProvider = TestDispatchersProvider,
     )
@@ -118,7 +111,6 @@ internal class HomeNumbers {
         transactionRepository = transactions,
         accountValueRepository = AccountValueRepository(
             accountValueDao = accountValueDao,
-            writeAccountValueDao = accountValueDao,
             mapper = AccountValueMapper(),
             dispatchersProvider = TestDispatchersProvider,
         ),

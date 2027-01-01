@@ -45,7 +45,6 @@ class CardBillTest {
         transactionRepository = home.transactions,
         plannedPaymentRuleRepository = PlannedPaymentRuleRepository(
             plannedPaymentRuleDao = rulesDao,
-            writePlannedPaymentRuleDao = rulesDao,
             mapper = PlannedPaymentRuleMapper(),
             dispatchersProvider = TestDispatchersProvider,
         ),

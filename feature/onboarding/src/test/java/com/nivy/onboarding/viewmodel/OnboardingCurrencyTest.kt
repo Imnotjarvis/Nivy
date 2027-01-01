@@ -84,8 +84,6 @@ class OnboardingCurrencyTest {
     private val accounts = AccountRepository(
         mapper = AccountMapper(currencies),
         accountDao = accountDao,
-        writeAccountDao = accountDao,
-        dispatchersProvider = TestDispatchersProvider,
         memoFactory = fakeRepositoryMemoFactory(),
     )
     private val budgetDao = FakeBudgetDao()
@@ -99,7 +97,6 @@ class OnboardingCurrencyTest {
     private val rates = ExchangeRatesRepository(
         mapper = ExchangeRateMapper(),
         exchangeRatesDao = ratesDao,
-        writeExchangeRatesDao = ratesDao,
         remoteExchangeRatesDataSource = mockk<RemoteExchangeRatesDataSource> {
             coEvery { fetchEurExchangeRates() } coAnswers {
                 downloaded.await()
@@ -164,11 +161,9 @@ class OnboardingCurrencyTest {
             syncExchangeRatesUseCase = syncExchangeRates,
             appPreferences = preferences,
             accountRepository = accounts,
-            budgetRepository = BudgetRepository(budgetDao, budgetDao, BudgetMapper(), TestDispatchersProvider),
+            budgetRepository = BudgetRepository(budgetDao, BudgetMapper(), TestDispatchersProvider),
             loanRepository = LoanRepository(
                 loanDao,
-                loanDao,
-                loanRecordDao,
                 loanRecordDao,
                 LoanMapper(),
                 TestDispatchersProvider,

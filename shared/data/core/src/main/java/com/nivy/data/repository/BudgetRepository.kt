@@ -1,8 +1,7 @@
 package com.nivy.data.repository
 
 import com.nivy.base.threading.DispatchersProvider
-import com.nivy.data.db.dao.read.BudgetDao
-import com.nivy.data.db.dao.write.WriteBudgetDao
+import com.nivy.data.db.dao.BudgetDao
 import com.nivy.data.model.Budget
 import com.nivy.data.model.BudgetId
 import com.nivy.data.repository.mapper.BudgetMapper
@@ -11,7 +10,6 @@ import javax.inject.Inject
 
 class BudgetRepository @Inject constructor(
     private val budgetDao: BudgetDao,
-    private val writeBudgetDao: WriteBudgetDao,
     private val mapper: BudgetMapper,
     private val dispatchersProvider: DispatchersProvider,
 ) {
@@ -25,18 +23,18 @@ class BudgetRepository @Inject constructor(
     }
 
     suspend fun save(value: Budget): Unit = withContext(dispatchersProvider.io) {
-        writeBudgetDao.save(with(mapper) { value.toEntity() })
+        budgetDao.save(with(mapper) { value.toEntity() })
     }
 
     suspend fun saveMany(values: List<Budget>): Unit = withContext(dispatchersProvider.io) {
-        writeBudgetDao.saveMany(values.map { with(mapper) { it.toEntity() } })
+        budgetDao.saveMany(values.map { with(mapper) { it.toEntity() } })
     }
 
     suspend fun deleteById(id: BudgetId): Unit = withContext(dispatchersProvider.io) {
-        writeBudgetDao.deleteById(id.value)
+        budgetDao.deleteById(id.value)
     }
 
     suspend fun deleteAll(): Unit = withContext(dispatchersProvider.io) {
-        writeBudgetDao.deleteAll()
+        budgetDao.deleteAll()
     }
 }

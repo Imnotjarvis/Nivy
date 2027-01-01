@@ -9,40 +9,23 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.nivy.data.db.dao.read.AccountDao
-import com.nivy.data.db.dao.read.BudgetDao
-import com.nivy.data.db.dao.read.CategoryDao
-import com.nivy.data.db.dao.read.AccountValueDao
-import com.nivy.data.db.dao.read.CreditCardDao
-import com.nivy.data.db.dao.read.ExchangeRatesDao
-import com.nivy.data.db.dao.read.KnownShopDao
-import com.nivy.data.db.dao.read.LoanDao
-import com.nivy.data.db.dao.read.LoanRecordDao
-import com.nivy.data.db.dao.read.PaymentNotificationDao
-import com.nivy.data.db.dao.read.PaymentSourceDao
-import com.nivy.data.db.dao.read.PlannedPaymentRuleDao
-import com.nivy.data.db.dao.read.QuickAddDao
-import com.nivy.data.db.dao.read.SimulationDao
-import com.nivy.data.db.dao.read.TagAssociationDao
-import com.nivy.data.db.dao.read.TagDao
-import com.nivy.data.db.dao.read.TransactionDao
-import com.nivy.data.db.dao.write.WriteAccountDao
-import com.nivy.data.db.dao.write.WriteBudgetDao
-import com.nivy.data.db.dao.write.WriteCategoryDao
-import com.nivy.data.db.dao.write.WriteAccountValueDao
-import com.nivy.data.db.dao.write.WriteCreditCardDao
-import com.nivy.data.db.dao.write.WriteExchangeRatesDao
-import com.nivy.data.db.dao.write.WriteKnownShopDao
-import com.nivy.data.db.dao.write.WriteLoanDao
-import com.nivy.data.db.dao.write.WriteLoanRecordDao
-import com.nivy.data.db.dao.write.WritePaymentNotificationDao
-import com.nivy.data.db.dao.write.WritePaymentSourceDao
-import com.nivy.data.db.dao.write.WritePlannedPaymentRuleDao
-import com.nivy.data.db.dao.write.WriteQuickAddDao
-import com.nivy.data.db.dao.write.WriteSimulationDao
-import com.nivy.data.db.dao.write.WriteTagAssociationDao
-import com.nivy.data.db.dao.write.WriteTagDao
-import com.nivy.data.db.dao.write.WriteTransactionDao
+import com.nivy.data.db.dao.AccountDao
+import com.nivy.data.db.dao.BudgetDao
+import com.nivy.data.db.dao.CategoryDao
+import com.nivy.data.db.dao.AccountValueDao
+import com.nivy.data.db.dao.CreditCardDao
+import com.nivy.data.db.dao.ExchangeRatesDao
+import com.nivy.data.db.dao.KnownShopDao
+import com.nivy.data.db.dao.LoanDao
+import com.nivy.data.db.dao.LoanRecordDao
+import com.nivy.data.db.dao.PaymentNotificationDao
+import com.nivy.data.db.dao.PaymentSourceDao
+import com.nivy.data.db.dao.PlannedPaymentRuleDao
+import com.nivy.data.db.dao.QuickAddDao
+import com.nivy.data.db.dao.SimulationDao
+import com.nivy.data.db.dao.TagAssociationDao
+import com.nivy.data.db.dao.TagDao
+import com.nivy.data.db.dao.TransactionDao
 import com.nivy.data.db.entity.AccountEntity
 import com.nivy.data.db.entity.BudgetEntity
 import com.nivy.data.db.entity.CategoryEntity
@@ -128,24 +111,6 @@ abstract class NivyRoomDatabase : RoomDatabase() {
     abstract val paymentNotificationDao: PaymentNotificationDao
     abstract val paymentSourceDao: PaymentSourceDao
     abstract val knownShopDao: KnownShopDao
-
-    abstract val writeAccountDao: WriteAccountDao
-    abstract val writeTransactionDao: WriteTransactionDao
-    abstract val writeCategoryDao: WriteCategoryDao
-    abstract val writeBudgetDao: WriteBudgetDao
-    abstract val writePlannedPaymentRuleDao: WritePlannedPaymentRuleDao
-    abstract val writeExchangeRatesDao: WriteExchangeRatesDao
-    abstract val writeLoanDao: WriteLoanDao
-    abstract val writeLoanRecordDao: WriteLoanRecordDao
-    abstract val writeTagDao: WriteTagDao
-    abstract val writeTagAssociationDao: WriteTagAssociationDao
-    abstract val writeCreditCardDao: WriteCreditCardDao
-    abstract val writeAccountValueDao: WriteAccountValueDao
-    abstract val writeQuickAddDao: WriteQuickAddDao
-    abstract val writeSimulationDao: WriteSimulationDao
-    abstract val writePaymentNotificationDao: WritePaymentNotificationDao
-    abstract val writePaymentSourceDao: WritePaymentSourceDao
-    abstract val writeKnownShopDao: WriteKnownShopDao
 
     companion object {
         const val DB_NAME = "ivywallet.db"

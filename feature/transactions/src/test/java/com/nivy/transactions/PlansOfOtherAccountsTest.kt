@@ -60,16 +60,12 @@ class PlansOfOtherAccountsTest {
     private val accounts = AccountRepository(
         mapper = AccountMapper(mockk()),
         accountDao = accountDao,
-        writeAccountDao = accountDao,
-        dispatchersProvider = TestDispatchersProvider,
         memoFactory = fakeRepositoryMemoFactory(),
     )
     private val tags = TagRepository(
         mapper = TagMapper(),
         tagDao = tagDao,
         tagAssociationDao = tagLinkDao,
-        writeTagDao = tagDao,
-        writeTagAssociationDao = tagLinkDao,
         dispatchersProvider = TestDispatchersProvider,
         memoFactory = fakeRepositoryMemoFactory(),
         databaseTransaction = inPlace,
@@ -77,14 +73,12 @@ class PlansOfOtherAccountsTest {
     private val transactions = TransactionRepository(
         mapper = TransactionMapper(accounts),
         transactionDao = transactionDao,
-        writeTransactionDao = transactionDao,
         dispatchersProvider = TestDispatchersProvider,
         tagRepository = tags,
         databaseTransaction = inPlace,
     )
     private val rules = PlannedPaymentRuleRepository(
         plannedPaymentRuleDao = rulesDao,
-        writePlannedPaymentRuleDao = rulesDao,
         mapper = PlannedPaymentRuleMapper(),
         dispatchersProvider = TestDispatchersProvider,
     )

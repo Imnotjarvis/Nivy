@@ -1,7 +1,6 @@
 package com.nivy.data.db.dao.fake
 
-import com.nivy.data.db.dao.read.CategoryDao
-import com.nivy.data.db.dao.write.WriteCategoryDao
+import com.nivy.data.db.dao.CategoryDao
 import com.nivy.data.db.entity.CategoryEntity
 import org.jetbrains.annotations.VisibleForTesting
 import java.util.UUID
@@ -15,7 +14,7 @@ class FakeCategoryDao(
     private val transactions: FakeTransactionDao = FakeTransactionDao(),
     private val plannedPayments: FakePlannedPaymentDao = FakePlannedPaymentDao(),
     private val quickAdds: FakeQuickAddDao = FakeQuickAddDao(),
-) : CategoryDao, WriteCategoryDao {
+) : CategoryDao {
     private val items = mutableListOf<CategoryEntity>()
 
     override suspend fun findAll(): List<CategoryEntity> {
@@ -24,10 +23,6 @@ class FakeCategoryDao(
 
     override suspend fun findById(id: UUID): CategoryEntity? {
         return items.find { it.id == id }
-    }
-
-    override suspend fun findMaxOrderNum(): Double? {
-        return items.maxOfOrNull { it.orderNum }
     }
 
     override suspend fun save(value: CategoryEntity) {

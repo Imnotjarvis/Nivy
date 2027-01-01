@@ -72,16 +72,12 @@ internal class PaymentsFixture {
     private val timeProvider = mockk<TimeProvider> { every { utcNow() } answers { now } }
     private val repository = PaymentNotificationRepository(
         paymentNotificationDao = rows,
-        writePaymentNotificationDao = rows,
         paymentSourceDao = sources,
-        writePaymentSourceDao = sources,
         knownShopDao = shops,
-        writeKnownShopDao = shops,
         dispatchersProvider = TestDispatchersProvider,
     )
     private val creditCards = CreditCardRepository(
         creditCardDao = cardDao,
-        writeCreditCardDao = cardDao,
         mapper = CreditCardMapper(),
         dispatchersProvider = TestDispatchersProvider,
     )
@@ -95,9 +91,7 @@ internal class PaymentsFixture {
     }
     val categories = CategoryRepository(
         mapper = CategoryMapper(),
-        writeCategoryDao = categoryDao,
         categoryDao = categoryDao,
-        dispatchersProvider = TestDispatchersProvider,
         memoFactory = fakeRepositoryMemoFactory(),
     )
     val knownShops = KnownShops(

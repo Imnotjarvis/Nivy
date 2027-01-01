@@ -3,8 +3,7 @@ package com.nivy.data.repository
 import com.nivy.base.model.AccountType
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.db.dao.read.AccountDao
-import com.nivy.data.db.dao.write.WriteAccountDao
+import com.nivy.data.db.dao.AccountDao
 import com.nivy.data.db.entity.AccountEntity
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
@@ -26,7 +25,6 @@ import java.util.UUID
 
 class AccountRepositoryTest {
     val accountDao = mockk<AccountDao>()
-    val writeAccountDao = mockk<WriteAccountDao>()
 
     private lateinit var repository: AccountRepository
 
@@ -41,8 +39,6 @@ class AccountRepositoryTest {
                 )
             ),
             accountDao = accountDao,
-            writeAccountDao = writeAccountDao,
-            dispatchersProvider = TestDispatchersProvider,
             memoFactory = fakeRepositoryMemoFactory(),
         )
     }
@@ -234,7 +230,7 @@ class AccountRepositoryTest {
     @Test
     fun `finds max order num - no accounts`() = runTest {
         // given
-        coEvery { accountDao.findMaxOrderNum() } returns null
+        coEvery { accountDao.findAll() } returns emptyList()
 
         // when
         val orderNum = repository.findMaxOrderNum()
@@ -246,7 +242,10 @@ class AccountRepositoryTest {
     @Test
     fun `finds max order num - existing account`() = runTest {
         // given
-        coEvery { accountDao.findMaxOrderNum() } returns 42.0
+        coEvery { accountDao.findAll() } returns listOf(
+            AccountEntity(name = "Bank", currency = "BGN", color = 1, orderNum = 42.0),
+            AccountEntity(name = "Cash", currency = "BGN", color = 1, orderNum = 1.0),
+        )
 
         // when
         val orderNum = repository.findMaxOrderNum()
@@ -259,7 +258,7 @@ class AccountRepositoryTest {
     fun save() = runTest {
         // given
         val accountId = AccountId(UUID.randomUUID())
-        coEvery { writeAccountDao.save(any()) } just runs
+        coEvery { accountDao.save(any()) } just runs
         val account = Account(
             id = accountId,
             name = NotBlankTrimmedString.unsafe("Bank"),
@@ -277,7 +276,7 @@ class AccountRepositoryTest {
 
         // then
         coVerify(exactly = 1) {
-            writeAccountDao.save(
+            accountDao.save(
                 AccountEntity(
                     name = "Bank",
                     currency = "BGN",
@@ -297,7 +296,7 @@ class AccountRepositoryTest {
         // given
         val account1Id = AccountId(UUID.randomUUID())
         val account2Id = AccountId(UUID.randomUUID())
-        coEvery { writeAccountDao.saveMany(any()) } just runs
+        coEvery { accountDao.saveMany(any()) } just runs
         val accounts = listOf(
             Account(
                 id = account1Id,
@@ -328,7 +327,7 @@ class AccountRepositoryTest {
 
         // then
         coVerify(exactly = 1) {
-            writeAccountDao.saveMany(
+            accountDao.saveMany(
                 listOf(
                     AccountEntity(
                         name = "Bank",
@@ -359,28 +358,28 @@ class AccountRepositoryTest {
     fun `delete by id`() = runTest {
         // given
         val accountId = AccountId(UUID.randomUUID())
-        coEvery { writeAccountDao.deleteById(any()) } just runs
+        coEvery { accountDao.deleteById(any()) } just runs
 
         // when
         repository.deleteById(accountId)
 
         // then
         coVerify(exactly = 1) {
-            writeAccountDao.deleteById(accountId.value)
+            accountDao.deleteById(accountId.value)
         }
     }
 
     @Test
     fun `delete all`() = runTest {
         // given
-        coEvery { writeAccountDao.deleteAll() } just runs
+        coEvery { accountDao.deleteAll() } just runs
 
         // when
         repository.deleteAll()
 
         // then
         coVerify(exactly = 1) {
-            writeAccountDao.deleteAll()
+            accountDao.deleteAll()
         }
     }
 }

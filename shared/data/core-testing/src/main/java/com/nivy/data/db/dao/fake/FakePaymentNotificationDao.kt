@@ -1,14 +1,13 @@
 package com.nivy.data.db.dao.fake
 
-import com.nivy.data.db.dao.read.PaymentNotificationDao
-import com.nivy.data.db.dao.write.WritePaymentNotificationDao
+import com.nivy.data.db.dao.PaymentNotificationDao
 import com.nivy.data.db.entity.PaymentNotificationEntity
 import org.jetbrains.annotations.VisibleForTesting
 import java.time.Instant
 import java.util.UUID
 
 @VisibleForTesting
-class FakePaymentNotificationDao : PaymentNotificationDao, WritePaymentNotificationDao {
+class FakePaymentNotificationDao : PaymentNotificationDao {
     private val items = mutableListOf<PaymentNotificationEntity>()
 
     override suspend fun findSince(since: Instant): List<PaymentNotificationEntity> =

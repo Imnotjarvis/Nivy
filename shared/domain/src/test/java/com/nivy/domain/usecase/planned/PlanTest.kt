@@ -49,7 +49,6 @@ abstract class PlanTest {
     private val rulesDao = FakePlannedPaymentDao()
     private val rules = PlannedPaymentRuleRepository(
         plannedPaymentRuleDao = rulesDao,
-        writePlannedPaymentRuleDao = rulesDao,
         mapper = PlannedPaymentRuleMapper(),
         dispatchersProvider = TestDispatchersProvider,
     )

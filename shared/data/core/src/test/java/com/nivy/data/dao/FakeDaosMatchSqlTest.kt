@@ -3,6 +3,7 @@ package com.nivy.data.dao
 import com.nivy.base.model.IntervalType
 import com.nivy.base.model.LoanType
 import com.nivy.base.model.TransactionType
+import com.nivy.data.db.dao.fake.FakeAccountDao
 import com.nivy.data.db.dao.fake.FakeBudgetDao
 import com.nivy.data.db.dao.fake.FakeCategoryDao
 import com.nivy.data.db.dao.fake.FakeKnownShopDao
@@ -16,6 +17,7 @@ import com.nivy.data.db.dao.fake.FakeSimulationDao
 import com.nivy.data.db.dao.fake.FakeTagAssociationDao
 import com.nivy.data.db.dao.fake.FakeTagDao
 import com.nivy.data.db.dao.fake.FakeTransactionDao
+import com.nivy.data.db.entity.AccountEntity
 import com.nivy.data.db.entity.BudgetEntity
 import com.nivy.data.db.entity.CategoryEntity
 import com.nivy.data.db.entity.KnownShopEntity
@@ -44,6 +46,18 @@ class FakeDaosMatchSqlTest {
 
     @Test
     fun `saving again what has the same key replaces it, as Room's upsert does`() = runTest {
+        val accounts = FakeAccountDao()
+        val account = AccountEntity("Cash", "EUR", color = 0)
+        accounts.save(account)
+        accounts.saveMany(listOf(account.copy(name = "Wallet")))
+        accounts.findAll() shouldBe listOf(account.copy(name = "Wallet"))
+
+        val categories = FakeCategoryDao()
+        val category = CategoryEntity("Food", color = 0)
+        categories.save(category)
+        categories.saveMany(listOf(category.copy(name = "Groceries")))
+        categories.findAll() shouldBe listOf(category.copy(name = "Groceries"))
+
         val budgets = FakeBudgetDao()
         val budget = BudgetEntity("Food", 400.0, null, null, orderId = 0.0)
         budgets.save(budget)
@@ -113,6 +127,23 @@ class FakeDaosMatchSqlTest {
         dao.save(transaction(dueDate = Later))
 
         dao.findAllDueToBetweenByAccount(Now, Later, account).toSet() shouldBe setOf(own, incoming)
+    }
+
+    @Test
+    fun `what's due comes by its due date, the first due first, as ORDER BY does`() = runTest {
+        val dao = FakeTransactionDao()
+        val category = UUID.randomUUID()
+        val later = transaction(dueDate = Later)
+        val first = transaction(dueDate = Now)
+        val laterInCategory = transaction(dueDate = Later.minusMillis(1)).copy(categoryId = category)
+        val firstInCategory = transaction(dueDate = Now.plusMillis(1)).copy(categoryId = category)
+        dao.saveMany(listOf(later, laterInCategory, firstInCategory, first))
+
+        dao.findAllDueToBetween(Now, Later) shouldBe listOf(first, firstInCategory, laterInCategory, later)
+        dao.findAllDueToBetweenByAccount(Now, Later, Account) shouldBe
+            listOf(first, firstInCategory, laterInCategory, later)
+        dao.findAllDueToBetweenByCategory(Now, Later, category) shouldBe listOf(firstInCategory, laterInCategory)
+        dao.findAllDueToBetweenByCategoryUnspecified(Now, Later) shouldBe listOf(first, later)
     }
 
     @Test

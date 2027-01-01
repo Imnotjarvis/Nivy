@@ -1,9 +1,8 @@
 package com.nivy.data.db.dao.fake
 
 import com.nivy.base.model.TransactionType
-import com.nivy.data.db.dao.read.AccountDao
-import com.nivy.data.db.dao.read.TransactionDao
-import com.nivy.data.db.dao.write.WriteTransactionDao
+import com.nivy.data.db.dao.AccountDao
+import com.nivy.data.db.dao.TransactionDao
 import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.model.BalanceChange
 import org.jetbrains.annotations.VisibleForTesting
@@ -17,15 +16,14 @@ import java.util.UUID
 @VisibleForTesting
 class FakeTransactionDao(
     private val accounts: AccountDao = FakeAccountDao(),
-) : TransactionDao, WriteTransactionDao {
+) : TransactionDao {
     private val items = mutableListOf<TransactionEntity>()
 
+    // What's due has no date yet, so its due date orders it.
+    private val byDateThenDueDate = compareByDescending<TransactionEntity> { it.dateTime }.thenBy { it.dueDate }
+
     override suspend fun findAll(): List<TransactionEntity> {
-        return items
-            .sortedWith(
-                compareByDescending<TransactionEntity> { it.dateTime }
-                    .then(compareBy { it.dueDate })
-            )
+        return items.sortedWith(byDateThenDueDate)
     }
 
     override suspend fun hasTransactions(): Boolean {
@@ -162,7 +160,7 @@ class FakeTransactionDao(
         return items.filter {
             val dueDate = it.dueDate ?: return@filter false
             isBetween(dueDate, startDate, endDate)
-        }.sortedByDescending { it.dateTime }
+        }.sortedBy { it.dueDate }
     }
 
     override suspend fun findAllDueToBetweenByCategory(
@@ -173,7 +171,7 @@ class FakeTransactionDao(
         return items.filter {
             val dueDate = it.dueDate ?: return@filter false
             isBetween(dueDate, startDate, endDate) && it.categoryId == categoryId
-        }.sortedByDescending { it.dateTime }
+        }.sortedWith(byDateThenDueDate)
     }
 
     override suspend fun findAllDueToBetweenByCategoryUnspecified(
@@ -183,7 +181,7 @@ class FakeTransactionDao(
         return items.filter {
             val dueDate = it.dueDate ?: return@filter false
             isBetween(dueDate, startDate, endDate) && it.categoryId == null
-        }.sortedByDescending { it.dateTime }
+        }.sortedWith(byDateThenDueDate)
     }
 
     override suspend fun findAllDueToBetweenByAccount(
@@ -194,7 +192,7 @@ class FakeTransactionDao(
         return items.filter {
             val dueDate = it.dueDate ?: return@filter false
             isBetween(dueDate, startDate, endDate) && (it.accountId == accountId || it.toAccountId == accountId)
-        }.sortedByDescending { it.dateTime }
+        }.sortedWith(byDateThenDueDate)
     }
 
     override suspend fun findAllByRecurringRuleId(recurringRuleId: UUID): List<TransactionEntity> {

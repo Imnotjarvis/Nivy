@@ -1,6 +1,6 @@
 package com.nivy.wallet.migrations.impl
 
-import com.nivy.data.db.dao.write.WriteTagAssociationDao
+import com.nivy.data.db.dao.TagAssociationDao
 import com.nivy.wallet.migrations.Migration
 import javax.inject.Inject
 
@@ -9,12 +9,12 @@ import javax.inject.Inject
  * takes its links with it, and importing a backup drops those it brings.
  */
 class TagLinksOfDeletedTransactionsMigration @Inject constructor(
-    private val writeTagAssociationDao: WriteTagAssociationDao,
+    private val tagAssociationDao: TagAssociationDao,
 ) : Migration {
     override val key: String
         get() = "tag_links_of_deleted_transactions"
 
     override suspend fun migrate() {
-        writeTagAssociationDao.deleteLinksOfDeletedTransactions()
+        tagAssociationDao.deleteLinksOfDeletedTransactions()
     }
 }

@@ -1,7 +1,6 @@
 package com.nivy.data.db
 
-import com.nivy.data.db.dao.read.AccountDao
-import com.nivy.data.db.dao.write.WriteAccountDao
+import com.nivy.data.db.dao.AccountDao
 import com.nivy.data.db.entity.AccountEntity
 import com.nivy.data.model.primitive.AssetCode
 
@@ -16,9 +15,8 @@ fun AccountEntity.hasCurrency(): Boolean = currency?.let(AssetCode::from)?.isRig
 suspend fun giveAccountsWithoutCurrency(
     currency: String,
     accountDao: AccountDao,
-    accountWriter: WriteAccountDao,
 ): Int {
     val without = accountDao.findAll().filterNot { it.hasCurrency() }
-    without.forEach { accountWriter.save(it.copy(currency = currency)) }
+    without.forEach { accountDao.save(it.copy(currency = currency)) }
     return without.size
 }

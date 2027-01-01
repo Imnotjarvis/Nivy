@@ -1,12 +1,11 @@
 package com.nivy.data.db.dao.fake
 
-import com.nivy.data.db.dao.read.KnownShopDao
-import com.nivy.data.db.dao.write.WriteKnownShopDao
+import com.nivy.data.db.dao.KnownShopDao
 import com.nivy.data.db.entity.KnownShopEntity
 import org.jetbrains.annotations.VisibleForTesting
 
 @VisibleForTesting
-class FakeKnownShopDao : KnownShopDao, WriteKnownShopDao {
+class FakeKnownShopDao : KnownShopDao {
     private val items = mutableListOf<KnownShopEntity>()
 
     override suspend fun findAll(): List<KnownShopEntity> = items.toList()

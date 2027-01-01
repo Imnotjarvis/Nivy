@@ -2,10 +2,8 @@ package com.nivy.data.repository
 
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.db.DatabaseTransaction
-import com.nivy.data.db.dao.read.TagAssociationDao
-import com.nivy.data.db.dao.read.TagDao
-import com.nivy.data.db.dao.write.WriteTagAssociationDao
-import com.nivy.data.db.dao.write.WriteTagDao
+import com.nivy.data.db.dao.TagAssociationDao
+import com.nivy.data.db.dao.TagDao
 import com.nivy.data.model.Tag
 import com.nivy.data.model.TagAssociation
 import com.nivy.data.model.TagId
@@ -23,8 +21,6 @@ class TagRepository @Inject constructor(
     private val mapper: TagMapper,
     private val tagDao: TagDao,
     private val tagAssociationDao: TagAssociationDao,
-    private val writeTagDao: WriteTagDao,
-    private val writeTagAssociationDao: WriteTagAssociationDao,
     private val dispatchersProvider: DispatchersProvider,
     memoFactory: RepositoryMemoFactory,
     private val databaseTransaction: DatabaseTransaction,
@@ -114,7 +110,7 @@ class TagRepository @Inject constructor(
 
     suspend fun associateTagToEntity(associationId: AssociationId, tagId: TagId) {
         withContext(dispatchersProvider.io) {
-            writeTagAssociationDao.save(
+            tagAssociationDao.save(
                 with(mapper) {
                     createNewTagAssociation(tagId, associationId).toEntity()
                 }
@@ -125,25 +121,25 @@ class TagRepository @Inject constructor(
     /** Saves [links] in one write: an import's, for instance. */
     suspend fun associateMany(links: List<TagAssociation>) {
         withContext(dispatchersProvider.io) {
-            writeTagAssociationDao.save(links.map { with(mapper) { it.toEntity() } })
+            tagAssociationDao.save(links.map { with(mapper) { it.toEntity() } })
         }
     }
 
     suspend fun removeTagAssociation(associationId: AssociationId, tagId: TagId) {
         withContext(dispatchersProvider.io) {
-            writeTagAssociationDao.deleteId(tagId = tagId.value, associatedId = associationId.value)
+            tagAssociationDao.deleteId(tagId = tagId.value, associatedId = associationId.value)
         }
     }
 
     /** Deletes the links to transactions that aren't there any more: they'd only grow, and go into backups. */
     suspend fun deleteLinksOfDeletedTransactions() {
         withContext(dispatchersProvider.io) {
-            writeTagAssociationDao.deleteLinksOfDeletedTransactions()
+            tagAssociationDao.deleteLinksOfDeletedTransactions()
         }
     }
 
     suspend fun save(value: Tag): Unit = memo.save(value) {
-        writeTagDao.save(with(mapper) { it.toEntity() })
+        tagDao.save(with(mapper) { it.toEntity() })
     }
 
     suspend fun deleteById(id: TagId): Unit = memo.deleteById(
@@ -151,15 +147,15 @@ class TagRepository @Inject constructor(
         deleteByIdOperation = {
             // One database transaction: a tag isn't left without its links, nor its links without it.
             databaseTransaction.run {
-                writeTagAssociationDao.deleteAssociationsByTagId(it.value)
-                writeTagDao.deleteById(it.value)
+                tagAssociationDao.deleteAssociationsByTagId(it.value)
+                tagDao.deleteById(it.value)
             }
         }
     )
 
     suspend fun deleteAll(): Unit = memo.deleteAll {
-        writeTagAssociationDao.deleteAll()
-        writeTagDao.deleteAll()
+        tagAssociationDao.deleteAll()
+        tagDao.deleteAll()
     }
 
     private fun List<TagId>.toRawValues(): List<UUID> = this.map { it.value }

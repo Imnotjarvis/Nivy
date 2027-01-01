@@ -1,14 +1,13 @@
 package com.nivy.data.db.dao.fake
 
-import com.nivy.data.db.dao.read.SimulationDao
-import com.nivy.data.db.dao.write.WriteSimulationDao
+import com.nivy.data.db.dao.SimulationDao
 import com.nivy.data.db.entity.SimulationEntity
 import com.nivy.data.db.entity.SimulationItemEntity
 import org.jetbrains.annotations.VisibleForTesting
 import java.util.UUID
 
 @VisibleForTesting
-class FakeSimulationDao : SimulationDao, WriteSimulationDao {
+class FakeSimulationDao : SimulationDao {
     private val simulations = mutableListOf<SimulationEntity>()
     private val items = mutableListOf<SimulationItemEntity>()
 

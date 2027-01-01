@@ -1,13 +1,12 @@
 package com.nivy.data.db.dao.fake
 
-import com.nivy.data.db.dao.read.PlannedPaymentRuleDao
-import com.nivy.data.db.dao.write.WritePlannedPaymentRuleDao
+import com.nivy.data.db.dao.PlannedPaymentRuleDao
 import com.nivy.data.db.entity.PlannedPaymentRuleEntity
 import org.jetbrains.annotations.VisibleForTesting
 import java.util.UUID
 
 @VisibleForTesting
-class FakePlannedPaymentDao : PlannedPaymentRuleDao, WritePlannedPaymentRuleDao {
+class FakePlannedPaymentDao : PlannedPaymentRuleDao {
     private val items = mutableListOf<PlannedPaymentRuleEntity>()
 
     override suspend fun findAll(): List<PlannedPaymentRuleEntity> {

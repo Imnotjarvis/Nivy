@@ -3,12 +3,10 @@ package com.nivy.data.repository
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.TransactionType
 import com.nivy.data.db.DatabaseTransaction
+import com.nivy.data.db.dao.TagAssociationDao
 import com.nivy.data.db.dao.fake.FakeTagAssociationDao
 import com.nivy.data.db.dao.fake.FakeTagDao
 import com.nivy.data.db.dao.fake.FakeTransactionDao
-import com.nivy.data.db.dao.read.TagAssociationDao
-import com.nivy.data.db.dao.write.WriteTagAssociationDao
-import com.nivy.data.db.dao.write.WriteTagDao
 import com.nivy.data.db.entity.TagAssociationEntity
 import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.model.Tag
@@ -41,19 +39,11 @@ class TagRepositoryTest {
             }
         }
     }
-    private val writeTagDao = mockk<WriteTagDao> {
-        coEvery { deleteById(any()) } answers { writes += inTransaction }
-    }
-    private val writeTagAssociationDao = mockk<WriteTagAssociationDao> {
-        coEvery { deleteAssociationsByTagId(any()) } answers { writes += inTransaction }
-    }
 
     private val repository = TagRepository(
         mapper = TagMapper(),
-        tagDao = mockk(),
-        tagAssociationDao = mockk(),
-        writeTagDao = writeTagDao,
-        writeTagAssociationDao = writeTagAssociationDao,
+        tagDao = mockk { coEvery { deleteById(any()) } answers { writes += inTransaction } },
+        tagAssociationDao = mockk { coEvery { deleteAssociationsByTagId(any()) } answers { writes += inTransaction } },
         dispatchersProvider = TestDispatchersProvider,
         memoFactory = fakeRepositoryMemoFactory(),
         databaseTransaction = databaseTransaction,
@@ -67,8 +57,6 @@ class TagRepositoryTest {
         mapper = TagMapper(),
         tagDao = tagDao,
         tagAssociationDao = linkDao,
-        writeTagDao = tagDao,
-        writeTagAssociationDao = linkDao,
         dispatchersProvider = TestDispatchersProvider,
         memoFactory = fakeRepositoryMemoFactory(),
         databaseTransaction = databaseTransaction,
@@ -122,8 +110,6 @@ class TagRepositoryTest {
                     return linkDao.findByAllAssociatedIdForTagId(tagIds)
                 }
             },
-            writeTagDao = tagDao,
-            writeTagAssociationDao = linkDao,
             dispatchersProvider = TestDispatchersProvider,
             memoFactory = fakeRepositoryMemoFactory(),
             databaseTransaction = databaseTransaction,

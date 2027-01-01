@@ -1,8 +1,7 @@
 package com.nivy.data.repository
 
 import com.nivy.base.threading.DispatchersProvider
-import com.nivy.data.db.dao.read.AccountValueDao
-import com.nivy.data.db.dao.write.WriteAccountValueDao
+import com.nivy.data.db.dao.AccountValueDao
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.AccountValue
 import com.nivy.data.model.AccountValueId
@@ -13,7 +12,6 @@ import javax.inject.Inject
 /** Values that aren't valid are left out. */
 class AccountValueRepository @Inject constructor(
     private val accountValueDao: AccountValueDao,
-    private val writeAccountValueDao: WriteAccountValueDao,
     private val mapper: AccountValueMapper,
     private val dispatchersProvider: DispatchersProvider,
 ) {
@@ -25,19 +23,19 @@ class AccountValueRepository @Inject constructor(
         }
 
     suspend fun save(value: AccountValue): Unit = withContext(dispatchersProvider.io) {
-        writeAccountValueDao.save(with(mapper) { value.toEntity() })
+        accountValueDao.save(with(mapper) { value.toEntity() })
     }
 
     suspend fun deleteById(id: AccountValueId): Unit = withContext(dispatchersProvider.io) {
-        writeAccountValueDao.deleteById(id.value)
+        accountValueDao.deleteById(id.value)
     }
 
     suspend fun deleteAllByAccountId(accountId: AccountId): Unit =
         withContext(dispatchersProvider.io) {
-            writeAccountValueDao.deleteAllByAccountId(accountId.value)
+            accountValueDao.deleteAllByAccountId(accountId.value)
         }
 
     suspend fun deleteAll(): Unit = withContext(dispatchersProvider.io) {
-        writeAccountValueDao.deleteAll()
+        accountValueDao.deleteAll()
     }
 }

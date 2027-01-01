@@ -3,7 +3,7 @@ package com.nivy.domain.usecase.category
 import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeProvider
-import com.nivy.data.db.dao.read.TransactionDao
+import com.nivy.data.db.dao.TransactionDao
 import com.nivy.data.model.Category
 import com.nivy.data.repository.CategoryRepository
 import kotlinx.coroutines.withContext

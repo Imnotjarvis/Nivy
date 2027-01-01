@@ -20,7 +20,6 @@ class AccountsWithoutCurrencyMigrationTest {
         accounts.save(AccountEntity(name = "Cash", color = 0, currency = null))
         val migration = AccountsWithoutCurrencyMigration(
             accountDao = accounts,
-            writeAccountDao = accounts,
             currencyRepository = mockk<CurrencyRepository> {
                 coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR")
             },

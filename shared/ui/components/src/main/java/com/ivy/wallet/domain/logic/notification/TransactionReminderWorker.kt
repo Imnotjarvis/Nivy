@@ -8,7 +8,7 @@ import androidx.work.WorkerParameters
 import com.nivy.base.time.INSTANT_MAX_SAFE
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
-import com.nivy.data.db.dao.read.TransactionDao
+import com.nivy.data.db.dao.TransactionDao
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.domain.AppStarter
 import com.nivy.wallet.utils.atEndOfDay

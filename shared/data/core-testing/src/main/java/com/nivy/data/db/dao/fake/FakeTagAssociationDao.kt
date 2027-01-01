@@ -1,8 +1,7 @@
 package com.nivy.data.db.dao.fake
 
-import com.nivy.data.db.dao.read.TagAssociationDao
-import com.nivy.data.db.dao.read.TransactionDao
-import com.nivy.data.db.dao.write.WriteTagAssociationDao
+import com.nivy.data.db.dao.TagAssociationDao
+import com.nivy.data.db.dao.TransactionDao
 import com.nivy.data.db.entity.TagAssociationEntity
 import org.jetbrains.annotations.VisibleForTesting
 import java.util.UUID
@@ -14,7 +13,7 @@ import java.util.UUID
 @VisibleForTesting
 class FakeTagAssociationDao(
     private val transactions: TransactionDao = FakeTransactionDao(),
-) : TagAssociationDao, WriteTagAssociationDao {
+) : TagAssociationDao {
     private val items = mutableListOf<TagAssociationEntity>()
     override suspend fun findAll(): List<TagAssociationEntity> {
         return items

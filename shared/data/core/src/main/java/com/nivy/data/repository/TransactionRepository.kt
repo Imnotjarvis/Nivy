@@ -2,8 +2,7 @@ package com.nivy.data.repository
 
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.db.DatabaseTransaction
-import com.nivy.data.db.dao.read.TransactionDao
-import com.nivy.data.db.dao.write.WriteTransactionDao
+import com.nivy.data.db.dao.TransactionDao
 import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.BalanceChange
@@ -19,7 +18,6 @@ import javax.inject.Inject
 class TransactionRepository @Inject constructor(
     private val mapper: TransactionMapper,
     private val transactionDao: TransactionDao,
-    private val writeTransactionDao: WriteTransactionDao,
     private val dispatchersProvider: DispatchersProvider,
     private val tagRepository: TagRepository,
     private val databaseTransaction: DatabaseTransaction,
@@ -207,7 +205,7 @@ class TransactionRepository @Inject constructor(
 
     suspend fun save(value: Transaction) {
         withContext(dispatchersProvider.io) {
-            writeTransactionDao.save(
+            transactionDao.save(
                 with(mapper) { value.toEntity() }
             )
         }
@@ -215,22 +213,22 @@ class TransactionRepository @Inject constructor(
 
     suspend fun saveMany(value: List<Transaction>) {
         withContext(dispatchersProvider.io) {
-            writeTransactionDao.saveMany(
+            transactionDao.saveMany(
                 value.map { with(mapper) { it.toEntity() } }
             )
         }
     }
 
     suspend fun deleteById(id: TransactionId) {
-        deleting { writeTransactionDao.deleteById(id.value) }
+        deleting { transactionDao.deleteById(id.value) }
     }
 
     suspend fun deleteAllByAccountId(accountId: AccountId) {
-        deleting { writeTransactionDao.deleteAllByAccountId(accountId.value) }
+        deleting { transactionDao.deleteAllByAccountId(accountId.value) }
     }
 
     suspend fun deletedByRecurringRuleIdAndNoDateTime(recurringRuleId: UUID) {
-        deleting { writeTransactionDao.deletedByRecurringRuleIdAndNoDateTime(recurringRuleId) }
+        deleting { transactionDao.deletedByRecurringRuleIdAndNoDateTime(recurringRuleId) }
     }
 
     /**
@@ -248,7 +246,7 @@ class TransactionRepository @Inject constructor(
 
     suspend fun deleteAll() {
         withContext(dispatchersProvider.io) {
-            writeTransactionDao.deleteAll()
+            transactionDao.deleteAll()
         }
     }
 
