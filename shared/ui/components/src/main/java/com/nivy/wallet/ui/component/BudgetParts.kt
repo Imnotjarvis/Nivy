@@ -113,7 +113,7 @@ fun BudgetRow(
     kind: AmountKind = AmountKind.Spending,
 ) {
     Column(modifier) {
-        InfoRow(title = name, value = amountAndCode(limit, currency, kind), wrapsTitle = true)
+        InfoRow(title = name, value = amountAndCode(limit, currency, kind))
         Spacer(Modifier.height(8.dp))
         BudgetBar(spent = spent, limit = limit)
         Spacer(Modifier.height(8.dp))

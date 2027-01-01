@@ -80,7 +80,7 @@ internal fun UnusualPanel(unusual: Unusual, currency: String, links: MonthLinks)
                 InfoRow(
                     dot = categoryColor(purchase.category),
                     title = purchase.title ?: category ?: stringResource(R.string.unspecified),
-                    noteLines = Int.MAX_VALUE,
+                    topAligned = true,
                     note = "${dayLabel(purchase.day)}, " + when {
                         since == null && category != null ->
                             stringResource(R.string.month_biggest_in, category, purchase.months)
@@ -94,7 +94,6 @@ internal fun UnusualPanel(unusual: Unusual, currency: String, links: MonthLinks)
                         currency,
                         transactionAmountKind(TransactionType.EXPENSE, purchase.title),
                     ),
-                    wrapsTitle = true,
                     onOpen = purchase.id?.let(links::purchase),
                     tall = true,
                 )
@@ -105,7 +104,7 @@ internal fun UnusualPanel(unusual: Unusual, currency: String, links: MonthLinks)
                 InfoRow(
                     dot = categoryColor(item.category),
                     title = name,
-                    noteLines = Int.MAX_VALUE,
+                    topAligned = true,
                     note = when {
                         item.beaten == item.months && item.higher ->
                             stringResource(R.string.month_usually_highest, usual, currency, item.months)
@@ -117,7 +116,6 @@ internal fun UnusualPanel(unusual: Unusual, currency: String, links: MonthLinks)
                     },
                     // A finding, higher or lower than usual: in the text's color, as money out is.
                     value = amountAndCode(item.amount, currency, item.kind),
-                    wrapsTitle = true,
                     // Bills and subscriptions aren't what's out of the ordinary.
                     onOpen = links.category(FigureKind.Chosen, item.category, name).takeIf { item.amount > 0 },
                     tall = true,
@@ -362,10 +360,8 @@ internal fun FixedFlexiblePanel(habits: Habits, currency: String, links: MonthLi
                 dot = fixedColor,
                 title = fixed,
                 note = pluralStringResource(R.plurals.month_planned_payments, habits.fixed.count, habits.fixed.count),
-                wholeNote = true,
                 value = amountAndCode(habits.fixed.amount, currency, AmountKind.Spending),
                 trailing = percentTenths(fixedTenths),
-                wrapsTitle = true,
                 onOpen = links.figure(FigureKind.Fixed, fixed).takeIf { habits.fixed.count > 0 },
                 tall = true,
             )
@@ -377,10 +373,8 @@ internal fun FixedFlexiblePanel(habits: Habits, currency: String, links: MonthLi
                     habits.flexible.count,
                     habits.flexible.count,
                 ),
-                wholeNote = true,
                 value = amountAndCode(habits.flexible.amount, currency, habits.chosenKind),
                 trailing = percentTenths(flexibleTenths),
-                wrapsTitle = true,
                 onOpen = links.figure(FigureKind.Chosen, flexible).takeIf { habits.flexible.count > 0 },
                 tall = true,
             )
@@ -421,7 +415,6 @@ internal fun CategoriesPanel(habits: Habits, currency: String, previous: Pace?, 
                         change.change == null || (change.change * 100).roundToInt() == 0 -> Gray
                         else -> MaterialTheme.colorScheme.onSurface
                     },
-                    wrapsTitle = true,
                     onOpen = links.category(FigureKind.Purchases, change.category, name),
                 )
             }

@@ -61,6 +61,6 @@ private fun Done(percent: Int) {
             )
         }
         Spacer(Modifier.height(12.dp))
-        ProgressBar(percent = percent / 100.0)
+        ProgressBar(percent / 100.0)
     }
 }

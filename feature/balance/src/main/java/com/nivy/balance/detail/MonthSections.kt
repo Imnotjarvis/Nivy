@@ -207,7 +207,6 @@ private fun OwnAndOwePanel(holdings: Holdings, currency: String) {
                     title = holding.account.name.value,
                     value = amountAndCode(holding.amount, currency, AmountKind.Balance),
                     trailing = percentTenths(tenths[index]).takeIf { showsShares },
-                    wrapsTitle = true,
                 )
             }
         }
@@ -220,7 +219,6 @@ private fun OwnAndOwePanel(holdings: Holdings, currency: String) {
                     title = holding.account.name.value,
                     value = "-${amountAndCode(-holding.amount, currency, AmountKind.Balance)}",
                     valueColor = expenseRed(panel),
-                    wrapsTitle = true,
                 )
             }
         }

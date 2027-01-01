@@ -147,7 +147,6 @@ internal fun LeftOutRows(
             title = stringResource(leftOutRowName(line)),
             value = amountAndCode(line.amount, currency, kinds.of(line)),
             titleColor = Gray,
-            wrapsTitle = true,
         )
     }
 }

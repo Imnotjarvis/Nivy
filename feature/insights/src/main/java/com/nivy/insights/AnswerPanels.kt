@@ -33,7 +33,6 @@ import com.nivy.data.insights.SavedSplitParts
 import com.nivy.data.insights.SavedValue
 import com.nivy.design.system.colors.BucketShade
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.BudgetRow
@@ -43,13 +42,13 @@ import com.nivy.wallet.ui.component.EndsLine
 import com.nivy.wallet.ui.component.LabeledBars
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
-import com.nivy.wallet.ui.component.ProgressBar
 import com.nivy.wallet.ui.component.ShareRow
 import com.nivy.wallet.ui.component.ShareRows
 import com.nivy.wallet.ui.component.SplitBar
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.StatTiles
 import com.nivy.wallet.ui.component.monthsSpan
+import com.nivy.wallet.ui.theme.components.ProgressBar
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.HiddenAmount
@@ -372,7 +371,7 @@ private fun ProgressPanel(panel: SavedPanel, item: SavedItem, goal: SavedValue) 
     ChartPanel(title = panel.title, legend = {}) {
         AnswerRow(title = item.label, value = item.value.written, note = item.note.ifEmpty { null })
         Spacer(Modifier.height(8.dp))
-        ProgressBar(share.coerceIn(0.0, 1.0), Nivy)
+        ProgressBar(share, Modifier.padding(horizontal = 8.dp))
         Spacer(Modifier.height(8.dp))
         val style = MaterialTheme.typography.labelMedium
         EndsLine(

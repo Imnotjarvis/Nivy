@@ -23,11 +23,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.motion.appearTween
 import com.nivy.navigation.EditQuickAddScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
+import com.nivy.wallet.ui.component.Animated
 import com.nivy.wallet.ui.component.quickadd.QuickAddRow
 import com.nivy.wallet.ui.component.quickadd.name
 import com.nivy.wallet.ui.component.transaction.PanelPiece
@@ -71,17 +71,16 @@ internal fun BoxWithConstraintsScope.UI(
         }
 
         itemsIndexed(state.quickAdds, key = { _, quickAdd -> quickAdd.id.value }) { index, quickAdd ->
-            QuickAddRow(
-                quickAdd = quickAdd,
-                baseData = state.baseData,
-                piece = PanelPiece(first = index == 0, last = index == state.quickAdds.lastIndex),
-                onClick = { nav.navigateTo(EditQuickAddScreen(quickAddId = quickAdd.id.value, type = quickAdd.type)) },
-                modifier = Modifier.animateItem(
-                    fadeInSpec = appearTween(),
-                    placementSpec = appearTween(),
-                    fadeOutSpec = appearTween(),
-                ),
-            )
+            Animated {
+                QuickAddRow(
+                    quickAdd = quickAdd,
+                    baseData = state.baseData,
+                    piece = PanelPiece(first = index == 0, last = index == state.quickAdds.lastIndex),
+                    onClick = {
+                        nav.navigateTo(EditQuickAddScreen(quickAddId = quickAdd.id.value, type = quickAdd.type))
+                    },
+                )
+            }
         }
 
         item {

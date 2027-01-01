@@ -63,7 +63,6 @@ private fun YearRow(year: YearReturn, returns: List<Double>, currency: String) {
             title = nameOf(year),
             value = returnOf(year).orEmpty(),
             valueColor = color,
-            wrapsTitle = true,
         )
         if (year.returned != null) {
             Canvas(

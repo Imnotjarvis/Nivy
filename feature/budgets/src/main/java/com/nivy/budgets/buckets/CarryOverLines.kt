@@ -19,11 +19,11 @@ import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.PanelNote
-import com.nivy.wallet.ui.component.ProgressBar
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.monthLabel
 import com.nivy.wallet.ui.component.monthsSpan
+import com.nivy.wallet.ui.theme.components.ProgressBar
 import com.nivy.wallet.ui.theme.wallet.figureAndCode
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.amountAndCode
@@ -125,6 +125,7 @@ internal fun InAllLeft(
         Spacer(Modifier.height(8.dp))
         ProgressBar(
             fraction = if (free > 0) left / free else 0.0,
+            modifier = Modifier.padding(horizontal = 8.dp),
             color = bucketColor(Bucket.SpendingMoney),
         )
     }

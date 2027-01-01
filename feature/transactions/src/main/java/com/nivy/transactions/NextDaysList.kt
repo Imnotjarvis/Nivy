@@ -1,13 +1,9 @@
 package com.nivy.transactions
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,9 +14,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.design.system.colors.Gray
@@ -79,51 +80,46 @@ internal fun ScheduledDays(nextDays: NextDays, modifier: Modifier = Modifier) {
 internal fun paymentTitle(title: String?, type: TransactionType): String = title ?: stringResource(type.label())
 
 // A day's label and its close at the right, then what moves it that day; a day below zero has a
-// red bar along the block's left edge.
+// red bar along the block's start.
 @Composable
 private fun DayBlock(label: String, close: Double?, currency: String, rows: @Composable () -> Unit) {
     val red = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
     val below = close != null && showsBelowZero(close)
-    Box(
+    Column(
         Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-    ) {
-        Column(Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    modifier = Modifier.weight(1f),
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium.copy(color = Gray),
-                )
-                if (close != null) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = amountAndCode(close, currency),
-                        maxLines = 1,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            color = if (below) red else MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.ExtraBold,
-                        ),
-                    )
-                }
+            .drawBehind {
+                if (!below) return@drawBehind
+                val bar = PillShape.createOutline(Size(BarWidth.toPx(), size.height), layoutDirection, this)
+                val left = if (layoutDirection == LayoutDirection.Rtl) size.width - BarWidth.toPx() else 0f
+                translate(left) { drawOutline(bar, red) }
             }
-            Spacer(Modifier.height(4.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(RowsApart)) { rows() }
-        }
-        if (below) {
-            Box(
-                Modifier
-                    .fillMaxHeight()
-                    .width(BarWidth)
-                    .background(red, PillShape)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                modifier = Modifier.weight(1f),
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(color = Gray),
             )
+            if (close != null) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = amountAndCode(close, currency),
+                    maxLines = 1,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = if (below) red else MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                )
+            }
         }
+        Spacer(Modifier.height(4.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(RowsApart)) { rows() }
     }
 }
 
@@ -137,9 +133,7 @@ private fun EntryRow(entry: NextDayEntry, currency: String, note: String) {
         title = paymentTitle(entry.title, entry.type),
         value = if (entry.amount > 0) "+$amount" else amount,
         note = note,
-        wholeNote = true,
         valueColor = if (entry.type == TransactionType.INCOME) green else MaterialTheme.colorScheme.onSurface,
-        wrapsTitle = true,
     )
 }
 

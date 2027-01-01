@@ -38,7 +38,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.gradientCutBackgroundTop
-import com.nivy.design.system.motion.appearTween
 import com.nivy.design.utils.densityScope
 import com.nivy.navigation.rememberOnBack
 import com.nivy.wallet.ui.component.transaction.PanelPiece
@@ -188,18 +187,6 @@ fun <T> LazyListScope.panel(
 ) {
     itemsIndexed(rows, key = key?.let { { _, item -> it(item) } }) { index, item ->
         val piece = PanelPiece(first = index == 0, last = index == rows.lastIndex)
-        if (key == null) {
-            row(item, piece)
-        } else {
-            Box(
-                Modifier.animateItem(
-                    fadeInSpec = appearTween(),
-                    placementSpec = appearTween(),
-                    fadeOutSpec = appearTween(),
-                )
-            ) {
-                row(item, piece)
-            }
-        }
+        if (key == null) row(item, piece) else Animated { row(item, piece) }
     }
 }

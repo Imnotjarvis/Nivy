@@ -337,29 +337,6 @@ fun SplitBar(parts: List<Pair<Double, Color>>, modifier: Modifier = Modifier) {
 }
 
 /**
- * A track filled to [fraction], from 0 to 1, and light-filled on to [likely] when there's one
- * ([lightFilled]), as what's likely isn't final yet.
- */
-@Composable
-fun ProgressBar(fraction: Double, color: Color, modifier: Modifier = Modifier, likely: Double? = null) {
-    val track = MaterialTheme.colorScheme.surface
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-            .height(12.dp)
-    ) {
-        val radius = CornerRadius(size.height / 2)
-        fun width(share: Double) = share.coerceIn(0.0, 1.0).toFloat() * size.width
-        drawRoundRect(track, size = size, cornerRadius = radius)
-        if (likely != null && width(likely) > 0f) {
-            lightFilled(roundBar(Offset.Zero, Size(width(likely), size.height), size.height / 2), color)
-        }
-        drawRoundRect(color, size = Size(width(fraction), size.height), cornerRadius = radius)
-    }
-}
-
-/**
  * A short note under a chart, in a panel: its finding, bold, or in [FontWeight.Normal] a fact under
  * the finding, in the text's color or green or red.
  */

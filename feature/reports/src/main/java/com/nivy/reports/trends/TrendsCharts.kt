@@ -14,7 +14,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -39,9 +38,8 @@ import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.shapes.smoothCorners
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.component.ChartPointRing
-import com.nivy.wallet.ui.component.LikelyBandAlpha
 import com.nivy.wallet.ui.component.chartLine
-import com.nivy.wallet.ui.component.likelyLine
+import com.nivy.wallet.ui.component.likelyAhead
 import com.nivy.wallet.ui.component.lineOverArea
 import com.nivy.wallet.ui.component.pickedSlot
 import com.nivy.wallet.ui.component.pointInRing
@@ -102,17 +100,11 @@ internal fun NetWorthChart(
                 lineOverArea(values.indices.map { Offset(x(it), y(values[it])) }, line, bottom)
             }
             if (outlook != null && outlook.isNotEmpty()) {
-                val last = values.lastIndex
-                val band = Path().apply {
-                    moveTo(x(last), y(values.last()))
-                    outlook.forEachIndexed { index, month -> lineTo(x(values.size + index), y(month.high)) }
-                    for (index in outlook.indices.reversed()) lineTo(x(values.size + index), y(outlook[index].low))
-                    close()
+                // From the last month's, which is known.
+                val now = Band(values.last(), values.last(), values.last())
+                val likely = likelyAhead(listOf(now) + outlook, line) { index, amount ->
+                    Offset(x(values.lastIndex + index), y(amount))
                 }
-                drawPath(band, line.copy(alpha = LikelyBandAlpha))
-                val likely = listOf(Offset(x(last), y(values.last()))) +
-                    outlook.mapIndexed { index, month -> Offset(x(values.size + index), y(month.likely)) }
-                likelyLine(likely, line)
                 drawCircle(line, SmallPoint.toPx(), likely.last())
             }
             values.forEachIndexed { index, value ->

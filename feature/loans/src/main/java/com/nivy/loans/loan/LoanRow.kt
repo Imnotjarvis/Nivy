@@ -98,7 +98,7 @@ internal fun LoanRow(
                 if (!AmountPrivacy.hidesHint(AmountKind.Mixed)) {
                     Spacer(Modifier.height(12.dp))
 
-                    ProgressBar(percent = displayLoan.percentPaid)
+                    ProgressBar(displayLoan.percentPaid)
                 }
 
                 Spacer(Modifier.height(8.dp))

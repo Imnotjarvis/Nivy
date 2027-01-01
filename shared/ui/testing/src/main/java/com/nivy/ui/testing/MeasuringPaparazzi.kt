@@ -1,5 +1,7 @@
 package com.nivy.ui.testing
 
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.ui.platform.AndroidUiDispatcher
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
@@ -24,6 +26,7 @@ fun measuringPaparazzi(
     snapshotHandler = object : SnapshotHandler {
         override fun newFrameHandler(snapshot: Snapshot, frameCount: Int, fps: Int): SnapshotHandler.FrameHandler {
             releaseComposeMainDispatcher()
+            readyForKeyboard()
             return object : SnapshotHandler.FrameHandler {
                 override fun handle(image: BufferedImage) = onFrame(image)
 
@@ -50,4 +53,17 @@ fun releaseComposeMainDispatcher() {
         .apply { isAccessible = true }
         .get(dispatcher) as Runnable
     callback.run()
+}
+
+/**
+ * Lets a field typed in ask for the phone's keyboard. Android times how long that takes, and starts a
+ * background thread for it the first time in a test run. Here the thread ends as soon as it starts: on
+ * a busy machine it was gone before Android had its looper, which failed that test and each later one
+ * of the run with a keyboard. With a handler in its place no thread starts, and nothing is ever posted
+ * to it. The field is Android's own: renamed, this fails here, rather than a test now and then.
+ */
+internal fun readyForKeyboard() {
+    Class.forName("com.android.internal.os.BackgroundThread").getDeclaredField("sHandler")
+        .apply { isAccessible = true }
+        .set(null, Handler(Looper.getMainLooper()))
 }

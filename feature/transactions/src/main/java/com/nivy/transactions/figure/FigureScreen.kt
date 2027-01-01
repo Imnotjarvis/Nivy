@@ -215,9 +215,7 @@ private fun PlannedPanel(planned: List<Flow>, currency: String, onOpen: (Transac
                     lead = dayLabel(flow.day),
                     title = flowName(flow),
                     note = flow.account?.name?.value,
-                    wholeNote = true,
                     value = amountAndCode(flow.amount, currency, AmountKind.Spending),
-                    wrapsTitle = true,
                     onOpen = flow.id?.let { id -> { onOpen(id) } },
                 )
             }

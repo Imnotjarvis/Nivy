@@ -9,7 +9,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -17,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.wallet.ui.component.ChartPointRing
+import com.nivy.wallet.ui.component.areaBetween
 import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.heldMarker
 import com.nivy.wallet.ui.component.pickedSlot
@@ -92,13 +92,8 @@ private fun DrawScope.bands(
     var below = List(count) { 0.0 }
     series.forEachIndexed { index, values ->
         val above = below.zip(values) { under, value -> under + value }
-        val band = Path().apply {
-            moveTo(x(0), y(above[0]))
-            for (month in 1 until count) lineTo(x(month), y(above[month]))
-            for (month in count - 1 downTo 0) lineTo(x(month), y(below[month]))
-            close()
-        }
-        drawPath(band, colors[index].copy(alpha = BandAlpha))
+        fun line(amounts: List<Double>) = amounts.mapIndexed { month, amount -> Offset(x(month), y(amount)) }
+        drawPath(areaBetween(line(above), line(below)), colors[index].copy(alpha = BandAlpha))
         below = above
     }
 }

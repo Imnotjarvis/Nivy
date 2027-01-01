@@ -12,7 +12,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -26,18 +25,18 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Orange
 import com.nivy.wallet.domain.pure.forecast.Band
+import com.nivy.wallet.ui.component.AddedUpLine
+import com.nivy.wallet.ui.component.AddedUpLines
 import com.nivy.wallet.ui.component.ChartLabel
 import com.nivy.wallet.ui.component.ChartPointRing
 import com.nivy.wallet.ui.component.LabelRoom
-import com.nivy.wallet.ui.component.LikelyBandAlpha
 import com.nivy.wallet.ui.component.approxAmount
-import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.dashedLine
 import com.nivy.wallet.ui.component.drawLabel
 import com.nivy.wallet.ui.component.heldMarker
 import com.nivy.wallet.ui.component.holdPoints
 import com.nivy.wallet.ui.component.labelRoom
-import com.nivy.wallet.ui.component.likelyLine
+import com.nivy.wallet.ui.component.likelyAhead
 import com.nivy.wallet.ui.component.lineOverArea
 import com.nivy.wallet.ui.component.optionalInRuns
 import com.nivy.wallet.ui.component.placeLabels
@@ -104,7 +103,10 @@ internal fun MonthBalanceChart(
             drawn += (0 until actual).map { Offset(x(it), y(balances[it])) }
             lineOverArea(drawn.last(), line, bottom)
         }
-        if (likely != null) drawn += likelyAhead(likely, actual - 1, ::x, ::y, line, ring)
+        if (likely != null) {
+            drawn += likelyAhead(likely, line) { index, amount -> Offset(x(actual - 1 + index), y(amount)) }
+            pointInRing(drawn.last().last(), line, ring)
+        }
         if (actual < balances.size) {
             drawn += plannedAhead(balances, (actual - 1).coerceAtLeast(0), ::x, ::y, planned, ring)
         }
@@ -115,7 +117,7 @@ internal fun MonthBalanceChart(
                 drawn += listOf(today, Offset(today.x, bottom))
                 dashedLine(guide.copy(alpha = GuideAlpha), today, Offset(today.x, bottom), dash = 2.dp)
             }
-            point(today, line, ring)
+            pointInRing(today, line, ring)
         }
         val end = Offset(x(balances.lastIndex), y(balances.last()))
         val likelyEnd = likely?.lastOrNull()?.let { Offset(end.x, y(it.likely)) }
@@ -252,46 +254,24 @@ internal fun DailyBars(
 /**
  * What was spent by each day, added up: the [current] month's so far over the whole month before's,
  * the [previous], marked where it was on the day it's compared at, [comparedAt]. With the [ahead]
- * bands, from today to the month's last day, the month's likely spending to its end too.
+ * bands, from today to the month's last day, the month's likely spending to its end too. The days under
+ * it are the longer month's.
  */
 @Composable
 internal fun PaceChart(current: List<Double>, previous: List<Double>, comparedAt: Int?, ahead: List<Band>? = null) {
-    // This month's spending in the text's color, the month before's gray under it.
-    val now = MaterialTheme.colorScheme.onSurface
-    val before = Gray
-    val ring = MaterialTheme.colorScheme.surfaceVariant
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(110.dp)
-            .testTag("month_pace_chart")
-    ) {
-        val count = paceDays(current, previous, ahead)
-        if (count < 2) return@Canvas
-        val highest = maxOf(previous.lastOrNull() ?: 0.0, current.last(), ahead?.lastOrNull()?.high ?: 0.0)
-        val max = highest.takeIf { it > 0 }?.times(BarHeadroom) ?: 1.0
-        val top = ChartPointRing.toPx()
-        val bottom = size.height - ChartPointRing.toPx()
-        fun x(index: Int) = index / (count - 1f) * size.width
-        fun y(value: Double) = bottom - (value / max).toFloat() * (bottom - top)
-        fun points(values: List<Double>) = values.indices.map { Offset(x(it), y(values[it])) }
-        if (previous.size > 1) chartLine(points(previous), before, BeforeWidth)
-        val day = current.lastIndex
-        if (ahead != null && ahead.size > 1) likelyAhead(ahead, day, ::x, ::y, now, ring, small = true)
-        if (current.size > 1) chartLine(points(current), now)
-        if (comparedAt != null) {
-            previous.getOrNull(comparedAt)?.let { point(Offset(x(comparedAt), y(it)), before, ring, small = true) }
-        }
-        point(Offset(x(day), y(current.last())), now, ring)
-    }
+    val day = current.lastIndex
+    val days = maxOf(previous.size, current.size, if (ahead != null) day + ahead.size else 0)
+    AddedUpLines(
+        count = days,
+        // This month's spending in the text's color, the month before's gray under it.
+        lines = listOf(AddedUpLine(current, MaterialTheme.colorScheme.onSurface)),
+        currency = null,
+        before = previous,
+        comparedAt = comparedAt,
+        ahead = ahead,
+    )
+    PaceAxis(day, days)
 }
-
-/**
- * The days across [PaceChart]: the longer month's, the [current] one's to its end when the [ahead]
- * bands take it there, today's the first of them.
- */
-internal fun paceDays(current: List<Double>, previous: List<Double>, ahead: List<Band>?): Int =
-    maxOf(previous.size, current.size, if (ahead != null) current.lastIndex + ahead.size else 0)
 
 /**
  * The [balances] from the step [from] on, as planned: each holds until a planned payment's day, then
@@ -309,39 +289,8 @@ private fun DrawScope.plannedAhead(
         listOf(Offset(x(index), y(balances[index - 1])), Offset(x(index), y(balances[index])))
     }
     plannedLine(steps, color)
-    point(steps.last(), color, ring)
+    pointInRing(steps.last(), color, ring)
     return steps
-}
-
-/**
- * From the step [from] on, [bands] a step: the band 8 runs in 10 stay within, the likely line
- * through it, dotted, and its end, marked. Gives the likely line's points.
- */
-private fun DrawScope.likelyAhead(
-    bands: List<Band>,
-    from: Int,
-    x: (Int) -> Float,
-    y: (Double) -> Float,
-    color: Color,
-    ring: Color,
-    small: Boolean = false,
-): List<Offset> {
-    val band = Path().apply {
-        moveTo(x(from), y(bands[0].high))
-        for (step in 1..bands.lastIndex) lineTo(x(from + step), y(bands[step].high))
-        for (step in bands.lastIndex downTo 0) lineTo(x(from + step), y(bands[step].low))
-        close()
-    }
-    drawPath(band, color.copy(alpha = LikelyBandAlpha))
-    val points = bands.indices.map { step -> Offset(x(from + step), y(bands[step].likely)) }
-    likelyLine(points, color)
-    point(points.last(), color, ring, small)
-    return points
-}
-
-// A point on a line, in its ring; a smaller one where the line isn't the chart's own.
-private fun DrawScope.point(center: Offset, color: Color, ring: Color, small: Boolean = false) {
-    if (small) pointInRing(center, color, ring, SmallPoint, SmallRing) else pointInRing(center, color, ring)
 }
 
 private const val ChartMargin = 0.15
@@ -351,9 +300,6 @@ private const val DayBarFraction = 0.6f
 private const val BarHeadroom = 1.1
 private val LabelSpace = 28.dp
 private val LabelGap = 8.dp
-private val BeforeWidth = 2.5.dp
-private val SmallRing = 6.dp
-private val SmallPoint = 3.5.dp
 private val SlotRadius = 6.dp
 private val DotSpace = 10.dp
 private val BarTop = 8.dp

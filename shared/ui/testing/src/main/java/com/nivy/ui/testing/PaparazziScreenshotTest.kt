@@ -38,6 +38,7 @@ open class PaparazziScreenshotTest(showSystemUi: Boolean = true, useDeviceResolu
     protected fun snapshot(theme: PaparazziTheme, minimal: Boolean = false, content: @Composable () -> Unit) {
         ColorMode.minimal = minimal
         releaseComposeMainDispatcher()
+        readyForKeyboard()
         try {
             paparazzi.snapshot {
                 NivyMaterial3Theme(

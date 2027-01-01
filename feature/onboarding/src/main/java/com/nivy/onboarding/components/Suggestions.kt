@@ -2,6 +2,8 @@ package com.nivy.onboarding.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.shapes.outline
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyIcon
-import com.nivy.wallet.ui.theme.components.WrapContentRow
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
 import androidx.compose.material3.MaterialTheme
@@ -29,21 +30,15 @@ internal fun Suggestions(
     suggestions: Map<String, () -> Unit>,
     onAddNew: () -> Unit
 ) {
-    WrapContentRow(
+    FlowRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp),
-        // Add new is the one that's null.
-        items = suggestions.toList() + null,
-        horizontalMarginBetweenItems = 8.dp,
-        verticalMarginBetweenRows = 12.dp
-    ) { suggestion ->
-        if (suggestion == null) {
-            AddNewButton(onClick = onAddNew)
-        } else {
-            val (name, onAdd) = suggestion
-            Suggestion(name = name, onClick = onAdd)
-        }
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        suggestions.forEach { (name, onAdd) -> Suggestion(name = name, onClick = onAdd) }
+        AddNewButton(onClick = onAddNew)
     }
 }
 

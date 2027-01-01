@@ -158,7 +158,7 @@ private fun Group(group: SentGroup, top: Dp = 32.dp) {
     }
     if (group.lines.isNotEmpty()) Spacer(Modifier.height(12.dp))
     InfoRows(group.rows, Modifier.padding(horizontal = 16.dp)) { row ->
-        InfoRow(title = row.title, value = row.value, note = row.note, wholeNote = true, wrapsTitle = true)
+        InfoRow(title = row.title, value = row.value, note = row.note)
     }
 }
 
