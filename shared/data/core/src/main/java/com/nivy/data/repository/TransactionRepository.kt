@@ -22,275 +22,130 @@ class TransactionRepository @Inject constructor(
     private val tagRepository: TagRepository,
     private val databaseTransaction: DatabaseTransaction,
 ) {
-    suspend fun findAll(): List<Transaction> = retrieveTrns(dbCall = transactionDao::findAll)
+    suspend fun findAll(): List<Transaction> = read { findAll() }
 
-    suspend fun findAllBetween(
-        startDate: Instant,
-        endDate: Instant
-    ): List<Transaction> = retrieveTrns(
-        dbCall = {
-            transactionDao.findAllBetween(startDate, endDate)
-        }
-    )
+    suspend fun findAllBetween(startDate: Instant, endDate: Instant): List<Transaction> =
+        read { findAllBetween(startDate, endDate) }
 
     suspend fun findAllByAccountAndBetween(
         accountId: AccountId,
         startDate: Instant,
-        endDate: Instant
-    ): List<Transaction> = retrieveTrns(
-        dbCall = {
-            transactionDao.findAllByAccountAndBetween(
-                accountId = accountId.value,
-                startDate = startDate,
-                endDate = endDate
-            )
-        }
-    )
+        endDate: Instant,
+    ): List<Transaction> = read { findAllByAccountAndBetween(accountId.value, startDate, endDate) }
 
     suspend fun findAllToAccountAndBetween(
         toAccountId: AccountId,
         startDate: Instant,
-        endDate: Instant
-    ): List<Transaction> = retrieveTrns(
-        dbCall = {
-            transactionDao.findAllToAccountAndBetween(
-                toAccountId = toAccountId.value,
-                startDate = startDate,
-                endDate = endDate
-            )
-        }
-    )
+        endDate: Instant,
+    ): List<Transaction> = read { findAllToAccountAndBetween(toAccountId.value, startDate, endDate) }
 
     /** The transfers made from [startDate] to [endDate]: one paid with a card by when it was made, not charged. */
-    suspend fun findAllTransfersMadeBetween(
-        startDate: Instant,
-        endDate: Instant
-    ): List<Transaction> = retrieveTrns(
-        dbCall = { transactionDao.findAllTransfersMadeBetween(startDate = startDate, endDate = endDate) }
-    )
+    suspend fun findAllTransfersMadeBetween(startDate: Instant, endDate: Instant): List<Transaction> =
+        read { findAllTransfersMadeBetween(startDate, endDate) }
 
     /**
      * The incomes for [startDate] to [endDate]: one planned and then received by when it was due, not
      * when it came in; one never planned by when it came in.
      */
-    suspend fun findAllIncomesPaidForBetween(
-        startDate: Instant,
-        endDate: Instant
-    ): List<Transaction> = retrieveTrns(
-        dbCall = { transactionDao.findAllIncomesPaidForBetween(startDate = startDate, endDate = endDate) }
-    )
+    suspend fun findAllIncomesPaidForBetween(startDate: Instant, endDate: Instant): List<Transaction> =
+        read { findAllIncomesPaidForBetween(startDate, endDate) }
 
     /**
      * What [accountId]'s transactions dated from [startDate] to [endDate] add up to, as if read with
      * [findAllByAccountAndBetween] and [findAllToAccountAndBetween] and added up, but summed by the
      * database: an account's history can run to thousands of transactions.
      */
-    suspend fun balance(
-        accountId: AccountId,
-        startDate: Instant,
-        endDate: Instant
-    ): Double = withContext(dispatchersProvider.io) {
-        transactionDao.balance(accountId = accountId.value, startDate = startDate, endDate = endDate)
-    }
+    suspend fun balance(accountId: AccountId, startDate: Instant, endDate: Instant): Double =
+        transactionDao.balance(accountId.value, startDate, endDate)
 
     /**
      * What moved every account's [balance] from [startDate] to [endDate], oldest first: read once, it gives
      * the balances at many times, each of which would go through its account's history again.
      */
-    suspend fun balanceChanges(
-        startDate: Instant,
-        endDate: Instant
-    ): List<BalanceChange> = withContext(dispatchersProvider.io) {
-        transactionDao.balanceChanges(startDate = startDate, endDate = endDate)
-    }
+    suspend fun balanceChanges(startDate: Instant, endDate: Instant): List<BalanceChange> =
+        transactionDao.balanceChanges(startDate, endDate)
 
-    suspend fun findAllDueToBetween(
-        startDate: Instant,
-        endDate: Instant
-    ): List<Transaction> = retrieveTrns(
-        dbCall = {
-            transactionDao.findAllDueToBetween(
-                startDate = startDate,
-                endDate = endDate
-            )
-        }
-    )
+    suspend fun findAllDueToBetween(startDate: Instant, endDate: Instant): List<Transaction> =
+        read { findAllDueToBetween(startDate, endDate) }
 
     suspend fun findAllDueToBetweenByCategory(
         startDate: Instant,
         endDate: Instant,
-        categoryId: CategoryId
-    ): List<Transaction> = retrieveTrns(
-        dbCall = {
-            transactionDao.findAllDueToBetweenByCategory(
-                startDate = startDate,
-                endDate = endDate,
-                categoryId = categoryId.value
-            )
-        }
-    )
+        categoryId: CategoryId,
+    ): List<Transaction> = read { findAllDueToBetweenByCategory(startDate, endDate, categoryId.value) }
 
-    suspend fun findAllDueToBetweenByCategoryUnspecified(
-        startDate: Instant,
-        endDate: Instant
-    ): List<Transaction> = retrieveTrns(
-        dbCall = {
-            transactionDao.findAllDueToBetweenByCategoryUnspecified(
-                startDate = startDate,
-                endDate = endDate
-            )
-        }
-    )
+    suspend fun findAllDueToBetweenByCategoryUnspecified(startDate: Instant, endDate: Instant): List<Transaction> =
+        read { findAllDueToBetweenByCategoryUnspecified(startDate, endDate) }
 
     suspend fun findAllDueToBetweenByAccount(
         startDate: Instant,
         endDate: Instant,
-        accountId: AccountId
-    ): List<Transaction> = retrieveTrns(
-        dbCall = {
-            transactionDao.findAllDueToBetweenByAccount(
-                startDate = startDate,
-                endDate = endDate,
-                accountId = accountId.value
-            )
-        }
-    )
+        accountId: AccountId,
+    ): List<Transaction> = read { findAllDueToBetweenByAccount(startDate, endDate, accountId.value) }
 
-    suspend fun findAllUnspecifiedAndBetween(
-        startDate: Instant,
-        endDate: Instant
-    ): List<Transaction> = retrieveTrns(
-        dbCall = {
-            transactionDao.findAllUnspecifiedAndBetween(
-                startDate = startDate,
-                endDate = endDate
-            )
-        }
-    )
+    suspend fun findAllUnspecifiedAndBetween(startDate: Instant, endDate: Instant): List<Transaction> =
+        read { findAllUnspecifiedAndBetween(startDate, endDate) }
 
     suspend fun findAllByCategoryAndBetween(
         categoryId: UUID,
         startDate: Instant,
-        endDate: Instant
-    ): List<Transaction> = retrieveTrns(
-        dbCall = {
-            transactionDao.findAllByCategoryAndBetween(
-                categoryId = categoryId,
-                startDate = startDate,
-                endDate = endDate
-            )
-        }
-    )
+        endDate: Instant,
+    ): List<Transaction> = read { findAllByCategoryAndBetween(categoryId, startDate, endDate) }
 
-    suspend fun findAllByRecurringRuleId(recurringRuleId: UUID): List<Transaction> = retrieveTrns(
-        dbCall = {
-            transactionDao.findAllByRecurringRuleId(recurringRuleId)
-        }
-    )
+    suspend fun findAllByRecurringRuleId(recurringRuleId: UUID): List<Transaction> =
+        read { findAllByRecurringRuleId(recurringRuleId) }
 
-    suspend fun findById(
-        id: TransactionId
-    ): Transaction? = withContext(dispatchersProvider.io) {
-        transactionDao.findById(id.value)?.let {
-            with(mapper) { it.toDomain() }.orLogged()
-        }
+    suspend fun findById(id: TransactionId): Transaction? = transactionDao.findById(id.value)?.toDomainOrNull()
+
+    suspend fun findByIds(ids: List<TransactionId>): List<Transaction> = read {
+        ids.map { it.value }.chunked(MAX_SQL_LITE_QUERY_SIZE).flatMap { findByIds(it) }
     }
 
-    suspend fun findByIds(ids: List<TransactionId>): List<Transaction> = retrieveTrns(
-        dbCall = {
-            ids.map { it.value }.chunked(MAX_SQL_LITE_QUERY_SIZE)
-                .flatMap { transactionDao.findByIds(it) }
-        }
-    )
+    suspend fun save(value: Transaction): Unit = transactionDao.save(with(mapper) { value.toEntity() })
 
-    suspend fun save(value: Transaction) {
-        withContext(dispatchersProvider.io) {
-            transactionDao.save(
-                with(mapper) { value.toEntity() }
-            )
-        }
-    }
+    suspend fun saveMany(value: List<Transaction>): Unit =
+        transactionDao.saveMany(value.map { with(mapper) { it.toEntity() } })
 
-    suspend fun saveMany(value: List<Transaction>) {
-        withContext(dispatchersProvider.io) {
-            transactionDao.saveMany(
-                value.map { with(mapper) { it.toEntity() } }
-            )
-        }
-    }
+    suspend fun deleteById(id: TransactionId): Unit = deleting { deleteById(id.value) }
 
-    suspend fun deleteById(id: TransactionId) {
-        deleting { transactionDao.deleteById(id.value) }
-    }
+    suspend fun deleteAllByAccountId(accountId: AccountId): Unit = deleting { deleteAllByAccountId(accountId.value) }
 
-    suspend fun deleteAllByAccountId(accountId: AccountId) {
-        deleting { transactionDao.deleteAllByAccountId(accountId.value) }
-    }
-
-    suspend fun deletedByRecurringRuleIdAndNoDateTime(recurringRuleId: UUID) {
-        deleting { transactionDao.deletedByRecurringRuleIdAndNoDateTime(recurringRuleId) }
-    }
+    suspend fun deletedByRecurringRuleIdAndNoDateTime(recurringRuleId: UUID): Unit =
+        deleting { deletedByRecurringRuleIdAndNoDateTime(recurringRuleId) }
 
     /**
      * Runs [delete], then deletes the tag links of what it deleted, in one database transaction: a
      * deleted transaction takes its links with it.
      */
-    private suspend fun deleting(delete: suspend () -> Unit) {
-        withContext(dispatchersProvider.io) {
-            databaseTransaction.run {
-                delete()
-                tagRepository.deleteLinksOfDeletedTransactions()
-            }
-        }
+    private suspend fun deleting(delete: suspend TransactionDao.() -> Unit): Unit = databaseTransaction.run {
+        transactionDao.delete()
+        tagRepository.deleteLinksOfDeletedTransactions()
     }
 
-    suspend fun deleteAll() {
-        withContext(dispatchersProvider.io) {
-            transactionDao.deleteAll()
-        }
-    }
+    suspend fun deleteAll(): Unit = transactionDao.deleteAll()
 
     /** When the first paid transaction was made, or null without any. */
-    suspend fun findFirstPaidTime(): Instant? = withContext(dispatchersProvider.io) {
-        transactionDao.findFirstDateTime()
-    }
+    suspend fun findFirstPaidTime(): Instant? = transactionDao.findFirstDateTime()
 
     /** Whether [account] has any: planned ones, and transfers from other accounts, too. */
-    suspend fun hasTransactions(account: AccountId): Boolean = withContext(dispatchersProvider.io) {
-        transactionDao.hasTransactionsOf(account.value)
-    }
+    suspend fun hasTransactions(account: AccountId): Boolean = transactionDao.hasTransactionsOf(account.value)
 
-    suspend fun countHappenedTransactions(): Long = withContext(dispatchersProvider.io) {
-        transactionDao.countHappenedTransactions()
-    }
+    suspend fun countHappenedTransactions(): Long = transactionDao.countHappenedTransactions()
 
     suspend fun findLoanTransaction(loanId: UUID): Transaction? =
-        withContext(dispatchersProvider.io) {
-            transactionDao.findLoanTransaction(loanId)?.let {
-                with(mapper) { it.toDomain() }.orLogged()
-            }
-        }
+        transactionDao.findLoanTransaction(loanId)?.toDomainOrNull()
 
     suspend fun findLoanRecordTransaction(loanRecordId: UUID): Transaction? =
-        withContext(dispatchersProvider.io) {
-            transactionDao.findLoanRecordTransaction(loanRecordId)?.let {
-                with(mapper) { it.toDomain() }.orLogged()
-            }
-        }
+        transactionDao.findLoanRecordTransaction(loanRecordId)?.toDomainOrNull()
 
-    suspend fun findAllByLoanId(loanId: UUID): List<Transaction> = retrieveTrns(
-        dbCall = {
-            transactionDao.findAllByLoanId(loanId)
-        }
-    )
+    suspend fun findAllByLoanId(loanId: UUID): List<Transaction> = read { findAllByLoanId(loanId) }
 
-    private suspend fun retrieveTrns(
-        dbCall: suspend () -> List<TransactionEntity>,
-    ): List<Transaction> = withContext(dispatchersProvider.io) {
-        dbCall().mapNotNull {
-            with(mapper) { it.toDomain() }.orLogged()
-        }
-    }
+    // Room reads on a thread of its own, but hands what it read to the caller's, and it can be years of transactions.
+    private suspend fun read(query: suspend TransactionDao.() -> List<TransactionEntity>): List<Transaction> =
+        withContext(dispatchersProvider.io) { transactionDao.query().mapNotNull { it.toDomainOrNull() } }
+
+    private suspend fun TransactionEntity.toDomainOrNull(): Transaction? =
+        with(mapper) { this@toDomainOrNull.toDomain() }.orLogged()
 }
 
 /** SQLite before 3.32 (Android 9 to 11) allows at most so many variables a query. */

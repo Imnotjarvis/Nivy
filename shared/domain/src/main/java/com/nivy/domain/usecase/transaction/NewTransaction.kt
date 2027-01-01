@@ -16,7 +16,7 @@ import java.util.UUID
 
 /**
  * A new transaction of [value] on [account]: a transfer when what arrives on [toAccount] is
- * known, else an income or an expense, as [type] says.
+ * known, else an income or an expense, as [type] says. With the [id] of one there is, it takes its place.
  */
 fun newTransaction(
     type: TransactionType,
@@ -30,8 +30,8 @@ fun newTransaction(
     description: NotBlankTrimmedString? = null,
     toAccount: AccountId? = null,
     toValue: PositiveValue? = null,
+    id: TransactionId = TransactionId(UUID.randomUUID()),
 ): Transaction {
-    val id = TransactionId(UUID.randomUUID())
     return when {
         toAccount != null && toValue != null -> Transfer(
             id = id, title = title, description = description, category = category, time = time,

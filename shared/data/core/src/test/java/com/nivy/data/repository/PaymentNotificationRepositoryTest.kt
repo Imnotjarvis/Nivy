@@ -1,6 +1,5 @@
 package com.nivy.data.repository
 
-import com.nivy.base.TestDispatchersProvider
 import com.nivy.data.db.dao.fake.FakeKnownShopDao
 import com.nivy.data.db.dao.fake.FakePaymentNotificationDao
 import com.nivy.data.db.dao.fake.FakePaymentSourceDao
@@ -23,7 +22,6 @@ class PaymentNotificationRepositoryTest {
         paymentNotificationDao = notificationDao,
         paymentSourceDao = sourceDao,
         knownShopDao = shopDao,
-        dispatchersProvider = TestDispatchersProvider,
     )
 
     @Test

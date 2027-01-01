@@ -188,7 +188,7 @@ abstract class EditTransactionViewModelFixture {
             categoryRepository = categoryRepository,
             accountRepository = accountRepository,
             transactionRepo = transactionRepo,
-            transactionTags = TransactionTags(tagRepository = tagRepository, tagMapper = mockk(relaxed = true)),
+            transactionTags = TransactionTags(tagRepository),
             features = features,
             timeConverter = timeConverter,
             timeProvider = FixedTime,

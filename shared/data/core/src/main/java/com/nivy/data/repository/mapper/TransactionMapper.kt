@@ -17,7 +17,9 @@ import com.nivy.data.model.TransactionId
 import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.getFromAccount
+import com.nivy.data.model.getFromValue
 import com.nivy.data.model.getToAccount
+import com.nivy.data.model.getTransactionType
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountRepository
@@ -135,22 +137,10 @@ class TransactionMapper @Inject constructor(
     fun Transaction.toEntity(): TransactionEntity {
         return TransactionEntity(
             accountId = getFromAccount().value,
-            type = when (this) {
-                is Expense -> TransactionType.EXPENSE
-                is Income -> TransactionType.INCOME
-                is Transfer -> TransactionType.TRANSFER
-            },
-            amount = when (this) {
-                is Expense -> value.amount.value
-                is Income -> value.amount.value
-                is Transfer -> fromValue.amount.value
-            },
+            type = getTransactionType(),
+            amount = getFromValue().amount.value,
             toAccountId = getToAccount()?.value,
-            toAmount = if (this is Transfer) {
-                toValue.amount.value
-            } else {
-                null
-            },
+            toAmount = (this as? Transfer)?.toValue?.amount?.value,
             title = title?.value,
             description = description?.value,
             dateTime = time.takeIf { settled },

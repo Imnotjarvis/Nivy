@@ -96,57 +96,6 @@ class FakeDaosMatchSqlTest {
     }
 
     @Test
-    fun `a title pattern matches as SQL's LIKE does, a percent sign for any text and letters in any case`() =
-        runTest {
-            val dao = FakeTransactionDao()
-            listOf("Lunch", "lunch at work", "Brunch").forEach { dao.save(transaction(title = it)) }
-
-            dao.findAllByTitleMatchingPattern("LUN%").map { it.title } shouldBe listOf("Lunch", "lunch at work")
-        }
-
-    @Test
-    fun `a loan's own transaction isn't one of its records'`() = runTest {
-        val dao = FakeTransactionDao()
-        val loanId = UUID.randomUUID()
-        val recordPayment = transaction(loanId = loanId, loanRecordId = UUID.randomUUID())
-        val loanPayment = transaction(loanId = loanId)
-        dao.save(recordPayment)
-        dao.save(loanPayment)
-
-        dao.findLoanTransaction(loanId) shouldBe loanPayment
-    }
-
-    @Test
-    fun `an account's payments to come are its own and the transfers going to it`() = runTest {
-        val dao = FakeTransactionDao()
-        val account = UUID.randomUUID()
-        val own = transaction(dueDate = Later).copy(accountId = account)
-        val incoming = transaction(dueDate = Later).copy(type = TransactionType.TRANSFER, toAccountId = account)
-        dao.save(own)
-        dao.save(incoming)
-        dao.save(transaction(dueDate = Later))
-
-        dao.findAllDueToBetweenByAccount(Now, Later, account).toSet() shouldBe setOf(own, incoming)
-    }
-
-    @Test
-    fun `what's due comes by its due date, the first due first, as ORDER BY does`() = runTest {
-        val dao = FakeTransactionDao()
-        val category = UUID.randomUUID()
-        val later = transaction(dueDate = Later)
-        val first = transaction(dueDate = Now)
-        val laterInCategory = transaction(dueDate = Later.minusMillis(1)).copy(categoryId = category)
-        val firstInCategory = transaction(dueDate = Now.plusMillis(1)).copy(categoryId = category)
-        dao.saveMany(listOf(later, laterInCategory, firstInCategory, first))
-
-        dao.findAllDueToBetween(Now, Later) shouldBe listOf(first, firstInCategory, laterInCategory, later)
-        dao.findAllDueToBetweenByAccount(Now, Later, Account) shouldBe
-            listOf(first, firstInCategory, laterInCategory, later)
-        dao.findAllDueToBetweenByCategory(Now, Later, category) shouldBe listOf(firstInCategory, laterInCategory)
-        dao.findAllDueToBetweenByCategoryUnspecified(Now, Later) shouldBe listOf(first, later)
-    }
-
-    @Test
     fun `deleting an account's planned payments takes the transfers into it too`() = runTest {
         val dao = FakePlannedPaymentDao()
         val account = UUID.randomUUID()
@@ -158,19 +107,6 @@ class FakeDaosMatchSqlTest {
         dao.deleteAllByAccountId(account)
 
         dao.findAll() shouldBe listOf(other)
-    }
-
-    @Test
-    fun `deleting a planned payment rule's unpaid payments keeps the paid ones`() = runTest {
-        val dao = FakeTransactionDao()
-        val ruleId = UUID.randomUUID()
-        val paid = transaction(recurringRuleId = ruleId, dateTime = Now)
-        dao.save(transaction(recurringRuleId = ruleId, dueDate = Later))
-        dao.save(paid)
-
-        dao.deletedByRecurringRuleIdAndNoDateTime(ruleId)
-
-        dao.findAll() shouldBe listOf(paid)
     }
 
     @Test
@@ -244,6 +180,35 @@ class FakeDaosMatchSqlTest {
         categoriesOnceNamed(UUID.randomUUID()) { categories.uncategorizeMissing() } shouldBe List(3) { null }
         categoriesOnceNamed(food.id) { categories.deleteById(pets.id) } shouldBe List(3) { food.id }
         categoriesOnceNamed(food.id) { categories.deleteById(food.id) } shouldBe List(3) { null }
+    }
+
+    @Test
+    fun `what's read whole comes in its order, as ORDER BY does`() = runTest {
+        val accounts = FakeAccountDao()
+        val categories = FakeCategoryDao()
+        val budgets = FakeBudgetDao()
+        val loans = FakeLoanDao()
+        val records = FakeLoanRecordDao()
+        val rules = FakePlannedPaymentDao()
+        listOf(2, 1).forEach {
+            val order = it.toDouble()
+            accounts.save(AccountEntity("$it", "EUR", color = 0, orderNum = order))
+            categories.save(CategoryEntity("$it", color = 0, orderNum = order))
+            budgets.save(BudgetEntity("$it", 400.0, null, null, orderId = order))
+            loans.save(LoanEntity("$it", 1_000.0, LoanType.BORROW, orderNum = order))
+            records.save(LoanRecordEntity(Account, 10.0, note = "$it", dateTime = Now.minusMillis(it.toLong())))
+            rules.save(rule(Account).copy(title = "$it", startDate = Now.plusMillis(it.toLong())))
+        }
+        rules.save(rule(Account).copy(title = "0", amount = 11.0, startDate = Later))
+
+        accounts.findAll().map { it.name } shouldBe listOf("1", "2")
+        categories.findAll().map { it.name } shouldBe listOf("1", "2")
+        budgets.findAll().map { it.name } shouldBe listOf("1", "2")
+        loans.findAll().map { it.name } shouldBe listOf("1", "2")
+        // The last payment first.
+        records.findAll().map { it.note } shouldBe listOf("1", "2")
+        // The largest first.
+        rules.findAll().map { it.title } shouldBe listOf("0", "1", "2")
     }
 
     @Test
@@ -389,24 +354,8 @@ class FakeDaosMatchSqlTest {
 
     private fun tag(name: String) = TagEntity(UUID.randomUUID(), name, null, 0, null, 0.0, Now, false, Now)
 
-    private fun transaction(
-        title: String? = null,
-        loanId: UUID? = null,
-        loanRecordId: UUID? = null,
-        recurringRuleId: UUID? = null,
-        dateTime: Instant? = null,
-        dueDate: Instant? = null,
-    ) = TransactionEntity(
-        accountId = Account,
-        type = TransactionType.EXPENSE,
-        amount = 10.0,
-        title = title,
-        dateTime = dateTime,
-        dueDate = dueDate,
-        recurringRuleId = recurringRuleId,
-        loanId = loanId,
-        loanRecordId = loanRecordId,
-    )
+    private fun transaction() =
+        TransactionEntity(accountId = Account, type = TransactionType.EXPENSE, amount = 10.0)
 
     private fun rule(accountId: UUID) = PlannedPaymentRuleEntity(
         startDate = Now,

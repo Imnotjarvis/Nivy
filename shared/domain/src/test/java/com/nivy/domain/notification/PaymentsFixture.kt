@@ -42,6 +42,8 @@ import com.nivy.wallet.domain.logic.SmartTitleSuggestionsLogic
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.yield
 import java.time.Instant
 import java.util.UUID
@@ -74,19 +76,19 @@ internal class PaymentsFixture {
         paymentNotificationDao = rows,
         paymentSourceDao = sources,
         knownShopDao = shops,
-        dispatchersProvider = TestDispatchersProvider,
     )
     private val creditCards = CreditCardRepository(
         creditCardDao = cardDao,
         mapper = CreditCardMapper(),
-        dispatchersProvider = TestDispatchersProvider,
     )
     private val databaseTransaction = object : DatabaseTransaction(mockk(), mockk()) {
-        override suspend fun <R> run(block: suspend () -> R): R {
-            // As a real one lets something else run before it starts.
+        private val oneAtATime = Mutex()
+
+        // As Room's do: one at a time, and something else can run before one starts.
+        override suspend fun <R> run(block: suspend () -> R): R = oneAtATime.withLock {
             yield()
             asOneStarts?.also { asOneStarts = null }?.invoke()
-            return block().also { landed += Triple(transactions().size, kept().size, shops.findAll().size) }
+            block().also { landed += Triple(transactions().size, kept().size, shops.findAll().size) }
         }
     }
     val categories = CategoryRepository(
@@ -113,7 +115,6 @@ internal class PaymentsFixture {
         creditCardChargeUseCase = CreditCardChargeUseCase(creditCards, TestTimeConverter()),
         exchangeUseCase = numbers.exchange,
     )
-    private val oneAtATime = OneAtATime()
 
     val reader = PaymentReader(phone, repository, preferences, dataObserver, timeProvider)
     val capture = CapturePaymentNotificationUseCase(
@@ -126,7 +127,6 @@ internal class PaymentsFixture {
         accountRepository = numbers.accounts,
         appPreferences = preferences,
         databaseTransaction = databaseTransaction,
-        oneAtATime = oneAtATime,
         dataObserver = dataObserver,
     )
     val actions = PaymentNotificationActions(
@@ -142,7 +142,6 @@ internal class PaymentsFixture {
         paymentReader = reader,
         undoOffers = undoOffers,
         databaseTransaction = databaseTransaction,
-        oneAtATime = oneAtATime,
         dataObserver = dataObserver,
     )
     val list = PaymentNotificationListUseCase(keptNotifications)

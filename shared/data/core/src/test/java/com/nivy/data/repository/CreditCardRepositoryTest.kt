@@ -1,6 +1,5 @@
 package com.nivy.data.repository
 
-import com.nivy.base.TestDispatchersProvider
 import com.nivy.data.db.dao.fake.FakeCreditCardDao
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.CreditCard
@@ -19,7 +18,6 @@ class CreditCardRepositoryTest {
     private val repository = CreditCardRepository(
         creditCardDao = dao,
         mapper = CreditCardMapper(),
-        dispatchersProvider = TestDispatchersProvider,
     )
     private val bank = AccountId(UUID.randomUUID())
     private val other = AccountId(UUID.randomUUID())

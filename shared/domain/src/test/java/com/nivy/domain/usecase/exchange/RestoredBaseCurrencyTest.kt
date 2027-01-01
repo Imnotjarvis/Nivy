@@ -138,9 +138,9 @@ class RestoredBaseCurrencyTest {
             accountDao = accountDao,
             memoFactory = fakeRepositoryMemoFactory(),
         ),
-        budgetRepository = BudgetRepository(budgetDao, BudgetMapper(), TestDispatchersProvider),
+        budgetRepository = BudgetRepository(budgetDao, BudgetMapper()),
         loanRepository =
-        LoanRepository(loanDao, recordDao, LoanMapper(), TestDispatchersProvider),
+        LoanRepository(loanDao, recordDao, LoanMapper()),
         databaseTransaction = transaction,
         dataObserver = dataObserver,
     )

@@ -72,7 +72,6 @@ class PaymentNotificationActions @Inject constructor(
     private val paymentReader: PaymentReader,
     private val undoOffers: UndoOffers,
     private val databaseTransaction: DatabaseTransaction,
-    private val oneAtATime: OneAtATime,
     private val dataObserver: DataObserver,
 ) {
     /**
@@ -309,8 +308,9 @@ class PaymentNotificationActions @Inject constructor(
         paymentReader.appsChanged()
     }
 
-    // A payment and what's kept of its notification change together, or neither does.
-    private suspend fun <T> alone(change: suspend () -> T): T = oneAtATime.run { databaseTransaction.run(change) }
+    // A payment and what's kept of its notification change together, or neither does, and one at a time: two
+    // taps don't add it twice.
+    private suspend fun <T> alone(change: suspend () -> T): T = databaseTransaction.run(change)
 
     private suspend fun tell(transactionsChanged: Boolean) {
         dataObserver.post(DataWriteEvent.PaymentNotificationsChanged)

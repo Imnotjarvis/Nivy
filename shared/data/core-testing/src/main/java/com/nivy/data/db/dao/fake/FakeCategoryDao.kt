@@ -18,7 +18,7 @@ class FakeCategoryDao(
     private val items = mutableListOf<CategoryEntity>()
 
     override suspend fun findAll(): List<CategoryEntity> {
-        return items.toList()
+        return items.sortedBy { it.orderNum }
     }
 
     override suspend fun findById(id: UUID): CategoryEntity? {

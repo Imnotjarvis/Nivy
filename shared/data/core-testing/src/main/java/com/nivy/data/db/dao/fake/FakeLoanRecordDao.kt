@@ -10,7 +10,7 @@ class FakeLoanRecordDao : LoanRecordDao {
     private val items = mutableListOf<LoanRecordEntity>()
 
     override suspend fun findAll(): List<LoanRecordEntity> {
-        return items
+        return items.sortedByDescending { it.dateTime }
     }
 
     override suspend fun findById(id: UUID): LoanRecordEntity? {

@@ -2,6 +2,7 @@ package com.nivy.domain.usecase.loan
 
 import com.nivy.base.model.LoanRecordType
 import com.nivy.base.model.LoanType
+import com.nivy.base.model.TransactionType
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
@@ -36,6 +37,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UndoOffers
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.transaction.newTransaction
 import java.time.Instant
 import java.util.Locale
 import java.util.UUID
@@ -330,7 +332,6 @@ class LoanTransactionsUseCase @Inject constructor(
         metadata: TransactionMetadata,
     ) {
         val asset = accountRepository.findById(account)?.asset ?: return
-        val id = existing?.id ?: TransactionId(UUID.randomUUID())
         val value = PositiveValue(amount = amount, asset = asset)
         // A transfer stays one, unless it would go to the account it leaves.
         val transfer = (existing as? Transfer)?.takeIf { it.toAccount != account }
@@ -344,40 +345,25 @@ class LoanTransactionsUseCase @Inject constructor(
             chargeShift = card?.chargeShift ?: 0,
             leftOut = existing?.metadata?.leftOut == true,
         )
-        val transaction = when {
-            transfer != null -> transfer.copy(
-                title = title,
-                time = time,
-                metadata = withCard,
-                fromAccount = account,
-                fromValue = value,
-                toValue = transfer.bringing(value),
-            )
-
-            comesIn -> Income(
-                id = id,
-                title = title,
-                description = existing?.description,
-                category = existing?.category ?: loanCategory(),
-                time = time,
-                settled = true,
-                metadata = withCard,
-                value = value,
-                account = account,
-            )
-
-            else -> Expense(
-                id = id,
-                title = title,
-                description = existing?.description,
-                category = existing?.category ?: loanCategory(),
-                time = time,
-                settled = true,
-                metadata = withCard,
-                value = value,
-                account = account,
-            )
-        }
+        val transaction = transfer?.copy(
+            title = title,
+            time = time,
+            metadata = withCard,
+            fromAccount = account,
+            fromValue = value,
+            toValue = transfer.bringing(value),
+        ) ?: newTransaction(
+            type = if (comesIn) TransactionType.INCOME else TransactionType.EXPENSE,
+            account = account,
+            value = value,
+            title = title,
+            category = existing?.category ?: loanCategory(),
+            time = time,
+            settled = true,
+            metadata = withCard,
+            description = existing?.description,
+            id = existing?.id ?: TransactionId(UUID.randomUUID()),
+        )
         transactionRepository.save(transaction.dated(before = existing))
     }
 

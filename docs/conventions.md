@@ -147,9 +147,9 @@ One that looks smaller than those around it gives way to another drawing, as
   notification again, a wallet's and the bank's, one entered by hand or a planned one. The rules are
   `NotificationDecisions` (`shared:domain`), and what they keep out is listed with why, to be added by
   a tap: so is what can be another payment or the same. One transaction and what's kept of its
-  notification change together, one payment at a time (`OneAtATime`). What it's paid from is what
-  the surest of those that told of it says, whichever told first (`Sources`): a card that a person
-  gave an account, then the bank's own app, then the wallet, whose account is only where its
+  notification change together, one payment at a time (`DatabaseTransaction`). What it's paid from is
+  what the surest of those that told of it says, whichever told first (`Sources`): a card that a
+  person gave an account, then the bank's own app, then the wallet, whose account is only where its
   payments start. A wallet's card starts on the account of the bank that told of its last payment
   too. When a wallet calls the card a credit card, as its owner named it, it's the account's credit
   card, if it has only one; a debit one is the account itself. A payment that a person moved, or put

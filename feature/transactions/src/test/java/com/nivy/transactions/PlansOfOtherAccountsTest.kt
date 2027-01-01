@@ -80,7 +80,6 @@ class PlansOfOtherAccountsTest {
     private val rules = PlannedPaymentRuleRepository(
         plannedPaymentRuleDao = rulesDao,
         mapper = PlannedPaymentRuleMapper(),
-        dispatchersProvider = TestDispatchersProvider,
     )
     private val generator = PlannedPaymentsGenerator(
         transactionRepository = transactions,

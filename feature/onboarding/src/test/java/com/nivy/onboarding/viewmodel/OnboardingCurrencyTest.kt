@@ -161,12 +161,11 @@ class OnboardingCurrencyTest {
             syncExchangeRatesUseCase = syncExchangeRates,
             appPreferences = preferences,
             accountRepository = accounts,
-            budgetRepository = BudgetRepository(budgetDao, BudgetMapper(), TestDispatchersProvider),
+            budgetRepository = BudgetRepository(budgetDao, BudgetMapper()),
             loanRepository = LoanRepository(
                 loanDao,
                 loanRecordDao,
                 LoanMapper(),
-                TestDispatchersProvider,
             ),
             databaseTransaction = inPlace,
             dataObserver = DataObserver(),

@@ -10,6 +10,9 @@ import java.time.Instant
 import java.util.UUID
 
 /**
+ * Each query does as the database's: TransactionQueriesCases holds the cases both must pass, but for those
+ * with cases of their own.
+ *
  * @param accounts the accounts there are, which the balance looks in as the database's query
  * does: none unless given.
  */
@@ -254,7 +257,6 @@ class FakeTransactionDao(
 
     override suspend fun findAllByLoanId(loanId: UUID): List<TransactionEntity> {
         return items.filter { it.loanId == loanId }
-            .sortedByDescending { it.dateTime }
     }
 
     override suspend fun save(value: TransactionEntity) {

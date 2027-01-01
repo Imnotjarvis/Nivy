@@ -36,50 +36,19 @@ class ExchangeRatesRepository @Inject constructor(
 
     /** The rate from [baseCurrency] to [currency], or null when there's none. */
     suspend fun findRate(baseCurrency: AssetCode, currency: AssetCode): ExchangeRate? =
-        withContext(dispatchers.io) {
-            exchangeRatesDao.findByBaseCurrencyAndCurrency(
-                baseCurrency = baseCurrency.code,
-                currency = currency.code
-            )?.let { with(mapper) { it.toDomain().orLogged() } }
-        }
+        exchangeRatesDao.findByBaseCurrencyAndCurrency(baseCurrency.code, currency.code)
+            ?.let { with(mapper) { it.toDomain().orLogged() } }
 
     suspend fun findAllManuallyOverridden(): List<ExchangeRate> =
-        withContext(dispatchers.io) {
-            exchangeRatesDao.findAllManuallyOverridden()
-                .mapNotNull {
-                    with(mapper) { it.toDomain().orLogged() }
-                }
-        }
+        exchangeRatesDao.findAllManuallyOverridden().mapNotNull { with(mapper) { it.toDomain().orLogged() } }
 
-    suspend fun save(value: ExchangeRate) {
-        withContext(dispatchers.io) {
-            exchangeRatesDao.save(with(mapper) { value.toEntity() })
-        }
-    }
+    suspend fun save(value: ExchangeRate): Unit = exchangeRatesDao.save(with(mapper) { value.toEntity() })
 
-    suspend fun saveManyRates(values: List<ExchangeRate>) {
-        withContext(dispatchers.io) {
-            exchangeRatesDao.saveMany(
-                values.map {
-                    with(mapper) { it.toEntity() }
-                },
-            )
-        }
-    }
+    suspend fun saveManyRates(values: List<ExchangeRate>): Unit =
+        exchangeRatesDao.saveMany(values.map { with(mapper) { it.toEntity() } })
 
-    suspend fun deleteAll() {
-        withContext(dispatchers.io) {
-            exchangeRatesDao.deleteAll()
-        }
-    }
+    suspend fun deleteAll(): Unit = exchangeRatesDao.deleteAll()
 
-    suspend fun deleteByBaseCurrencyAndCurrency(
-        baseCurrency: AssetCode,
-        currency: AssetCode
-    ): Unit = withContext(dispatchers.io) {
-        exchangeRatesDao.deleteByBaseCurrencyAndCurrency(
-            baseCurrency = baseCurrency.code,
-            currency = currency.code
-        )
-    }
+    suspend fun deleteByBaseCurrencyAndCurrency(baseCurrency: AssetCode, currency: AssetCode): Unit =
+        exchangeRatesDao.deleteByBaseCurrencyAndCurrency(baseCurrency.code, currency.code)
 }

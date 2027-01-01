@@ -48,7 +48,6 @@ class CapturePaymentNotificationUseCase @Inject constructor(
     private val accountRepository: AccountRepository,
     private val appPreferences: AppPreferences,
     private val databaseTransaction: DatabaseTransaction,
-    private val oneAtATime: OneAtATime,
     private val dataObserver: DataObserver,
 ) {
     /**
@@ -56,17 +55,16 @@ class CapturePaymentNotificationUseCase @Inject constructor(
      * added or changed, or they don't want to be told. The same one handed over again changes nothing.
      */
     suspend fun capture(handed: Handed): PaymentAdded? {
-        // All of it in one database transaction: an account, or everything, can be deleted meanwhile.
-        val kept = oneAtATime.run {
-            databaseTransaction.run {
-                val earlier = keptNotifications.findAll()
-                val sources = Sources(repository.findSources(), earlier.map { it.row })
-                val app = sources.app(handed.app)
-                if (app != null && appPreferences.paymentsFromNotifications.first()) {
-                    read(handed, app, sources, earlier)
-                } else {
-                    null
-                }
+        // All of it in one database transaction: an account, or everything, can be deleted meanwhile. They run
+        // one at a time, so two apps' notifications of one payment, read together, can't both add it.
+        val kept = databaseTransaction.run {
+            val earlier = keptNotifications.findAll()
+            val sources = Sources(repository.findSources(), earlier.map { it.row })
+            val app = sources.app(handed.app)
+            if (app != null && appPreferences.paymentsFromNotifications.first()) {
+                read(handed, app, sources, earlier)
+            } else {
+                null
             }
         } ?: return null
         keptNotifications.deleteOld()
@@ -256,18 +254,6 @@ class CapturePaymentNotificationUseCase @Inject constructor(
         appName = appName,
         postTime = handed.time,
         keyMark = handed.keyMark,
-        textMark = null,
         outcome = Outcome.NotAdded.name,
-        why = null,
-        way = null,
-        cents = null,
-        currency = null,
-        counterpartCents = null,
-        counterpartCurrency = null,
-        merchant = null,
-        card = null,
-        transactionId = null,
-        about = null,
-        guessedAccount = null,
     )
 }

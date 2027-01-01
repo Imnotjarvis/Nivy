@@ -134,12 +134,10 @@ class DeleteAllDataTest {
             creditCardRepository = CreditCardRepository(
                 creditCardDao = db.creditCardDao,
                 mapper = CreditCardMapper(),
-                dispatchersProvider = dispatchers,
             ),
             accountValueRepository = AccountValueRepository(
                 accountValueDao = db.accountValueDao,
                 mapper = AccountValueMapper(),
-                dispatchersProvider = dispatchers,
             ),
             exchangeRatesRepository = ExchangeRatesRepository(
                 mapper = ExchangeRateMapper(),
@@ -150,35 +148,29 @@ class DeleteAllDataTest {
             plannedPaymentRuleRepository = PlannedPaymentRuleRepository(
                 plannedPaymentRuleDao = db.plannedPaymentRuleDao,
                 mapper = PlannedPaymentRuleMapper(),
-                dispatchersProvider = dispatchers,
             ),
             budgetRepository = BudgetRepository(
                 budgetDao = db.budgetDao,
                 mapper = BudgetMapper(),
-                dispatchersProvider = dispatchers,
             ),
             loanRepository = LoanRepository(
                 loanDao = db.loanDao,
                 loanRecordDao = db.loanRecordDao,
                 mapper = LoanMapper(),
-                dispatchersProvider = dispatchers,
             ),
             quickAddRepository = QuickAddRepository(
                 quickAddDao = db.quickAddDao,
                 mapper = QuickAddMapper(),
-                dispatchersProvider = dispatchers,
             ),
             simulationRepository = SimulationRepository(
                 simulationDao = db.simulationDao,
                 mapper = SimulationMapper(),
                 databaseTransaction = databaseTransaction,
-                dispatchersProvider = dispatchers,
             ),
             paymentNotificationRepository = PaymentNotificationRepository(
                 paymentNotificationDao = db.paymentNotificationDao,
                 paymentSourceDao = db.paymentSourceDao,
                 knownShopDao = db.knownShopDao,
-                dispatchersProvider = dispatchers,
             ),
             insightsSettings = InsightsSettings(dataStore, KeystoreKeyCipher(), dispatchers),
             weeklyBackupUseCase = mockk(relaxUnitFun = true),

@@ -9,14 +9,11 @@ import java.util.UUID
 class FakePlannedPaymentDao : PlannedPaymentRuleDao {
     private val items = mutableListOf<PlannedPaymentRuleEntity>()
 
-    override suspend fun findAll(): List<PlannedPaymentRuleEntity> {
-        return items
-    }
+    override suspend fun findAll(): List<PlannedPaymentRuleEntity> =
+        items.sortedWith(compareByDescending<PlannedPaymentRuleEntity> { it.amount }.thenBy { it.startDate })
 
-    override suspend fun findAllByOneTime(oneTime: Boolean): List<PlannedPaymentRuleEntity> {
-        return items.filter { it.oneTime == oneTime }
-            .sortedWith(compareByDescending<PlannedPaymentRuleEntity> { it.amount }.thenBy { it.startDate })
-    }
+    override suspend fun findAllByOneTime(oneTime: Boolean): List<PlannedPaymentRuleEntity> =
+        findAll().filter { it.oneTime == oneTime }
 
     override suspend fun findAllAutomatic(): List<PlannedPaymentRuleEntity> = items.filter { it.automatic }
 

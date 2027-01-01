@@ -25,7 +25,7 @@ class WalletNumbersTest {
         dispatchers = TestDispatchersProvider,
     )
     private val incomeExpense = WalletIncomeExpenseUseCase(
-        accountTransactionsUseCase = home.accountTransactions,
+        transactionRepository = home.transactions,
         exchangeUseCase = home.exchange,
         dispatchers = TestDispatchersProvider,
     )

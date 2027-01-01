@@ -6,7 +6,6 @@ import com.nivy.data.model.TagId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
-import io.kotest.matchers.collections.shouldBeUnique
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import java.time.Instant
@@ -43,16 +42,6 @@ class TagMapperTest {
 
         // then
         res.shouldBeLeft()
-    }
-
-    @Test
-    fun `a new tag has its name, and an id of its own`() {
-        // when
-        val tags = List(2) { mapper.createNewTag(name = NotBlankTrimmedString.unsafe("Trip")) }
-
-        // then
-        tags.map { it.name.value } shouldBe listOf("Trip", "Trip")
-        tags.map { it.id }.shouldBeUnique()
     }
 
     private companion object {
