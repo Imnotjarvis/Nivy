@@ -145,30 +145,7 @@ private fun BoxWithConstraintsScope.UI(
         expanded = addMenuExpanded,
         setExpanded = { addMenuExpanded = it },
 
-        onAddIncome = {
-            nav.navigateTo(
-                EditTransactionScreen(
-                    initialTransactionId = null,
-                    type = TransactionType.INCOME
-                )
-            )
-        },
-        onAddExpense = {
-            nav.navigateTo(
-                EditTransactionScreen(
-                    initialTransactionId = null,
-                    type = TransactionType.EXPENSE
-                )
-            )
-        },
-        onAddTransfer = {
-            nav.navigateTo(
-                EditTransactionScreen(
-                    initialTransactionId = null,
-                    type = TransactionType.TRANSFER
-                )
-            )
-        },
+        onAdd = { nav.navigateTo(EditTransactionScreen(initialTransactionId = null, type = it)) },
         onAddPlannedPayment = {
             nav.navigateTo(
                 EditPlannedScreen(

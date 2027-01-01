@@ -18,6 +18,7 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
+import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
@@ -25,11 +26,11 @@ import com.nivy.domain.usecase.planned.DueTransactionsInfoUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.domain.usecase.split.RunningMonthUseCase
+import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
 import com.nivy.home.customerjourney.CustomerJourneyCardModel
 import com.nivy.home.customerjourney.CustomerJourneyCardsProvider
-import com.nivy.home.usecase.HistoryWithDateDividersUseCase
 import com.nivy.navigation.BalanceScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.ComposeViewModel
@@ -66,7 +67,8 @@ class HomeViewModel @Inject constructor(
     private val nav: Navigation,
     private val dueTransactionsUseCase: DueTransactionsUseCase,
     private val customerJourneyLogic: CustomerJourneyCardsProvider,
-    private val historyWithDateDividersUseCase: HistoryWithDateDividersUseCase,
+    private val transactionRepository: TransactionRepository,
+    private val transactionsWithDateDividersUseCase: TransactionsWithDateDividersUseCase,
     private val walletIncomeExpenseUseCase: WalletIncomeExpenseUseCase,
     private val walletBalanceUseCase: WalletBalanceUseCase,
     private val runningMonthUseCase: RunningMonthUseCase,
@@ -260,10 +262,10 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun loadTrnHistory(baseCurrency: String, timeRange: ClosedTimeRange) {
-        history = historyWithDateDividersUseCase.history(
-            range = timeRange,
-            baseCurrency = baseCurrency
-        )
+        history = transactionsWithDateDividersUseCase.withDateDividers(
+            baseCurrency = baseCurrency,
+            transactions = transactionRepository.findAllBetween(timeRange.from, timeRange.to),
+        ).toImmutableList()
         historyLoaded = true
     }
 

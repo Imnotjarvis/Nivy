@@ -67,63 +67,40 @@ internal fun HomeHeader(
     Column {
         Spacer(Modifier.height(PageHeaderTop))
 
-        HeaderRow(
-            period = period,
+        // The menu button at the start, which Home draws on its own (MoreMenu), and the month at the
+        // end, each 24 dp from the screen's edge.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                // As tall as the menu button, which sits at the same top, as the tabs' headers have
+                // theirs: the month centers on it, or its first line where days take two.
+                .heightIn(min = PageHeaderHeight),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // The button's room and a gap after it: a month too wide for the row gives way before it
+            // reaches the button.
+            Spacer(Modifier.width(PageHeaderHeight + 12.dp))
 
-            onShowMonthModal = onShowMonthModal,
-            onSelectNextMonth = onSelectNextMonth,
-            onSelectPreviousMonth = onSelectPreviousMonth,
-            onSelectPeriod = onSelectPeriod,
-        )
+            Spacer(Modifier.weight(1f))
+
+            NivyOutlinedButton(
+                modifier = Modifier.horizontalSwipeListener(
+                    sensitivity = 75,
+                    state = rememberSwipeListenerState(),
+                    onSwipeLeft = onSelectNextMonth,
+                    onSwipeRight = onSelectPreviousMonth,
+                ),
+                iconStart = R.drawable.ic_calendar,
+                text = periodLabel(period),
+                minWidth = 130.dp,
+                onClear = backToThisMonth(period, onSelectPeriod),
+                clearLabel = stringResource(R.string.month_this_month),
+                onClick = onShowMonthModal,
+            )
+        }
 
         Spacer(Modifier.height(16.dp))
-    }
-}
-
-@Composable
-private fun HeaderRow(
-    period: TimePeriod,
-    onShowMonthModal: () -> Unit,
-    onSelectNextMonth: () -> Unit,
-    onSelectPreviousMonth: () -> Unit,
-    onSelectPeriod: (TimePeriod) -> Unit,
-) {
-    // The menu button at the start, which Home draws on its own (MoreMenu), and the month at the
-    // end, each 24 dp from the screen's edge.
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            // As tall as the menu button, which sits at the same top, as the tabs' headers have
-            // theirs: the month centers on it, or its first line where days take two.
-            .heightIn(min = PageHeaderHeight),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // The button's room and a gap after it: a month too wide for the row gives way before it
-        // reaches the button.
-        Spacer(Modifier.width(PageHeaderHeight + 12.dp))
-
-        Spacer(Modifier.weight(1f))
-
-        NivyOutlinedButton(
-            modifier = Modifier.horizontalSwipeListener(
-                sensitivity = 75,
-                state = rememberSwipeListenerState(),
-                onSwipeLeft = {
-                    onSelectNextMonth()
-                },
-                onSwipeRight = {
-                    onSelectPreviousMonth()
-                },
-            ),
-            iconStart = R.drawable.ic_calendar,
-            text = periodLabel(period),
-            minWidth = 130.dp,
-            onClear = backToThisMonth(period, onSelectPeriod),
-            clearLabel = stringResource(R.string.month_this_month),
-        ) {
-            onShowMonthModal()
-        }
     }
 }
 

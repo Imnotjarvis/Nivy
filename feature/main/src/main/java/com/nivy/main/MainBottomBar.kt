@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.nivy.base.model.TransactionType
 import com.nivy.data.model.QuickAdd
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
@@ -58,9 +59,7 @@ internal fun BoxWithConstraintsScope.BottomBar(
     expanded: Boolean,
     setExpanded: (Boolean) -> Unit,
 
-    onAddIncome: () -> Unit,
-    onAddExpense: () -> Unit,
-    onAddTransfer: () -> Unit,
+    onAdd: (TransactionType) -> Unit,
     onAddPlannedPayment: () -> Unit,
 
     quickAdds: QuickAddsMenu,
@@ -89,14 +88,14 @@ internal fun BoxWithConstraintsScope.BottomBar(
             // its amounts are; the others in the text's color; all of them the text's color in
             // minimal colors.
             val text = MaterialTheme.colorScheme.onSurface
-            MenuRow(R.drawable.ic_expense, stringResource(R.string.expense), text, onClick = onAddExpense)
+            MenuRow(R.drawable.ic_expense, stringResource(R.string.expense), text) { onAdd(TransactionType.EXPENSE) }
             MenuRow(
                 icon = R.drawable.ic_income,
                 name = stringResource(R.string.income),
                 iconTint = incomeGreen(MaterialTheme.colorScheme.surface).shown(),
-                onClick = onAddIncome,
+                onClick = { onAdd(TransactionType.INCOME) },
             )
-            MenuRow(R.drawable.ic_transfer, stringResource(R.string.transfer), text, onClick = onAddTransfer)
+            MenuRow(R.drawable.ic_transfer, stringResource(R.string.transfer), text) { onAdd(TransactionType.TRANSFER) }
             MenuRow(
                 icon = R.drawable.ic_planned_payments,
                 name = stringResource(R.string.planned_payment),

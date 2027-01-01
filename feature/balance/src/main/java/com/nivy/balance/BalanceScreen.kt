@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -68,7 +69,8 @@ fun BoxWithConstraintsScope.BalanceScreen() {
 internal fun BoxWithConstraintsScope.UI(
     state: BalanceState,
     onEvent: (BalanceEvent) -> Unit = {},
-    scrollState: ScrollState = rememberScrollState(),
+    // Made once there's something to scroll: drawn without it, it would go to its top.
+    scrollState: ScrollState = key(state.detail == null) { rememberScrollState() },
 ) {
     val nav = navigation()
     var choosePeriodModal: ChoosePeriodModalData? by remember { mutableStateOf(null) }
@@ -104,22 +106,26 @@ internal fun BoxWithConstraintsScope.UI(
             modifier = Modifier.testTag("balance_month"),
         )
 
-        Spacer(Modifier.height(24.dp))
+        // Opened for the first time, nothing until the month is read, then all of it at once.
+        whole.detail?.let { detail ->
+            Spacer(Modifier.height(24.dp))
 
-        ActiveBalance(
-            currency = state.baseCurrencyCode,
-            currentBalance = state.currentBalance,
-        )
-
-        InPlace(month) {
-            MonthContent(
-                state = month.shown,
-                onPick = { onEvent(BalanceEvent.OnPick(it)) },
-                onOpen = nav::navigateTo,
+            ActiveBalance(
+                currency = whole.baseCurrencyCode,
+                currentBalance = whole.currentBalance,
             )
-        }
 
-        Spacer(Modifier.height(PageEnd))
+            InPlace(month) {
+                MonthContent(
+                    state = month.shown,
+                    detail = detail,
+                    onPick = { onEvent(BalanceEvent.OnPick(it)) },
+                    onOpen = nav::navigateTo,
+                )
+            }
+
+            Spacer(Modifier.height(PageEnd))
+        }
     }
 
     ChoosePeriodModal(
@@ -154,30 +160,29 @@ private fun ActiveBalance(
 @Composable
 private fun ColumnScope.MonthContent(
     state: BalanceState,
+    detail: MonthDetail,
     onPick: (LocalDate) -> Unit,
     onOpen: (Screen) -> Unit,
 ) {
-    SinceStart(currency = state.baseCurrencyCode, detail = state.detail)
+    SinceStart(currency = state.baseCurrencyCode, detail = detail)
 
     Spacer(Modifier.height(24.dp))
 
     BalanceAfterPlannedPayments(
         currency = state.baseCurrencyCode,
-        plannedPaymentsAmount = state.plannedPaymentsAmount,
-        balanceAfterPlannedPayments = state.balanceAfterPlannedPayments,
-        plannedBy = state.plannedBy,
+        plannedPaymentsAmount = detail.plannedAmount,
+        balanceAfterPlannedPayments = state.currentBalance + detail.plannedAmount,
+        plannedBy = detail.plannedBy,
     )
 
-    state.detail?.let { detail ->
-        MonthSections(
-            detail = detail,
-            currency = state.baseCurrencyCode,
-            period = state.period,
-            picked = state.picked,
-            onPick = onPick,
-            onOpen = onOpen,
-        )
-    }
+    MonthSections(
+        detail = detail,
+        currency = state.baseCurrencyCode,
+        period = state.period,
+        picked = state.picked,
+        onPick = onPick,
+        onOpen = onOpen,
+    )
 }
 
 // How the balance moved since the month began, while it's the current month: under the current
@@ -185,10 +190,10 @@ private fun ColumnScope.MonthContent(
 @Composable
 private fun SinceStart(
     currency: String,
-    detail: MonthDetail?,
+    detail: MonthDetail,
 ) {
-    val change = detail?.sinceStart
-    val firstDay = detail?.days?.firstOrNull()
+    val change = detail.sinceStart
+    val firstDay = detail.days.firstOrNull()
     if (change != null && firstDay != null) {
         Spacer(Modifier.height(4.dp))
         val page = MaterialTheme.colorScheme.background
@@ -222,7 +227,7 @@ internal fun BalanceAfterPlannedPayments(
     currency: String,
     plannedPaymentsAmount: Double,
     balanceAfterPlannedPayments: Double,
-    plannedBy: LocalDate?,
+    plannedBy: LocalDate,
 ) {
     Column(modifier = Modifier.padding(horizontal = 24.dp)) {
         FigureLabel(stringResource(R.string.balance_after_payments))
@@ -235,14 +240,12 @@ internal fun BalanceAfterPlannedPayments(
             balanceFontSize = 24.sp,
         )
 
-        if (plannedBy != null) {
-            Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(4.dp))
 
-            Text(
-                text = plannedText(plannedPaymentsAmount, currency, plannedBy),
-                style = MaterialTheme.typography.bodyMedium.copy(color = Gray),
-            )
-        }
+        Text(
+            text = plannedText(plannedPaymentsAmount, currency, plannedBy),
+            style = MaterialTheme.typography.bodyMedium.copy(color = Gray),
+        )
     }
 }
 
