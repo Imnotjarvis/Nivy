@@ -3,11 +3,8 @@ package com.nivy.balance.usecase
 import com.nivy.balance.detail.EarlierOver
 import com.nivy.balance.detail.FreeToSpend
 import com.nivy.balance.detail.MonthDetail
-import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
-import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
-import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.CreditCard
@@ -21,36 +18,18 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
-import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.preferences.AppSettings
-import com.nivy.data.repository.AccountRepository
-import com.nivy.data.repository.BudgetRepository
-import com.nivy.data.repository.CategoryRepository
-import com.nivy.data.repository.CreditCardRepository
-import com.nivy.data.repository.TransactionRepository
-import com.nivy.domain.usecase.account.AccountBalanceDetails
-import com.nivy.domain.usecase.account.AccountBalanceUseCase
-import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
-import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.domain.usecase.planned.CountedDueUseCase
-import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.LeftADay
-import com.nivy.domain.usecase.split.LeftADayUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
-import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
+import com.nivy.domain.usecase.split.RunningMonthUseCase
+import com.nivy.ui.testing.SplitNumbers
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import io.kotest.assertions.withClue
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
-import java.math.BigDecimal
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -60,59 +39,16 @@ import java.util.UUID
 /**
  * What earlier months carry into the running one, as Balance's "Spending money left" counts it: what
  * they went over takes from it, what they saved doesn't add to it. Its amount a day is the one Home
- * asks for ([LeftADayUseCase]), which `LeftADayAgreesTest`, in `feature:budgets`, holds to Budgets'
+ * asks for ([RunningMonthUseCase]), which `LeftADayAgreesTest`, in `feature:budgets`, holds to Budgets'
  * tile. On November 15, 2026, with a salary of 1,000 a month and nothing else taken out of it.
  */
 class MonthDetailCarriedOverTest {
     private var transactions = listOf<Transaction>()
     private var due = listOf<Transaction>()
-    private var salary = 1_000.0
-    private var carrySince: YearMonth? = null
-
-    private val transactionRepository = mockk<TransactionRepository> {
-        coEvery { findAllBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            transactions.filter { it.time in from..to }
-        }
-        coEvery { findFirstPaidTime() } answers { transactions.minOfOrNull { it.time } }
-        coEvery { findAllDueToBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            due.filter { it.time in from..to }
-        }
-        coEvery { findAllTransfersMadeBetween(any(), any()) } returns emptyList()
-        coEvery { findAllIncomesPaidForBetween(any(), any()) } returns emptyList()
-    }
-    private val appPreferences = mockk<AppPreferences> {
-        coEvery { salary() } answers { salary }
-        coEvery { salaryFromIncome() } returns false
-        coEvery { setAsideShare() } returns null
-        coEvery { settings() } returns
-            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0)
-        coEvery { carrySince() } answers { carrySince }
-    }
-    private val countedDueUseCase = CountedDueUseCase(
-        transactionRepository = transactionRepository,
-        creditCardChargeUseCase = CreditCardChargeUseCase(
-            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(Visa) },
-            timeConverter = TestTimeConverter(),
-        ),
-    )
-    private val monthSplitUseCase = MonthSplitUseCase(
-        transactionRepository = transactionRepository,
-        countedDueUseCase = countedDueUseCase,
-        exchangeUseCase = mockk<ExchangeUseCase>(),
-        appPreferences = appPreferences,
-        timeProvider = Today,
-        timeConverter = TestTimeConverter(),
-        dispatchers = TestDispatchersProvider,
-    )
-    private val carriedOverUseCase = CarriedOverUseCase(
-        transactionRepository = transactionRepository,
-        monthSplitUseCase = monthSplitUseCase,
-        appPreferences = appPreferences,
-        timeConverter = TestTimeConverter(),
-        dispatchers = TestDispatchersProvider,
-    )
+    private val numbers = SplitNumbers(accounts = { listOf(Bank) }, cards = { listOf(Visa) }) { transactions + due }
+        .apply { salary = 1_000.0 }
+    private var salary by numbers::salary
+    private var carrySince by numbers::carrySince
 
     @Test
     fun `it says Home's amount a day, whatever is carried over, on whichever day months start`() = runTest {
@@ -220,42 +156,17 @@ class MonthDetailCarriedOverTest {
         detail()
 
         // then
-        coVerify(exactly = 0) { appPreferences.carrySince() }
+        coVerify(exactly = 0) { numbers.preferences.carrySince() }
     }
 
     // The month running today, unless another, months starting on [startDay].
     private suspend fun detail(
         startDay: Int = 1,
         period: TimePeriod = TimePeriod.currentMonth(startDay, Today),
-    ): MonthDetail = MonthDetailUseCase(
-        transactionRepository = transactionRepository,
-        countedDueUseCase = countedDueUseCase,
-        accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(Bank) },
-        categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
-        budgetRepository = mockk<BudgetRepository> { coEvery { findAll() } returns emptyList() },
-        walletBalanceUseCase = mockk<WalletBalanceUseCase> {
-            coEvery { balances(any(), any()) } answers { secondArg<List<Instant>>().map { 10.0 } }
-        },
-        accountBalanceUseCase = mockk<AccountBalanceUseCase> {
-            coEvery { balance(any(), any()) } answers { AccountBalanceDetails(firstArg(), BigDecimal.TEN) }
-        },
-        monthSplitUseCase = monthSplitUseCase,
-        carriedOverUseCase = carriedOverUseCase,
-        exchangeUseCase = mockk<ExchangeUseCase>(),
-        timeProvider = Today,
-        timeConverter = TestTimeConverter(),
-        dispatchers = TestDispatchersProvider,
-    ).detail(period, startDayOfMonth = startDay, baseCurrency = "EUR")
+    ): MonthDetail = monthDetailOver(numbers, Today, held = { 10.0 }, wallet = walletOf { 10.0 })
+        .detail(period, startDayOfMonth = startDay, baseCurrency = "EUR")
 
-    private suspend fun home(startDay: Int): LeftADay? = LeftADayUseCase(
-        transactionRepository = transactionRepository,
-        monthSplitUseCase = monthSplitUseCase,
-        carriedOverUseCase = carriedOverUseCase,
-        appPreferences = appPreferences,
-        timeProvider = Today,
-        timeConverter = TestTimeConverter(),
-        dispatchers = TestDispatchersProvider,
-    ).leftADay(startDay, accounts = listOf(Bank), categories = emptyList(), baseCurrency = "EUR")
+    private suspend fun home(startDay: Int): LeftADay? = numbers.runningMonth(Today).leftADay(startDay)
 
     private companion object {
         const val Tiny = 1e-9

@@ -3,26 +3,19 @@ package com.nivy.budgets.range
 import androidx.compose.foundation.layout.Column
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.IntervalType
-import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.budgets.SampleToday
 import com.nivy.budgets.page.Card
 import com.nivy.budgets.page.dates
 import com.nivy.budgets.page.foodBudget
-import com.nivy.budgets.page.repositoryOf
 import com.nivy.budgets.page.spent
 import com.nivy.budgets.page.startOf
 import com.nivy.data.model.Budget
 import com.nivy.data.model.Expense
-import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
-import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.preferences.AppSettings
-import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.domain.usecase.planned.CountedDueUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.ui.testing.PageTapTest
+import com.nivy.ui.testing.SplitNumbers
 import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.LastNTimeRange
@@ -34,11 +27,8 @@ import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.mockk.coEvery
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
-import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
@@ -50,37 +40,18 @@ import java.util.UUID
  */
 class RangeMonthsTest : PageTapTest() {
     private var transactions = listOf<Transaction>()
-    private var salary = 2_000.0
-    private var fromIncome = false
-    private var setAside = 400.0
-
-    private val repository = repositoryOf { transactions }.apply {
-        coEvery { findAllTransfersMadeBetween(any(), any()) } returns emptyList()
-        coEvery { findAllDueToBetween(any(), any()) } returns emptyList()
-        coEvery { findAllIncomesPaidForBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            transactions.filterIsInstance<Income>().filter { it.time in from..to }
-        }
+    private val numbers = SplitNumbers(accounts = { listOf(Card) }) { transactions }.apply {
+        salary = 2_000.0
+        setAside = 400.0
     }
-    private val appPreferences = mockk<AppPreferences> {
-        coEvery { salary() } answers { salary }
-        coEvery { salaryFromIncome() } answers { fromIncome }
-        coEvery { setAsideShare() } returns null
-        coEvery { settings() } answers { AppSettings(Theme.AUTO, baseCurrency = "EUR", bufferAmount = setAside) }
-    }
-    private val exchangeUseCase = mockk<ExchangeUseCase>()
+    private var salary by numbers::salary
+    private var fromIncome by numbers::fromIncome
+    private var setAside by numbers::setAside
     private val useCase = BudgetRangeUseCase(
-        transactionRepository = repository,
-        monthSplitUseCase = MonthSplitUseCase(
-            transactionRepository = repository,
-            countedDueUseCase = mockk<CountedDueUseCase> { coEvery { due(any(), any()) } returns emptyList() },
-            exchangeUseCase = exchangeUseCase,
-            appPreferences = appPreferences,
-            timeProvider = SampleToday,
-            timeConverter = TestTimeConverter(),
-            dispatchers = TestDispatchersProvider,
-        ),
-        exchangeUseCase = exchangeUseCase,
+        transactionRepository = numbers.transactionRepository,
+        currencyRepository = numbers.currencyRepository,
+        monthSplitUseCase = numbers.monthSplit(SampleToday),
+        exchangeUseCase = numbers.exchange,
         timeProvider = SampleToday,
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,
@@ -315,10 +286,7 @@ class RangeMonthsTest : PageTapTest() {
     ): BudgetRange = useCase.range(
         period = period,
         startDayOfMonth = startDayOfMonth,
-        accounts = listOf(Card),
-        categories = emptyList(),
         budgets = budgets,
-        baseCurrency = "EUR",
     )
 
     // The tab's panels over [period], all of them in view.

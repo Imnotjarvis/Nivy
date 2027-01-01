@@ -9,6 +9,7 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase.Companion.AdjustTitle
 import com.nivy.domain.usecase.split.Carried
+import com.nivy.domain.usecase.split.RunningMonth
 import com.nivy.wallet.domain.pure.forecast.lowestAhead
 import com.nivy.wallet.domain.pure.spending.DayAmount
 import com.nivy.wallet.domain.pure.spending.Flow
@@ -324,6 +325,8 @@ class MonthStatsTest {
         val bounds = listOf(0.0) + SizeEdgesInEuros
         SizeBand(from = bounds[index], to = SizeEdgesInEuros.getOrNull(index), count = 1, share = share)
     }
+
+    private fun MonthSplit.freeToSpend(carried: Carried?) = RunningMonth(split = this, carried).freeToSpend()
 
     // The Budget tab's sample month: 560 of bills, 300 invested and 400 set aside from a salary of
     // 2,000 leave 740 of spending money.

@@ -148,6 +148,7 @@ internal fun budgetPageUseCase(
         transactionRepository = repository,
         budgetRangeUseCase = BudgetRangeUseCase(
             transactionRepository = repository,
+            currencyRepository = mockk(),
             monthSplitUseCase = mockk(),
             exchangeUseCase = exchangeUseCase,
             timeProvider = today,

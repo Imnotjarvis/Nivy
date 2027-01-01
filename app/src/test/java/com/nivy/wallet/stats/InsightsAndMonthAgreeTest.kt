@@ -1,6 +1,5 @@
 package com.nivy.wallet.stats
 
-import arrow.core.None
 import com.nivy.balance.detail.EarlierOver
 import com.nivy.balance.usecase.MonthDetailUseCase
 import com.nivy.base.TestDispatchersProvider
@@ -10,33 +9,23 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.Budget
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
-import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.Transaction
-import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
-import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.ConsumerPrices
 import com.nivy.data.repository.ConsumerPricesRepository
-import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.LoanRepository
-import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
-import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
-import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.insights.FigureValue
 import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayloadUseCase
 import com.nivy.domain.usecase.insights.LowestBalance
 import com.nivy.domain.usecase.insights.MonthsOver
 import com.nivy.domain.usecase.insights.cents
-import com.nivy.domain.usecase.planned.CountedDueUseCase
-import com.nivy.domain.usecase.split.CarriedOverUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.reports.trends.TrendsRange
 import com.nivy.reports.usecase.TrendsUseCase
+import com.nivy.ui.testing.SplitNumbers
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.spending.Runway
 import io.kotest.matchers.doubles.plusOrMinus
@@ -158,40 +147,21 @@ class InsightsAndMonthAgreeTest {
     private var planned = emptyList<Transaction>()
     private var budgets = emptyList<Budget>()
 
+    private val numbers = SplitNumbers(
+        accounts = { listOf(Bank, Hidden) },
+        categories = listOf(Groceries, Transport, EatingOut),
+        cards = { listOf(Visa) },
+    ) { transactions + planned }
+
     // The salary set in the settings, and the month Budgets carries earlier months over from: none
     // unless a test sets them.
-    private var salary = 0.0
-    private var carrySince: YearMonth? = null
+    private var salary by numbers::salary
+    private var carrySince by numbers::carrySince
 
     // What the bank, the one account in the balance, holds now: nothing, but where the runway and the
     // balance ahead are compared.
     private var held = BigDecimal.ZERO
 
-    private val transactionRepository = mockk<TransactionRepository> {
-        coEvery { findAllBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            transactions.filter { it.time in from..to }
-        }
-        coEvery { findAllDueToBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            planned.filter { it.time in from..to }
-        }
-        coEvery { findAllTransfersMadeBetween(any(), any()) } returns emptyList()
-        coEvery { findAllIncomesPaidForBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            transactions.filter { it is Income && it.time in from..to }
-        }
-        coEvery { findFirstPaidTime() } answers { transactions.minOf { it.time } }
-        // What the purchase dated later today moves the accounts by, which Trends' outlook reads:
-        // not what's compared here.
-        coEvery { balanceChanges(any(), any()) } returns emptyList()
-    }
-    private val accountRepository = mockk<AccountRepository> {
-        coEvery { findAll() } returns listOf(Bank, Hidden)
-    }
-    private val categoryRepository = mockk<CategoryRepository> {
-        coEvery { findAll() } returns listOf(Groceries, Transport, EatingOut)
-    }
     private val budgetRepository = mockk<BudgetRepository> {
         coEvery { findAll() } answers { budgets }
     }
@@ -216,83 +186,41 @@ class InsightsAndMonthAgreeTest {
             }
         }
     }
-    private val exchangeUseCase = mockk<ExchangeUseCase> {
-        coEvery { convert(any<PositiveValue>(), any()) } returns None
-    }
-
-    private val preferences = mockk<AppPreferences> {
-        every { dateFormat } returns flowOf(DateDisplayFormat.Default)
-        coEvery { salary() } answers { salary }
-        coEvery { settings() } returns null
-        coEvery { setAsideShare() } returns null
-        coEvery { salaryFromIncome() } returns false
-        coEvery { carrySince() } answers { carrySince }
-    }
-
-    private val countedDueUseCase = CountedDueUseCase(
-        transactionRepository = transactionRepository,
-        creditCardChargeUseCase = CreditCardChargeUseCase(
-            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(Visa) },
-            timeConverter = TestTimeConverter(),
-        ),
-    )
-
-    // The running month's split, which the screen's Free to spend and what Insights sends count from.
-    private val monthSplit = MonthSplitUseCase(
-        transactionRepository = transactionRepository,
-        countedDueUseCase = countedDueUseCase,
-        exchangeUseCase = exchangeUseCase,
-        appPreferences = preferences,
-        timeProvider = FixedTime,
-        timeConverter = TestTimeConverter(),
-        dispatchers = TestDispatchersProvider,
-    )
-
-    private val carriedOver = CarriedOverUseCase(
-        transactionRepository = transactionRepository,
-        monthSplitUseCase = monthSplit,
-        appPreferences = preferences,
-        timeConverter = TestTimeConverter(),
-        dispatchers = TestDispatchersProvider,
-    )
-
     private val month = MonthDetailUseCase(
-        transactionRepository = transactionRepository,
-        countedDueUseCase = countedDueUseCase,
-        accountRepository = accountRepository,
-        categoryRepository = categoryRepository,
+        transactionRepository = numbers.transactionRepository,
+        countedDueUseCase = numbers.countedDue,
+        accountRepository = numbers.accountRepository,
+        categoryRepository = numbers.categoryRepository,
         budgetRepository = budgetRepository,
         walletBalanceUseCase = walletBalanceUseCase,
         accountBalanceUseCase = accountBalanceUseCase,
-        monthSplitUseCase = monthSplit,
-        carriedOverUseCase = carriedOver,
-        exchangeUseCase = exchangeUseCase,
+        runningMonthUseCase = numbers.runningMonth(FixedTime),
+        exchangeUseCase = numbers.exchange,
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,
     )
     private val insights = InsightsPayloadUseCase(
-        transactionRepository = transactionRepository,
-        countedDueUseCase = countedDueUseCase,
-        accountRepository = accountRepository,
-        categoryRepository = categoryRepository,
+        transactionRepository = numbers.transactionRepository,
+        countedDueUseCase = numbers.countedDue,
+        accountRepository = numbers.accountRepository,
+        categoryRepository = numbers.categoryRepository,
         budgetRepository = budgetRepository,
         loanRepository = mockk<LoanRepository> { coEvery { findAll() } returns emptyList() },
         walletBalanceUseCase = walletBalanceUseCase,
-        monthSplitUseCase = monthSplit,
-        carriedOverUseCase = carriedOver,
-        exchangeUseCase = exchangeUseCase,
-        appPreferences = preferences,
+        runningMonthUseCase = numbers.runningMonth(FixedTime),
+        exchangeUseCase = numbers.exchange,
+        appPreferences = numbers.preferences,
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,
     )
     private val trends = TrendsUseCase(
-        transactionRepository = transactionRepository,
-        accountRepository = accountRepository,
-        categoryRepository = categoryRepository,
+        transactionRepository = numbers.transactionRepository,
+        accountRepository = numbers.accountRepository,
+        categoryRepository = numbers.categoryRepository,
         accountBalanceUseCase = accountBalanceUseCase,
-        exchangeUseCase = exchangeUseCase,
+        exchangeUseCase = numbers.exchange,
         consumerPricesRepository = mockk<ConsumerPricesRepository> {
             coEvery { prices() } returns ConsumerPrices(emptyMap())
         },
@@ -300,6 +228,13 @@ class InsightsAndMonthAgreeTest {
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,
     )
+
+    init {
+        every { numbers.preferences.dateFormat } returns flowOf(DateDisplayFormat.Default)
+        // What the purchase dated later today moves the accounts by, which Trends' outlook reads:
+        // not what's compared here.
+        coEvery { numbers.transactionRepository.balanceChanges(any(), any()) } returns emptyList()
+    }
 
     @Test
     fun `a month's totals and habits are the same in what Insights sends as on the Balance page`() = runTest {

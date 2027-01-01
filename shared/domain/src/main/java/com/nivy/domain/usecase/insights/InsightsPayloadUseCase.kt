@@ -1,6 +1,5 @@
 package com.nivy.domain.usecase.insights
 
-import com.nivy.base.model.LoanType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
@@ -26,22 +25,23 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.CountedDueUseCase
+import com.nivy.domain.usecase.loan.OpenLoans
+import com.nivy.domain.usecase.loan.openLoans
+import com.nivy.domain.usecase.spending.monthlySpending
 import com.nivy.domain.usecase.spending.paidBetween
 import com.nivy.domain.usecase.spending.toFlow
 import com.nivy.domain.usecase.split.Carried
-import com.nivy.domain.usecase.split.CarriedOverUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
+import com.nivy.domain.usecase.split.RunningMonthUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.PeriodMonth
 import com.nivy.wallet.domain.pure.data.monthOf
+import com.nivy.wallet.domain.pure.data.monthsBefore
 import com.nivy.wallet.domain.pure.data.monthsIn
 import com.nivy.wallet.domain.pure.data.periodMonths
 import com.nivy.wallet.domain.pure.forecast.lowestAhead
 import com.nivy.wallet.domain.pure.loan.progress
 import com.nivy.wallet.domain.pure.spending.ChangeMonths
 import com.nivy.wallet.domain.pure.spending.Flow
-import com.nivy.wallet.domain.pure.spending.RunwayMonths
 import com.nivy.wallet.domain.pure.spending.Weekend
 import com.nivy.wallet.domain.pure.spending.categoryShifts
 import com.nivy.wallet.domain.pure.spending.chosen
@@ -50,7 +50,6 @@ import com.nivy.wallet.domain.pure.spending.median
 import com.nivy.wallet.domain.pure.spending.noSpendDays
 import com.nivy.wallet.domain.pure.spending.runway
 import com.nivy.wallet.domain.pure.spending.trackedSince
-import com.nivy.wallet.domain.pure.spending.trackedWhole
 import com.nivy.wallet.utils.withDayOfMonthSafe
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -69,12 +68,12 @@ import javax.inject.Inject
  * habits by Spending.kt's rules, as Balance's habit tiles and Trends' months, over the period and
  * by bucket; budgets as Budgets counts them over a period, and by bucket. Then, as of today whatever
  * the period: this month so far as Balance's pace counts it; the categories that changed the most
- * over the months before it, by Trends' [categoryShifts]; its salary split from [MonthSplitUseCase],
- * with what's spent and left of its spending money, and what earlier months went over from
- * [CarriedOverUseCase]; the balance from [WalletBalanceUseCase], how long it lasts by Balance's
- * [runway], and each day of it to the month's end as Balance's month counts it, with its
- * [lowestAhead]; loans by `Loan.progress`. An amount without a rate counts as nothing, and the
- * payload says which currencies have none and what of the period they left out.
+ * over the months before it, by Trends' [categoryShifts]; its salary split from [RunningMonthUseCase],
+ * with what's spent and left of its spending money, and what earlier months went over; the balance
+ * from [WalletBalanceUseCase], how long it lasts by Balance's [runway], and each day of it to the
+ * month's end as Balance's month counts it, with its [lowestAhead]; loans by [openLoans]. An amount
+ * without a rate counts as nothing, and the payload says which currencies have none and what of the
+ * period they left out.
  */
 class InsightsPayloadUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
@@ -84,8 +83,7 @@ class InsightsPayloadUseCase @Inject constructor(
     private val budgetRepository: BudgetRepository,
     private val loanRepository: LoanRepository,
     private val walletBalanceUseCase: WalletBalanceUseCase,
-    private val monthSplitUseCase: MonthSplitUseCase,
-    private val carriedOverUseCase: CarriedOverUseCase,
+    private val runningMonthUseCase: RunningMonthUseCase,
     private val exchangeUseCase: ExchangeUseCase,
     private val appPreferences: AppPreferences,
     private val timeProvider: TimeProvider,
@@ -137,6 +135,9 @@ class InsightsPayloadUseCase @Inject constructor(
         val tracked = days.trackedSince(trackedFrom)
         val wholeMonths = periodMonths(period.first, last, startDayOfMonth).filter { !it.cut && it.monthLast < today }
         val balance = walletBalanceUseCase.balance(baseCurrency).toDouble()
+        val spentAMonth = context.rates.monthlySpending(today, startDayOfMonth, trackedFrom) { month ->
+            context.paidBetween(month.monthFirst, month.monthLast)
+        }
         val payload = InsightsPayload(
             today = today,
             currency = baseCurrency,
@@ -158,7 +159,7 @@ class InsightsPayloadUseCase @Inject constructor(
             planned = context.planned(),
             ahead = context.ahead(now = balance),
             loans = context.loans(),
-            balance = Balance(now = cents(balance), runway = runway(balance, context.monthlySpending(trackedFrom))),
+            balance = Balance(now = cents(balance), runway = runway(balance, spentAMonth)),
         )
         // What had no rate, once every amount is counted.
         payload.copy(missingRates = context.missingRates(paid, buckets, grouping))
@@ -310,24 +311,9 @@ class InsightsPayloadUseCase @Inject constructor(
      */
     private suspend fun Context.split(): SalarySplit? {
         val month = thisMonth()
-        val range = ClosedTimeRange(startOf(month.monthFirst), endOf(month.monthLast))
-        val paid = transactionRepository.findAllBetween(range.from, range.to).filter { it.settled }
-        val split = monthSplitUseCase.split(
-            range = range,
-            paid = paid,
-            accounts = accounts,
-            categories = categories.values.toList(),
-            baseCurrency = baseCurrency,
-        )
+        val running = runningMonthUseCase.running(startDayOfMonth)
+        val split = running.split
         if (split.salary <= 0) return null
-        val carried = carriedOverUseCase.carriedInto(
-            running = month.month,
-            startDayOfMonth = startDayOfMonth,
-            accounts = accounts,
-            categories = categories.values.toList(),
-            baseCurrency = baseCurrency,
-        )
-        val before = carried?.amount ?: 0.0
         return SalarySplit(
             month = monthsName(month.monthFirst, month.monthLast),
             salary = cents(split.salary),
@@ -337,10 +323,10 @@ class InsightsPayloadUseCase @Inject constructor(
             spendingMoney = cents(split.free),
             spent = cents(split.spent),
             chargedLater = cents(split.chargedLater),
-            over = carried?.let { monthsOver(it, month) },
-            left = cents(split.leftWith(before)),
+            over = running.carried?.let { monthsOver(it, month) },
+            left = cents(running.left),
             daysLeft = split.daysLeft,
-            leftADay = split.leftADayWith(before)?.let(::cents),
+            leftADay = running.leftADay?.let(::cents),
         )
     }
 
@@ -421,7 +407,7 @@ class InsightsPayloadUseCase @Inject constructor(
      */
     private suspend fun Context.soFar(trackedFrom: LocalDate?): SoFar {
         val month = thisMonth()
-        val before = monthsBefore(1).single()
+        val before = monthsBefore(today, 1, startDayOfMonth).single()
         val sameDay = before.monthFirst.plusDays(ChronoUnit.DAYS.between(month.monthFirst, today))
         val tracked = trackedFrom != null && !trackedFrom.isAfter(before.monthFirst)
         return SoFar(
@@ -441,7 +427,7 @@ class InsightsPayloadUseCase @Inject constructor(
      * without 6 such months.
      */
     private suspend fun Context.shifts(trackedFrom: LocalDate?): Shifts? {
-        val months = monthsBefore(2 * ChangeMonths)
+        val months = monthsBefore(today, 2 * ChangeMonths, startDayOfMonth)
         val purchases = purchases(paidBetween(months.first().monthFirst, months.last().monthLast))
         val shifts = categoryShifts(months.map { it.days() }, purchases, trackedFrom)
         return Shifts(
@@ -470,21 +456,6 @@ class InsightsPayloadUseCase @Inject constructor(
         purchases(paidBetween(first, last)).sumOf { it.amount }
 
     /**
-     * What went out of the accounts in the balance in each of the [RunwayMonths] months before this
-     * one, the latest first, as Balance's runway counts it: every expense, in the base currency, a month
-     * that began before tracking did, on [trackedFrom], left out.
-     */
-    private suspend fun Context.monthlySpending(trackedFrom: LocalDate?): List<Double> {
-        val months = monthsBefore(RunwayMonths).filter { trackedWhole(it.monthFirst, trackedFrom) }
-        if (months.isEmpty()) return emptyList()
-        val expenses = paidBetween(months.first().monthFirst, months.last().monthLast).filterIsInstance<Expense>()
-        return months.reversed().map { month ->
-            expenses.filter { it.time.localDate(timeConverter) in month.monthFirst..month.monthLast }
-                .sumOf { rates.inBase(it.value) }
-        }
-    }
-
-    /**
      * The currencies without a rate among all the payload counted, the accounts in the balance's
      * too, and how many of the [paid] income and expenses in the [buckets] were in them, and where;
      * none when every currency has a rate.
@@ -511,19 +482,8 @@ class InsightsPayloadUseCase @Inject constructor(
 
     /** What's left of the open loans, in the base currency, as Loans' tiles count them. */
     private suspend fun Context.loans(): OpenLoans? {
-        var loans = OpenLoans(owe = 0.0, oweCount = 0, owed = 0.0, owedCount = 0)
-        val currencies = accounts.associate { it.id to it.asset }
-        loanRepository.findAll().forEach { loan ->
-            val progress = loan.progress(loanRepository.findRecordsByLoanId(loan.id))
-            if (progress.paidOff) return@forEach
-            // Each loan is in its account's currency.
-            val left = rates.inBase(progress.left, loan.account?.let(currencies::get) ?: AssetCode.unsafe(baseCurrency))
-            loans = when (loan.type) {
-                LoanType.BORROW -> loans.copy(owe = loans.owe + left, oweCount = loans.oweCount + 1)
-                LoanType.LEND -> loans.copy(owed = loans.owed + left, owedCount = loans.owedCount + 1)
-            }
-        }
-        return loans.takeIf { it.oweCount + it.owedCount > 0 }
+        val loans = loanRepository.findAll().map { it to it.progress(loanRepository.findRecordsByLoanId(it.id)) }
+        return rates.openLoans(loans, accounts).takeIf { it.oweCount + it.owedCount > 0 }
             ?.let { it.copy(owe = cents(it.owe), owed = cents(it.owed)) }
     }
 
@@ -532,13 +492,6 @@ class InsightsPayloadUseCase @Inject constructor(
     // A month's days, from its first to its last.
     private fun PeriodMonth.days(): List<LocalDate> =
         generateSequence(monthFirst) { it.plusDays(1) }.takeWhile { !it.isAfter(monthLast) }.toList()
-
-    // The [count] full months before this one, oldest first.
-    private fun Context.monthsBefore(count: Int): List<PeriodMonth> {
-        val month = thisMonth()
-        val first = month.month.minusMonths(count.toLong()).atDay(1).withDayOfMonthSafe(startDayOfMonth)
-        return periodMonths(first, month.monthFirst.minusDays(1), startDayOfMonth)
-    }
 
     // The paid transactions of the accounts in the balance, as the stats screens count them, from
     // [first] to [last], to now at most.

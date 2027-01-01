@@ -1,12 +1,10 @@
 package com.nivy.balance.usecase
 
-import arrow.core.None
 import com.nivy.balance.detail.MonthDetail
 import com.nivy.balance.detail.MonthLinks
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.IntervalType
-import com.nivy.base.model.Theme
 import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
@@ -24,24 +22,10 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
-import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.preferences.AppSettings
-import com.nivy.data.repository.AccountRepository
-import com.nivy.data.repository.BudgetRepository
-import com.nivy.data.repository.CategoryRepository
-import com.nivy.data.repository.CreditCardRepository
-import com.nivy.data.repository.TransactionRepository
-import com.nivy.domain.usecase.account.AccountBalanceDetails
-import com.nivy.domain.usecase.account.AccountBalanceUseCase
-import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
-import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.domain.usecase.planned.CountedDueUseCase
 import com.nivy.domain.usecase.spending.FigureTransactionsUseCase
-import com.nivy.domain.usecase.split.CarriedOverUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
-import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.navigation.FigureScreen
 import com.nivy.navigation.Screen
+import com.nivy.ui.testing.SplitNumbers
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.LastNTimeRange
 import com.nivy.wallet.data.model.Month
@@ -50,11 +34,8 @@ import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.spending.FigureKind
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
-import io.mockk.coEvery
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
-import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -85,81 +66,19 @@ class MonthDetailLinksTest {
         expense(day = 5, month = 10, amount = 50.0, title = "Bakery"),
     )
 
-    private val transactionRepository = mockk<TransactionRepository> {
-        coEvery { findAllBetween(any(), any()) } answers {
-            transactions.filter { it.settled && it.time in firstArg<Instant>()..secondArg() }
-        }
-        coEvery { findAllDueToBetween(any(), any()) } answers {
-            transactions.filter { !it.settled && it.time in firstArg<Instant>()..secondArg() }
-        }
-        coEvery { findFirstPaidTime() } answers { transactions.filter { it.settled }.minOfOrNull { it.time } }
-        coEvery { findAllTransfersMadeBetween(any(), any()) } returns emptyList()
-        coEvery { findAllIncomesPaidForBetween(any(), any()) } returns emptyList()
-    }
-
-    private val accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(Bank, Hidden) }
-    private val categoryRepository =
-        mockk<CategoryRepository> { coEvery { findAll() } returns listOf(Shopping, Groceries) }
-
-    private val exchangeUseCase = mockk<ExchangeUseCase> {
-        coEvery { convert(any<PositiveValue>(), any()) } returns None
-    }
-
-    private val appPreferences = mockk<AppPreferences> {
-        coEvery { salary() } returns 0.0
-        coEvery { setAsideShare() } returns null
-        coEvery { salaryFromIncome() } returns false
-        coEvery { startDayOfMonth() } returns 1
-        coEvery { settings() } returns AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0)
-    }
-
-    private val countedDueUseCase = CountedDueUseCase(
-        transactionRepository = transactionRepository,
-        creditCardChargeUseCase = CreditCardChargeUseCase(
-            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(Visa) },
-            timeConverter = TestTimeConverter(),
-        ),
-    )
-
-    private val useCase = MonthDetailUseCase(
-        transactionRepository = transactionRepository,
-        countedDueUseCase = countedDueUseCase,
-        accountRepository = accountRepository,
-        categoryRepository = categoryRepository,
-        budgetRepository = mockk<BudgetRepository> { coEvery { findAll() } returns emptyList() },
-        walletBalanceUseCase = mockk<WalletBalanceUseCase> {
-            coEvery { balances(any(), any()) } answers { secondArg<List<Instant>>().map { 10_000.0 } }
-        },
-        accountBalanceUseCase = mockk<AccountBalanceUseCase> {
-            coEvery { balance(any(), any()) } answers {
-                AccountBalanceDetails(firstArg(), BigDecimal.valueOf(5_000.0))
-            }
-        },
-        monthSplitUseCase = MonthSplitUseCase(
-            transactionRepository = transactionRepository,
-            countedDueUseCase = countedDueUseCase,
-            exchangeUseCase = exchangeUseCase,
-            appPreferences = appPreferences,
-            timeProvider = Running,
-            timeConverter = TestTimeConverter(),
-            dispatchers = TestDispatchersProvider,
-        ),
-        carriedOverUseCase = mockk<CarriedOverUseCase> {
-            coEvery { carriedInto(any(), any(), any(), any(), any()) } returns null
-        },
-        exchangeUseCase = exchangeUseCase,
-        timeProvider = Running,
-        timeConverter = TestTimeConverter(),
-        dispatchers = TestDispatchersProvider,
-    )
-
+    private val numbers = SplitNumbers(
+        accounts = { listOf(Bank, Hidden) },
+        categories = listOf(Shopping, Groceries),
+        cards = { listOf(Visa) },
+    ) { transactions }
+    private val useCase = monthDetailOver(numbers, Running)
     private val figureTransactions = FigureTransactionsUseCase(
-        transactionRepository = transactionRepository,
-        countedDueUseCase = countedDueUseCase,
-        accountRepository = accountRepository,
-        categoryRepository = categoryRepository,
-        appPreferences = appPreferences,
-        exchangeUseCase = exchangeUseCase,
+        transactionRepository = numbers.transactionRepository,
+        countedDueUseCase = numbers.countedDue,
+        accountRepository = numbers.accountRepository,
+        categoryRepository = numbers.categoryRepository,
+        appPreferences = numbers.preferences,
+        exchangeUseCase = numbers.exchange,
         timeProvider = Running,
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,

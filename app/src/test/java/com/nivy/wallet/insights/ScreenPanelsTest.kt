@@ -25,14 +25,9 @@ class ScreenPanelsTest {
         SimulatorScreenPanels(simulatorUseCase = mockk(), timeProvider = mockk()),
         BudgetsScreenPanels(
             budgetRangeUseCase = mockk(),
-            monthSplitUseCase = mockk(),
-            carriedOverUseCase = mockk(),
-            transactionRepository = mockk(),
-            accountRepository = mockk(),
-            categoryRepository = mockk(),
+            runningMonthUseCase = mockk(),
             appPreferences = mockk(),
             timeProvider = mockk(),
-            timeConverter = mockk(),
         ),
         AccountScreenPanels(
             accountRepository = mockk(),

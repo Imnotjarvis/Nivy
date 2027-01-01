@@ -9,17 +9,15 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.BalanceChange
-import com.nivy.data.model.Category
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
-import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.features.BoolFeature
 import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.split.LeftADay
-import com.nivy.domain.usecase.split.LeftADayUseCase
+import com.nivy.domain.usecase.split.RunningMonthUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
 import com.nivy.ui.R
@@ -47,8 +45,8 @@ class WalletBalanceWidgetNumbersTest {
     private val timeConverter = TestTimeConverter()
     private val month = slot<ClosedTimeRange>()
     private lateinit var clock: TimeProvider
-    private val leftADayUseCase = mockk<LeftADayUseCase> {
-        coEvery { leftADay(any(), any(), any(), any()) } returns LeftADay(amount = 34.72, lastDay = false)
+    private val runningMonthUseCase = mockk<RunningMonthUseCase> {
+        coEvery { leftADay(any()) } returns LeftADay(amount = 34.72, lastDay = false)
     }
 
     @Test
@@ -138,14 +136,14 @@ class WalletBalanceWidgetNumbersTest {
     fun `what's left a day is asked for as Home asks for it, and only while its line is on there`() = runTest {
         // given
         val asked = slot<Int>()
-        coEvery { leftADayUseCase.leftADay(capture(asked), Accounts, Categories, "EUR") } returns
+        coEvery { runningMonthUseCase.leftADay(capture(asked)) } returns
             LeftADay(amount = 12.5, lastDay = true)
 
         // then
         numbers(November20, startDay = 15).load().leftADay shouldBe LeftADay(amount = 12.5, lastDay = true)
         asked.captured shouldBe 15
         numbers(November20, startDay = 15, leftADayOnHome = false).load().leftADay shouldBe null
-        coVerify(exactly = 1) { leftADayUseCase.leftADay(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { runningMonthUseCase.leftADay(any()) }
     }
 
     @Test
@@ -355,8 +353,7 @@ class WalletBalanceWidgetNumbersTest {
             coEvery { balance(baseCurrency = "EUR") } returns BigDecimal("2419.50")
         },
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns Accounts },
-        categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns Categories },
-        leftADayUseCase = leftADayUseCase,
+        runningMonthUseCase = runningMonthUseCase,
         features = mockk<Features> {
             every { this@mockk.leftADayOnHome } returns
                 mockk<BoolFeature> { coEvery { isEnabled(any()) } returns leftADayOnHome }
@@ -383,7 +380,6 @@ class WalletBalanceWidgetNumbersTest {
 
     private companion object {
         val Accounts = listOf(mockk<Account>())
-        val Categories = listOf(mockk<Category>())
 
         /** November 20, 2026, noon, in UTC. */
         val November20 = FixedTimeProvider(LocalDateTime.of(2026, 11, 20, 12, 0))

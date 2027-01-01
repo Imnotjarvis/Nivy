@@ -31,8 +31,7 @@ import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.CountedDueUseCase
-import com.nivy.domain.usecase.split.CarriedOverUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
+import com.nivy.domain.usecase.split.RunningMonthUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.reports.trends.TrendsRange
 import com.nivy.reports.usecase.TrendsUseCase
@@ -131,8 +130,7 @@ class MonthAndTrendsAgreeTest {
         },
         accountBalanceUseCase = accountBalanceUseCase,
         // October is over: there's no Free to spend to work out from its split and what's carried over.
-        monthSplitUseCase = mockk<MonthSplitUseCase>(),
-        carriedOverUseCase = mockk<CarriedOverUseCase>(),
+        runningMonthUseCase = mockk<RunningMonthUseCase>(),
         exchangeUseCase = exchangeUseCase,
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),

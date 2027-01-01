@@ -1,11 +1,7 @@
 package com.nivy.balance.usecase
 
-import arrow.core.None
-import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
-import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
-import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Budget
@@ -21,33 +17,16 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
-import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.preferences.AppSettings
-import com.nivy.data.repository.AccountRepository
-import com.nivy.data.repository.BudgetRepository
-import com.nivy.data.repository.CategoryRepository
-import com.nivy.data.repository.CreditCardRepository
-import com.nivy.data.repository.TransactionRepository
-import com.nivy.domain.usecase.account.AccountBalanceDetails
-import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase.Companion.AdjustTitle
-import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
-import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.domain.usecase.planned.CountedDueUseCase
-import com.nivy.domain.usecase.split.CarriedOverUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
-import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
+import com.nivy.ui.testing.SplitNumbers
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
-import io.mockk.coEvery
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
-import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -68,81 +47,13 @@ class MonthDetailLeftOutTest {
         expense(day = 25, amount = 550.0, title = "Card bill", paid = false),
     )
 
-    private val transactionRepository = mockk<TransactionRepository> {
-        coEvery { findAllBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            transactions.filter { it.settled && it.time in from..to }
-        }
-        coEvery { findAllDueToBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            transactions.filter { !it.settled && it.time in from..to }
-        }
-        coEvery { findFirstPaidTime() } answers { transactions.filter { it.settled }.minOfOrNull { it.time } }
-        coEvery { findAllTransfersMadeBetween(any(), any()) } returns emptyList()
-        coEvery { findAllIncomesPaidForBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            transactions.filter { it is Income && it.settled && it.time in from..to }
-        }
-    }
+    private val numbers = SplitNumbers(accounts = { listOf(Bank) }) { transactions }.apply { salary = 1_500.0 }
 
     // 10,000 euros before any of these, and what was paid by then, left out of the statistics or not.
-    private val walletBalanceUseCase = mockk<WalletBalanceUseCase> {
-        coEvery { balances(any(), any()) } answers {
-            secondArg<List<Instant>>().map { to ->
-                10_000.0 + transactions.filter { it.settled && it.time <= to }.sumOf { it.signed() }
-            }
-        }
+    private val wallet = walletOf { to ->
+        10_000.0 + transactions.filter { it.settled && it.time <= to }.sumOf { it.signed() }
     }
-
-    private val appPreferences = mockk<AppPreferences> {
-        coEvery { salary() } returns 1_500.0
-        coEvery { setAsideShare() } returns null
-        coEvery { salaryFromIncome() } returns false
-        coEvery { settings() } returns
-            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0)
-    }
-
-    private val exchangeUseCase = mockk<ExchangeUseCase> {
-        coEvery { convert(any<PositiveValue>(), any()) } returns None
-    }
-
-    private val countedDueUseCase = CountedDueUseCase(
-        transactionRepository = transactionRepository,
-        creditCardChargeUseCase = CreditCardChargeUseCase(
-            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns emptyList() },
-            timeConverter = TestTimeConverter(),
-        ),
-    )
-
-    private val useCase = MonthDetailUseCase(
-        transactionRepository = transactionRepository,
-        countedDueUseCase = countedDueUseCase,
-        accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(Bank) },
-        categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
-        budgetRepository = mockk<BudgetRepository> { coEvery { findAll() } returns listOf(Total) },
-        walletBalanceUseCase = walletBalanceUseCase,
-        accountBalanceUseCase = mockk<AccountBalanceUseCase> {
-            coEvery { balance(any(), any()) } answers {
-                AccountBalanceDetails(firstArg(), BigDecimal.valueOf(5_000.0))
-            }
-        },
-        monthSplitUseCase = MonthSplitUseCase(
-            transactionRepository = transactionRepository,
-            countedDueUseCase = countedDueUseCase,
-            exchangeUseCase = exchangeUseCase,
-            appPreferences = appPreferences,
-            timeProvider = Today,
-            timeConverter = TestTimeConverter(),
-            dispatchers = TestDispatchersProvider,
-        ),
-        carriedOverUseCase = mockk<CarriedOverUseCase> {
-            coEvery { carriedInto(any(), any(), any(), any(), any()) } returns null
-        },
-        exchangeUseCase = exchangeUseCase,
-        timeProvider = Today,
-        timeConverter = TestTimeConverter(),
-        dispatchers = TestDispatchersProvider,
-    )
+    private val useCase = monthDetailOver(numbers, Today, budgets = { listOf(Total) }, wallet = wallet)
 
     @Test
     fun `left out of the statistics, the month's income and spending are as without them, and it says how much`() =

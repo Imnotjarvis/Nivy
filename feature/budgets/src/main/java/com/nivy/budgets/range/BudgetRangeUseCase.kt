@@ -6,13 +6,11 @@ import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.localDate
 import com.nivy.budgets.buckets.awaitsIncome
 import com.nivy.budgets.buckets.noIncome
-import com.nivy.data.model.Account
 import com.nivy.data.model.Budget
-import com.nivy.data.model.Category
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.countedInStats
 import com.nivy.data.model.expensesIn
-import com.nivy.data.model.primitive.AssetCode
+import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
@@ -46,6 +44,7 @@ import javax.inject.Inject
  */
 class BudgetRangeUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
+    private val currencyRepository: CurrencyRepository,
     private val monthSplitUseCase: MonthSplitUseCase,
     private val exchangeUseCase: ExchangeUseCase,
     private val timeProvider: TimeProvider,
@@ -79,25 +78,21 @@ class BudgetRangeUseCase @Inject constructor(
     suspend fun range(
         period: TimePeriod,
         startDayOfMonth: Int,
-        accounts: List<Account>,
-        categories: List<Category>,
         budgets: List<Budget>,
-        baseCurrency: String,
     ): BudgetRange = withContext(dispatchers.io) {
         val range = fromFirstMonth(bounded(period, startDayOfMonth).toCloseTimeRange(), startDayOfMonth)
-        val rates = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency))
+        val rates = BaseCurrencyRates(exchangeUseCase, currencyRepository.getBaseCurrency())
         // Read once, then shared out among the months.
         val transactions = transactionRepository.findAllBetween(range.from, range.to)
         val monthsOfRange = monthsOf(range, startDayOfMonth)
         val monthParts = monthsOfRange.map { (month, dates) -> MonthPart(dates, share = month.months) }
-        val splits = monthSplitUseCase.splits(monthParts, transactions, accounts, categories, baseCurrency)
+        val splits = monthSplitUseCase.splits(monthParts, transactions)
         val months = monthsOfRange.mapIndexed { index, (month, dates) ->
             val split = splits[index]
             val paid = transactions.filter { it.time in dates.from..dates.to }
             // A month the range cuts may have had its income on a day the range leaves out.
-            val waits = noIncome(split) && awaitsIncome(
-                if (month.cut) splitOf(month.range(timeConverter), accounts, categories, baseCurrency) else split
-            )
+            val waits = noIncome(split) &&
+                awaitsIncome(if (month.cut) splitOf(month.range(timeConverter)) else split)
             RangeMonth(
                 firstDay = month.monthFirst,
                 part = part(month).copy(
@@ -139,18 +134,11 @@ class BudgetRangeUseCase @Inject constructor(
      * The [range] of the whole months from [first] to [last], without the budgets: from the day the
      * first one starts to the last one's end, so that it cuts neither.
      */
-    suspend fun wholeMonths(
-        first: YearMonth,
-        last: YearMonth,
-        startDayOfMonth: Int,
-        accounts: List<Account>,
-        categories: List<Category>,
-        baseCurrency: String,
-    ): BudgetRange {
+    suspend fun wholeMonths(first: YearMonth, last: YearMonth, startDayOfMonth: Int): BudgetRange {
         val start = first.period().toRange(startDayOfMonth, timeConverter, timeProvider)
         val end = last.period().toRange(startDayOfMonth, timeConverter, timeProvider)
         val months = TimePeriod(fromToRange = FromToTimeRange(from = start.from, to = end.to))
-        return range(months, startDayOfMonth, accounts, categories, budgets = emptyList(), baseCurrency)
+        return range(months, startDayOfMonth, budgets = emptyList())
     }
 
     /**
@@ -161,19 +149,13 @@ class BudgetRangeUseCase @Inject constructor(
      * alone says which it is; never before the first recorded month. Null without one, as before the
      * first income comes in.
      */
-    suspend fun earlierSalary(
-        month: YearMonth,
-        startDayOfMonth: Int,
-        accounts: List<Account>,
-        categories: List<Category>,
-        baseCurrency: String,
-    ): EarlierSalary? = withContext(dispatchers.io) {
+    suspend fun earlierSalary(month: YearMonth, startDayOfMonth: Int): EarlierSalary? = withContext(dispatchers.io) {
         val first = firstMonth(startDayOfMonth) ?: return@withContext null
         val oldest = maxOf(first, month.minusMonths(SalaryMonthsBack))
         var earlier = month.minusMonths(1)
         while (earlier >= oldest) {
             val dates = earlier.period().toRange(startDayOfMonth, timeConverter, timeProvider).toCloseTimeRange()
-            val salary = splitOf(dates, accounts, categories, baseCurrency).salary
+            val salary = splitOf(dates).salary
             if (salary > 0) return@withContext EarlierSalary(earlier, salary)
             earlier = earlier.minusMonths(1)
         }
@@ -190,18 +172,8 @@ class BudgetRangeUseCase @Inject constructor(
         firstMonth(startDayOfMonth)?.period()?.toRange(startDayOfMonth, timeConverter, timeProvider)?.from
 
     // The month of these [dates] split as the Budget tab splits it, from its own transactions.
-    private suspend fun splitOf(
-        dates: ClosedTimeRange,
-        accounts: List<Account>,
-        categories: List<Category>,
-        baseCurrency: String,
-    ): MonthSplit = monthSplitUseCase.split(
-        range = dates,
-        paid = transactionRepository.findAllBetween(dates.from, dates.to),
-        accounts = accounts,
-        categories = categories,
-        baseCurrency = baseCurrency,
-    )
+    private suspend fun splitOf(dates: ClosedTimeRange): MonthSplit =
+        monthSplitUseCase.split(dates, paid = transactionRepository.findAllBetween(dates.from, dates.to))
 
     // The end of the month running today, as the Budget tab counts its months.
     private fun runningMonthEnd(startDayOfMonth: Int): Instant = TimePeriod.currentMonth(startDayOfMonth, timeProvider)

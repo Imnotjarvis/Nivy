@@ -5,7 +5,6 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
-import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.budgets.SampleRange
 import com.nivy.budgets.SampleSplit
 import com.nivy.budgets.SampleToday
@@ -15,12 +14,9 @@ import com.nivy.budgets.range.BudgetRangeUseCase
 import com.nivy.budgets.sampleRange
 import com.nivy.data.insights.PanelKind
 import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.repository.AccountRepository
-import com.nivy.data.repository.CategoryRepository
-import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.split.Carried
-import com.nivy.domain.usecase.split.CarriedOverUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
+import com.nivy.domain.usecase.split.RunningMonth
+import com.nivy.domain.usecase.split.RunningMonthUseCase
 import com.nivy.ui.testing.PanelsFrame
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
@@ -94,26 +90,17 @@ class BudgetsScreenPanelsPaparazziTest(
         val screen = BudgetsScreenPanels(
             budgetRangeUseCase = mockk<BudgetRangeUseCase> {
                 coEvery { firstMonth(any()) } returns YearMonth.from(range.parts.first().first)
-                coEvery { wholeMonths(any(), any(), any(), any(), any(), any()) } returns range
+                coEvery { wholeMonths(any(), any(), any()) } returns range
             },
-            monthSplitUseCase = mockk<MonthSplitUseCase> {
-                coEvery { split(any(), any(), any(), any(), any()) } returns split
+            runningMonthUseCase = mockk<RunningMonthUseCase> {
+                coEvery { running(any(), any()) } returns RunningMonth(split, carried)
             },
-            carriedOverUseCase = mockk<CarriedOverUseCase> {
-                coEvery { carriedInto(any(), any(), any(), any(), any()) } returns carried
-            },
-            transactionRepository = mockk<TransactionRepository> {
-                coEvery { findAllBetween(any(), any()) } returns emptyList()
-            },
-            accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns emptyList() },
-            categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
             appPreferences = mockk<AppPreferences> {
                 coEvery { salary() } returns 2_000.0
                 coEvery { salaryFromIncome() } returns fromIncome
                 coEvery { carrySince() } returns carried?.first
             },
             timeProvider = SampleToday,
-            timeConverter = TestTimeConverter(),
         )
         val asked = PanelsAsked(
             days = range.parts.first().first..SampleToday.localDateNow(),

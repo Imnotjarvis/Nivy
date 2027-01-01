@@ -2,6 +2,7 @@ package com.nivy.domain.usecase.insights
 
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.primitive.ColorInt
+import com.nivy.domain.usecase.loan.OpenLoans
 import com.nivy.wallet.domain.pure.data.daysFrom
 import com.nivy.wallet.domain.pure.spending.ListedChanges
 import com.nivy.wallet.domain.pure.spending.Runway
@@ -431,9 +432,6 @@ data class BalanceAhead(val until: String, val end: Double, val lowest: LowestBa
 
 /** The lowest the balance goes ahead: its [amount], and the [day] it's at it first, written. */
 data class LowestBalance(val amount: Double, val day: String)
-
-/** What's left of the open loans, borrowed ([owe]) and lent ([owed]), each with how many. */
-data class OpenLoans(val owe: Double, val oweCount: Int, val owed: Double, val owedCount: Int)
 
 /**
  * The balance of the accounts in it today, [now], and how long it lasts, as Balance's runway counts

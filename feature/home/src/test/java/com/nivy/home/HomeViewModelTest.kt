@@ -30,7 +30,7 @@ import com.nivy.domain.usecase.planned.DueTransactionsInfoUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.planned.NoTransferExchangeRate
 import com.nivy.domain.usecase.split.LeftADay
-import com.nivy.domain.usecase.split.LeftADayUseCase
+import com.nivy.domain.usecase.split.RunningMonthUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
 import com.nivy.home.customerjourney.CustomerJourneyCardsProvider
@@ -97,8 +97,8 @@ class HomeViewModelTest : ComposeViewModelTest() {
     }
 
     // What's left a day in the running month.
-    private val leftADayUseCase = mockk<LeftADayUseCase> {
-        coEvery { leftADay(any(), any(), any(), any()) } returns LeftADay(34.72, lastDay = false)
+    private val runningMonthUseCase = mockk<RunningMonthUseCase> {
+        coEvery { leftADay(any()) } returns LeftADay(34.72, lastDay = false)
     }
 
     // The day the current month is counted from: a test moves it on, as the app stays open.
@@ -131,7 +131,7 @@ class HomeViewModelTest : ComposeViewModelTest() {
             coEvery { incomeExpense(any(), any(), any()) } returns monthsTotals
         },
         walletBalanceUseCase = walletBalance,
-        leftADayUseCase = leftADayUseCase,
+        runningMonthUseCase = runningMonthUseCase,
         appPreferences = preferences,
         currencyRepository = mockk { coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR") },
         accountRepository = mockk { coEvery { findAll() } returns persistentListOf() },
@@ -182,14 +182,7 @@ class HomeViewModelTest : ComposeViewModelTest() {
             historyLoaded shouldBe false
         }
         states.forEach { (it.leftADay != null) shouldBe it.statsLoaded }
-        coVerify(exactly = 1) {
-            leftADayUseCase.leftADay(
-                startDayOfMonth = 1,
-                accounts = emptyList(),
-                categories = emptyList(),
-                baseCurrency = "EUR",
-            )
-        }
+        coVerify(exactly = 1) { runningMonthUseCase.leftADay(startDayOfMonth = 1) }
     }
 
     @Test

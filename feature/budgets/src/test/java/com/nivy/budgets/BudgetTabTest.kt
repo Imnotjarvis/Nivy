@@ -111,12 +111,12 @@ abstract class BudgetTabTest : ComposeViewModelTest() {
         coEvery { appPreferences.carrySince() } returns null
         coEvery { budgetRangeUseCase.firstMonth(any()) } returns FirstMonth
         // Each month's own split: its first day is the range's.
-        coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any()) } answers {
+        coEvery { monthSplitUseCase.split(any(), any()) } answers {
             split(firstArg<ClosedTimeRange>().from)
         }
         // All time is September and October.
-        coEvery { budgetRangeUseCase.range(any(), any(), any(), any(), any(), any()) } answers {
-            sampleRange(budgets = arg(4))
+        coEvery { budgetRangeUseCase.range(any(), any(), any()) } answers {
+            sampleRange(budgets = arg(2))
         }
         viewModel = BudgetViewModel(
             appPreferences = appPreferences,

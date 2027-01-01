@@ -7,21 +7,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
-import com.nivy.base.model.LoanType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.model.Account
 import com.nivy.data.model.Loan
-import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.pickable
 import com.nivy.data.model.primitive.AssetCode
-import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.LoanRepository
 import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
+import com.nivy.domain.usecase.loan.OpenLoans
+import com.nivy.domain.usecase.loan.openLoans
 import com.nivy.loans.LoanModalData
 import com.nivy.loans.loan.data.DisplayLoan
 import com.nivy.ui.LocalOutsideChanges
@@ -67,7 +67,7 @@ class LoanViewModel @Inject constructor(
     /** Contains all loans including both paidOff and pending*/
     private var allLoans: ImmutableList<DisplayLoan> = persistentListOf()
     private var defaultCurrencyCode = ""
-    private var totals = OpenTotals()
+    private var totals = OpenLoans()
     private var saving: Job? = null
 
     @Composable
@@ -135,32 +135,24 @@ class LoanViewModel @Inject constructor(
 
             initialiseAccounts()
 
-            var counted = OpenTotals()
-            allLoans = withContext(dispatchers.io) {
+            withContext(dispatchers.io) {
                 // Every account, archived ones too: the picker's list leaves those out.
                 val allAccounts = accountRepository.findAll()
-                loanRepository.findAll()
-                    .map { loan ->
-                        val progress = loan.progress(loanRepository.findRecordsByLoanId(loan.id))
-                        val currCode = findCurrencyCode(allAccounts, loan.account?.value)
-
-                        // The totals count the loans still open, in the base currency; each loan
-                        // is in its account's.
-                        if (!progress.paidOff) {
-                            counted = counted.plus(loan.type, inBaseCurrency(progress.left, currCode))
-                        }
-
-                        DisplayLoan(
-                            loan = loan,
-                            loanTotalAmount = progress.total,
-                            amountPaid = progress.paid,
-                            currencyCode = currCode,
-                            percentPaid = progress.percentPaid,
-                            paidOff = progress.paidOff,
-                        )
-                    }.toImmutableList()
+                val loans = loanRepository.findAll()
+                    .map { it to it.progress(loanRepository.findRecordsByLoanId(it.id)) }
+                allLoans = loans.map { (loan, progress) ->
+                    DisplayLoan(
+                        loan = loan,
+                        loanTotalAmount = progress.total,
+                        amountPaid = progress.paid,
+                        currencyCode = findCurrencyCode(allAccounts, loan.account?.value),
+                        percentPaid = progress.percentPaid,
+                        paidOff = progress.paidOff,
+                    )
+                }.toImmutableList()
+                totals = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(defaultCurrencyCode))
+                    .openLoans(loans, allAccounts)
             }
-            totals = counted
             loadPendingLoans()
             loadCompletedLoans()
         }
@@ -227,35 +219,9 @@ class LoanViewModel @Inject constructor(
         accounts: List<Account>,
     ): Account? = accounts.startingAccount(appPreferences.lastSelectedAccountId()?.let(UUID::fromString))
 
-    /** The amount in the base currency, or 0 when there's no rate for it, as budgets count it. */
-    private suspend fun inBaseCurrency(amount: Double, currencyCode: String): Double {
-        val size = PositiveDouble.from(amount).getOrNull() ?: return 0.0
-        return exchangeUseCase.convert(
-            PositiveValue(amount = size, asset = AssetCode.unsafe(currencyCode)),
-            to = AssetCode.unsafe(defaultCurrencyCode),
-        ).getOrNull()?.amount?.value ?: 0.0
-    }
-
     private fun findCurrencyCode(accounts: List<Account>, accountId: UUID?): String {
         return accountId?.let {
             accounts.find { account -> account.id.value == it }?.asset?.code
         } ?: defaultCurrencyCode
-    }
-}
-
-/**
- * What's left of the open loans, in the base currency: [owe] of the [oweCount] borrowed, [owed] of
- * the [owedCount] lent.
- */
-private data class OpenTotals(
-    val owe: Double = 0.0,
-    val owed: Double = 0.0,
-    val oweCount: Int = 0,
-    val owedCount: Int = 0,
-) {
-    // With a loan of [type] that has [left] still to pay back.
-    fun plus(type: LoanType, left: Double): OpenTotals = when (type) {
-        LoanType.BORROW -> copy(owe = owe + left, oweCount = oweCount + 1)
-        LoanType.LEND -> copy(owed = owed + left, owedCount = owedCount + 1)
     }
 }

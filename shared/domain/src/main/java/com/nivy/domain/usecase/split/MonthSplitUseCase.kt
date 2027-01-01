@@ -13,8 +13,10 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.countedInStats
 import com.nivy.data.model.leftOutOfStats
-import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.repository.AccountRepository
+import com.nivy.data.repository.CategoryRepository
+import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
@@ -37,6 +39,9 @@ import javax.inject.Inject
  */
 class MonthSplitUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
+    private val accountRepository: AccountRepository,
+    private val categoryRepository: CategoryRepository,
+    private val currencyRepository: CurrencyRepository,
     private val countedDueUseCase: CountedDueUseCase,
     private val exchangeUseCase: ExchangeUseCase,
     private val appPreferences: AppPreferences,
@@ -53,13 +58,8 @@ class MonthSplitUseCase @Inject constructor(
      * statistics counts in none of it: the split says what those would have counted,
      * [MonthSplit.leftOut].
      */
-    suspend fun split(
-        range: ClosedTimeRange,
-        paid: List<Transaction>,
-        accounts: List<Account>,
-        categories: List<Category>,
-        baseCurrency: String,
-    ): MonthSplit = splits(listOf(MonthPart(range)), paid, accounts, categories, baseCurrency).single()
+    suspend fun split(range: ClosedTimeRange, paid: List<Transaction>): MonthSplit =
+        splits(listOf(MonthPart(range)), paid).single()
 
     /**
      * The splits of [parts], which follow each other, each as [split] splits a month: one a period
@@ -70,9 +70,6 @@ class MonthSplitUseCase @Inject constructor(
     suspend fun splits(
         parts: List<MonthPart>,
         paid: List<Transaction>,
-        accounts: List<Account>,
-        categories: List<Category>,
-        baseCurrency: String,
     ): List<MonthSplit> = withContext(dispatchers.io) {
         if (parts.isEmpty()) return@withContext emptyList()
         val from = parts.first().dates.from
@@ -85,9 +82,9 @@ class MonthSplitUseCase @Inject constructor(
             received = transactionRepository.findAllIncomesPaidForBetween(from, to).filter { it.settled },
         )
         val lookups = Lookups(
-            rates = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency)),
-            accounts = accounts.associateBy { it.id },
-            categories = categories.associateBy { it.id },
+            rates = BaseCurrencyRates(exchangeUseCase, currencyRepository.getBaseCurrency()),
+            accounts = accountRepository.findAll().associateBy { it.id },
+            categories = categoryRepository.findAll().associateBy { it.id },
         )
         parts.map { lookups.split(it, read.within(it.dates)) }
     }

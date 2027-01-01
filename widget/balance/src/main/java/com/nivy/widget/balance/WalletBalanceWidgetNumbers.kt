@@ -8,15 +8,13 @@ import com.nivy.base.resource.ResourceProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.localDate
-import com.nivy.data.model.Account
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
-import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.split.LeftADay
-import com.nivy.domain.usecase.split.LeftADayUseCase
+import com.nivy.domain.usecase.split.RunningMonthUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
 import com.nivy.ui.R
@@ -53,8 +51,7 @@ class WalletBalanceWidgetNumbers @Inject constructor(
     private val accountRepository: AccountRepository,
     private val transactionRepository: TransactionRepository,
     private val walletIncomeExpenseUseCase: WalletIncomeExpenseUseCase,
-    private val categoryRepository: CategoryRepository,
-    private val leftADayUseCase: LeftADayUseCase,
+    private val runningMonthUseCase: RunningMonthUseCase,
     private val features: Features,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
@@ -94,10 +91,9 @@ class WalletBalanceWidgetNumbers @Inject constructor(
         val startDayOfMonth = appPreferences.startDayOfMonth()
         val period = TimePeriod.currentMonth(startDayOfMonth, timeProvider)
         val month = period.range(startDayOfMonth)
-        val accounts = accountRepository.findAll()
         val incomeExpense = walletIncomeExpenseUseCase.incomeExpense(
             baseCurrency = currency,
-            accounts = accounts,
+            accounts = accountRepository.findAll(),
             range = month,
         )
         val named = monthName(period, month, startDayOfMonth)
@@ -111,21 +107,15 @@ class WalletBalanceWidgetNumbers @Inject constructor(
             period = named.name,
             inMonth = named.inSentence,
             inMonthShort = named.inShortSentence,
-            leftADay = leftADay(startDayOfMonth, accounts, currency),
+            // As Home asks for it, and only while its line is on there.
+            leftADay = if (features.leftADayOnHome.isEnabled(context)) {
+                runningMonthUseCase.leftADay(startDayOfMonth)
+            } else {
+                null
+            },
             hidden = hidden(toHide, incomeExpense),
             hidesFlowSign = hidesFlowSign(toHide, incomeExpense),
             numberFormat = appPreferences.numberFormat.first(),
-        )
-    }
-
-    // As Home asks for it, and only while its line is on there.
-    private suspend fun leftADay(startDayOfMonth: Int, accounts: List<Account>, currency: String): LeftADay? {
-        if (!features.leftADayOnHome.isEnabled(context)) return null
-        return leftADayUseCase.leftADay(
-            startDayOfMonth = startDayOfMonth,
-            accounts = accounts,
-            categories = categoryRepository.findAll(),
-            baseCurrency = currency,
         )
     }
 

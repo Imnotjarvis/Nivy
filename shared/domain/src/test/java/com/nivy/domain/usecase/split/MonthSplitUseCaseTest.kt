@@ -23,7 +23,10 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
+import com.nivy.data.repository.AccountRepository
+import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
+import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
@@ -129,6 +132,9 @@ class MonthSplitUseCaseTest {
 
     private val useCase = MonthSplitUseCase(
         transactionRepository = transactionRepository,
+        accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns accounts },
+        categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns categories },
+        currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } returns Eur },
         countedDueUseCase = countedDueUseCase,
         exchangeUseCase = mockk<ExchangeUseCase> {
             // 1 USD = 0.5 EUR; pesos have no rate.
@@ -581,17 +587,11 @@ class MonthSplitUseCaseTest {
         return counted to split()
     }
 
-    private suspend fun splits(vararg parts: MonthPart) =
-        useCase.splits(parts.toList(), paid, accounts, categories, baseCurrency = "EUR")
+    private suspend fun splits(vararg parts: MonthPart) = useCase.splits(parts.toList(), paid)
 
     // The paid transactions in the [range], as Budgets reads them: by the day they're dated.
-    private suspend fun split(range: ClosedTimeRange = November) = useCase.split(
-        range = range,
-        paid = paid.filter { it.time in range.from..range.to },
-        accounts = accounts,
-        categories = categories,
-        baseCurrency = "EUR",
-    )
+    private suspend fun split(range: ClosedTimeRange = November) =
+        useCase.split(range, paid = paid.filter { it.time in range.from..range.to })
 
     private companion object {
         val Eur = AssetCode.unsafe("EUR")

@@ -235,6 +235,7 @@ dependencies {
     testImplementation(libs.bundles.testing)
     testImplementation(libs.bundles.arrow)
     testImplementation(projects.shared.data.coreTesting)
+    testImplementation(projects.shared.ui.testing)
 
     lintChecks(libs.slack.lint.compose)
     lintChecks(libs.google.lint.security)

@@ -59,6 +59,13 @@ fun periodMonths(first: LocalDate, last: LocalDate, startDayOfMonth: Int): List<
         .toList()
 }
 
+/** The [count] whole months before the one [day] is in, oldest first, as months starting on [startDayOfMonth] go. */
+fun monthsBefore(day: LocalDate, count: Int, startDayOfMonth: Int): List<PeriodMonth> {
+    val month = monthOf(day, startDayOfMonth)
+    fun start(month: YearMonth) = month.atDay(1).withDayOfMonthSafe(startDayOfMonth)
+    return periodMonths(start(month.minusMonths(count.toLong())), start(month).minusDays(1), startDayOfMonth)
+}
+
 /**
  * How many months the period from [first] to [last] is, as months starting on [startDayOfMonth]
  * go: each whole month 1, a month the period cuts the share of its days in it.

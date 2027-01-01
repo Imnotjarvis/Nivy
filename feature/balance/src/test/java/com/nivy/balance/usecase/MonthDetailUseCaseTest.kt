@@ -4,12 +4,9 @@ import arrow.core.None
 import arrow.core.Some
 import com.nivy.balance.detail.Holding
 import com.nivy.balance.detail.UnusualCategory
-import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
-import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
-import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Budget
@@ -27,22 +24,9 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
-import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.preferences.AppSettings
-import com.nivy.data.repository.AccountRepository
-import com.nivy.data.repository.BudgetRepository
-import com.nivy.data.repository.CategoryRepository
-import com.nivy.data.repository.CreditCardRepository
-import com.nivy.data.repository.TransactionRepository
-import com.nivy.domain.usecase.account.AccountBalanceDetails
-import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase.Companion.AdjustTitle
-import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
-import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.domain.usecase.planned.CountedDueUseCase
-import com.nivy.domain.usecase.split.CarriedOverUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
+import com.nivy.ui.testing.SplitNumbers
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
@@ -60,7 +44,6 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
-import java.math.BigDecimal
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -89,35 +72,11 @@ class MonthDetailUseCaseTest {
         expense(day = 25, amount = 550.0, title = "Card bill", paid = false),
     )
     private val budgets = mutableListOf(budget("Total", 1_500.0))
-    private var salary = 0.0
-    private var fromIncome = false
-    private var setAside = 0.0
-
-    private val transactionRepository = mockk<TransactionRepository> {
-        coEvery { findAllBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            transactions.filter { it.settled && it.time in from..to }
-        }
-        coEvery { findAllDueToBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            transactions.filter { !it.settled && it.time in from..to }
-        }
-        coEvery { findFirstPaidTime() } answers { transactions.filter { it.settled }.minOfOrNull { it.time } }
-        // The paid transfers by the day they were made: one paid by card is dated when it's charged.
-        coEvery { findAllTransfersMadeBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            transactions.filter {
-                it is Transfer && it.settled && (it.metadata.purchaseDateTime ?: it.time) in from..to
-            }
-        }
-        // The received incomes by the day they were due, or, never planned, the day they came in.
-        coEvery { findAllIncomesPaidForBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            transactions.filter {
-                it is Income && it.settled && (it.metadata.paidForDateTime ?: it.time) in from..to
-            }
-        }
-    }
+    private val numbers =
+        SplitNumbers(accounts = { accounts.toList() }, categories = listOf(Shopping, Groceries)) { transactions }
+    private var salary by numbers::salary
+    private var fromIncome by numbers::fromIncome
+    private var setAside by numbers::setAside
 
     // The wallet's balance is 10,000 euros before any of these, plus what was paid by then in
     // the accounts in the balance.
@@ -131,61 +90,15 @@ class MonthDetailUseCaseTest {
         }
     }
 
-    private val accountBalanceUseCase = mockk<AccountBalanceUseCase> {
-        coEvery { balance(any(), any()) } answers {
-            val account = firstArg<Account>()
-            AccountBalanceDetails(account, BigDecimal.valueOf(held.getValue(account)))
-        }
-    }
-
-    private val exchangeUseCase = mockk<ExchangeUseCase> {
-        coEvery { convert(any<PositiveValue>(), any()) } returns None
-    }
-
-    private val appPreferences = mockk<AppPreferences> {
-        coEvery { salary() } answers { salary }
-        coEvery { setAsideShare() } returns null
-        coEvery { salaryFromIncome() } answers { fromIncome }
-        coEvery { settings() } answers {
-            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = setAside)
-        }
-    }
-
-    private val countedDueUseCase = CountedDueUseCase(
-        transactionRepository = transactionRepository,
-        creditCardChargeUseCase = CreditCardChargeUseCase(
-            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns emptyList() },
-            timeConverter = TestTimeConverter(),
-        ),
-    )
-
     private val useCase = useCase(FixedTime)
 
     // The detail as seen at [time]: the month's split is worked out from the same fakes.
-    private fun useCase(time: FixedTimeProvider) = MonthDetailUseCase(
-        transactionRepository = transactionRepository,
-        countedDueUseCase = countedDueUseCase,
-        accountRepository = mockk<AccountRepository> { coEvery { findAll() } answers { accounts.toList() } },
-        categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns listOf(Shopping, Groceries) },
-        budgetRepository = mockk<BudgetRepository> { coEvery { findAll() } answers { budgets.toList() } },
-        walletBalanceUseCase = walletBalanceUseCase,
-        accountBalanceUseCase = accountBalanceUseCase,
-        monthSplitUseCase = MonthSplitUseCase(
-            transactionRepository = transactionRepository,
-            countedDueUseCase = countedDueUseCase,
-            exchangeUseCase = exchangeUseCase,
-            appPreferences = appPreferences,
-            timeProvider = time,
-            timeConverter = TestTimeConverter(),
-            dispatchers = TestDispatchersProvider,
-        ),
-        carriedOverUseCase = mockk<CarriedOverUseCase> {
-            coEvery { carriedInto(any(), any(), any(), any(), any()) } returns null
-        },
-        exchangeUseCase = exchangeUseCase,
-        timeProvider = time,
-        timeConverter = TestTimeConverter(),
-        dispatchers = TestDispatchersProvider,
+    private fun useCase(time: FixedTimeProvider) = monthDetailOver(
+        numbers,
+        time,
+        budgets = { budgets.toList() },
+        held = held::getValue,
+        wallet = walletBalanceUseCase,
     )
 
     @Test
@@ -447,7 +360,7 @@ class MonthDetailUseCaseTest {
         accounts += travel
         held[travel] = 100.0
         transactions += expense(day = 8, amount = 50.0, title = "Museum", account = travel)
-        coEvery { exchangeUseCase.convert(PositiveValue(PositiveDouble.unsafe(1.0), Usd), Eur) } returns
+        coEvery { numbers.exchange.convert(PositiveValue(PositiveDouble.unsafe(1.0), Usd), Eur) } returns
             Some(PositiveValue(PositiveDouble.unsafe(0.9), Eur))
 
         // when
@@ -458,7 +371,7 @@ class MonthDetailUseCaseTest {
         detail.habits!!.spent shouldBe (150.30 + 45.0 plusOrMinus Cent)
 
         // given no rate
-        coEvery { exchangeUseCase.convert(any<PositiveValue>(), any()) } returns None
+        coEvery { numbers.exchange.convert(any<PositiveValue>(), any()) } returns None
 
         // when
         val unrated = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
@@ -675,7 +588,7 @@ class MonthDetailUseCaseTest {
         useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
 
         // then
-        coVerify(exactly = 1) { transactionRepository.findAllBetween(any(), any()) }
+        coVerify(exactly = 1) { numbers.transactionRepository.findAllBetween(any(), any()) }
     }
 
     @Test

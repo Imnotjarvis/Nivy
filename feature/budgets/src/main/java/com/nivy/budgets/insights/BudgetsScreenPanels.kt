@@ -1,25 +1,14 @@
 package com.nivy.budgets.insights
 
-import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
-import com.nivy.budgets.buckets.CarryLines
 import com.nivy.budgets.buckets.carryLines
 import com.nivy.budgets.buckets.runningMonth
 import com.nivy.budgets.range.BudgetRange
 import com.nivy.budgets.range.BudgetRangeUseCase
 import com.nivy.data.insights.PanelKind
-import com.nivy.data.model.Account
-import com.nivy.data.model.Category
 import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.repository.AccountRepository
-import com.nivy.data.repository.CategoryRepository
-import com.nivy.data.repository.TransactionRepository
-import com.nivy.domain.usecase.split.CarriedOverUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
-import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.data.model.toCloseTimeRange
+import com.nivy.domain.usecase.split.RunningMonthUseCase
 import com.nivy.wallet.domain.pure.data.monthOf
-import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.insights.PanelsAsked
 import com.nivy.wallet.ui.insights.ReadyPanel
 import com.nivy.wallet.ui.insights.ScreenPanel
@@ -40,14 +29,9 @@ import javax.inject.Inject
  */
 class BudgetsScreenPanels @Inject constructor(
     private val budgetRangeUseCase: BudgetRangeUseCase,
-    private val monthSplitUseCase: MonthSplitUseCase,
-    private val carriedOverUseCase: CarriedOverUseCase,
-    private val transactionRepository: TransactionRepository,
-    private val accountRepository: AccountRepository,
-    private val categoryRepository: CategoryRepository,
+    private val runningMonthUseCase: RunningMonthUseCase,
     private val appPreferences: AppPreferences,
     private val timeProvider: TimeProvider,
-    private val timeConverter: TimeConverter,
 ) : ScreenPanels {
     override val panels: List<ScreenPanel<*>> = listOf(SpendingLeft, SalaryBars, BucketsHeld)
 
@@ -55,66 +39,26 @@ class BudgetsScreenPanels @Inject constructor(
         val fromIncome = appPreferences.salaryFromIncome()
         // Without a salary, set or from the income, there are no buckets, nor anything to read.
         if (!fromIncome && appPreferences.salary() <= 0) return emptyList()
-        val accounts = accountRepository.findAll()
-        val categories = categoryRepository.findAll()
-        val month = split(asked, accounts, categories)
-        val carry = carry(month, asked, accounts, categories)
-        val months = range(asked, accounts, categories)
         val startDay = asked.startDayOfMonth
+        val month = runningMonthUseCase.running(startDay)
+        val carry = carryLines(month.split, appPreferences.carrySince(), month.carried)
+        val months = range(asked)
         return listOfNotNull(
-            spendingLeftShown(month, asked.currency, carry)?.let(SpendingLeft::ready),
+            spendingLeftShown(month.split, asked.currency, carry)?.let(SpendingLeft::ready),
             months?.let { salaryBarsShown(it, asked.currency, startDay, fromIncome) }?.let(SalaryBars::ready),
             months?.let { bucketsHeldShown(it, asked.currency, startDay) }?.let(BucketsHeld::ready),
         )
     }
 
-    // The running month split into its buckets, as the tab splits it.
-    private suspend fun split(asked: PanelsAsked, accounts: List<Account>, categories: List<Category>): MonthSplit {
-        val range = TimePeriod.currentMonth(asked.startDayOfMonth, timeProvider)
-            .toRange(asked.startDayOfMonth, timeConverter, timeProvider)
-            .toCloseTimeRange()
-        return monthSplitUseCase.split(
-            range = range,
-            paid = transactionRepository.findAllBetween(range.from, range.to),
-            accounts = accounts,
-            categories = categories,
-            baseCurrency = asked.currency,
-        )
-    }
-
-    // What earlier months carry into the running one, which [split] splits, as the tab's lines have it.
-    private suspend fun carry(
-        split: MonthSplit,
-        asked: PanelsAsked,
-        accounts: List<Account>,
-        categories: List<Category>,
-    ): CarryLines? {
-        val carried = carriedOverUseCase.carriedInto(
-            running = runningMonth(asked.startDayOfMonth, timeProvider),
-            startDayOfMonth = asked.startDayOfMonth,
-            accounts = accounts,
-            categories = categories,
-            baseCurrency = asked.currency,
-        )
-        return carryLines(split, appPreferences.carrySince(), carried)
-    }
-
     // The [salaryMonths] split into their buckets, read once for both panels of them.
-    private suspend fun range(asked: PanelsAsked, accounts: List<Account>, categories: List<Category>): BudgetRange? {
+    private suspend fun range(asked: PanelsAsked): BudgetRange? {
         val startDay = asked.startDayOfMonth
         val months = salaryMonths(
             asked = asked,
             running = runningMonth(startDay, timeProvider),
             firstRecorded = budgetRangeUseCase.firstMonth(startDay),
         ) ?: return null
-        return budgetRangeUseCase.wholeMonths(
-            first = months.start,
-            last = months.endInclusive,
-            startDayOfMonth = startDay,
-            accounts = accounts,
-            categories = categories,
-            baseCurrency = asked.currency,
-        )
+        return budgetRangeUseCase.wholeMonths(months.start, months.endInclusive, startDay)
     }
 
     internal companion object {

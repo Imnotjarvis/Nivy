@@ -106,9 +106,6 @@ class BudgetViewModelTest : BudgetTabTest() {
             monthSplitUseCase.split(
                 range = NovemberDates,
                 paid = transactions.take(1),
-                accounts = listOf(bank, card, dollars, offBalance),
-                categories = emptyList(),
-                baseCurrency = "EUR",
             )
         }
     }
@@ -128,9 +125,6 @@ class BudgetViewModelTest : BudgetTabTest() {
             monthSplitUseCase.split(
                 range = October.toRange(startDateOfMonth = 1, TestTimeConverter(), FixedTime).toCloseTimeRange(),
                 paid = transactions.take(1),
-                accounts = any(),
-                categories = any(),
-                baseCurrency = "EUR",
             )
         }
     }
@@ -140,8 +134,8 @@ class BudgetViewModelTest : BudgetTabTest() {
         // given
         transactions = listOf(expense(bank, 30.0, "2026-11-03T10:00:00Z"))
         coEvery { appPreferences.salaryFromIncome() } returns false
-        coEvery { budgetRangeUseCase.range(any(), any(), any(), any(), any(), any()) } answers {
-            val range = sampleRange(budgets = arg(4))
+        coEvery { budgetRangeUseCase.range(any(), any(), any()) } answers {
+            val range = sampleRange(budgets = arg(2))
             range.copy(parts = range.parts.map { it.copy(salary = 0.0) }.toImmutableList())
         }
 
@@ -151,7 +145,7 @@ class BudgetViewModelTest : BudgetTabTest() {
             split shouldBe null
             setUpSplit shouldBe split(Instant.parse("2026-11-01T00:00:00Z"))
         }
-        coVerify { monthSplitUseCase.split(NovemberDates, paid = transactions, any(), any(), any()) }
+        coVerify { monthSplitUseCase.split(NovemberDates, paid = transactions) }
     }
 
     @Test
@@ -166,7 +160,7 @@ class BudgetViewModelTest : BudgetTabTest() {
         openBudgets(BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 400.0, share = null))
 
         coVerify { appPreferences.setBuckets(salary = 2000.0, setAside = 400.0, share = null) }
-        coVerify(exactly = 2) { monthSplitUseCase.split(NovemberDates, any(), any(), any(), any()) }
+        coVerify(exactly = 2) { monthSplitUseCase.split(NovemberDates, any()) }
     }
 
     @Test
@@ -231,7 +225,7 @@ class BudgetViewModelTest : BudgetTabTest() {
     @Test
     fun `the running month gets what the months from the one picked didn't spend`() {
         coEvery { appPreferences.carrySince() } returns June
-        coEvery { carriedOverUseCase.carried(any(), any(), any(), any(), any(), any()) } returns Carried(430.0, June)
+        coEvery { carriedOverUseCase.carried(any(), any(), any()) } returns Carried(430.0, June)
 
         openBudgets {
             carrySince shouldBe June
@@ -244,9 +238,6 @@ class BudgetViewModelTest : BudgetTabTest() {
                 since = June,
                 until = YearMonth.of(2026, 11),
                 startDayOfMonth = 1,
-                accounts = listOf(bank, card, dollars, offBalance),
-                categories = emptyList(),
-                baseCurrency = "EUR",
             )
         }
     }
@@ -254,7 +245,7 @@ class BudgetViewModelTest : BudgetTabTest() {
     @Test
     fun `another month doesn't ask what the months before it didn't spend`() {
         coEvery { appPreferences.carrySince() } returns June
-        coEvery { carriedOverUseCase.carried(any(), any(), any(), any(), any(), any()) } returns Carried(430.0, June)
+        coEvery { carriedOverUseCase.carried(any(), any(), any()) } returns Carried(430.0, June)
 
         openBudgets(BudgetScreenEvent.OnPreviousMonth) {
             period shouldBe October
@@ -263,7 +254,7 @@ class BudgetViewModelTest : BudgetTabTest() {
         }
 
         // Only November, the month the tab opened on, asked.
-        coVerify(exactly = 1) { carriedOverUseCase.carried(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { carriedOverUseCase.carried(any(), any(), any()) }
     }
 
     @Test
@@ -283,7 +274,7 @@ class BudgetViewModelTest : BudgetTabTest() {
         coEvery {
             appPreferences.setBuckets(any(), any(), any(), any(), any())
         } answers { since = arg(4) }
-        coEvery { carriedOverUseCase.carried(any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { carriedOverUseCase.carried(any(), any(), any()) } answers {
             val from = firstArg<YearMonth>()
             Carried(if (from == June) 430.0 else 120.0, from)
         }
@@ -295,7 +286,7 @@ class BudgetViewModelTest : BudgetTabTest() {
         }
 
         coVerify(exactly = 1) {
-            carriedOverUseCase.carried(August, YearMonth.of(2026, 11), any(), any(), any(), any())
+            carriedOverUseCase.carried(August, YearMonth.of(2026, 11), any())
         }
     }
 
@@ -308,16 +299,16 @@ class BudgetViewModelTest : BudgetTabTest() {
             carried shouldBe null
         }
 
-        coVerify(exactly = 0) { carriedOverUseCase.carried(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { carriedOverUseCase.carried(any(), any(), any()) }
     }
 
     @Test
     fun `a month waiting for its income comes with the salary before it, for its split to be planned from`() {
         // given: November's income not in yet, the salary taken from each month's income; October's came in
-        coEvery { monthSplitUseCase.split(NovemberDates, any(), any(), any(), any()) } answers {
+        coEvery { monthSplitUseCase.split(NovemberDates, any()) } answers {
             split(firstArg<ClosedTimeRange>().from).copy(salary = 0.0, fromIncome = true, current = true)
         }
-        coEvery { budgetRangeUseCase.earlierSalary(any(), any(), any(), any(), any()) } returns
+        coEvery { budgetRangeUseCase.earlierSalary(any(), any()) } returns
             EarlierSalary(YearMonth.of(2026, 10), 2000.0)
 
         // when
@@ -331,19 +322,16 @@ class BudgetViewModelTest : BudgetTabTest() {
             budgetRangeUseCase.earlierSalary(
                 month = YearMonth.of(2026, 11),
                 startDayOfMonth = 1,
-                accounts = listOf(bank, card, dollars, offBalance),
-                categories = emptyList(),
-                baseCurrency = "EUR",
             )
         }
     }
 
     @Test
     fun `before the first income came in, a month waiting for its own has no salary to plan from`() {
-        coEvery { monthSplitUseCase.split(NovemberDates, any(), any(), any(), any()) } answers {
+        coEvery { monthSplitUseCase.split(NovemberDates, any()) } answers {
             split(firstArg<ClosedTimeRange>().from).copy(salary = 0.0, fromIncome = true, current = true)
         }
-        coEvery { budgetRangeUseCase.earlierSalary(any(), any(), any(), any(), any()) } returns null
+        coEvery { budgetRangeUseCase.earlierSalary(any(), any()) } returns null
 
         openBudgets {
             earlierSalary shouldBe null
@@ -353,7 +341,7 @@ class BudgetViewModelTest : BudgetTabTest() {
     @Test
     fun `a month with its salary, or one over that had none, doesn't ask for the salary before it`() {
         // given: November with its salary, October over with no income
-        coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any()) } answers {
+        coEvery { monthSplitUseCase.split(any(), any()) } answers {
             val from = firstArg<ClosedTimeRange>().from
             if (from == NovemberDates.from) {
                 split(from)
@@ -367,7 +355,7 @@ class BudgetViewModelTest : BudgetTabTest() {
             earlierSalary shouldBe null
         }
 
-        coVerify(exactly = 0) { budgetRangeUseCase.earlierSalary(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { budgetRangeUseCase.earlierSalary(any(), any()) }
     }
 
     @Test

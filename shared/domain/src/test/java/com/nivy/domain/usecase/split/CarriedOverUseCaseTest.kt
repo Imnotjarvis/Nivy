@@ -3,8 +3,6 @@ package com.nivy.domain.usecase.split
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.domain.usecase.HomeNumbers
-import com.nivy.domain.usecase.HomeNumbers.Companion.Euros
-import com.nivy.domain.usecase.HomeNumbers.Companion.Today
 import com.nivy.domain.usecase.HomeNumbers.Companion.timeConverter
 import com.nivy.wallet.domain.pure.split.Cent
 import io.kotest.matchers.doubles.plusOrMinus
@@ -35,17 +33,7 @@ class CarriedOverUseCaseTest {
         coEvery { settings() } returns null
         coEvery { carrySince() } answers { carrySince }
     }
-    private val monthSplitUseCase = spyk(
-        MonthSplitUseCase(
-            transactionRepository = numbers.transactions,
-            countedDueUseCase = numbers.countedDue,
-            exchangeUseCase = numbers.exchange,
-            appPreferences = appPreferences,
-            timeProvider = Today,
-            timeConverter = timeConverter,
-            dispatchers = TestDispatchersProvider,
-        )
-    )
+    private val monthSplitUseCase = spyk(numbers.monthSplit(appPreferences))
     private val useCase = CarriedOverUseCase(
         transactionRepository = numbers.transactions,
         monthSplitUseCase = monthSplitUseCase,
@@ -126,7 +114,7 @@ class CarriedOverUseCaseTest {
 
         carried(since = November, until = November) shouldBe null
         carried(since = YearMonth.of(2026, 12), until = November) shouldBe null
-        coVerify(exactly = 0) { monthSplitUseCase.splits(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { monthSplitUseCase.splits(any(), any()) }
     }
 
     @Test
@@ -135,7 +123,7 @@ class CarriedOverUseCaseTest {
 
         spend("2026-11-03" to 20.0)
         carried(since = June, until = November) shouldBe null
-        coVerify(exactly = 0) { monthSplitUseCase.splits(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { monthSplitUseCase.splits(any(), any()) }
     }
 
     @Test
@@ -155,7 +143,7 @@ class CarriedOverUseCaseTest {
         spend("2026-09-20" to 1_100.0, "2026-10-05" to 650.0)
 
         carriedInto(November) shouldBe null
-        coVerify(exactly = 0) { monthSplitUseCase.splits(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { monthSplitUseCase.splits(any(), any()) }
     }
 
     // Each amount spent by choice at noon of its day, or at its moment.
@@ -165,22 +153,10 @@ class CarriedOverUseCaseTest {
         }
     }
 
-    private suspend fun carried(since: YearMonth, until: YearMonth, startDayOfMonth: Int = 1) = useCase.carried(
-        since = since,
-        until = until,
-        startDayOfMonth = startDayOfMonth,
-        accounts = listOf(bank),
-        categories = emptyList(),
-        baseCurrency = Euros,
-    )
+    private suspend fun carried(since: YearMonth, until: YearMonth, startDayOfMonth: Int = 1) =
+        useCase.carried(since, until, startDayOfMonth)
 
-    private suspend fun carriedInto(running: YearMonth) = useCase.carriedInto(
-        running = running,
-        startDayOfMonth = 1,
-        accounts = listOf(bank),
-        categories = emptyList(),
-        baseCurrency = Euros,
-    )
+    private suspend fun carriedInto(running: YearMonth) = useCase.carriedInto(running, startDayOfMonth = 1)
 
     private companion object {
         val June: YearMonth = YearMonth.of(2026, 6)

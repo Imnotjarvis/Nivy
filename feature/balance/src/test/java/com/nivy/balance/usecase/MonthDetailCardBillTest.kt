@@ -1,9 +1,7 @@
 package com.nivy.balance.usecase
 
-import arrow.core.None
 import com.nivy.balance.detail.MonthDetail
 import com.nivy.balance.detail.Portion
-import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
 import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.FixedTimeProvider
@@ -22,20 +20,9 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
-import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.repository.AccountRepository
-import com.nivy.data.repository.BudgetRepository
-import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
-import com.nivy.data.repository.TransactionRepository
-import com.nivy.domain.usecase.account.AccountBalanceDetails
-import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
-import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.domain.usecase.planned.CountedDueUseCase
-import com.nivy.domain.usecase.split.CarriedOverUseCase
-import com.nivy.domain.usecase.split.MonthSplitUseCase
-import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
+import com.nivy.ui.testing.SplitNumbers
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import io.kotest.matchers.doubles.plusOrMinus
@@ -45,8 +32,6 @@ import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
-import java.math.BigDecimal
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -63,71 +48,20 @@ class MonthDetailCardBillTest {
     private var transactions = listOf<Transaction>(phone, cloud)
     private var card = Visa
 
-    private val transactionRepository = mockk<TransactionRepository> {
-        coEvery { findAllBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            transactions.filter { it.settled && it.time in from..to }
-        }
-        coEvery { findAllDueToBetween(any(), any()) } answers {
-            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-            transactions.filter { !it.settled && it.time in from..to }
-        }
-        coEvery { findFirstPaidTime() } answers { transactions.filter { it.settled }.minOfOrNull { it.time } }
-        coEvery { findAllTransfersMadeBetween(any(), any()) } returns emptyList()
-        coEvery { findAllIncomesPaidForBetween(any(), any()) } returns emptyList()
-    }
+    private val numbers = SplitNumbers(accounts = { listOf(Bank) }, cards = { listOf(card) }) { transactions }
+        .apply { salary = 500.0 }
     private val charges = CreditCardChargeUseCase(
-        creditCardRepository = mockk<CreditCardRepository> {
-            coEvery { findAll() } answers { listOf(card) }
-            coEvery { findById(Visa.id) } answers { card }
-        },
+        creditCardRepository = mockk<CreditCardRepository> { coEvery { findById(Visa.id) } answers { card } },
         timeConverter = TestTimeConverter(),
     )
-    private val countedDueUseCase = CountedDueUseCase(transactionRepository, charges)
-    private val exchangeUseCase = mockk<ExchangeUseCase> {
-        coEvery { convert(any<PositiveValue>(), any()) } returns None
+
+    // 1,000 in the bank, less what's paid by then.
+    private val wallet = walletOf { to ->
+        val paid = transactions.filterIsInstance<Expense>().filter { it.settled && it.time <= to }
+        1_000.0 - paid.sumOf { it.value.amount.value }
     }
 
-    private fun useCase(time: TimeProvider) = MonthDetailUseCase(
-        transactionRepository = transactionRepository,
-        countedDueUseCase = countedDueUseCase,
-        accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(Bank) },
-        categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
-        budgetRepository = mockk<BudgetRepository> { coEvery { findAll() } returns emptyList() },
-        // 1,000 in the bank, less what's paid by then.
-        walletBalanceUseCase = mockk<WalletBalanceUseCase> {
-            coEvery { balances(any(), any()) } answers {
-                secondArg<List<Instant>>().map { to ->
-                    val paid = transactions.filterIsInstance<Expense>().filter { it.settled && it.time <= to }
-                    1_000.0 - paid.sumOf { it.value.amount.value }
-                }
-            }
-        },
-        accountBalanceUseCase = mockk<AccountBalanceUseCase> {
-            coEvery { balance(any(), any()) } answers { AccountBalanceDetails(firstArg(), BigDecimal.valueOf(1_000.0)) }
-        },
-        monthSplitUseCase = MonthSplitUseCase(
-            transactionRepository = transactionRepository,
-            countedDueUseCase = countedDueUseCase,
-            exchangeUseCase = exchangeUseCase,
-            appPreferences = mockk<AppPreferences> {
-                coEvery { salary() } returns 500.0
-                coEvery { setAsideShare() } returns null
-                coEvery { salaryFromIncome() } returns false
-                coEvery { settings() } returns null
-            },
-            timeProvider = time,
-            timeConverter = TestTimeConverter(),
-            dispatchers = TestDispatchersProvider,
-        ),
-        carriedOverUseCase = mockk<CarriedOverUseCase> {
-            coEvery { carriedInto(any(), any(), any(), any(), any()) } returns null
-        },
-        exchangeUseCase = exchangeUseCase,
-        timeProvider = time,
-        timeConverter = TestTimeConverter(),
-        dispatchers = TestDispatchersProvider,
-    )
+    private fun useCase(time: TimeProvider) = monthDetailOver(numbers, time, held = { 1_000.0 }, wallet = wallet)
 
     @Test
     fun `the balances ahead and what's left to spend are the same before the bills are paid and after`() = runTest {
