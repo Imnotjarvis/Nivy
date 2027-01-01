@@ -5,15 +5,15 @@ import com.nivy.data.model.TagId
 import com.nivy.data.model.primitive.AssociationId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.repository.TagRepository
-import com.nivy.data.repository.mapper.TagMapper
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import java.time.Instant
+import java.util.UUID
 import javax.inject.Inject
 
 /** Finds, saves and deletes tags, and links them to transactions. */
 class TransactionTags @Inject constructor(
     private val tagRepository: TagRepository,
-    private val tagMapper: TagMapper,
 ) {
     suspend fun getAllTags(): ImmutableList<Tag> =
         tagRepository.findAll().toImmutableList()
@@ -28,8 +28,7 @@ class TransactionTags @Inject constructor(
     suspend fun saveTag(name: String): ImmutableList<Tag>? =
         NotBlankTrimmedString.from(name.lowercase())
             .map {
-                val tag = with(tagMapper) { createNewTag(name = it) }
-                tagRepository.save(tag)
+                tagRepository.save(Tag(TagId(UUID.randomUUID()), name = it, creationTimestamp = Instant.now()))
                 getAllTags()
             }
             .getOrNull()

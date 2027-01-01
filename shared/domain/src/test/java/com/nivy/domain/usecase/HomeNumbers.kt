@@ -100,7 +100,6 @@ internal class HomeNumbers {
     val creditCards = CreditCardRepository(
         creditCardDao = creditCardDao,
         mapper = CreditCardMapper(),
-        dispatchersProvider = TestDispatchersProvider,
     )
     val countedDue = CountedDueUseCase(
         transactionRepository = transactions,
@@ -112,7 +111,6 @@ internal class HomeNumbers {
         accountValueRepository = AccountValueRepository(
             accountValueDao = accountValueDao,
             mapper = AccountValueMapper(),
-            dispatchersProvider = TestDispatchersProvider,
         ),
         timeProvider = Today,
         dispatchers = TestDispatchersProvider,

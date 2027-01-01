@@ -17,7 +17,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Tag
 import com.nivy.data.model.TagId
-import com.nivy.data.repository.mapper.TagMapper.Companion.createNewTagId
 import com.nivy.wallet.ui.SearchInput
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.design.utils.selectEndTextFieldValue
@@ -33,6 +32,7 @@ import com.nivy.wallet.ui.theme.components.ChoiceChip
 import com.nivy.wallet.ui.theme.components.ListItemFlowRow
 import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.LaunchedEffect
+import java.util.UUID
 
 @Suppress("ParameterNaming")
 @Composable
@@ -66,7 +66,7 @@ fun BoxWithConstraintsScope.ShowTagModal(
     }
 
     var selectedTagId by remember(selectedTag) {
-        mutableStateOf(selectedTag?.id ?: createNewTagId())
+        mutableStateOf(selectedTag?.id ?: TagId(UUID.randomUUID()))
     }
 
     var searchQueryTextFieldValue by remember(dialogOpening(visible)) {
@@ -145,7 +145,7 @@ fun BoxWithConstraintsScope.ShowTagModal(
         onTagAdd = {
             onTagAdd(it)
             selectedTag = null
-            selectedTagId = createNewTagId()
+            selectedTagId = TagId(UUID.randomUUID())
         },
         onTagDelete = {
             deleteTagModalVisible = true

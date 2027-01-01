@@ -50,7 +50,6 @@ abstract class PlanTest {
     private val rules = PlannedPaymentRuleRepository(
         plannedPaymentRuleDao = rulesDao,
         mapper = PlannedPaymentRuleMapper(),
-        dispatchersProvider = TestDispatchersProvider,
     )
     private val generator = PlannedPaymentsGenerator(
         transactionRepository = home.transactions,

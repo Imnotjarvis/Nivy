@@ -69,7 +69,7 @@ class LeftOutOfStatsTest {
         // given
         val (bank, cash) = ordinary()
         leftOut(bank, cash)
-        val useCase = WalletIncomeExpenseUseCase(home.accountTransactions, home.exchange, TestDispatchersProvider)
+        val useCase = WalletIncomeExpenseUseCase(home.transactions, home.exchange, TestDispatchersProvider)
 
         // when
         val month = useCase.incomeExpense(Euros, home.accounts.findAll(), november)

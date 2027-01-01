@@ -10,7 +10,7 @@ class FakeAccountDao : AccountDao {
     private val accounts = mutableMapOf<UUID, AccountEntity>()
 
     override suspend fun findAll(): List<AccountEntity> {
-        return accounts.values.toList()
+        return accounts.values.sortedBy { it.orderNum }
     }
 
     override suspend fun findById(id: UUID): AccountEntity? {

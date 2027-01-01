@@ -1,6 +1,5 @@
 package com.nivy.data.repository
 
-import com.nivy.base.TestDispatchersProvider
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.fake.FakeSimulationDao
 import com.nivy.data.db.entity.SimulationEntity
@@ -28,7 +27,6 @@ class SimulationRepositoryTest {
         simulationDao = dao,
         mapper = SimulationMapper(),
         databaseTransaction = FakeDatabaseTransaction(),
-        dispatchersProvider = TestDispatchersProvider,
     )
 
     @Test

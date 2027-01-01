@@ -2,7 +2,6 @@ package com.nivy.domain.usecase.exchange
 
 import arrow.core.left
 import arrow.core.right
-import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.LoanRecordType
 import com.nivy.base.model.LoanType
@@ -70,11 +69,11 @@ class BaseCurrencyAmountsUseCaseTest {
     }
 
     private val budgetDao = FakeBudgetDao()
-    private val budgetRepository = BudgetRepository(budgetDao, BudgetMapper(), TestDispatchersProvider)
+    private val budgetRepository = BudgetRepository(budgetDao, BudgetMapper())
     private val loanDao = FakeLoanDao()
     private val recordDao = FakeLoanRecordDao()
     private val loanRepository =
-        LoanRepository(loanDao, recordDao, LoanMapper(), TestDispatchersProvider)
+        LoanRepository(loanDao, recordDao, LoanMapper())
 
     // The amount of the first budget as the base currency is switched, and whether it's all within
     // the database transaction.

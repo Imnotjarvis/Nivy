@@ -10,7 +10,7 @@ class FakeBudgetDao : BudgetDao {
     private val items = mutableListOf<BudgetEntity>()
 
     override suspend fun findAll(): List<BudgetEntity> {
-        return items
+        return items.sortedBy { it.orderId }
     }
 
     override suspend fun findMaxOrderNum(): Double? {

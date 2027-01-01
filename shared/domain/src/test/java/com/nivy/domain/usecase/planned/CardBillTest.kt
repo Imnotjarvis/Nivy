@@ -46,7 +46,6 @@ class CardBillTest {
         plannedPaymentRuleRepository = PlannedPaymentRuleRepository(
             plannedPaymentRuleDao = rulesDao,
             mapper = PlannedPaymentRuleMapper(),
-            dispatchersProvider = TestDispatchersProvider,
         ),
         tagRepository = home.tags,
         currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } returns AssetCode.EUR },

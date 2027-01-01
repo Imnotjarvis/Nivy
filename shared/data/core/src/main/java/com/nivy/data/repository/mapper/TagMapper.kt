@@ -11,14 +11,9 @@ import com.nivy.data.model.primitive.AssociationId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.TagId
 import java.time.Instant
-import java.util.UUID
 import javax.inject.Inject
 
 class TagMapper @Inject constructor() {
-    companion object {
-        fun createNewTagId(): TagId = TagId(UUID.randomUUID())
-    }
-
     fun TagEntity.toDomain(): Either<String, Tag> = either {
         Tag(
             id = TagId(id),
@@ -55,21 +50,6 @@ class TagMapper @Inject constructor() {
         return TagAssociation(
             id = TagId(tagId),
             associatedId = AssociationId(associatedId),
-        )
-    }
-
-    fun createNewTag(name: NotBlankTrimmedString): Tag {
-        return Tag(
-            id = createNewTagId(),
-            name = name,
-            creationTimestamp = Instant.now(),
-        )
-    }
-
-    fun createNewTagAssociation(tagId: TagId, associationId: AssociationId): TagAssociation {
-        return TagAssociation(
-            id = tagId,
-            associatedId = associationId,
         )
     }
 }

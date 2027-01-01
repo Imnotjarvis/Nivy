@@ -87,12 +87,11 @@ abstract class InsightsPayloadFixture {
                 categoryDao = categoryDao,
                 memoFactory = fakeRepositoryMemoFactory(),
             ),
-            budgetRepository = BudgetRepository(budgetDao, BudgetMapper(), TestDispatchersProvider),
+            budgetRepository = BudgetRepository(budgetDao, BudgetMapper()),
             loanRepository = LoanRepository(
                 loanDao,
                 loanRecordDao,
                 LoanMapper(),
-                TestDispatchersProvider,
             ),
             walletBalanceUseCase = WalletBalanceUseCase(
                 accountRepository = numbers.accounts,

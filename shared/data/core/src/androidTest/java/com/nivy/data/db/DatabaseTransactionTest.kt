@@ -14,6 +14,9 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.repository.fake.fakeRepositoryMemoFactory
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.After
@@ -56,6 +59,26 @@ class DatabaseTransactionTest {
 
         assertTrue(cut.isFailure)
         assertEquals(emptyList<AccountEntity>(), db.accountDao.findAll())
+    }
+
+    /** What keeps two notifications of one payment, read together, from both adding it. */
+    @Test
+    fun twoBlocksAtOnceRunOneAfterTheOther() = runBlocking {
+        val transaction = DatabaseTransaction(db, DataObserver())
+
+        val found = List(2) { number ->
+            async(Dispatchers.Default) {
+                transaction.run {
+                    val before = db.accountDao.findAll().size
+                    // Time for the other one to come in between, if it could.
+                    delay(200)
+                    db.accountDao.save(AccountEntity(name = "Cash $number", currency = "EUR", color = 0))
+                    before
+                }
+            }
+        }.awaitAll()
+
+        assertEquals(listOf(0, 1), found.sorted())
     }
 
     @Test
