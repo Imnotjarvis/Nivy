@@ -1,7 +1,7 @@
 package com.nivy.wallet.domain.pure.simulator
 
+import com.nivy.wallet.utils.HalfCent
 import io.kotest.matchers.doubles.plusOrMinus
-import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.doubles.shouldBeLessThan
 import io.kotest.matchers.ints.shouldBeInRange
 import io.kotest.matchers.nulls.shouldBeNull
@@ -108,7 +108,7 @@ class RoomTest {
     }
 
     @Test
-    fun `a loan's rooms are the prices a bisection on its price finds, within a cent`() {
+    fun `a loan's rooms are the prices a bisection on its price finds, to the rounding of its payments`() {
         // given two years of runs, and a car bought in the fourth month: 1,000 down and 150 of costs,
         // then 12 payments at 6.9% with 2 for each, and 1,500 a month after the last
         val car = WhatIf.Financed(
@@ -132,24 +132,27 @@ class RoomTest {
             }
         }
 
-        // then the price worked out fits, and a cent more doesn't
+        // then
         found.count { it == Double.NEGATIVE_INFINITY } shouldBeInRange Mixed
         RandomRuns.forEachIndexed { run, ends ->
             val room = loanRoom(ends, times, car.financing, Floor)
             if (found[run] == Double.NEGATIVE_INFINITY) {
                 room shouldBe Double.NEGATIVE_INFINITY
             } else {
-                found[run] shouldBeGreaterThanOrEqual room - Close
-                found[run] shouldBeLessThan room + Cent + Close
+                room shouldBe (found[run] plusOrMinus HalfCent * car.financing.payments)
             }
         }
     }
 
     @Test
     fun `a one-off's figures are worked out as before`() {
-        // given a laptop in the sixth month
+        // given a laptop in the sixth month: a run has room for what its lowest month from then on leaves, the
+        // laptop's price put back, or none when it's under the floor before
         val laptop = WhatIf.Once(1_400.0, TwoYears[5])
-        val before = UnderFloor(runLows(RandomRuns, month = 5), Floor, paid = 1_400.0)
+        val rooms = RandomRuns.map { ends ->
+            if (ends.take(5).min() < Floor) Double.NEGATIVE_INFINITY else ends.drop(5).min() + 1_400.0 - Floor
+        }
+        val before = UnderFloor(rooms.toDoubleArray())
 
         // when
         val under = underFloor(laptop, TwoYears, RandomRuns, Floor).shouldNotBeNull()
@@ -245,7 +248,6 @@ class RoomTest {
         // Of the 300 runs, how many may be under before the value first comes out: some, not all.
         val Mixed = 30..270
 
-        const val Cent = 0.01
         const val Close = 1e-6
         const val Halvings = 100
         const val Ceiling = 1e9

@@ -7,9 +7,9 @@ import com.nivy.simulator.item.ItemDraft
 import com.nivy.simulator.item.ItemType
 import com.nivy.simulator.item.preview
 import com.nivy.wallet.domain.pure.forecast.ForecastRuns
+import com.nivy.wallet.domain.pure.forecast.bandsByStep
 import com.nivy.wallet.domain.pure.simulator.Pressure
 import com.nivy.wallet.domain.pure.simulator.WhatIf
-import com.nivy.wallet.domain.pure.simulator.savingsAhead
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -63,19 +63,16 @@ class ProjectionTest {
     }
 
     @Test
-    fun `a projection keeps the savings' runs, the bands as they are without them`() {
+    fun `a projection keeps the savings' runs, those its bands come from`() {
         // given the first car
         val plan = plans.mapNotNull { it.whatIf }
 
         // when
         val projection = project(SimulatorSample.Ahead, plan, SimulatorRange.OneYear, Random(1)).shouldNotBeNull()
 
-        // then the runs the bands come from, drawn once
-        val ahead = SimulatorSample.Ahead
-        projection.savings.runs.shouldNotBeNull().ends.size shouldBe ForecastRuns
-        projection.savings shouldBe savingsAhead(ahead.start, projection.months, ahead.past, Random(1), keepRuns = true)
-        projection.savings.copy(runs = null) shouldBe
-            savingsAhead(ahead.start, projection.months, ahead.past, Random(1))
+        // then
+        projection.savings.runs.size shouldBe ForecastRuns
+        bandsByStep(projection.savings.runs) shouldBe projection.savings.with
     }
 
     @Test

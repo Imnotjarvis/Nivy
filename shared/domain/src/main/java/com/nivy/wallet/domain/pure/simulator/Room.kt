@@ -1,33 +1,12 @@
 package com.nivy.wallet.domain.pure.simulator
 
+import com.nivy.wallet.domain.pure.forecast.below
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
-
-/**
- * The savings' runs around a one-off expense's month, a run by index in each: each run's lowest
- * month's end [before] that month, none in the first, and its lowest [after], from that month on.
- * Compared by content.
- */
-class RunLows(val before: DoubleArray, val after: DoubleArray) {
-    override fun equals(other: Any?): Boolean =
-        other is RunLows && before.contentEquals(other.before) && after.contentEquals(other.after)
-
-    override fun hashCode(): Int = HashFactor * before.contentHashCode() + after.contentHashCode()
-
-    override fun toString(): String = "RunLows(before=${before.contentToString()}, after=${after.contentToString()})"
-}
-
-/** The lows of [runs], each a month's end a month, around the month at index [month]. */
-internal fun runLows(runs: List<DoubleArray>, month: Int): RunLows = RunLows(
-    before = DoubleArray(runs.size) { run ->
-        (0 until month).minOfOrNull { runs[run][it] } ?: Double.POSITIVE_INFINITY
-    },
-    after = DoubleArray(runs.size) { run -> (month until runs[run].size).minOf { runs[run][it] } },
-)
 
 /**
  * How many of the savings' runs go under a floor if an expense cost another value: its price, or
@@ -37,17 +16,6 @@ internal fun runLows(runs: List<DoubleArray>, month: Int): RunLows = RunLows(
  * is a binary search. The value is [least] at the least: nothing, or a loan's down payment.
  */
 class UnderFloor(rooms: DoubleArray, val least: Double = 0.0) {
-    /**
-     * A one-off expense, [paid] now, in the runs [lows] are of. A run goes under when it was under
-     * the [floor] before the expense's month, whatever the price, or when its lowest from then on,
-     * the expense's [paid] added back and the price taken off, is under the floor.
-     */
-    constructor(lows: RunLows, floor: Double, paid: Double) : this(
-        DoubleArray(lows.before.size) { run ->
-            if (lows.before[run] < floor) Double.NEGATIVE_INFINITY else lows.after[run] + paid - floor
-        },
-    )
-
     // The rooms, least first.
     private val room = rooms.sortedArray()
 
@@ -62,15 +30,7 @@ class UnderFloor(rooms: DoubleArray, val least: Double = 0.0) {
     }
 
     /** The runs that go under at [value]: those with less room than it. */
-    fun count(value: Double): Int {
-        var low = 0
-        var high = room.size
-        while (low < high) {
-            val middle = (low + high) / 2
-            if (room[middle] < value) low = middle + 1 else high = middle
-        }
-        return low
-    }
+    fun count(value: Double): Int = below(room, value)
 
     /**
      * The largest value at which at most [share] of the runs go under, less than all of them,
@@ -113,11 +73,10 @@ fun timesBy(whatIf: WhatIf, months: List<YearMonth>): IntArray? {
  */
 fun underFloor(whatIf: WhatIf, months: List<YearMonth>, runs: List<DoubleArray>, floor: Double): UnderFloor? {
     val times = timesBy(whatIf, months) ?: return null
+    fun eachTime(amount: Double) = UnderFloor(DoubleArray(runs.size) { eachTimeRoom(runs[it], times, amount, floor) })
     return when (whatIf) {
-        is WhatIf.Once -> UnderFloor(runLows(runs, times.indexOfFirst { it > 0 }), floor, whatIf.amount)
-        is WhatIf.Repeating -> UnderFloor(
-            DoubleArray(runs.size) { eachTimeRoom(runs[it], times, whatIf.amount, floor) },
-        )
+        is WhatIf.Once -> eachTime(whatIf.amount)
+        is WhatIf.Repeating -> eachTime(whatIf.amount)
         is WhatIf.Financed -> UnderFloor(
             DoubleArray(runs.size) { loanRoom(runs[it], times, whatIf.financing, floor) },
             least = whatIf.financing.downPayment,
@@ -158,7 +117,6 @@ internal fun roundDownPrice(price: Double): Double {
     return floor(price / step) * step
 }
 
-private const val HashFactor = 31
 private const val Ten = 10.0
 private const val Twentieths = 20
 

@@ -16,7 +16,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlin.random.Random
 
-/** How far ahead the simulator looks: a year, two or five. */
+/** How far ahead the simulator looks: a year, two or, at the most, five. */
 enum class SimulatorRange(val months: Int) {
     OneYear(12),
     TwoYears(24),
@@ -68,12 +68,11 @@ fun financing(kind: SimulationItemKind.Financing, factor: Double): Financing = F
 
 /**
  * The [range]'s months of [ahead], with what [plan] spends and brings in, and the savings over
- * them, drawn with [random], their runs kept to work out how much an expense can cost; null without
- * months ahead, with too little of the past.
+ * them, drawn with [random]; null without months ahead, with too little of the past.
  */
 fun project(ahead: MonthsAhead, plan: List<WhatIf>, range: SimulatorRange, random: Random): Projection? {
     val months = simulate(ahead.months?.take(range.months) ?: return null, plan)
     val most = mostMonths(months)
-    val savings = savingsAhead(ahead.start, months, ahead.past, random, keepRuns = true)
+    val savings = savingsAhead(ahead.start, months, ahead.past, random)
     return if (most != null && savings != null) Projection(range, months.toImmutableList(), most, savings) else null
 }

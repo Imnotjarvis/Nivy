@@ -2,7 +2,6 @@ package com.nivy.wallet.domain.pure.simulator
 
 import com.nivy.wallet.utils.HalfCent
 import kotlin.math.expm1
-import kotlin.math.floor
 import kotlin.math.ln1p
 import kotlin.math.pow
 import kotlin.math.round
@@ -45,32 +44,24 @@ data class Financing(
     val total: Double get() = monthly * payments + finalPayment + startCosts
 
     /**
-     * The effective yearly rate, the TAEG (the EU's annual percentage rate of charge): what's
-     * borrowed less the start costs, against each payment with its cost and the final payment.
+     * The effective yearly rate, the TAEG: the one at which each payment with its cost, and the final
+     * payment, are worth what's borrowed less the start costs, each discounted by (1 + rate) to the
+     * power of its months over 12, as Annex I of the EU's consumer credit directive has it. So it's the
+     * nominal rate of those payments, compounded each month. Null when there's none, as with costs of
+     * all that's borrowed.
      */
     val effectiveRate: Double?
-        get() = effectiveRate(
-            received = borrowed - startCosts,
-            flows = (1..payments).map { it to monthly } +
-                listOfNotNull((payments + 1 to finalPayment).takeIf { finalPayment > 0 }),
-        )
+        get() = nominalRate(borrowed - startCosts, payments, monthly, finalPayment)
+            ?.let { (1 + it / MonthsPerYear).pow(MonthsPerYear) - 1 }
 
     /**
-     * The largest price, in whole cents, at which what leaves each month ([monthly]) is [most] at
-     * most, a finite amount, the rest of the loan as it is: worked back from the payment, then
-     * stepped to the cent. Null when even a price of the down payment leaves more.
+     * The largest price whose payments, each with its cost, are [most] a month at the most, before
+     * they're rounded to the cent, the rest of the loan as it is. Null when even a price of the down
+     * payment leaves more.
      */
-    fun largestPriceFor(most: Double): Double? {
-        if (copy(price = downPayment).monthly > most) return null
-        require(most.isFinite()) { "No largest price for $most a month" }
-        // A payment rounds to the cents of [most] up to half a cent over them.
-        val payment = floor(most * CentsPerUnit) / CentsPerUnit - paymentCost + HalfCent
-        val owed = owedFor(payment, payments, rate / MonthsPerYear, finalPayment)
-        var cents = floor((downPayment + owed).coerceAtLeast(downPayment) * CentsPerUnit).toLong()
-        while (copy(price = cents.toDouble() / CentsPerUnit).monthly > most) cents--
-        while (copy(price = (cents + 1).toDouble() / CentsPerUnit).monthly <= most) cents++
-        return (cents.toDouble() / CentsPerUnit).coerceAtLeast(downPayment)
-    }
+    fun largestPriceFor(most: Double): Double? =
+        owedFor(most - paymentCost, payments, rate / MonthsPerYear, finalPayment)
+            .takeIf { it >= 0 }?.let { downPayment + it }
 }
 
 /**
@@ -95,24 +86,6 @@ fun nominalRate(borrowed: Double, payments: Int, payment: Double, finalPayment: 
             (low + high) / 2 * MonthsPerYear
         }
     }
-}
-
-/**
- * The effective yearly rate at which [flows], amounts each paid that many months after what was
- * [received], are worth what was received: each discounted by (1 + rate) to the power of its
- * months over 12, as Annex I of the EU's consumer credit directive has it. Null without any flow,
- * or when no rate makes them worth it.
- */
-fun effectiveRate(received: Double, flows: List<Pair<Int, Double>>): Double? {
-    fun worth(monthly: Double) = flows.sumOf { (month, amount) -> amount * (1 + monthly).pow(-month) }
-    if (flows.isEmpty() || worth(MinMonthlyRate) < received || worth(MaxMonthlyRate) > received) return null
-    var low = MinMonthlyRate
-    var high = MaxMonthlyRate
-    repeat(Steps) {
-        val middle = (low + high) / 2
-        if (worth(middle) > received) low = middle else high = middle
-    }
-    return (1 + (low + high) / 2).pow(MonthsPerYear) - 1
 }
 
 // The level payment that pays back [owed] in [payments] months at [monthly] a month on what's still
@@ -140,8 +113,7 @@ private fun cents(amount: Double): Double = round(amount * CentsPerUnit) / Cents
 private const val MonthsPerYear = 12
 private const val CentsPerUnit = 100
 
-// The monthly rates the searches look between, and how many halvings they take: far finer than a
+// The highest monthly rate the search looks up to, and how many halvings it takes: far finer than a
 // cent on any amount.
-private const val MinMonthlyRate = -0.5
 private const val MaxMonthlyRate = 1.0
 private const val Steps = 100

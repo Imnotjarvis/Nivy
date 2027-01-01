@@ -1,9 +1,6 @@
 package com.nivy.simulator.usecase
 
 import com.nivy.base.model.TransactionType
-import com.nivy.base.resource.TestResourceProvider
-import com.nivy.base.time.impl.TestTimeConverter
-import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.data.model.SimulationItem
@@ -14,7 +11,6 @@ import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.SimulationRepository
 import com.nivy.domain.usecase.planned.PlannedPaymentsGenerator
 import com.nivy.simulator.SimulatorSample
-import com.nivy.ui.R
 import io.kotest.matchers.shouldBe
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -28,18 +24,7 @@ class AddAsPlannedPaymentsUseCaseTest {
     private val generator = mockk<PlannedPaymentsGenerator>(relaxed = true)
     private val simulationRepository = mockk<SimulationRepository>(relaxed = true)
 
-    private val useCase = AddAsPlannedPaymentsUseCase(
-        plannedPaymentRuleRepository = ruleRepository,
-        plannedPaymentsGenerator = generator,
-        simulationRepository = simulationRepository,
-        databaseTransaction = FakeDatabaseTransaction(),
-        resourceProvider = TestResourceProvider().apply {
-            putString(R.string.simulator_plan_down_payment, "%1\$s, down payment")
-            putString(R.string.simulator_plan_start_costs, "%1\$s, costs at the start")
-            putString(R.string.simulator_plan_final_payment, "%1\$s, final payment")
-        },
-        timeConverter = TestTimeConverter(),
-    )
+    private val useCase = SimulatorSample.addAsPlannedPayments(ruleRepository, generator, simulationRepository)
 
     private val account = AccountId(UUID(7L, 7L))
 
@@ -128,9 +113,4 @@ class AddAsPlannedPaymentsUseCaseTest {
         every = interval?.let { "${it.n.value} ${it.type.name}" },
         end = endDate?.toString(),
     )
-
-    /** The fake has no transactions; the block simply runs. */
-    private class FakeDatabaseTransaction : DatabaseTransaction(mockk(), mockk()) {
-        override suspend fun <R> run(block: suspend () -> R): R = block()
-    }
 }

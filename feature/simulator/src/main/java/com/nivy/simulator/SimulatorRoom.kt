@@ -63,8 +63,9 @@ import kotlin.math.log10
 import kotlin.math.pow
 
 /**
- * How much the expense [state]'s panel explores can cost, when it has one to explore. [chips] is how far
- * the row of them is scrolled.
+ * How much the expense [state]'s panel explores can cost, when it has one to explore: at the value a
+ * finger holds on the chart or, let go, at the expense's own again, as it is once another range takes
+ * the panel's place under the finger. [chips] is how far the row of them is scrolled.
  */
 @Composable
 internal fun ExploredRoom(
@@ -74,41 +75,25 @@ internal fun ExploredRoom(
     modifier: Modifier = Modifier,
 ) {
     val room = state.room ?: return
+    var held by remember { mutableStateOf<Double?>(null) }
     RoomPanel(
         room = room,
         currency = state.currency,
+        held = held,
+        onHold = { held = it },
         onExplore = { onEvent(SimulatorEvent.Explore(it)) },
         onFloor = { onEvent(SimulatorEvent.OpenFloor) },
-        chips = chips,
         modifier = modifier,
+        chips = chips,
     )
 }
 
 /**
- * How much [room]'s expense can cost before the risk of the savings dipping below its floor, in
- * [currency], is over 10%; with others to explore, a chip for each, [onExplore] told the one
- * tapped, their row scrolled as far as [chips]. A finger held on the chart tries another value; let go,
- * it's back at the expense's own, as it is once another range takes the panel's place under the finger.
- * [onFloor] opens the floor's amount pad.
- */
-@Composable
-internal fun RoomPanel(
-    room: ItemRoom,
-    currency: String,
-    onExplore: (SimulationItemId) -> Unit,
-    onFloor: () -> Unit,
-    chips: ScrollState,
-    modifier: Modifier = Modifier,
-) {
-    var held by remember { mutableStateOf<Double?>(null) }
-    RoomPanel(room, currency, held, { held = it }, onExplore, onFloor, modifier, chips)
-}
-
-/**
- * The panel at the value [held], or at the expense's own while none is: the risk of dipping below
- * the floor at each value, a mark at the value, what it comes to, and the largest value that keeps
- * it to 10%. [onHold] is told the value a finger holds, and null once it's let go. [chips] is how
- * far the row of chips is scrolled.
+ * The panel of [room], in [currency], at the value [held], or at the expense's own while none is: the
+ * risk of dipping below the floor at each value, a mark at the value, what it comes to, and the largest
+ * value that keeps it to 10%; with others to explore, a chip for each. [onHold] is told the value a
+ * finger holds, and null once it's let go, [onExplore] the expense whose chip is tapped, and [onFloor]
+ * opens the floor's amount pad. [chips] is how far the row of chips is scrolled.
  */
 @Composable
 internal fun RoomPanel(

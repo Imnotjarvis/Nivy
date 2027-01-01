@@ -392,7 +392,7 @@ enum class Pressure { Low, Moderate, High }
  * is left, moderate when less is, and high when more goes out than comes in.
  */
 fun pressureOf(share: Double): Pressure = when {
-    share <= LowShare -> Pressure.Low
+    share <= LowPressureShare -> Pressure.Low
     share <= WholeShare -> Pressure.Moderate
     else -> Pressure.High
 }
@@ -454,6 +454,6 @@ private val Near = 0.75..1 / 0.75
 private val Same = 0.95..1.05
 private val NearOrMore = 0.75..<2.0
 
-// A fifth of the money in left, and none.
-private const val LowShare = 0.8
+/** The most of a month's money in that goes out at a low pressure: a fifth of it is left. */
+const val LowPressureShare = 0.8
 private const val WholeShare = 1.0

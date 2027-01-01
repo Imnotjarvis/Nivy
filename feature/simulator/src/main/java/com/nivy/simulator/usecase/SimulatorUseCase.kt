@@ -30,6 +30,7 @@ import com.nivy.domain.usecase.spending.paidBetween
 import com.nivy.domain.usecase.spending.toFlow
 import com.nivy.domain.usecase.transaction.newTransaction
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
+import com.nivy.simulator.SimulatorRange
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.simulator.KnownMonth
@@ -107,7 +108,7 @@ class SimulatorUseCase @Inject constructor(
             val pastRanges = (PastMonthsCounted downTo 1).map { month(-it) }
                 .filter { (_, range) -> first != null && !range.from().localDate(timeConverter).isBefore(first) }
             val (thisMonth, thisRange) = month(0)
-            val ahead = (1..MonthsAheadCounted).map(::month)
+            val ahead = (1..SimulatorRange.FiveYears.months).map(::month)
 
             val everyAccount = accountRepository.findAll()
             val accounts = everyAccount.filter { it.includeInBalance }.associateBy { it.id }
@@ -296,9 +297,6 @@ class SimulatorUseCase @Inject constructor(
 
     private companion object {
         const val PastMonthsCounted = 12
-
-        // Five years: the longest the simulator looks ahead.
-        const val MonthsAheadCounted = 60
     }
 }
 

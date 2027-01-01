@@ -1,7 +1,10 @@
 package com.nivy.simulator
 
 import com.nivy.base.model.AccountType
+import com.nivy.base.resource.TestResourceProvider
 import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.base.time.impl.TestTimeConverter
+import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Simulation
@@ -15,25 +18,27 @@ import com.nivy.data.model.primitive.NonNegativeDouble
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.model.primitive.PositiveInt
+import com.nivy.data.repository.PlannedPaymentRuleRepository
+import com.nivy.data.repository.SimulationRepository
+import com.nivy.domain.usecase.planned.PlannedPaymentsGenerator
 import com.nivy.simulator.item.ItemDraft
 import com.nivy.simulator.item.ItemSheet
 import com.nivy.simulator.item.preview
 import com.nivy.simulator.plan.PlanSheet
+import com.nivy.simulator.usecase.AddAsPlannedPaymentsUseCase
 import com.nivy.simulator.usecase.MonthsAhead
-import com.nivy.simulator.usecase.PlanTitles
-import com.nivy.simulator.usecase.plannedPayments
+import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.simulator.KnownMonth
 import com.nivy.wallet.domain.pure.simulator.PastMonth
 import com.nivy.wallet.domain.pure.simulator.PlannedMonth
 import com.nivy.wallet.domain.pure.simulator.RepeatingIncome
 import com.nivy.wallet.domain.pure.simulator.SimulatedMonth
 import com.nivy.wallet.domain.pure.simulator.usualMonths
+import io.mockk.mockk
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.YearMonth
-import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.random.Random
 
@@ -211,19 +216,29 @@ internal object SimulatorSample {
     fun plan(): PlanSheet = PlanSheet(
         accounts = persistentListOf(Bank, Card),
         account = Bank,
-        rules = plannedPayments(
-            items = Items.filter { it.on },
-            account = Bank.id,
-            factor = 1.0,
-            startDayOfMonth = 1,
-            titles = PlanTitles(
-                downPayment = { "$it, down payment" },
-                startCosts = { "$it, costs at the start" },
-                finalPayment = { "$it, final payment" },
-            ),
-            at = { it.atTime(LocalTime.NOON).toInstant(ZoneOffset.UTC) },
-        ).toImmutableList(),
+        rules = addAsPlannedPayments().plan(Items, Bank.id, factor = 1.0, startDayOfMonth = 1).toImmutableList(),
         noRate = false,
+    )
+
+    /** What adds a simulation as planned payments, with the words of its titles, to [rules] and [simulations]. */
+    fun addAsPlannedPayments(
+        rules: PlannedPaymentRuleRepository = mockk(),
+        generator: PlannedPaymentsGenerator = mockk(),
+        simulations: SimulationRepository = mockk(),
+    ) = AddAsPlannedPaymentsUseCase(
+        plannedPaymentRuleRepository = rules,
+        plannedPaymentsGenerator = generator,
+        simulationRepository = simulations,
+        // No transactions: the block simply runs.
+        databaseTransaction = object : DatabaseTransaction(mockk(), mockk()) {
+            override suspend fun <R> run(block: suspend () -> R): R = block()
+        },
+        resourceProvider = TestResourceProvider().apply {
+            putString(R.string.simulator_plan_down_payment, "%1\$s, down payment")
+            putString(R.string.simulator_plan_start_costs, "%1\$s, costs at the start")
+            putString(R.string.simulator_plan_final_payment, "%1\$s, final payment")
+        },
+        timeConverter = TestTimeConverter(),
     )
 
     private fun account(name: String, id: UUID, color: Int) = Account(
