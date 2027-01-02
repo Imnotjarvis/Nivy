@@ -25,6 +25,7 @@ import com.nivy.design.system.motion.SwapInPlace
 import com.nivy.reports.trends.monthAxis
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.transaction.expenses
+import com.nivy.wallet.domain.pure.transaction.incomes
 import com.nivy.wallet.domain.pure.transaction.totalKind
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.FlowChart
@@ -110,12 +111,15 @@ private class Went(val whole: FlowStream, val kind: AmountKind, val finding: Str
 // are would tell what's hidden.
 @Composable
 private fun whereItWent(state: ReportScreenState): Went? {
-    val cashFlowKind = state.totalKind(state.cashFlowKind)
+    // A category with adjustments of a balance alone hides with the balances, and the others would tell it.
+    val adjusts = expenses(state.transactions.countedInStats()).groupBy { it.category }.values
+        .any { it.totalKind(AmountKind.Spending) == AmountKind.Mixed }
+    val cashFlowKind = if (adjusts) AmountKind.Mixed else state.totalKind(state.cashFlowKind)
+    val expensesKind = if (adjusts) AmountKind.Mixed else state.totalKind(AmountKind.Spending)
     val transferredOut = state.transfersOut - if (state.treatTransfersAsIncExp) 0.0 else state.transfersIn
-    val fromIncome = state.moved(state.balance) && !state.moved(-transferredOut) &&
+    val fromIncome = !state.moved(-state.balance) && !state.moved(-transferredOut) &&
         !AmountPrivacy.hidesHint(cashFlowKind)
-    val expensesKind = expenses(state.transactions.countedInStats()).totalKind(AmountKind.Spending)
-    val kind = if (fromIncome) cashFlowKind else state.totalKind(expensesKind)
+    val kind = if (fromIncome) cashFlowKind else expensesKind
     val categories = state.charts.categories
         .map { FlowStream(it.name ?: stringResource(R.string.unspecified), it.amount) }
     val named = if (categories.size > MostCategories) MostCategories - 1 else categories.size
@@ -123,11 +127,12 @@ private fun whereItWent(state: ReportScreenState): Went? {
     val transfers = FlowStream(stringResource(R.string.account_transfers), transferredOut)
         .takeIf { state.moved(it.amount) && (fromIncome || state.treatTransfersAsIncExp) }
     val cashFlow = FlowStream(stringResource(R.string.report_cash_flow), state.balance, Tone.Kept)
+        .takeIf { fromIncome && state.moved(it.amount) }
     val whole = FlowStream(
         label = stringResource(if (fromIncome) R.string.income else R.string.expenses),
         amount = if (fromIncome) state.income else state.expenses,
         parts = categories.take(named) +
-            listOfNotNull(others.takeIf { named < categories.size }, transfers, cashFlow.takeIf { fromIncome }),
+            listOfNotNull(others.takeIf { named < categories.size }, transfers, cashFlow),
         income = fromIncome,
     )
     if (whole.parts.size < 2 || AmountPrivacy.hidesHint(kind)) return null
@@ -163,13 +168,14 @@ private class Side(
 private fun sides(state: ReportScreenState): List<Side> {
     val months = state.charts.months
     val sums = months.map { it.sums }
+    val counted = state.transactions.countedInStats()
     val withTransfers = state.treatTransfersAsIncExp
     return listOf(
         Side(
             name = R.string.income,
             amount = R.string.trends_amount_in,
             color = incomeGreen(MaterialTheme.colorScheme.surfaceVariant),
-            kind = state.totalKind(AmountKind.Income),
+            kind = state.totalKind(incomes(counted).totalKind(AmountKind.Income)),
             amounts = sums.map { (if (withTransfers) it.income + it.transferIncome else it.income).toDouble() },
             kinds = months.map { state.totalKind(it.incomeKind) },
         ),
@@ -177,7 +183,7 @@ private fun sides(state: ReportScreenState): List<Side> {
             name = R.string.expenses,
             amount = R.string.trends_amount_out,
             color = MaterialTheme.colorScheme.onSurface,
-            kind = state.totalKind(AmountKind.Spending),
+            kind = state.totalKind(expenses(counted).totalKind(AmountKind.Spending)),
             amounts = sums.map { (if (withTransfers) it.expense + it.transferExpense else it.expense).toDouble() },
             kinds = months.map { state.totalKind(it.expensesKind) },
         ),

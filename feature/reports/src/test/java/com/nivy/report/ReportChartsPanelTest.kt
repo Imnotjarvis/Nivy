@@ -59,6 +59,16 @@ class ReportChartsPanelTest : HiddenAmountsTest() {
     }
 
     @Test
+    fun `with nothing left of the income, it still starts from it`() {
+        // given: what's left moved to an account outside the report
+        draw(ReportSample.Results.copy(balance = 0.0, transfersOut = 1_068.34))
+
+        // then
+        flow() shouldBe "Income 2,500.00 EUR splits into Home 1,200.00 EUR, Pets 145.26 EUR, Groceries 86.40 EUR, " +
+            "Account transfers 1,068.34 EUR"
+    }
+
+    @Test
     fun `the months count the transfers as the totals do`() {
         draw(ReportSample.WithTransfer, tap("By month"))
         said shouldContain "1,200.00 EUR out"

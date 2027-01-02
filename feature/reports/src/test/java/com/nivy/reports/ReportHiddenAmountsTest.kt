@@ -11,6 +11,7 @@ import com.nivy.report.ReportSample
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.transaction.expenses
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.previewTransaction
@@ -95,6 +96,25 @@ class ReportHiddenAmountsTest : HiddenAmountsTest() {
     }
 
     @Test
+    fun `an adjusted balance hides with the balances in the charts too`() {
+        // given: 300.00 EUR less in an account, without a category, or all that came in
+        val quarter = ReportSample.WithTransfer
+        val less = quarter.copy(
+            transactions = (quarter.transactions + adjustment(TransactionType.EXPENSE, 300.0)).toImmutableList(),
+        )
+        val one = ReportSample.OneCategory
+        val held = one.copy(
+            transactions = (expenses(one.transactions) + adjustment(TransactionType.INCOME, 18.2)).toImmutableList(),
+        )
+
+        // then: where it went isn't drawn, as what the others took would tell it
+        amountsLeftOn(hiding = setOf(AmountGroup.BALANCES)) { Page(less) }.none { "splits into" in it } shouldBe true
+        // and the income has no bars, nor a key to them: only its total is named
+        amountsLeftOn(hiding = setOf(AmountGroup.BALANCES)) { Page(held) }
+        said.count { it == "Income" } shouldBe 1
+    }
+
+    @Test
     fun `with nothing on one side, the cash flow hides as the other does`() {
         // given: only money out, or only money in
         val spent = ReportSample.Narrowed
@@ -111,9 +131,6 @@ class ReportHiddenAmountsTest : HiddenAmountsTest() {
     fun `with transfers in it, or nothing but a balance adjusted, it hides with any that's in it`() {
         // given: the rent alone, with 300.00 EUR transferred out, or as an adjustment
         val withTransfer = ReportSample.Narrowed.copy(balance = -1_500.0, transfersOut = 300.0)
-        val dsk = previewAccount("DSK", color = Palette.Blue3, currency = "EUR")
-        fun adjustment(type: TransactionType, amount: Double) =
-            previewTransaction(type = type, account = dsk, amount = amount, title = AdjustTitle)
         val adjusted = ReportSample.Narrowed.copy(
             transactions = persistentListOf(adjustment(TransactionType.EXPENSE, 1_200.0)),
         )
@@ -184,6 +201,13 @@ class ReportHiddenAmountsTest : HiddenAmountsTest() {
 
         words shouldContainAll listOf("At least 75.00 EUR", "At most **** EUR")
     }
+
+    private fun adjustment(type: TransactionType, amount: Double) = previewTransaction(
+        type = type,
+        account = previewAccount("DSK", color = Palette.Blue3, currency = "EUR"),
+        amount = amount,
+        title = AdjustTitle,
+    )
 
     // What the report's cash flow reads with these amounts hidden.
     private fun cashFlow(state: ReportScreenState, hiding: AmountGroup): String {
