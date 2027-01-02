@@ -151,7 +151,7 @@
   (`Pace.comparedTo`). A range of days, as a budget's page gives a category's its month, has the one
   before it (`periodBefore`): as many months, each its own days, where it's whole months, else as
   many days, up to the day as far into them, finished or not.
-- **Transfers in a total:** a report's totals count them by its own switch, and its charts as they
+- **Transfers in a total:** a report's totals count them by its own switch, and its months as they
   do, an account's by the setting for accounts. The page a total opens counts them when that total
   does, as what opens it says (`PieChartStatisticScreen.treatTransfersAsIncomeExpense`), and never
   asks the setting itself.

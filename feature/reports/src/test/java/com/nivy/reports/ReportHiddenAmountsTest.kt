@@ -14,6 +14,7 @@ import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.previewTransaction
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
@@ -55,7 +56,7 @@ class ReportHiddenAmountsTest : HiddenAmountsTest() {
             val left = amountsLeftOn(hiding = hiding) { Page(ReportSample.WithTransfer) }
 
             // then
-            left shouldBe Spending + "1,200.00 EUR out"
+            left shouldBe Spending + SplitExpenses
             said shouldContain "Hidden"
         }
     }
@@ -68,6 +69,29 @@ class ReportHiddenAmountsTest : HiddenAmountsTest() {
         // then
         left shouldBe Income + "0.00 EUR in"
         said shouldContainAll listOf("Hidden", "Including **** EUR transferred out")
+    }
+
+    @Test
+    fun `with the income hidden, by month only the spending can be read`() {
+        amountsLeftOn(tap("By month"), hiding = setOf(AmountGroup.INCOME)) { Page(ReportSample.WithTransfer) } shouldBe
+            Spending + SplitExpenses + "1,200.00 EUR out"
+    }
+
+    @Test
+    fun `a month whose income was what an account held hides it with the balances`() {
+        // given: 500.00 EUR of it in December, the month that's picked
+        val (october, november, december) = ReportSample.OneCategory.charts.months
+        val added = december.copy(
+            sums = december.sums.copy(income = 500.0.toBigDecimal()),
+            incomeKind = AmountKind.Mixed,
+        )
+        val charts = ReportSample.OneCategory.charts.copy(months = persistentListOf(october, november, added))
+
+        // when
+        amountsLeftOn(hiding = setOf(AmountGroup.BALANCES)) { Page(ReportSample.OneCategory.copy(charts = charts)) }
+
+        // then
+        said shouldContainAll listOf("In December", "**** EUR in", "86.40 EUR out")
     }
 
     @Test
@@ -206,6 +230,7 @@ class ReportHiddenAmountsTest : HiddenAmountsTest() {
         // Where it went, as TalkBack reads it, beside nothing that hides.
         const val Flow = "Income 2,500.00 EUR splits into Home 1,200.00 EUR, Pets 145.26 EUR, " +
             "Account transfers 300.00 EUR, Cash flow 854.74 EUR"
+        const val SplitExpenses = "Expenses 1,345.26 EUR splits into Home 1,200.00 EUR, Pets 145.26 EUR"
 
         // Those that are totals.
         val Totals = setOf("2,500.00 EUR", "1,345.26 EUR", "Including 300.00 EUR transferred out")

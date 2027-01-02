@@ -15,7 +15,11 @@ import com.nivy.wallet.domain.pure.data.monthOf
 import com.nivy.wallet.domain.pure.data.periodMonths
 import com.nivy.wallet.domain.pure.data.wholeMonth
 import com.nivy.wallet.domain.pure.split.CategorySpend
+import com.nivy.wallet.domain.pure.transaction.expenses
+import com.nivy.wallet.domain.pure.transaction.incomes
+import com.nivy.wallet.domain.pure.transaction.totalKind
 import com.nivy.wallet.ui.component.BarLook
+import com.nivy.wallet.utils.AmountKind
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -72,9 +76,16 @@ class ReportChartsUseCase @Inject constructor(
 
         ReportCharts(
             categories = categories.toImmutableList(),
-            months = months.groupBy { barOf(it.month) }
-                .map { (month, bar) -> ReportMonth(month, sums(byBar[month].orEmpty()), look(bar)) }
-                .toImmutableList(),
+            months = months.groupBy { barOf(it.month) }.map { (month, bar) ->
+                val own = byBar[month].orEmpty()
+                ReportMonth(
+                    month = month,
+                    sums = sums(own),
+                    look = look(bar),
+                    incomeKind = incomes(own).totalKind(AmountKind.Income),
+                    expensesKind = expenses(own).totalKind(AmountKind.Spending),
+                )
+            }.toImmutableList(),
             byYear = byYear,
         )
     }
@@ -91,9 +102,15 @@ data class ReportCharts(
     val byYear: Boolean = false,
 )
 
-/** A [month]'s [sums], or its year's where it's by year, and how their bars are drawn. */
+/** A [month]'s [sums], or its year's where it's by year, how their bars are drawn, and what to hide them by. */
 @Immutable
-data class ReportMonth(val month: YearMonth, val sums: IncomeExpenseTransferPair, val look: BarLook)
+data class ReportMonth(
+    val month: YearMonth,
+    val sums: IncomeExpenseTransferPair,
+    val look: BarLook,
+    val incomeKind: AmountKind = AmountKind.Income,
+    val expensesKind: AmountKind = AmountKind.Spending,
+)
 
 // Up to three years a month at a time, as Budgets' range; past them, a year at a time.
 private const val MonthsUpTo = 36

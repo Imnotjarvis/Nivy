@@ -1,11 +1,14 @@
 package com.nivy.reports
 
 import com.nivy.base.model.TransactionType
+import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase.Companion.AdjustTitle
 import com.nivy.reports.usecase.ReportCharts
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.split.CategorySpend
 import com.nivy.wallet.ui.component.BarLook
+import com.nivy.wallet.utils.AmountKind
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldContainExactly
@@ -68,6 +71,20 @@ class ReportChartsTest : ReportViewModelFixture() {
             // then
             charts.months.map { it.look } shouldContainExactly listOf(BarLook.Whole, BarLook.NotFinishedYet)
             charts.months.map { it.sums.expense.toDouble() } shouldContainExactly listOf(125.0, 15.0)
+        }
+    }
+
+    @Test
+    fun `a month where all that came in was what an account held says a balance`() {
+        // given: an account added in October
+        val held = income(bank, 5_000.0, "2026-10-02T10:00:00Z").copy(title = NotBlankTrimmedString.unsafe(AdjustTitle))
+        transactions = transactions + held
+
+        // when
+        charts(from = "2026-10-01", to = "2026-11-30") {
+            // then
+            months.map { it.incomeKind } shouldContainExactly listOf(AmountKind.Mixed, AmountKind.Income)
+            months.map { it.expensesKind }.distinct() shouldContainExactly listOf(AmountKind.Spending)
         }
     }
 

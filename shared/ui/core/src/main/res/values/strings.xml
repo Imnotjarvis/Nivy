@@ -355,12 +355,12 @@
     <string name="piechart_this_period">this period</string>
     <!-- The largest part of a total, by category or by account, and its share: "Groceries took the most, 41.6%" -->
     <string name="shares_took_the_most">%1$s took the most, %2$s</string>
-    <!-- Where an amount went, for TalkBack: "Income 2,400.00 EUR splits into Spent 2,042.66 EUR, Saved
-         357.34 EUR" -->
-    <string name="flow_splits">%1$s splits into %2$s</string>
     <string name="shares_brought_in_the_most">%1$s brought in the most, %2$s</string>
     <string name="shares_paid_the_most">%1$s paid the most, %2$s</string>
     <string name="shares_received_the_most">%1$s received the most, %2$s</string>
+    <!-- Where an amount went, for TalkBack: "Income 2,400.00 EUR splits into Spent 2,042.66 EUR, Saved
+         357.34 EUR" -->
+    <string name="flow_splits">%1$s splits into %2$s</string>
     <!-- The budget editor: what its categories and accounts mean, under their titles -->
     <string name="budget_categories_none">None picked, so all spending counts</string>
     <string name="budget_categories_picked">%1$d picked; none means all spending</string>

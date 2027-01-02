@@ -250,13 +250,14 @@ of its own, [insights.md](insights.md).
   paid and isn't left out of the statistics.
 - **By category** is the flow chart Insights has (`FlowChart`): the income into the categories, the
   largest first, the transfers out and the cash flow, in green. Past six categories the smallest are
-  "Others". Where more went out than came in, or where money transferred in isn't counted, the income
-  isn't all it came from, so the expenses are split instead. With an amount of it hidden it isn't
-  shown, as how wide its streams are would tell.
+  "Others". Where more went out than came in, or more was transferred in than out and isn't counted,
+  the income isn't all it came from, so the expenses are split instead; so they are while the income
+  is hidden. With some amounts hidden, its own among them, it isn't shown, as how wide its streams
+  are would tell.
 - **By month** has a pair of bars a month and, in words, the one that cost the most and the picked
   one's income and expenses, the last's until another is tapped. The months go from the first with
-  anything in it to the running one, drawn as not finished yet; one that the period has only some
-  days of is drawn so. Past three years it's By year.
+  anything in it to the running one, drawn as not finished yet, or to where the period ended; one
+  that the period has only some days of is outlined. Past three years it's By year.
 
 ## Exchange rates
 

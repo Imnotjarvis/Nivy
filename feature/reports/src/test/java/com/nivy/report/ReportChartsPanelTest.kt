@@ -49,6 +49,16 @@ class ReportChartsPanelTest : HiddenAmountsTest() {
     }
 
     @Test
+    fun `moved between the report's own accounts, money doesn't count as going anywhere`() {
+        // given: 300.00 EUR out of one of them and into the other, which the totals don't count
+        draw(ReportSample.Results.copy(transfersIn = 300.0, transfersOut = 300.0))
+
+        // then
+        flow() shouldBe "Income 2,500.00 EUR splits into Home 1,200.00 EUR, Pets 145.26 EUR, Groceries 86.40 EUR, " +
+            "Cash flow 1,068.34 EUR"
+    }
+
+    @Test
     fun `the months count the transfers as the totals do`() {
         draw(ReportSample.WithTransfer, tap("By month"))
         said shouldContain "1,200.00 EUR out"
