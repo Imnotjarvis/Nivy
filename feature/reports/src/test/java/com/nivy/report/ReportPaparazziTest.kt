@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
  * The Reports page on December 14, 2026: with results under what they cover, narrowed until its
  * scope wraps, with a filter that matched nothing, and before any filter. Then with a transfer
  * among the results, left out of the totals and counted in them, and counted on a phone 360 dp
- * wide.
+ * wide. Then with one category, whose months alone are left to compare.
  */
 @RunWith(TestParameterInjector::class)
 class ReportPaparazziTest(
@@ -46,6 +46,9 @@ class ReportPaparazziTest(
         paparazzi.unsafeUpdateConfig(deviceConfig = NarrowPhone)
         page(ReportSample.TransfersCounted)
     }
+
+    @Test
+    fun `snapshot Report Screen with one category`() = page(ReportSample.OneCategory)
 
     private fun page(state: ReportScreenState) = snapshot(theme) {
         NivyPreview(

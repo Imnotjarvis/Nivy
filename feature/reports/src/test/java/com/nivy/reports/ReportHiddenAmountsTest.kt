@@ -45,7 +45,7 @@ class ReportHiddenAmountsTest : HiddenAmountsTest() {
         val left = amountsLeftOn(hiding = setOf(AmountGroup.BALANCES)) { Page(ReportSample.WithTransfer) }
 
         // then
-        left shouldBe Income + Spending + "+854.74 EUR"
+        left shouldBe Income + Spending + "+854.74 EUR" + Flow
     }
 
     @Test
@@ -55,7 +55,7 @@ class ReportHiddenAmountsTest : HiddenAmountsTest() {
             val left = amountsLeftOn(hiding = hiding) { Page(ReportSample.WithTransfer) }
 
             // then
-            left shouldBe Spending
+            left shouldBe Spending + "1,200.00 EUR out"
             said shouldContain "Hidden"
         }
     }
@@ -66,7 +66,7 @@ class ReportHiddenAmountsTest : HiddenAmountsTest() {
         val left = amountsLeftOn(hiding = setOf(AmountGroup.SPENDING)) { Page(ReportSample.WithTransfer) }
 
         // then
-        left shouldBe Income
+        left shouldBe Income + "0.00 EUR in"
         said shouldContainAll listOf("Hidden", "Including **** EUR transferred out")
     }
 
@@ -202,6 +202,10 @@ class ReportHiddenAmountsTest : HiddenAmountsTest() {
             "-1,200.00 EUR",
             "-145.26 EUR",
         )
+
+        // Where it went, as TalkBack reads it, beside nothing that hides.
+        const val Flow = "Income 2,500.00 EUR splits into Home 1,200.00 EUR, Pets 145.26 EUR, " +
+            "Account transfers 300.00 EUR, Cash flow 854.74 EUR"
 
         // Those that are totals.
         val Totals = setOf("2,500.00 EUR", "1,345.26 EUR", "Including 300.00 EUR transferred out")

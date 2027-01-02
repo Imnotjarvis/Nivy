@@ -4,6 +4,7 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.data.model.Tag
 import com.nivy.data.model.Transaction
+import com.nivy.reports.usecase.ReportCharts
 import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.utils.AmountKind
 import kotlinx.collections.immutable.ImmutableList
@@ -19,6 +20,7 @@ data class ReportScreenState(
     // the cash flow counts them whether or not the totals do.
     val transfersIn: Double = 0.0,
     val transfersOut: Double = 0.0,
+    val charts: ReportCharts = ReportCharts(),
     val upcomingIncome: Double = 0.0,
     val upcomingExpenses: Double = 0.0,
     val overdueIncome: Double = 0.0,

@@ -1,0 +1,240 @@
+package com.nivy.reports
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.nivy.design.system.colors.incomeGreen
+import com.nivy.design.system.motion.SwapInPlace
+import com.nivy.reports.trends.monthAxis
+import com.nivy.ui.R
+import com.nivy.wallet.ui.component.ChartPanel
+import com.nivy.wallet.ui.component.FlowChart
+import com.nivy.wallet.ui.component.FlowStream
+import com.nivy.wallet.ui.component.LabelsWithRoom
+import com.nivy.wallet.ui.component.LegendDot
+import com.nivy.wallet.ui.component.LooksLegend
+import com.nivy.wallet.ui.component.MonthLabels
+import com.nivy.wallet.ui.component.PairedBars
+import com.nivy.wallet.ui.component.PanelNote
+import com.nivy.wallet.ui.component.StackedBars
+import com.nivy.wallet.ui.component.Tone
+import com.nivy.wallet.ui.component.evenly
+import com.nivy.wallet.ui.component.largestAlone
+import com.nivy.wallet.ui.component.monthLabel
+import com.nivy.wallet.ui.component.percentTenths
+import com.nivy.wallet.ui.component.shareTenths
+import com.nivy.wallet.ui.theme.components.SegmentedTrack
+import com.nivy.wallet.utils.AmountKind
+import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.format
+import java.time.YearMonth
+
+/**
+ * The report's charts under its totals, one at a time behind a switch: where its income went, by category, and
+ * what came in and went out by month. One with nothing to compare isn't offered: without the other there's no
+ * switch, and without either no panel.
+ */
+@Composable
+internal fun ReportChartsPanel(state: ReportScreenState) {
+    var byMonth by rememberSaveable { mutableStateOf(false) }
+    var picked by rememberSaveable { mutableStateOf<YearMonth?>(null) }
+
+    val months = state.charts.months
+    val sides = sides(state)
+    val comparesMonths = months.indices.count { month -> sides.any { it.amounts[month] > 0 } } > 1
+    // Beside what shows, its streams would tell what's hidden by how wide they are.
+    val kind = state.totalKind(state.cashFlowKind)
+    val went = if (AmountPrivacy.hidesHint(kind)) null else whereItWent(state)
+    if (went == null && !comparesMonths) return
+
+    val switches = went != null && comparesMonths
+    val onMonths = if (switches) byMonth else comparesMonths
+    val monthsTitle = stringResource(if (state.charts.byYear) R.string.report_by_year else R.string.report_by_month)
+    val categoryTitle = stringResource(R.string.report_by_category)
+    Spacer(Modifier.height(16.dp))
+    ChartPanel(
+        title = if (switches) "" else if (onMonths) monthsTitle else categoryTitle,
+        legend = { if (onMonths) SidesLegend(sides) },
+    ) {
+        if (switches) {
+            SegmentedTrack(
+                labels = listOf(categoryTitle, monthsTitle),
+                selected = if (onMonths) 1 else 0,
+                track = MaterialTheme.colorScheme.surface,
+            ) { byMonth = it == 1 }
+            Spacer(Modifier.height(16.dp))
+        }
+        SwapInPlace(onMonths) { showsMonths ->
+            if (showsMonths) {
+                if (switches) {
+                    Row(Modifier.padding(horizontal = 8.dp)) { SidesLegend(sides) }
+                    Spacer(Modifier.height(16.dp))
+                }
+                val selected = months.indexOfFirst { it.month == picked }.takeIf { it >= 0 } ?: months.lastIndex
+                Months(state, sides, selected) { picked = months[it].month }
+            } else if (went != null) {
+                FlowChart(went.whole, state.baseCurrency, kind = kind)
+                went.finding?.let {
+                    Spacer(Modifier.height(16.dp))
+                    PanelNote(it)
+                }
+            }
+        }
+    }
+}
+
+// ---- By category
+
+private class Went(val whole: FlowStream, val finding: String?)
+
+// The income, split into what went out by category and to other accounts, and the page's cash flow. Where more
+// went out than came in, or where money transferred in isn't counted, the income isn't all it came from: the
+// expenses are split instead. None where there's nothing to split.
+@Composable
+private fun whereItWent(state: ReportScreenState): Went? {
+    val fromIncome = moved(state.balance) && (state.treatTransfersAsIncExp || !moved(state.transfersIn))
+    val categories = state.charts.categories
+        .map { FlowStream(it.name ?: stringResource(R.string.unspecified), it.amount) }
+    val named = if (categories.size > MostCategories) MostCategories - 1 else categories.size
+    val others = FlowStream(stringResource(R.string.trends_others), categories.drop(named).sumOf { it.amount })
+    val transfers = FlowStream(stringResource(R.string.account_transfers), state.transfersOut)
+        .takeIf { moved(it.amount) && (fromIncome || state.treatTransfersAsIncExp) }
+    val cashFlow = FlowStream(stringResource(R.string.report_cash_flow), state.balance, Tone.Kept)
+    val whole = FlowStream(
+        label = stringResource(if (fromIncome) R.string.income else R.string.expenses),
+        amount = if (fromIncome) state.income else state.expenses,
+        parts = categories.take(named) +
+            listOfNotNull(others.takeIf { named < categories.size }, transfers, cashFlow.takeIf { fromIncome }),
+        income = fromIncome,
+    )
+    if (whole.parts.size < 2) return null
+
+    val spent = categories + listOfNotNull(transfers)
+    val finding = largestAlone(spent.map { it.amount }, state.baseCurrency)?.let { most ->
+        stringResource(
+            if (fromIncome) R.string.report_took_the_most_of_income else R.string.report_took_the_most_of_expenses,
+            spent[most].label,
+            percentTenths(shareTenths(spent[most].amount / whole.amount)),
+        )
+    }
+    return Went(whole, finding)
+}
+
+// ---- By month
+
+/** One side of the report's money month by month, in or out, as its total counts it, and how it's said. */
+private class Side(
+    @StringRes val name: Int,
+    @StringRes val amount: Int,
+    val color: Color,
+    val kind: AmountKind,
+    val amounts: List<Double>,
+)
+
+// The sides with anything on them, the income first.
+@Composable
+private fun sides(state: ReportScreenState): List<Side> {
+    val sums = state.charts.months.map { it.sums }
+    val withTransfers = state.treatTransfersAsIncExp
+    return listOf(
+        Side(
+            name = R.string.income,
+            amount = R.string.trends_amount_in,
+            color = incomeGreen(MaterialTheme.colorScheme.surfaceVariant),
+            kind = state.totalKind(AmountKind.Income),
+            amounts = sums.map { (if (withTransfers) it.income + it.transferIncome else it.income).toDouble() },
+        ),
+        Side(
+            name = R.string.expenses,
+            amount = R.string.trends_amount_out,
+            color = MaterialTheme.colorScheme.onSurface,
+            kind = state.totalKind(AmountKind.Spending),
+            amounts = sums.map { (if (withTransfers) it.expense + it.transferExpense else it.expense).toDouble() },
+        ),
+    ).filter { side -> side.amounts.any { it > 0 } }
+}
+
+// Those whose bars show: one hidden beside the other has none.
+private val List<Side>.drawn: List<Side>
+    get() = filterNot { side -> any { AmountPrivacy.hidesBeside(side.kind, it.kind) } }
+
+@Composable
+private fun SidesLegend(sides: List<Side>) {
+    sides.drawn.forEachIndexed { index, side ->
+        if (index > 0) Spacer(Modifier.width(12.dp))
+        LegendDot(color = side.color, label = stringResource(side.name))
+    }
+}
+
+// The bars, which month cost the most, and the amounts of the one picked.
+@Composable
+private fun Months(state: ReportScreenState, sides: List<Side>, selected: Int, onSelect: (Int) -> Unit) {
+    val charts = state.charts
+    val names = charts.months.map { if (charts.byYear) "${it.month.year}" else monthLabel(it.month) }
+    val looks = charts.months.map { it.look }
+    if (sides.size > 1) {
+        val (income, expenses) = sides
+        PairedBars(
+            income = income.amounts,
+            expenses = expenses.amounts,
+            selected = selected,
+            looks = looks,
+            incomeKind = income.kind,
+            expensesKind = expenses.kind,
+            onSelect = onSelect,
+        )
+    } else {
+        StackedBars(
+            series = sides.map { it.amounts },
+            colors = sides.map { it.color },
+            selected = selected,
+            tag = "report_months",
+            looks = looks,
+            onSelect = onSelect,
+        )
+    }
+    if (charts.byYear) {
+        LabelsWithRoom(evenly(names), selected = selected)
+    } else {
+        MonthLabels(monthAxis(charts.months.map { it.month }), names.size, selected)
+    }
+    LooksLegend(
+        looks = looks.filterIndexed { month, _ -> sides.drawn.any { it.amounts[month] > 0 } },
+        years = charts.byYear,
+    )
+    Spacer(Modifier.height(12.dp))
+    sides.drawn.find { it.name == R.string.expenses }?.let { largestAlone(it.amounts, state.baseCurrency) }?.let {
+        PanelNote(stringResource(R.string.report_cost_the_most, names[it]))
+        Spacer(Modifier.height(8.dp))
+    }
+    PanelNote(stringResource(R.string.trends_in_the_month, names[selected]), fontWeight = FontWeight.Normal)
+    Spacer(Modifier.height(4.dp))
+    FlowRow {
+        sides.forEach {
+            val amount = it.amounts[selected].format(state.baseCurrency, it.kind)
+            PanelNote(
+                text = stringResource(it.amount, amount, state.baseCurrency),
+                color = it.color,
+                fontWeight = FontWeight.Normal,
+            )
+        }
+    }
+}
+
+// The streams categories get at most, the last of them the others together: as many as read on a phone.
+private const val MostCategories = 6

@@ -150,7 +150,7 @@ internal fun shareTenths(amounts: List<Double>, total: Double): List<Int> =
  * Which of the [amounts], in [currency], is the largest: none when it's the only one, or when another is
  * as large, to the cent.
  */
-internal fun largestAlone(amounts: List<Double>, currency: String): Int? {
+fun largestAlone(amounts: List<Double>, currency: String): Int? {
     val largest = amounts.maxOrNull() ?: return null
     val shownIn = NivyCurrency.fromCode(currency)
     return amounts.indexOf(largest).takeIf {

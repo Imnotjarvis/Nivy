@@ -153,6 +153,8 @@ internal fun BoxWithConstraintsScope.UI(
                     )
                 }
 
+                item { ReportChartsPanel(state) }
+
                 reportTransactions(
                     state = state,
                     onEventHandler = onEventHandler,
@@ -327,7 +329,7 @@ private fun ReportFigures(
 
 // What the report's net is, to hide it by: with nothing on one side, the other's alone, as a day's total is.
 // With transfers in it, which can be on either side, it's of both.
-private val ReportScreenState.cashFlowKind: AmountKind
+internal val ReportScreenState.cashFlowKind: AmountKind
     get() = transactions.countedInStats().netKind(
         if (moved(transfersIn) || moved(transfersOut)) AmountKind.Flow else flowKind(income, expenses)
     )
@@ -356,7 +358,7 @@ private fun transfersLine(state: ReportScreenState): String? {
 
 // A function, not a lambda inside transfersLine: Compose would remember the lambda, and a read-only
 // composable remembers among its caller's values, which shift when it returns before the lambda.
-private fun moved(amount: Double): Boolean = amount >= HalfCent
+internal fun moved(amount: Double): Boolean = amount >= HalfCent
 
 // What the report found: upcoming and overdue payments, then what was paid.
 private fun LazyListScope.reportTransactions(

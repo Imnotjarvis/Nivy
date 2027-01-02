@@ -40,6 +40,7 @@ import com.nivy.domain.usecase.csv.ExportCsvUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
+import com.nivy.reports.usecase.ReportChartsUseCase
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.Month
@@ -93,6 +94,9 @@ abstract class ReportViewModelFixture {
         }
     }
 
+    private val transactionsIncomeExpenseUseCase =
+        TransactionsIncomeExpenseUseCase(exchangeUseCase, TestDispatchersProvider)
+
     protected val exportCsvUseCase = mockk<ExportCsvUseCase>()
     protected val toaster = mockk<Toaster>(relaxed = true)
     protected val saveHaptics = mockk<SaveHaptics>(relaxed = true)
@@ -131,19 +135,27 @@ abstract class ReportViewModelFixture {
 
     protected val accountRepository = mockk<AccountRepository> { coEvery { findAll() } answers { accounts } }
 
+    protected val periodState = PeriodState(FixedTime)
+
     protected val viewModel = reportViewModel(TestDispatchersProvider)
 
     protected fun reportViewModel(dispatchers: DispatchersProvider) = ReportViewModel(
         dueTransactionsUseCase = mockk(relaxed = true),
         transactionRepository = transactionRepository,
-        periodState = PeriodState(FixedTime),
+        periodState = periodState,
         exchangeUseCase = exchangeUseCase,
         accountRepository = accountRepository,
         categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } answers { categories } },
         transactionsWithDateDividersUseCase = mockk<TransactionsWithDateDividersUseCase> {
             coEvery { withDateDividers(any(), any()) } returns emptyList()
         },
-        transactionsIncomeExpenseUseCase = TransactionsIncomeExpenseUseCase(exchangeUseCase, TestDispatchersProvider),
+        transactionsIncomeExpenseUseCase = transactionsIncomeExpenseUseCase,
+        reportChartsUseCase = ReportChartsUseCase(
+            transactionsIncomeExpenseUseCase = transactionsIncomeExpenseUseCase,
+            timeProvider = FixedTime,
+            timeConverter = TestTimeConverter(),
+            dispatchers = TestDispatchersProvider,
+        ),
         currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } answers { mainCurrency } },
         tagRepository = tagRepository,
         exportCsvUseCase = exportCsvUseCase,
