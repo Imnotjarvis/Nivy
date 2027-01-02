@@ -11,6 +11,7 @@ import com.nivy.insights.scene.ScenePart.Figures
 import com.nivy.insights.scene.ScenePart.Flow
 import com.nivy.insights.scene.ScenePart.Hundred
 import com.nivy.insights.scene.ScenePart.Slider
+import com.nivy.wallet.ui.component.Tone
 import com.nivy.wallet.utils.HalfCent
 import kotlinx.serialization.json.JsonObject
 import kotlin.math.abs

@@ -1,4 +1,4 @@
-package com.nivy.insights.scene.draw
+package com.nivy.wallet.ui.component
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -28,6 +30,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -35,32 +38,63 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.contrastOf
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.isDarkColor
-import com.nivy.insights.scene.ScenePart.Flow
-import com.nivy.insights.scene.ScenePart.Flow.Stream
-import com.nivy.insights.scene.Tone
 import com.nivy.ui.R
-import com.nivy.wallet.ui.component.EndsLine
+import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.formatAlways
+import com.nivy.wallet.utils.keptAmount
+import com.nivy.wallet.utils.unbroken
+
+/** Whether a part of a chart stands out: the one picked, in the accent, or money that stayed, in green. */
+enum class Tone {
+    Plain,
+    Picked,
+    Kept,
+}
 
 /**
- * Where an amount went, as streams as wide as what they carry: the whole at the start, what it splits into, and
- * what those split into in turn, each with its name and its amount. The one the answer is about runs in the
- * accent from end to end, and what stayed in green. Where larger text or longer names leave the streams no
- * room, the same as rows with a bar each. While the app hides amounts, the chart leaves them out and keeps
- * their room.
+ * What flows in a [FlowChart]: its [label], its [amount] of 0 or more, how it stands out, and the [parts] it
+ * splits into in turn, which come to it, to the cent; none where it ends. [income] is whether it's money that
+ * came in, and so in green: of the whole alone.
+ */
+@Immutable
+data class FlowStream(
+    val label: String,
+    val amount: Double,
+    val tone: Tone = Tone.Plain,
+    val parts: List<FlowStream> = emptyList(),
+    val income: Boolean = false,
+)
+
+/**
+ * Where an amount went, as streams as wide as what they carry: the [whole] at the start, what it splits into, and
+ * what those split into in turn, each with its name and its amount. The one picked runs in the accent from end
+ * to end, and what stayed in green. Where larger text or longer names leave the streams no room, the same as
+ * rows with a bar each. While the app hides amounts of this [kind], the chart leaves them out and keeps their
+ * room.
  */
 @Composable
-internal fun FlowChart(flow: Flow, currency: String) {
+fun FlowChart(
+    whole: FlowStream,
+    currency: String,
+    modifier: Modifier = Modifier,
+    kind: AmountKind = AmountKind.Mixed,
+) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurface)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
         val width = constraints.maxWidth
-        val labels = remember(flow, currency, width, style, density) {
-            flow.whole.inOrder.map { measurer.label(it, currency, style, most = (width * MostName).toInt()) }
+        val labels = remember(whole, currency, width, style, density) {
+            whole.inOrder.map { measurer.label(it, currency, style, most = (width * MostName).toInt()) }
         }
-        val plan = remember(labels, width) { flowPlan(flow.whole, width.toFloat(), density.flowSizes(), labels) }
-        if (plan == null) FlowRows(flow.whole) else Streams(plan, labels, said(flow.whole))
+        val plan = remember(labels, width) { flowPlan(whole, width.toFloat(), density.flowSizes(), labels) }
+        if (plan == null) {
+            FlowRows(whole, currency, kind)
+        } else {
+            Streams(plan, labels, said(whole, currency, kind), hidden = AmountPrivacy.hides(kind))
+        }
     }
 }
 
@@ -70,12 +104,18 @@ private class StreamLabel(val name: TextLayoutResult, val amount: TextLayoutResu
     height = (name.size.height + amount.size.height).toFloat(),
 )
 
+/** How wide the widest word of [text] is in [style], in pixels: the least room it takes unbroken. */
+fun TextMeasurer.widestWord(text: String, style: TextStyle): Int =
+    text.split(' ', '\n').maxOf { measure(it, style, softWrap = false).size.width }
+
 private val TextLayoutResult.widestLine: Float get() = (0 until lineCount).maxOf { getLineRight(it) }
 
 // A name goes on onto more lines past [most], but where a word of it, or the amount, is wider.
-private fun TextMeasurer.label(stream: Stream, currency: String, style: TextStyle, most: Int): StreamLabel {
+private fun TextMeasurer.label(stream: FlowStream, currency: String, style: TextStyle, most: Int): StreamLabel {
     val bold = style.copy(fontWeight = if (stream.tone == Tone.Picked) FontWeight.Black else FontWeight.ExtraBold)
-    val amount = measure(stream.value.inFull(currency), style.copy(fontWeight = FontWeight.Normal), softWrap = false)
+    // In full also while it's hidden, so that hiding it doesn't move the chart.
+    val inFull = "${stream.amount.formatAlways(currency)} $currency".unbroken()
+    val amount = measure(inFull, style.copy(fontWeight = FontWeight.Normal), softWrap = false)
     val room = maxOf(most, amount.size.width, widestWord(stream.label, bold))
     return StreamLabel(measure(stream.label, bold, constraints = Constraints(maxWidth = room)), amount)
 }
@@ -88,8 +128,7 @@ private fun Density.flowSizes() = FlowSizes(
 )
 
 @Composable
-private fun Streams(plan: FlowPlan, labels: List<StreamLabel>, said: String) {
-    val hidden = AmountPrivacy.hidden
+private fun Streams(plan: FlowPlan, labels: List<StreamLabel>, said: String, hidden: Boolean) {
     val colors = flowColors()
     // The one picked out goes over the others where they cross.
     val ribbons = remember(plan) { plan.ribbons.sortedBy { it.stream.tone == Tone.Picked }.map { it to it.path() } }
@@ -139,13 +178,13 @@ private class FlowColors(
     private val green: Color,
     private val kept: Color,
 ) {
-    fun streamOf(stream: Stream): Color = when (stream.tone) {
+    fun streamOf(stream: FlowStream): Color = when (stream.tone) {
         Tone.Plain -> plain
         Tone.Picked -> picked
         Tone.Kept -> kept
     }
 
-    fun barOf(stream: Stream): Color = when {
+    fun barOf(stream: FlowStream): Color = when {
         stream.tone == Tone.Picked -> accent
         stream.tone == Tone.Kept || stream.income -> green
         else -> ink
@@ -180,30 +219,34 @@ private fun Color.under(ink: Color, panel: Color, most: Float): Color =
 
 // The whole, then what it splits into, each with its own a step further in under it, all on one scale.
 @Composable
-private fun FlowRows(whole: Stream) {
+private fun FlowRows(whole: FlowStream, currency: String, kind: AmountKind) {
     Column(Modifier.padding(horizontal = 8.dp)) {
-        FlowRow(whole, whole, depth = 0)
+        FlowRow(whole, whole, currency, kind, depth = 0)
         whole.parts.forEach { part ->
-            FlowRow(part, whole, depth = 1)
-            part.parts.forEach { FlowRow(it, whole, depth = 2) }
+            FlowRow(part, whole, currency, kind, depth = 1)
+            part.parts.forEach { FlowRow(it, whole, currency, kind, depth = 2) }
         }
     }
 }
 
 @Composable
-private fun FlowRow(stream: Stream, whole: Stream, depth: Int) {
+private fun FlowRow(stream: FlowStream, whole: FlowStream, currency: String, kind: AmountKind, depth: Int) {
+    val style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
+    val weight = if (stream.tone == Tone.Picked) FontWeight.Black else FontWeight.Bold
+    // Its code goes under its number only where the two don't fit on a line.
+    val amount = amountAndCode(stream.amount, currency, kind)
     val color = flowColors().barOf(stream)
     if (depth > 0) Spacer(Modifier.height(12.dp))
     Column(Modifier.padding(start = StepIn * depth).semantics(mergeDescendants = true) {}) {
         EndsLine(
-            start = { RowName(stream.label, picked = stream.tone == Tone.Picked) },
-            end = { RowAmount(stream.value.written) },
+            start = { Text(stream.label, style = style.copy(fontWeight = weight)) },
+            end = { Text(amount, style = style.copy(fontWeight = FontWeight.Medium, textAlign = TextAlign.End)) },
         )
         Spacer(Modifier.height(4.dp))
         Canvas(Modifier.fillMaxWidth().height(12.dp)) {
             // As wide for the same amount however far in it is.
             val most = size.width - (StepIn * (DeepestStep - depth)).toPx()
-            val wide = maxOf((stream.value.value / whole.value.value).toFloat() * most, LeastBar.toPx())
+            val wide = maxOf((stream.amount / whole.amount).toFloat() * most, LeastBar.toPx())
             drawRoundRect(color, size = Size(wide, size.height), cornerRadius = CornerRadius(BarRadius.toPx()))
         }
     }
@@ -212,15 +255,14 @@ private fun FlowRow(stream: Stream, whole: Stream, depth: Int) {
 // What TalkBack reads: what each amount that splits splits into, a sentence each.
 @Composable
 @ReadOnlyComposable
-private fun said(whole: Stream): String {
+private fun said(whole: FlowStream, currency: String, kind: AmountKind): String {
+    fun said(stream: FlowStream) = "${stream.label} ${keptAmount(stream.amount, currency, kind)}"
     val splits = whole.inOrder.filter { it.parts.isNotEmpty() }
     val sentences = splits.map { stream ->
-        stringResource(R.string.insights_flow_splits, stream.said, stream.parts.joinToString { it.said })
+        stringResource(R.string.flow_splits, said(stream), stream.parts.map { said(it) }.joinToString())
     }
     return sentences.joinToString(". ")
 }
-
-private val Stream.said: String get() = "$label ${value.written}"
 
 private const val PlainOnLight = 0.10f
 private const val PlainOnDark = 0.16f

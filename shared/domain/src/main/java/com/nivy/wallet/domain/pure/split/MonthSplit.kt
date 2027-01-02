@@ -109,6 +109,6 @@ data class Investments(val moved: Double, val planned: Double, val accounts: Imm
     val total: Double get() = moved + planned
 }
 
-/** What was spent by choice in a category, with its [color]; [name] is null for what has none. */
+/** What was spent in a category, with its [color]; [name] is null for what has none. */
 @Immutable
 data class CategorySpend(val name: String?, val amount: Double, val color: ColorInt? = null)

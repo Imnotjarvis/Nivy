@@ -1,7 +1,5 @@
-package com.nivy.insights.scene.draw
+package com.nivy.wallet.ui.component
 
-import com.nivy.insights.answer.savedAmount
-import com.nivy.insights.scene.ScenePart.Flow.Stream
 import io.kotest.matchers.collections.shouldBeSortedWith
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.floats.plusOrMinus
@@ -14,8 +12,8 @@ import org.junit.Test
 
 /** Where the bars, the streams and the labels of a flow go: in points here, 8 to a bar and a gap, 272 tall. */
 class FlowPlanTest {
-    private fun stream(label: String, amount: Double, vararg parts: Stream) =
-        Stream(label, savedAmount(amount, "EUR"), parts = parts.toList())
+    private fun stream(label: String, amount: Double, vararg parts: FlowStream) =
+        FlowStream(label, amount, parts = parts.toList())
 
     // 1,000 in: 800 spent, on rent and on food, and 200 left.
     private val income = stream(
@@ -26,7 +24,7 @@ class FlowPlanTest {
     )
 
     // Each stream's label 60 wide and 32 tall.
-    private fun planned(whole: Stream, width: Float): FlowPlan? =
+    private fun planned(whole: FlowStream, width: Float): FlowPlan? =
         flowPlan(whole, width, Sizes, whole.inOrder.map { LabelSize(width = 60f, height = 32f) })
 
     private fun FlowPlan.node(label: String): FlowNode = nodes.single { it.stream.label == label }

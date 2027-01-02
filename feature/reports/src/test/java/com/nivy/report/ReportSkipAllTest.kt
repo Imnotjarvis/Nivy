@@ -3,6 +3,7 @@ package com.nivy.report
 import com.nivy.base.model.TransactionType
 import com.nivy.reports.ReportScreenEvent
 import com.nivy.reports.UI
+import com.nivy.reports.usecase.ReportCharts
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.previewTransaction
@@ -65,7 +66,12 @@ class ReportSkipAllTest : PageTapTest() {
     private fun onTheReport(vararg steps: () -> Unit) = tapThrough(*steps) {
         NivyPreview(timeProvider = ReportSample.December14) {
             UI(
-                state = ReportSample.Results.copy(overdueTransactions = overdue, overdueExpanded = true),
+                // Without its charts, for what's overdue to be on the screen.
+                state = ReportSample.Results.copy(
+                    charts = ReportCharts(),
+                    overdueTransactions = overdue,
+                    overdueExpanded = true,
+                ),
                 onEventHandler = { sent += it },
             )
         }

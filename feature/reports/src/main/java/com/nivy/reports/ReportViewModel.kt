@@ -44,6 +44,8 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
+import com.nivy.reports.usecase.ReportCharts
+import com.nivy.reports.usecase.ReportChartsUseCase
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.PageLoadEffect
 import com.nivy.ui.R
@@ -76,6 +78,7 @@ class ReportViewModel @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val transactionsWithDateDividersUseCase: TransactionsWithDateDividersUseCase,
     private val transactionsIncomeExpenseUseCase: TransactionsIncomeExpenseUseCase,
+    private val reportChartsUseCase: ReportChartsUseCase,
     private val currencyRepository: CurrencyRepository,
     private val tagRepository: TagRepository,
     private val exportCsvUseCase: ExportCsvUseCase,
@@ -136,6 +139,7 @@ class ReportViewModel @Inject constructor(
             expenses = sums.expense.toDouble() + if (treatTransfersAsIncExp) transfersOut else 0.0,
             transfersIn = transfersIn,
             transfersOut = transfersOut,
+            charts = content.charts,
             filter = content.filter,
             filterOverlayVisible = filterOverlayVisible,
             history = content.history,
@@ -248,6 +252,7 @@ class ReportViewModel @Inject constructor(
             paid = paid,
             history = transactionsWithDateDividersUseCase.withDateDividers(baseCurrency, paid).toImmutableList(),
             sums = sums(paid, countLeftOut = false),
+            charts = reportChartsUseCase.charts(filter, paid, baseCurrency, periodState.startDayOfMonth),
             // What's due reaches the balance, left out of the statistics or not: it all counts.
             upcoming = upcoming,
             upcomingSums = sums(upcoming, countLeftOut = true),
@@ -354,6 +359,7 @@ class ReportViewModel @Inject constructor(
         val paid: ImmutableList<Transaction> = persistentListOf(),
         val history: ImmutableList<TransactionHistoryItem> = persistentListOf(),
         val sums: IncomeExpenseTransferPair = IncomeExpenseTransferPair.zero(),
+        val charts: ReportCharts = ReportCharts(),
         val upcoming: ImmutableList<Transaction> = persistentListOf(),
         val upcomingSums: IncomeExpenseTransferPair = IncomeExpenseTransferPair.zero(),
         val overdue: ImmutableList<Transaction> = persistentListOf(),

@@ -5,6 +5,7 @@ import com.nivy.data.insights.SavedLink
 import com.nivy.data.insights.SavedPanel
 import com.nivy.data.insights.SavedStops
 import com.nivy.data.insights.SavedValue
+import com.nivy.wallet.ui.component.Tone
 import java.time.YearMonth
 
 // An answer as it's drawn, with its sliders where they are: every number worked out and written by the
@@ -48,13 +49,6 @@ internal sealed interface ScenePanel {
 /** What a panel's link says, its [label], and what it [opens]. */
 @Immutable
 internal data class SceneLink(val label: String, val opens: SavedLink)
-
-/** Whether a part stands out: the one the answer is about, in the accent, or money that stayed, in green. */
-internal enum class Tone {
-    Plain,
-    Picked,
-    Kept,
-}
 
 /** What a panel of the model's shows. */
 @Immutable

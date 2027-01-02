@@ -36,6 +36,7 @@ import com.nivy.insights.scene.ScenePart.Bridge
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.EndsLine
+import com.nivy.wallet.ui.component.widestWord
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.formatAlways
 import kotlin.math.abs

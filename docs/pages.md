@@ -241,6 +241,24 @@ of its own, [insights.md](insights.md).
   payment's dialog comes back as it was filled in, the date picked too, as an editor does; the number
   keys, open over it, are closed. A delete names what it deletes, and a wait has no close button.
 
+## Reports
+
+- **A report's charts:** under its totals, one panel has where the money went, By category, and its
+  income and expenses By month, one at a time behind a switch (`ReportChartsPanel`). One with nothing
+  to compare isn't offered, as one category's expenses or one month: the other then has no switch,
+  and with neither there's no panel. Both count what the totals do (`ReportChartsUseCase`): what was
+  paid and isn't left out of the statistics.
+- **By category** is the flow chart Insights has (`FlowChart`): the income into the categories, the
+  largest first, the transfers out, less those in while they aren't counted, and the cash flow, in
+  green. Past six categories the smallest are "Others". Where more went out than came in, or more
+  was transferred in than out and isn't counted, the income isn't all it came from, so the expenses
+  are split instead; so they are while the income is hidden. With some amounts hidden, its own among
+  them, it isn't shown, as how wide its streams are would tell.
+- **By month** has a pair of bars a month and, in words, the one that cost the most and the picked
+  one's income and expenses, the last's until another is tapped. The months go from the first with
+  anything in it to the running one, drawn as not finished yet, or to where the period ended; one
+  that the period has only some days of is outlined. Past three years it's By year.
+
 ## Exchange rates
 
 - **Exchange rates:** a rate is what 1 of the base currency buys, which a grey line under the page's

@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -18,6 +17,7 @@ import com.nivy.insights.answer.savedAmount
 import com.nivy.insights.answer.writtenShare
 import com.nivy.insights.answer.writtenTimes
 import com.nivy.insights.shownAmount
+import com.nivy.wallet.ui.component.widestWord
 import com.nivy.wallet.utils.AmountKind
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.HiddenAmount
@@ -61,10 +61,6 @@ internal fun String.codeMayWrap(): String = when (val space = lastIndexOf(NoBrea
     -1 -> this
     else -> replaceRange(space, space + 1, " ")
 }
-
-/** How wide the widest word of [text] is in [style], in pixels: the least room it takes unbroken. */
-internal fun TextMeasurer.widestWord(text: String, style: TextStyle): Int =
-    text.split(' ', '\n').maxOf { measure(it, style, softWrap = false).size.width }
 
 /** The style of a part's rows: their names bold, bolder for the one the answer is about, their amounts not. */
 @Composable

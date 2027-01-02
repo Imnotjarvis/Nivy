@@ -358,6 +358,9 @@
     <string name="shares_brought_in_the_most">%1$s brought in the most, %2$s</string>
     <string name="shares_paid_the_most">%1$s paid the most, %2$s</string>
     <string name="shares_received_the_most">%1$s received the most, %2$s</string>
+    <!-- Where an amount went, for TalkBack: "Income 2,400.00 EUR splits into Spent 2,042.66 EUR, Saved
+         357.34 EUR" -->
+    <string name="flow_splits">%1$s splits into %2$s</string>
     <!-- The budget editor: what its categories and accounts mean, under their titles -->
     <string name="budget_categories_none">None picked, so all spending counts</string>
     <string name="budget_categories_picked">%1$d picked; none means all spending</string>
@@ -744,6 +747,14 @@
     <string name="report_including_transferred_in">Including %1$s transferred in</string>
     <string name="report_including_transferred_out">Including %1$s transferred out</string>
     <string name="report_including_transferred_in_and_out">Including %1$s transferred in and %2$s out</string>
+    <!-- The report's charts, one of which a switch shows, and what each finds: "Home took the most, 31.5% of
+         income", "November cost the most" -->
+    <string name="report_by_category">By category</string>
+    <string name="report_by_month">By month</string>
+    <string name="report_by_year">By year</string>
+    <string name="report_took_the_most_of_income">%1$s took the most, %2$s of income</string>
+    <string name="report_took_the_most_of_expenses">%1$s took the most, %2$s of expenses</string>
+    <string name="report_cost_the_most">%1$s cost the most</string>
     <string name="report_edit_filter">Edit filter</string>
     <string name="report_create_title">Create a report</string>
     <string name="report_create_text">Choose a period, accounts and categories to see what came in and went out</string>
@@ -1725,9 +1736,6 @@
     <string name="insights_the_same">The same</string>
     <!-- Its bars for TalkBack: "October 281.00 EUR, November 425.00 EUR" -->
     <string name="insights_was_and_is">%1$s %2$s, %3$s %4$s</string>
-    <!-- Where an amount went, for TalkBack: "Income 2,400.00 EUR splits into Spent 2,042.66 EUR, Saved
-         357.34 EUR" -->
-    <string name="insights_flow_splits">%1$s splits into %2$s</string>
     <!-- Settings' Insights: the OpenRouter key, the model it asks and what the key was charged -->
     <string name="insights_openrouter_key">OpenRouter key</string>
     <string name="insights_key_description">Insights shows in quick access once it\'s added</string>

@@ -36,10 +36,10 @@ import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.ui.component.IncomeExpensesCards
 import com.nivy.wallet.utils.AmountKind
-import com.nivy.wallet.utils.HalfCent
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.flowKind
 import com.nivy.wallet.utils.plusSign
+import com.nivy.wallet.utils.showsAsZero
 import com.nivy.wallet.ui.edit.core.SwitchChip
 import com.nivy.wallet.ui.component.transaction.SkipAllModal
 import com.nivy.wallet.ui.component.transaction.transactions
@@ -48,6 +48,7 @@ import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
+import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.domain.pure.transaction.netKind
 import com.nivy.design.system.colors.Gray
@@ -153,6 +154,8 @@ internal fun BoxWithConstraintsScope.UI(
                     )
                 }
 
+                item { ReportChartsPanel(state) }
+
                 reportTransactions(
                     state = state,
                     onEventHandler = onEventHandler,
@@ -220,7 +223,7 @@ internal fun BoxWithConstraintsScope.UI(
  * The report's figures: its net, named by a grey "Cash flow" over it, the income and expense cards,
  * which open their pie charts, and, with transfers in the report, the switch of whether the cards
  * count them. The net always counts them, so while the cards don't, a grey line under it says what
- * they moved, and the figures add up. The first day follows, with no line between.
+ * they moved, and the figures add up.
  */
 @Composable
 private fun ReportFigures(
@@ -327,7 +330,7 @@ private fun ReportFigures(
 
 // What the report's net is, to hide it by: with nothing on one side, the other's alone, as a day's total is.
 // With transfers in it, which can be on either side, it's of both.
-private val ReportScreenState.cashFlowKind: AmountKind
+internal val ReportScreenState.cashFlowKind: AmountKind
     get() = transactions.countedInStats().netKind(
         if (moved(transfersIn) || moved(transfersOut)) AmountKind.Flow else flowKind(income, expenses)
     )
@@ -345,18 +348,19 @@ private fun transfersLine(state: ReportScreenState): String? {
     val transferredIn = amountAndCode(state.transfersIn, state.baseCurrency, kind)
     val transferredOut = amountAndCode(state.transfersOut, state.baseCurrency, kind)
     return when {
-        moved(state.transfersIn) && moved(state.transfersOut) ->
+        state.moved(state.transfersIn) && state.moved(state.transfersOut) ->
             stringResource(R.string.report_including_transferred_in_and_out, transferredIn, transferredOut)
 
-        moved(state.transfersIn) -> stringResource(R.string.report_including_transferred_in, transferredIn)
-        moved(state.transfersOut) -> stringResource(R.string.report_including_transferred_out, transferredOut)
+        state.moved(state.transfersIn) -> stringResource(R.string.report_including_transferred_in, transferredIn)
+        state.moved(state.transfersOut) -> stringResource(R.string.report_including_transferred_out, transferredOut)
         else -> null
     }
 }
 
 // A function, not a lambda inside transfersLine: Compose would remember the lambda, and a read-only
 // composable remembers among its caller's values, which shift when it returns before the lambda.
-private fun moved(amount: Double): Boolean = amount >= HalfCent
+internal fun ReportScreenState.moved(amount: Double): Boolean =
+    amount > 0 && !amount.showsAsZero(NivyCurrency.fromCode(baseCurrency))
 
 // What the report found: upcoming and overdue payments, then what was paid.
 private fun LazyListScope.reportTransactions(

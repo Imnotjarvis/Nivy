@@ -12,6 +12,7 @@ import com.nivy.insights.scene.ScenePart.Course
 import com.nivy.insights.scene.ScenePart.Figures
 import com.nivy.insights.scene.ScenePart.Flow
 import com.nivy.insights.scene.ScenePart.Hundred
+import com.nivy.wallet.ui.component.Tone
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldContainExactly

@@ -26,6 +26,8 @@ import com.nivy.insights.scene.ScenePanel
 import com.nivy.insights.scene.ScenePart
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
+import com.nivy.wallet.ui.component.FlowChart
+import com.nivy.wallet.ui.component.FlowStream
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 
@@ -96,7 +98,7 @@ private fun PartsPanel(
 internal fun Part(part: ScenePart, currency: String, onSet: (path: String, value: Double) -> Unit) {
     when (part) {
         is ScenePart.Figures -> FiguresPart(part, currency)
-        is ScenePart.Flow -> FlowChart(part, currency)
+        is ScenePart.Flow -> FlowChart(part.whole.drawn(), currency)
         is ScenePart.Bridge -> BridgeChart(part, currency)
         is ScenePart.Course -> CourseChart(part, currency)
         is ScenePart.Hundred -> HundredChart(part, currency)
@@ -105,6 +107,9 @@ internal fun Part(part: ScenePart, currency: String, onSet: (path: String, value
         is ScenePart.Choice -> ViewChoice(part, currency, onSet)
     }
 }
+
+private fun ScenePart.Flow.Stream.drawn(): FlowStream =
+    FlowStream(label, value.value, tone, parts.map { it.drawn() }, income)
 
 // Opens the app's own page on what the panel shows: underlined, as it's no button's shape that says so.
 @Composable
