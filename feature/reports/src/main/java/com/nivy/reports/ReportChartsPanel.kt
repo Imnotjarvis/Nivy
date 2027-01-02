@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -110,6 +111,7 @@ private class Went(val whole: FlowStream, val kind: AmountKind, val finding: Str
 // transferred in, and isn't counted, than out. None where there's nothing to split, or where how wide the streams
 // are would tell what's hidden.
 @Composable
+@ReadOnlyComposable
 private fun whereItWent(state: ReportScreenState): Went? {
     // A category with adjustments of a balance alone hides with the balances, and the others would tell it.
     val adjusts = expenses(state.transactions.countedInStats()).groupBy { it.category }.values
@@ -165,6 +167,7 @@ private class Side(
 
 // The sides with anything on them, the income first.
 @Composable
+@ReadOnlyComposable
 private fun sides(state: ReportScreenState): List<Side> {
     val months = state.charts.months
     val sums = months.map { it.sums }
