@@ -1,6 +1,4 @@
-package com.nivy.insights.scene.draw
-
-import com.nivy.insights.scene.ScenePart.Flow.Stream
+package com.nivy.wallet.ui.component
 
 // Where each piece of a flow goes, in pixels, worked out apart from its drawing.
 
@@ -19,7 +17,7 @@ internal class FlowSizes(val node: Float, val gap: Float, val height: Float, val
 
 /** The bar where a [stream] starts, ends or splits, from its [x] and [top], and where its label goes. */
 internal class FlowNode(
-    val stream: Stream,
+    val stream: FlowStream,
     val x: Float,
     val top: Float,
     val height: Float,
@@ -32,7 +30,7 @@ internal class FlowNode(
  * [levelX], with its end at [endTop].
  */
 internal class FlowRibbon(
-    val stream: Stream,
+    val stream: FlowStream,
     val startX: Float,
     val startTop: Float,
     val levelX: Float,
@@ -45,7 +43,7 @@ internal class FlowRibbon(
 internal class FlowPlan(val height: Float, val nodes: List<FlowNode>, val ribbons: List<FlowRibbon>)
 
 /** This stream, then each of its parts, each with its own after it. */
-internal val Stream.inOrder: List<Stream> get() = listOf(this) + parts.flatMap { it.inOrder }
+internal val FlowStream.inOrder: List<FlowStream> get() = listOf(this) + parts.flatMap { it.inOrder }
 
 /**
  * Where a flow of the [whole] goes in the [width], by how much room the label of each stream [inOrder] takes:
@@ -53,14 +51,14 @@ internal val Stream.inOrder: List<Stream> get() = listOf(this) + parts.flatMap {
  * its label where that's more, so that no two meet. The whole's label is beside its bar, or over it all where
  * the streams would have no room beside it. Null where they have none then either.
  */
-internal fun flowPlan(whole: Stream, width: Float, sizes: FlowSizes, labels: List<LabelSize>): FlowPlan? {
+internal fun flowPlan(whole: FlowStream, width: Float, sizes: FlowSizes, labels: List<LabelSize>): FlowPlan? {
     val root = whole.branch(labels.iterator())
     return columnsOf(root, width, sizes)?.let { FlowLayout(root, it, sizes).plan() }
 }
 
 // A stream with its label's room, and, once they're known, where its bar goes, [top], and where the room starts
 // that it and its parts have to themselves, [from].
-private class Branch(val stream: Stream, val label: LabelSize, val parts: List<Branch>) {
+private class Branch(val stream: FlowStream, val label: LabelSize, val parts: List<Branch>) {
     var top = 0f
     var from = 0f
 
@@ -68,7 +66,7 @@ private class Branch(val stream: Stream, val label: LabelSize, val parts: List<B
     val ends: List<Branch> get() = parts.ifEmpty { listOf(this) }
 }
 
-private fun Stream.branch(labels: Iterator<LabelSize>): Branch =
+private fun FlowStream.branch(labels: Iterator<LabelSize>): Branch =
     Branch(this, labels.next(), parts.map { it.branch(labels) })
 
 // Where the bars go across: what the whole splits into at [middle], where some of it splits on, and the ends
@@ -91,9 +89,9 @@ private fun columnsOf(whole: Branch, width: Float, sizes: FlowSizes): Columns? =
 
 private class FlowLayout(private val whole: Branch, private val columns: Columns, private val sizes: FlowSizes) {
     private val scale =
-        (sizes.height - sizes.gap * (whole.parts.sumOf { it.ends.size } - 1)) / whole.stream.value.value.toFloat()
+        (sizes.height - sizes.gap * (whole.parts.sumOf { it.ends.size } - 1)) / whole.stream.amount.toFloat()
 
-    private val Branch.tall: Float get() = stream.value.value.toFloat() * scale
+    private val Branch.tall: Float get() = stream.amount.toFloat() * scale
 
     // Where the streams that go straight to their end are level with it: there, when all that splits on is one part
     // above or below them; otherwise already in the middle, or they'd run into what's there.

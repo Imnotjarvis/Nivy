@@ -34,9 +34,9 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.insights.hidesHints
 import com.nivy.insights.scene.ScenePart.Hundred
-import com.nivy.insights.scene.Tone
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.EndsLine
+import com.nivy.wallet.ui.component.Tone
 import com.nivy.wallet.utils.HiddenAmount
 import kotlin.math.floor
 import kotlin.math.roundToInt

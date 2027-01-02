@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.insights.scene.ScenePart.Figures
+import com.nivy.wallet.ui.component.widestWord
 
 /**
  * One figure, big, or two or three side by side, each with its label over it and a grey note under it; one under

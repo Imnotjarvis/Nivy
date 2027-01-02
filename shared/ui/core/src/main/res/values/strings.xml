@@ -355,6 +355,9 @@
     <string name="piechart_this_period">this period</string>
     <!-- The largest part of a total, by category or by account, and its share: "Groceries took the most, 41.6%" -->
     <string name="shares_took_the_most">%1$s took the most, %2$s</string>
+    <!-- Where an amount went, for TalkBack: "Income 2,400.00 EUR splits into Spent 2,042.66 EUR, Saved
+         357.34 EUR" -->
+    <string name="flow_splits">%1$s splits into %2$s</string>
     <string name="shares_brought_in_the_most">%1$s brought in the most, %2$s</string>
     <string name="shares_paid_the_most">%1$s paid the most, %2$s</string>
     <string name="shares_received_the_most">%1$s received the most, %2$s</string>
@@ -1725,9 +1728,6 @@
     <string name="insights_the_same">The same</string>
     <!-- Its bars for TalkBack: "October 281.00 EUR, November 425.00 EUR" -->
     <string name="insights_was_and_is">%1$s %2$s, %3$s %4$s</string>
-    <!-- Where an amount went, for TalkBack: "Income 2,400.00 EUR splits into Spent 2,042.66 EUR, Saved
-         357.34 EUR" -->
-    <string name="insights_flow_splits">%1$s splits into %2$s</string>
     <!-- Settings' Insights: the OpenRouter key, the model it asks and what the key was charged -->
     <string name="insights_openrouter_key">OpenRouter key</string>
     <string name="insights_key_description">Insights shows in quick access once it\'s added</string>

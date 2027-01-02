@@ -10,6 +10,7 @@ import com.nivy.insights.scene.ScenePart.Compare
 import com.nivy.insights.scene.ScenePart.Course
 import com.nivy.insights.scene.ScenePart.Flow
 import com.nivy.insights.scene.ScenePart.Slider
+import com.nivy.wallet.ui.component.Tone
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
